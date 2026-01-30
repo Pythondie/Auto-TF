@@ -7,9 +7,14 @@ jobs:
   join:
     runs-on: ubuntu-latest
     steps:
-      - name: Request Join via Invite Code
+      - name: "vừa xem vừa húp"
         run: |
-          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/invites/IGjs9EMj/accept" \
+          # bước 1: lấy cookie phiên làm việc cho link mời
+          curl -c cookies.txt -i -L "https://testflight.apple.com/join/IGjs9EMj" \
+          -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+
+          # bước 2: dùng cookie đó để đấm vào cổng accept
+          curl -b cookies.txt -i -X POST "https://testflight.apple.com/v3/accounts/me/invites/IGjs9EMj/accept" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
           -H "Content-Length: 0" \
           -H "Accept: application/json" \
