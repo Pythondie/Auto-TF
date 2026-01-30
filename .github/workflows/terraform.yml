@@ -1,0 +1,13 @@
+name: Auto Join TestFlight
+on:
+  schedule:
+    - cron: '*/5 * * * *' # 5 phút server microsoft tự đấm apple 1 lần
+  workflow_dispatch: # nút bấm chạy tay cho m
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request Join
+        run: |
+          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/applications/${{ secrets.TF_ID }}/builds" \
+          -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}"
