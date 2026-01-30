@@ -7,7 +7,7 @@ jobs:
   join:
     runs-on: ubuntu-latest
     steps:
-      - name: Yêu cầu tham gia
+      - name: Request Join
         run: |
           curl -i -X POST "https://testflight.apple.com/v3/accounts/me/applications/${{ secrets.TF_ID }}/builds" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
