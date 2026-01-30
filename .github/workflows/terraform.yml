@@ -10,4 +10,6 @@ jobs:
       - name: Request Join
         run: |
           curl -i -X POST "https://testflight.apple.com/v3/accounts/me/applications/${{ secrets.TF_ID }}/builds" \
-          -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}"
+          -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
+          -H "Content-Length: 0" \
+          -d ''
