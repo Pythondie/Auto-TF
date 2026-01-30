@@ -7,11 +7,8 @@ jobs:
   join:
     runs-on: ubuntu-latest
     steps:
-      - name: Request Join via Invite Code
+      - name: Request Join
         run: |
-          curl -i -X POST "https://testflight.apple.com/join/IGjs9EMj" \
+          curl -i -X GET "https://testflight.apple.com/join/IGjs9EMj" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
-          -H "Content-Length: 0" \
-          -H "Accept: application/json" \
-          -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" \
-          -d ''
+          -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
