@@ -1,18 +1,17 @@
 name: Auto Join TestFlight
 on:
   schedule:
-    - cron: '*/5 * * * *' # Cứ 5 phút server Microsoft tự đi "đấm" Apple 1 lần
-  workflow_dispatch: # Nút bấm chạy tay cho m test
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
 jobs:
   join:
     runs-on: ubuntu-latest
     steps:
-      - name: Request Join
+      - name: Request Join via Invite Code
         run: |
-          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/applications/${{ secrets.TF_ID }}/builds" \
+          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/invites/IGjs9EMj/accept" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
           -H "Content-Length: 0" \
-          -H "Content-Type: application/json" \
           -H "Accept: application/json" \
           -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" \
           -d ''
