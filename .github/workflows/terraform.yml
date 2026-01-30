@@ -9,7 +9,7 @@ jobs:
     steps:
       - name: Request Join via Invite Code
         run: |
-          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/invites/IGjs9EMj/accept" \
+          curl -i -X POST "https://testflight.apple.com/join/IGjs9EMj" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
           -H "Content-Length: 0" \
           -H "Accept: application/json" \
