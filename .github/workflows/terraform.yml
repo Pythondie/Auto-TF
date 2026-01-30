@@ -9,6 +9,9 @@ jobs:
     steps:
       - name: Request Join
         run: |
-          curl -i -X GET "https://testflight.apple.com/join/IGjs9EMj" \
+          curl -i -X POST "https://testflight.apple.com/v3/accounts/me/applications/1487850901/builds" \
           -H "Cookie: X-Apple-Session-Token=${{ secrets.SESSION_TOKEN }}" \
-          -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+          -H "Content-Length: 0" \
+          -H "Accept: application/json" \
+          -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" \
+          -d ''
