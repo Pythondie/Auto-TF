@@ -1,2 +1,2 @@
 pyTelegramBotAPI
-google-generativeai>=1.0.0
+google-generativeai
