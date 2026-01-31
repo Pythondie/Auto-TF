@@ -1,0 +1,26 @@
+name: Vinh Prime Auto Hunt
+on:
+  schedule:
+    - cron: '0 * * * *' # Tự động chạy mỗi tiếng 1 lần
+  workflow_dispatch: # Cho phép nhấn nút chạy ngay lập tức
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Run Bot
+        env:
+          KEY1: ${{ secrets.KEY1 }}
+          KEY2: ${{ secrets.KEY2 }}
+          KEY3: ${{ secrets.KEY3 }}
+          KEY4: ${{ secrets.KEY4 }}
+          TELE_TOKEN: ${{ secrets.TELE_TOKEN }}
+          MY_CHAT_ID: ${{ secrets.MY_CHAT_ID }}
+        run: python prime_bot.py
