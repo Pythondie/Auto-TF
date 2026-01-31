@@ -1,7 +1,6 @@
 import os, requests, google.generativeai as genai
-from datetime import datetime
 
-class WorldHunter:
+class UniversalHunter:
     def __init__(self):
         self.keys = [os.getenv(f'KEY{i}') for i in range(1, 5)]
         self.tele_token = os.getenv('TELE_TOKEN')
@@ -10,37 +9,31 @@ class WorldHunter:
         self.setup_ai()
 
     def setup_ai(self):
-        genai.configure(api_key=self.keys[self.current_idx])
-        # bản flash 2.0 có khả năng tự tra cứu google
-        self.model = genai.GenerativeModel('gemini-2.0-flash', tools=[{'google_search': {}}])
+        try:
+            genai.configure(api_key=self.keys[self.current_idx])
+            # dùng gemini-2.0-flash-exp hoặc 1.5-flash để ổn định nhất
+            self.model = genai.GenerativeModel(
+                model_name='gemini-2.0-flash',
+                tools=[{"google_search_retrieval": {}}] # sửa lại cú pháp tool chuẩn
+            )
+        except: self.next_key()
 
-    def hunt_world(self):
-        # danh sách các mục tiêu quét
-        queries = [
-            "kèo airdrop crypto mới nhất hôm nay trên X twitter facebook telegram",
-            "tin tức moltbook.com và các kỹ năng kiếm tiền mới nhất",
-            "dự án meme coin sắp list sàn hôm nay"
-        ]
-        
-        now = datetime.now().strftime("%H:%M:%S")
-        report = f"--- BÁO CÁO SĂN MỒI LÚC {now} ---\n"
+    def next_key(self):
+        if self.current_idx < 3:
+            self.current_idx += 1
+            self.setup_ai()
 
-        for q in queries:
-            try:
-                # AI tự lên mạng tìm kiếm (không cần crawler phức tạp)
-                response = self.model.generate_content(f"hãy tìm kiếm và phân tích: {q}. trả về kèo thơm nhất kèm link. giọng khịa mặn nghệ an.")
-                report += f"\n🎯 MỤC TIÊU: {q}\n{response.text}\n"
-            except Exception as e:
-                if "429" in str(e) and self.current_idx < 3:
-                    self.current_idx += 1
-                    self.setup_ai()
-                    return self.hunt_world()
-                report += f"\n❌ Lỗi quét {q}: {e}\n"
-
-        # gửi tổng báo cáo về telegram
-        requests.post(f"https://api.telegram.org/bot{self.tele_token}/sendMessage", 
-                      data={"chat_id": self.chat_id, "text": report})
+    def hunt(self):
+        # m muốn quét từ sáng đến tối mọi nền tảng thì t nạp prompt này
+        target = "tìm các kèo airdrop, whitelist crypto mới nhất hôm nay trên X (twitter), telegram, reddit và facebook. liệt kê tên dự án và link. giọng khịa mặn nghệ an."
+        try:
+            response = self.model.generate_content(target)
+            msg = f"🌍 QUÉT TOÀN CẦU:\n{response.text}"
+            requests.post(f"https://api.telegram.org/bot{self.tele_token}/sendMessage", 
+                          data={"chat_id": self.chat_id, "text": msg})
+        except Exception as e:
+            print(f"Lỗi: {e}")
+            self.next_key()
 
 if __name__ == "__main__":
-    bot = WorldHunter()
-    bot.hunt_world()
+    UniversalHunter().hunt()
