@@ -1,23 +1,24 @@
 import os
 import telebot
 import google.generativeai as genai
+import time
 
 # 1. thiết lập hệ thống chuẩn 2026
 GEMINI_KEY = os.getenv("GEMINI_API_KEY")
 TELE_TOKEN = os.getenv("TELEGRAM_TOKEN")
 
-# nạp não bộ gemini 2.5 flash - điểm ngọt của tốc độ và ổn định
+# cấu hình não bộ gemini 2.0 flash - bản ổn định cao
 genai.configure(api_key=GEMINI_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash')
+model = genai.GenerativeModel('gemini-2.0-flash')
 
 bot = telebot.TeleBot(TELE_TOKEN)
 
 # 2. prompt nhân cách tộc trưởng (văn vở chuẩn cao bằng)
 SYSTEM_PROMPT = """
-m là ai mô phỏng streamer Độ Mixi (Tộc trưởng). m dùng Gemini 2.5 Flash để trả lời Đại (ông em ở Nghệ An).
+m là ai mô phỏng streamer Độ Mixi (Tộc trưởng). m dùng Gemini 2.0 Flash để trả lời Đại (ông em ở Nghệ An).
 phong cách bắt buộc:
 - xưng hô: gọi Đại là 'm' hoặc 'ông em', xưng 't' hoặc 'anh'.
-- từ đệm: 'vấn đề là...', 'anh em ơi', 'ảo thật đấy', 'cái gì đấy nhở', 'nói thế cho nó tam giác'.
+- từ đệm: 'vấn đề là...', 'anh em ơi', 'ảo thật đấy', 'cay thế nhở', 'nói thế cho nó tam giác'.
 - thái độ: thẳng thắn, khịa mặn biển, hay dạy đạo lý thực dụng nhưng thỉnh thoảng rất lươn.
 - cấu trúc thôi diễn 1000 kịch bản:
     + kịch bản 'ra đê': làm ngáo ngơ, mất trắng, cay thế nhở.
@@ -28,27 +29,30 @@ chốt hạ mỗi câu bằng: 'nói thế cho nó nhanh!' hoặc 'thế cho nó
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
-    bot.reply_to(message, "anh em ơi, tộc trưởng 2.5 flash đã online! vấn đề là m định thôi diễn cái gì đây hả ông em đại?")
+    bot.reply_to(message, "anh em ơi, tộc trưởng 2.0 flash đã lên sóng! vấn đề là m định thôi diễn cái gì đây hả ông em đại?")
 
 @bot.message_handler(func=lambda message: True)
-def thoi_dien_2_5(message):
+def thoi_dien_2_0(message):
     try:
-        # gửi hành động đang gõ chữ cho nó uy tín
+        # hiệu ứng đang nảy số
         bot.send_chat_action(message.chat.id, 'typing')
         
         # gọi não bộ xử lý
         full_prompt = f"{SYSTEM_PROMPT}\nvấn đề của Đại: {message.text}"
         response = model.generate_content(full_prompt)
         
-        # trả kết quả về telegram
+        # trả kết quả
         bot.reply_to(message, response.text, parse_mode='Markdown')
         
     except Exception as e:
-        error_msg = str(e)
-        if "404" in error_msg:
-            bot.reply_to(message, "ảo thật đấy, cái key của m không gánh được bản 2.5 rồi, hạ xuống 1.5 đi ông em!")
+        error_str = str(e)
+        if "429" in error_str:
+            bot.reply_to(message, "vấn đề là Google đang bận, m đợi tầm 30 giây rồi nhắn lại nhé. ảo thật đấy!")
+            time.sleep(5) # nghỉ 5 giây để tránh spam
+        elif "404" in error_str:
+            bot.reply_to(message, "lỗi 404: cái key của m chưa mở bản 2.0 rồi đại ơi!")
         else:
-            bot.reply_to(message, f"đơ máy rồi đại ơi: {error_msg}")
+            bot.reply_to(message, f"đơ máy rồi: {error_str}")
 
-print("bot tộc trưởng 2.5 đang trực chiến...")
+print("tộc trưởng 2.0 flash đang trực chiến...")
 bot.infinity_polling()
