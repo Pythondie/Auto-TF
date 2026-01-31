@@ -1,21 +1,34 @@
-name: Vinh Prime Auto Hunt
+name: "Vinh Prime: The Infinite Hunter"
+
 on:
   schedule:
-    - cron: '0 * * * *' # Tự động chạy mỗi tiếng 1 lần
-  workflow_dispatch: # Cho phép nhấn nút chạy ngay lập tức
+    - cron: '0 * * * *' # Đúng chuẩn 1 tiếng quét 1 lần (an toàn cho IP)
+  workflow_dispatch: # Nút bấm cưỡng bức chạy ngay
+  push:
+    branches: [ main ] # Tự chạy khi m sửa code
 
 jobs:
-  build:
+  prime-execution:
     runs-on: ubuntu-latest
+    # Cơ chế timeout để không bị GitHub khóa acc do chạy quá lâu
+    timeout-minutes: 15 
+
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - name: "Thâm nhập kho code"
+        uses: actions/checkout@v4
+
+      - name: "Nâng cấp Python lên bản Prime"
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
-      - name: Install
-        run: pip install -r requirements.txt
-      - name: Run Bot
+          python-version: '3.11'
+          cache: 'pip' # Tối ưu tốc độ cài đặt
+
+      - name: "Nạp đạn thư viện"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: "Khai hỏa cỗ máy săn kèo"
         env:
           KEY1: ${{ secrets.KEY1 }}
           KEY2: ${{ secrets.KEY2 }}
@@ -23,4 +36,12 @@ jobs:
           KEY4: ${{ secrets.KEY4 }}
           TELE_TOKEN: ${{ secrets.TELE_TOKEN }}
           MY_CHAT_ID: ${{ secrets.MY_CHAT_ID }}
+          PYTHONUNBUFFERED: 1 # Ép bot in log ngay lập tức để m dễ soi
         run: python prime_bot.py
+
+      - name: "Tự động dọn dẹp và duy trì sự bất tử"
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git commit --allow-empty -m "Prime Bot Keep-alive: $(date)"
+          git push || echo "Không có gì để update"
