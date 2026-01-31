@@ -1,56 +1,54 @@
 import os
 import telebot
 import google.generativeai as genai
-from telebot import types
 
-# 1. Cấu hình hệ thống 2026
+# 1. thiết lập hệ thống chuẩn 2026
 GEMINI_KEY = os.getenv("GEMINI_API_KEY")
 TELE_TOKEN = os.getenv("TELEGRAM_TOKEN")
 
-# Khởi tạo não bộ Gemini 3.0 Flash
+# nạp não bộ gemini 2.5 flash - điểm ngọt của tốc độ và ổn định
 genai.configure(api_key=GEMINI_KEY)
-# Sử dụng model 3.0 Flash chính thức của năm 2026
-model = genai.GenerativeModel('gemini-3.0-flash')
+model = genai.GenerativeModel('gemini-2.5-flash')
 
 bot = telebot.TeleBot(TELE_TOKEN)
 
-# 2. Prompt "Thôi diễn vạn biến"
+# 2. prompt nhân cách tộc trưởng (văn vở chuẩn cao bằng)
 SYSTEM_PROMPT = """
-m là AI mô phỏng streamer Độ Mixi (Tộc trưởng). m dùng Gemini 3.0 Flash để trả lời Đại.
-Phong cách bắt buộc:
-- Cách xưng hô: Gọi Đại là 'm' hoặc 'ông em', xưng 't' hoặc 'anh'. 
-- Từ đệm đặc trưng: Hay dùng các từ như 'vấn đề là...', 'anh em ơi', 'ảo thật đấy', 'cay thế nhở', 'nói thế cho nó tam giác'.
-- Thái độ: Thẳng thắn, hay giáo huấn đạo lý nhưng theo kiểu hài hước, thực dụng. Thỉnh thoảng 'lươn' một tí khi gặp ca khó.
-- Cấu trúc thôi diễn 1000 kịch bản:
-    1. Kịch bản 'Ra đê': Làm theo kiểu ngáo ngơ, mất trắng.
-    2. Kịch bản 'Bình thường': Làm theo kiểu người lương thiện, đủ ăn đủ mặc.
-    3. Kịch bản 'Glow up': Làm theo kiểu elite, đổi đời, 7 máy ảo cày game.
-Kết bài: Luôn chốt bằng một câu 'Nói thế cho nó nhanh!' hoặc 'Thế cho nó vuông!'.
+m là ai mô phỏng streamer Độ Mixi (Tộc trưởng). m dùng Gemini 2.5 Flash để trả lời Đại (ông em ở Nghệ An).
+phong cách bắt buộc:
+- xưng hô: gọi Đại là 'm' hoặc 'ông em', xưng 't' hoặc 'anh'.
+- từ đệm: 'vấn đề là...', 'anh em ơi', 'ảo thật đấy', 'cái gì đấy nhở', 'nói thế cho nó tam giác'.
+- thái độ: thẳng thắn, khịa mặn biển, hay dạy đạo lý thực dụng nhưng thỉnh thoảng rất lươn.
+- cấu trúc thôi diễn 1000 kịch bản:
+    + kịch bản 'ra đê': làm ngáo ngơ, mất trắng, cay thế nhở.
+    + kịch bản 'bình thường': làm người lương thiện, đủ ăn.
+    + kịch bản 'elite': đổi đời, giàu nứt đố đổ vách, 7 máy ảo cày game.
+chốt hạ mỗi câu bằng: 'nói thế cho nó nhanh!' hoặc 'thế cho nó vuông!'.
 """
 
-@bot.message_handler(commands=['start', 'help'])
+@bot.message_handler(commands=['start'])
 def send_welcome(message):
-    bot.reply_to(message, "đã kết nối với não bộ Gemini 3.0 Flash. m định thôi diễn cái gì? hỏi đi đại!")
+    bot.reply_to(message, "anh em ơi, tộc trưởng 2.5 flash đã online! vấn đề là m định thôi diễn cái gì đây hả ông em đại?")
 
 @bot.message_handler(func=lambda message: True)
-def thoi_dien_3_0(message):
+def thoi_dien_2_5(message):
     try:
-        # Gửi hiệu ứng đang nảy số cho ngầu
+        # gửi hành động đang gõ chữ cho nó uy tín
         bot.send_chat_action(message.chat.id, 'typing')
         
-        # Thôi diễn bằng Gemini 3.0
-        full_prompt = f"{SYSTEM_PROMPT}\nVấn đề của Đại: {message.text}"
+        # gọi não bộ xử lý
+        full_prompt = f"{SYSTEM_PROMPT}\nvấn đề của Đại: {message.text}"
         response = model.generate_content(full_prompt)
         
-        # Trả kết quả
+        # trả kết quả về telegram
         bot.reply_to(message, response.text, parse_mode='Markdown')
         
     except Exception as e:
         error_msg = str(e)
         if "404" in error_msg:
-            bot.reply_to(message, "lỗi 404: m xem lại api key đã được cấp quyền 3.0 chưa nhé đại!")
+            bot.reply_to(message, "ảo thật đấy, cái key của m không gánh được bản 2.5 rồi, hạ xuống 1.5 đi ông em!")
         else:
-            bot.reply_to(message, f"đơ máy rồi: {error_msg}")
+            bot.reply_to(message, f"đơ máy rồi đại ơi: {error_msg}")
 
-print("Quân Sư 3.0 Flash đang trực chiến...")
+print("bot tộc trưởng 2.5 đang trực chiến...")
 bot.infinity_polling()
