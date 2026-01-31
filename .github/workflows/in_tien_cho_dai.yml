@@ -1,30 +1,30 @@
-name: Prime Stealth Money Printer
+name: Prime Tor Stealth Printer
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    - cron: '0 */1 * * *' # 1 tiếng đổi IP một lần cho nó gắt
   workflow_dispatch:
 jobs:
-  stealth_printing:
+  tor_printing:
     runs-on: ubuntu-latest
     steps:
-      - name: Triển khai đội quân ngụy trang (10 Nodes)
+      - name: Khởi tạo mạng lưới Tor tàng hình
         run: |
-          # Danh sách tên thiết bị để ngụy trang
+          docker run -d --name tor-proxy -p 9050:9050 dperson/torproxy
+          echo "🌐 Đã thiết lập cổng Tor. Đang lấy IP mới..."
+          sleep 15
+
+      - name: Triển khai binh đoàn 10 Nodes qua Tor
+        run: |
           NAMES=("iPhone_15_Pro" "Samsung_S24_Ultra" "Macbook_M3_Max" "Sony_PS5" "iPad_Pro_M2" "Google_Pixel_8" "Dell_XPS_15" "Alienware_X16" "Asus_ROG_Strix" "Surface_Laptop_6")
           
           for i in {0..9}
           do
             DEVICE_NAME=${NAMES[$i]}
-            # Chạy bot với tham số --device-name để ngụy trang trên Dashboard
-            docker run -d --restart always --name "worker_$i" traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }} --device-name "$DEVICE_NAME"
-            echo "✅ $DEVICE_NAME đã lên nòng và đang tàng hình..."
+            # Ép bot đi qua cổng 9050 của Tor để đổi IP
+            docker run -d --restart always --name "worker_$i" \
+            --net=container:tor-proxy \
+            traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }} --device-name "$DEVICE_NAME"
           done
           
-          echo "🚀 Đang bào traffic cực đoan + ngụy trang cho Đại..."
-          
-          # Giữ job chạy trong 2 tiếng
-          sleep 7200
-          
-          # Dọn dẹp sạch sẽ trước khi kết thúc phiên
-          docker stop $(docker ps -a -q)
-          docker rm $(docker ps -a -q)
+          echo "🚀 Đại ơi, 10 robot đang đi xuyên quốc gia để in tiền cho m đây!"
+          sleep 3600
