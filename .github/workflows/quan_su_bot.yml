@@ -1,0 +1,28 @@
+name: He Thong Quan Su 1000 Kich Ban
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '0 */6 * * *' # Tự động làm mới mỗi 6 tiếng
+  workflow_dispatch: # Cho phép m bấm nút chạy thủ công bất cứ lúc nào
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lay code tu Repo
+        uses: actions/checkout@v3
+
+      - name: Cai dat moi truong Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Cai phu tung cho Bot
+        run: pip install -r requirements.txt
+
+      - name: Kich hoat Quan Su 1000 Kich Ban
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: python quan_su_1000.py
