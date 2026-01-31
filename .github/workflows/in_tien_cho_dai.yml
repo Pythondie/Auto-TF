@@ -1,0 +1,15 @@
+name: In Tien Tuoi Cho Dai
+on:
+  schedule:
+    - cron: '0 */4 * * *' # cứ 4 tiếng máy tự khởi động lại để đổi IP mới cho m
+  workflow_dispatch: # nút bấm để m có thể chạy thủ công bất cứ lúc nào
+jobs:
+  printing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kích hoạt máy in tiền Traffmonetizer
+        run: |
+          docker run -d --name tm_bot traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }}
+          echo "Đang in tiền về ví TGbBHJxe...kr6s8 cho Đại"
+          sleep 14400 # máy sẽ chạy liên tục 4 tiếng mỗi lần kích hoạt
+          docker stop tm_bot
