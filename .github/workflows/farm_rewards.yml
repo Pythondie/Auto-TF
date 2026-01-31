@@ -1,0 +1,17 @@
+name: Microsoft Rewards Elite
+on:
+  schedule:
+    - cron: '0 2 * * *' # 9h sáng hàng ngày (VN) tự chạy
+  workflow_dispatch: # tạo cái nút để m bấm chạy thử ngay
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      - run: pip install requests
+      - env:
+          MS_COOKIE: ${{ secrets.MS_COOKIE }}
+        run: python bing_search.py
