@@ -1,15 +1,26 @@
-name: In Tien Tuoi Cho Dai
+name: Prime Money Printer Extreme
 on:
   schedule:
-    - cron: '0 */4 * * *' # cứ 4 tiếng máy tự khởi động lại để đổi IP mới cho m
-  workflow_dispatch: # nút bấm để m có thể chạy thủ công bất cứ lúc nào
+    - cron: '0 */2 * * *' # 2 tiếng khởi động lại để đổi IP mới liên tục
+  workflow_dispatch:
 jobs:
-  printing:
+  extreme_printing:
     runs-on: ubuntu-latest
     steps:
-      - name: Kích hoạt máy in tiền Traffmonetizer
+      - name: Triển khai đội quân robot (10 Nodes)
         run: |
-          docker run -d --name tm_bot traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }}
-          echo "Đang in tiền về ví TGbBHJxe...kr6s8 cho Đại"
-          sleep 14400 # máy sẽ chạy liên tục 4 tiếng mỗi lần kích hoạt
-          docker stop tm_bot
+          # Vòng lặp khởi tạo 10 công nhân in tiền cùng lúc
+          for i in {1..10}
+          do
+            docker run -d --name "worker_$i" traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }}
+            echo "Robot số $i đã lên nòng..."
+          done
+          
+          echo "Đang bào traffic cực đoan cho Đại..."
+          
+          # Chạy trong 2 tiếng rồi nghỉ để tránh bị GitHub trảm
+          sleep 7200
+          
+          # Dọn dẹp dấu vết trước khi kết thúc
+          docker stop $(docker ps -a -q)
+          docker rm $(docker ps -a -q)
