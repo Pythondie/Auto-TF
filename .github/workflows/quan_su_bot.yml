@@ -3,23 +3,25 @@ on:
   push:
     branches: [ main ]
   schedule:
-    - cron: '0 */6 * * *' # Tự động làm mới mỗi 6 tiếng
-  workflow_dispatch: # Cho phép m bấm nút chạy thủ công bất cứ lúc nào
+    - cron: '0 */6 * * *' # Tu dong khoi dong lai moi 6 tieng
+  workflow_dispatch: # Cho phep m bam nut chay thu cong
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
     steps:
       - name: Lay code tu Repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4 # Phien ban moi nhat 2026
 
-      - name: Cai dat moi truong Python
-        uses: actions/setup-python@v4
+      - name: Cai dat moi truong Python 2026
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
+          python-version: '3.11' # Da nang cap de chay Gemini 3.0
 
       - name: Cai phu tung cho Bot
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyTelegramBotAPI google-generativeai
 
       - name: Kich hoat Quan Su 1000 Kich Ban
         env:
