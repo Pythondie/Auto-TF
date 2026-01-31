@@ -2,42 +2,54 @@ import requests
 import random
 import time
 import os
+import sys
 
-def cày_rs_elite():
+# hàm ép hiện chữ ngay lập tức để Đại dễ theo dõi
+def print_now(text):
+    print(text, flush=True)
+    sys.stdout.flush()
+
+def bat_dau_cay_elite():
     cookie = os.getenv('MS_COOKIE')
     if not cookie:
-        print("đại ơi, m chưa dán cookie vào Secret kìa!")
+        print_now("!!! LỖI: Đại ơi, m chưa dán cookie vào GitHub Secrets kìa!")
         return
 
-    # list chủ đề cho gen Z để né radar
-    topics = ["locket gold", "mixigaming", "iphone 17 pro max", "vinh nghệ an", "skibidi", "cách thoát ế"]
-    actions = ["là gì", "giá bao nhiêu", "review", "mới nhất 2026", "tại sao"]
+    # list tìm kiếm ngẫu nhiên cho gen Z
+    queries = ["locket gold là gì", "iphone 17 pro max giá", "vinh nghệ an có gì chơi", "cách thoát ế 2026", "review đồ ăn nghệ an", "skibidi toilet mới nhất"]
+    
+    headers = {
+        "Cookie": cookie,
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Referer": "https://www.bing.com/"
+    }
 
-    user_agents = [
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1"
-    ]
+    total = random.randint(25, 33) # cày tầm này là an toàn nhất
+    print_now(f"=== MÁY CÀY ĐÃ NỔ: Chuẩn bị húp {total} lần search cho Đại ===")
 
-    total_search = random.randint(25, 35)
-    print(f"bắt đầu cày {total_search} lần search cho đại...")
-
-    for i in range(total_search):
-        kw = f"{random.choice(topics)} {random.choice(actions)} {random.randint(1, 999)}"
-        headers = {
-            "Cookie": cookie,
-            "User-Agent": random.choice(user_agents),
-            "Referer": "https://www.bing.com/"
-        }
-
+    for i in range(total):
+        # tạo từ khóa ngẫu nhiên để không bị trùng
+        q = f"{random.choice(queries)} {random.randint(100, 999)}"
+        
         try:
-            url = f"https://www.bing.com/search?q={kw.replace(' ', '+')}"
-            res = requests.get(url, headers=headers, timeout=10)
-            print(f"[{i+1}/{total_search}] Đã search: {kw} | Status: {res.status_code}")
+            url = f"https://www.bing.com/search?q={q.replace(' ', '+')}"
+            res = requests.get(url, headers=headers, timeout=15)
+            
+            if res.status_code == 200:
+                print_now(f"[{i+1}/{total}] ✅ Đã cày xong: {q}")
+            else:
+                print_now(f"[{i+1}/{total}] ❌ Lỗi status {res.status_code} (Check lại cookie)")
+                
         except Exception as e:
-            print(f"lỗi: {e}")
+            print_now(f"!!! Lỗi kết nối: {e}")
 
-        # nghỉ ngẫu nhiên để giả vờ làm người thật
-        time.sleep(random.randint(20, 45))
+        # nghỉ ngẫu nhiên từ 15-30s để giả vờ làm người thật
+        if i < total - 1:
+            wait_time = random.randint(15, 30)
+            print_now(f"... nghỉ {wait_time}s cho đỡ bị nghi ngờ ...")
+            time.sleep(wait_time)
+
+    print_now("=== XONG PHIM! Đại vào check điểm đi nhé! ===")
 
 if __name__ == "__main__":
-    cày_rs_elite()
+    bat_dau_cay_elite()
