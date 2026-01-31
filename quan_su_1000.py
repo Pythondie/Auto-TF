@@ -1,45 +1,52 @@
 import os
 import telebot
 import google.generativeai as genai
+from telebot import types
 
-# 1. thiết lập bộ não ai
-# m nạp keys này vào secrets của github/idx nhé
+# 1. Cấu hình hệ thống 2026
 GEMINI_KEY = os.getenv("GEMINI_API_KEY")
 TELE_TOKEN = os.getenv("TELEGRAM_TOKEN")
 
+# Khởi tạo não bộ Gemini 3.0 Flash
 genai.configure(api_key=GEMINI_KEY)
-model = genai.GenerativeModel('gemini-1.5-flash') # dùng bản flash cho nhanh
+# Sử dụng model 3.0 Flash chính thức của năm 2026
+model = genai.GenerativeModel('gemini-3.0-flash')
 
 bot = telebot.TeleBot(TELE_TOKEN)
 
-# 2. prompt thần thánh - đây là linh hồn của bot
+# 2. Prompt "Thôi diễn vạn biến"
 SYSTEM_PROMPT = """
-m là quân sư 'tà đạo' của đại. khi nhận vấn đề, m phải trả lời theo cấu trúc:
-- giải thích bản chất: cực kỳ dễ hiểu, dùng ví dụ hài hước (lớp 5 cũng hiểu).
-- mẹo độc đáo: đưa ra 1 cách làm 'hack' hoặc tắt cực nhanh.
-- thôi diễn 1000 kịch bản: 
-    + 20% thất bại thảm hại (do lười, do chủ quan).
-    + 50% kết quả trung bình (làm theo cách thường).
-    + 30% thành công rực rỡ (theo cách của m).
-- kết luận: con đường thắng lợi tuyệt đối.
-phong cách: sắc bén, hài hước, dùng slang gen z, gọi đại là 'm'.
+m là quân sư tà đạo của Đại (ở Nghệ An). m dùng Gemini 3.0 Flash để thôi diễn.
+Cấu trúc trả lời bắt buộc:
+1. Giải thích bản chất: Dùng ví dụ bựa, dễ hiểu như lớp 5.
+2. Thôi diễn 1000 kịch bản: Chia làm 3 nhánh (Thảm họa - Bình thường - Đột biến).
+3. Lời khuyên 'độc': 1 mẹo hack game hoặc tắt cực nhanh.
+Phong cách: Cà khịa mặn biển, dùng slang 2026, gọi Đại là 'm', t xưng 't'.
 """
 
+@bot.message_handler(commands=['start', 'help'])
+def send_welcome(message):
+    bot.reply_to(message, "đã kết nối với não bộ Gemini 3.0 Flash. m định thôi diễn cái gì? hỏi đi đại!")
+
 @bot.message_handler(func=lambda message: True)
-def thoi_dien_multiverse(message):
+def thoi_dien_3_0(message):
     try:
-        # bot gửi tin nhắn 'đang suy nghĩ' cho nó ngầu
-        thinking_msg = bot.reply_to(message, "đợi tí, đang thôi diễn 1000 kịch bản cho m đây...")
+        # Gửi hiệu ứng đang nảy số cho ngầu
+        bot.send_chat_action(message.chat.id, 'typing')
         
-        # gọi ai xử lý
-        full_prompt = f"{SYSTEM_PROMPT}\nvấn đề của đại: {message.text}"
+        # Thôi diễn bằng Gemini 3.0
+        full_prompt = f"{SYSTEM_PROMPT}\nVấn đề của Đại: {message.text}"
         response = model.generate_content(full_prompt)
         
-        # trả kết quả và xóa cái tin nhắn 'đang suy nghĩ'
-        bot.edit_message_text(response.text, chat_id=message.chat.id, message_id=thinking_msg.message_id)
+        # Trả kết quả
+        bot.reply_to(message, response.text, parse_mode='Markdown')
         
     except Exception as e:
-        bot.reply_to(message, f"lỗi rồi đại ơi: {str(e)}")
+        error_msg = str(e)
+        if "404" in error_msg:
+            bot.reply_to(message, "lỗi 404: m xem lại api key đã được cấp quyền 3.0 chưa nhé đại!")
+        else:
+            bot.reply_to(message, f"đơ máy rồi: {error_msg}")
 
-print("bot quân sư đã lên sàn...")
-bot.polling()
+print("Quân Sư 3.0 Flash đang trực chiến...")
+bot.infinity_polling()
