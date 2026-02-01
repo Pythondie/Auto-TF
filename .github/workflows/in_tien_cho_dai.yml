@@ -1,30 +1,27 @@
-name: Prime Tor Stealth Printer
-on:
-  schedule:
-    - cron: '0 */1 * * *' # 1 tiếng đổi IP một lần cho nó gắt
-  workflow_dispatch:
-jobs:
-  tor_printing:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Khởi tạo mạng lưới Tor tàng hình
-        run: |
-          docker run -d --name tor-proxy -p 9050:9050 dperson/torproxy
-          echo "🌐 Đã thiết lập cổng Tor. Đang lấy IP mới..."
-          sleep 15
+name: Traffmonetizer_ULTIMATE_PRINT
 
-      - name: Triển khai binh đoàn 10 Nodes qua Tor
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */4 * * *' # Reset mỗi 4 tiếng để tránh bị soi
+
+jobs:
+  print-money:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] # Chạy 20 máy ảo cùng lúc
+    steps:
+      - name: Stealth Boot
         run: |
-          NAMES=("iPhone_15_Pro" "Samsung_S24_Ultra" "Macbook_M3_Max" "Sony_PS5" "iPad_Pro_M2" "Google_Pixel_8" "Dell_XPS_15" "Alienware_X16" "Asus_ROG_Strix" "Surface_Laptop_6")
+          # Khởi tạo Tor để lấy IP ẩn danh cho mỗi node
+          docker run -d --name tor-proxy-${{ matrix.node }} -p 9050:9050 dperson/torproxy
           
-          for i in {0..9}
-          do
-            DEVICE_NAME=${NAMES[$i]}
-            # Ép bot đi qua cổng 9050 của Tor để đổi IP
-            docker run -d --restart always --name "worker_$i" \
-            --net=container:tor-proxy \
-            traffmonetizer/cli_v2 start accept --token ${{ secrets.TRAFF_TOKEN }} --device-name "$DEVICE_NAME"
-          done
+          # Chạy Traffmonetizer Node với tên thiết bị giả lập ngẫu nhiên
+          docker run -d --name tm-${{ matrix.node }} \
+          traffmonetizer/cli_v2 start accept \
+          --token ${{ secrets.TRAFF_TOKEN }} \
+          --device_name "iPhone_Pro_Max_Node_${{ matrix.node }}"
           
-          echo "🚀 Đại ơi, 10 robot đang đi xuyên quốc gia để in tiền cho m đây!"
-          sleep 3600
+          echo "Node ${{ matrix.node }} đang print tiền..."
+          sleep 14000 # Treo gần 4 tiếng
