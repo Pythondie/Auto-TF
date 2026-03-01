@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extreme Stealth Setup
         run: |
-          pip install -q --no-cache-dir google-generativeai pyTelegramBotAPI
+          pip install -q --no-cache-dir google-genai pyTelegramBotAPI
           # xóa dấu vết lịch sử lệnh
           set +o history
       - name: Launch Omega Core
