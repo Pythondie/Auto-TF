@@ -1,34 +1,36 @@
-name: Immortal_Traff_Pro_Max
+name: Immortal_Multi_Traff_Named
 
 on:
   schedule:
-    - cron: '0 */4 * * *' # chạy lại mỗi 4 tiếng để reset "máu" cho container
+    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 jobs:
-  ultra-beast-mode:
+  multi-beast-named:
     runs-on: ubuntu-latest
     steps:
-      - name: Overclock System
+      - name: Overclock Kernel
         run: |
-          # tối ưu hóa hệ thống máy ảo để chạy docker mượt hơn
-          sudo sysctl -w net.ipv4.tcp_keepalive_time=60
-          sudo sysctl -w net.core.somaxconn=1024
+          sudo sysctl -w net.ipv4.tcp_max_syn_backlog=2048
+          sudo sysctl -w net.core.somaxconn=2048
 
-      - name: Deploy Anti-Kill Container
+      - name: Deploy Named Legion
         run: |
-          # dùng bản v2 cli mới nhất để tương thích tốt với cấu trúc mạng 2026
-          docker run -d --name boss_mode \
-          --restart always \
-          traffmonetizer/cli_v2:latest start accept \
-          --token ${{ secrets.TRAFF_TOKEN }}
+          # Triệu hồi 3 con quái vật với tên định danh riêng: DHV_BEAST_1, 2, 3
+          for i in {1..3}; do
+            DEVICE_NAME="DHV_BEAST_$i"
+            docker run -d --name "container_$i" \
+            --restart always \
+            traffmonetizer/cli_v2:latest start accept \
+            --token ${{ secrets.TRAFF_TOKEN }} \
+            --device-name "$DEVICE_NAME"
+            echo "Đã thả quái vật: $DEVICE_NAME vào trận địa"
+          done
 
-      - name: Artificial Intelligence Activity Simulation
+      - name: High-Frequency Activity
         run: |
-          # tà đạo: giả lập hoạt động cpu để github không tưởng là m đang treo máy "không làm gì"
-          for i in {1..18}; do
-            echo "Container đang 'vả' data lần thứ $i..."
-            sleep 20m
-            # thỉnh thoảng ping nhẹ để giữ kết nối mạng luôn 'fresh'
-            curl -s https://google.com > /dev/null
+          while true; do
+            echo "Đội quân DHV_BEAST đang 'vắt' data cực hạn..."
+            curl -s https://google.com https://github.com > /dev/null
+            sleep 15m
           done
