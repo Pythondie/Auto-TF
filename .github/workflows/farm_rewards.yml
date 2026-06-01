@@ -2,29 +2,30 @@ name: Microsoft Rewards Prime 2026
 on:
   schedule:
     # m sẽ chạy vào giờ ngẫu nhiên từ 1h-3h sáng UTC (tức 8h-10h sáng VN)
-    - cron: '24 1,2 * * *' 
+    - cron: '24 1,2 * * *'
   workflow_dispatch: # vẫn giữ nút bấm tay cho đại test
 jobs:
   elite-farming:
     runs-on: ubuntu-latest
-    # thêm giới hạn thời gian chạy để tránh bị github nghi ngờ spam
-    timeout-minutes: 60 
+    timeout-minutes: 60
+    # ĐOẠN THÊM VÀO ĐỂ FIX CẢNH BÁO: Ép hệ thống dùng Node.js 24 sạch sẽ
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
     steps:
       - name: Bước 1 - Tiếp cận mã nguồn
-        uses: actions/checkout@v4 # bản v4 mới nhất 2026
+        uses: actions/checkout@v4
 
       - name: Bước 2 - Khởi tạo môi trường Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11' # dùng bản python mới để qua mặt radar cũ
+          python-version: '3.11'
 
       - name: Bước 3 - Cài đặt thư viện vận hành
         run: |
           python -m pip install --upgrade pip
           pip install requests
-          
+
       - name: Bước 4 - Máy cày nổ máy (Antiban Mode)
         env:
           MS_COOKIE: ${{ secrets.MS_COOKIE }}
-        # chạy lệnh python với biến môi trường ẩn danh
         run: python bing_search.py
