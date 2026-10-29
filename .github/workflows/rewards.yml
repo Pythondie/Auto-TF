@@ -26,7 +26,7 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
-      # Tự động khôi phục phiên đăng nhập (auth.json) từ lần chạy trước
+      # BƯỚC QUAN TRỌNG: Tự động khôi phục phiên đăng nhập (auth.json) từ lần chạy trước
       - name: 4. Restore Auth Session
         uses: actions/cache/restore@v4
         with:
@@ -43,7 +43,7 @@ jobs:
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
         run: python bot.py
 
-      # Lưu lại phiên đăng nhập mới (nếu có) để lần sau chạy nhanh hơn
+      # BƯỚC QUAN TRỌNG: Lưu lại phiên đăng nhập mới (nếu có) để lần sau chạy nhanh hơn
       - name: 6. Save Auth Session
         uses: actions/cache/save@v4
         if: always() 
