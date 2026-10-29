@@ -56,35 +56,36 @@ async def main():
 
         print("🚀 Bắt đầu đăng nhập...")
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
-        await asyncio.sleep(5)
+        await asyncio.sleep(4)
 
         # --- BƯỚC 1: NHẬP EMAIL ---
         try:
-            print("📧 Đang tìm ô nhập Email...")
+            print("📧 Đang nhập Email...")
             await page.wait_for_selector('input[type="email"], input[name="loginfmt"]', state="visible", timeout=15000)
             email_input = page.locator('input[type="email"], input[name="loginfmt"]').first
             await email_input.fill(EMAIL_USER)
             await asyncio.sleep(1)
-            
-            # Thử ấn Enter
             await email_input.press("Enter")
-            await asyncio.sleep(2)
-            
-            # Thử click nút Next (ID của Microsoft)
-            try:
-                next_btn = page.locator('#idSIButton9') # Nút Next của Microsoft
-                if await next_btn.is_visible():
-                    await next_btn.click()
-            except:
-                pass
-            
-            await asyncio.sleep(5)
+            await asyncio.sleep(4)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
             await browser.close()
             return
 
-        # --- BƯỚC 2: NHẬP PASSWORD ---
+        # --- BƯỚC 2: XỬ LÝ TRANG "SIGN IN ANOTHER WAY" ---
+        print("🔍 Đang kiểm tra xem có bị chuyển hướng sang trang 'Sign in another way' không...")
+        try:
+            # Tìm dòng chữ "Use your password"
+            use_pass_btn = page.locator('text="Use your password"').first
+            if await use_pass_btn.is_visible(timeout=5000):
+                print("👉 Tìm thấy nút 'Use your password', đang click...")
+                await use_pass_btn.click()
+                await asyncio.sleep(3) # Đợi form mật khẩu hiện ra
+        except Exception:
+            # Nếu không thấy (nghĩa là nó hiện thẳng form mật khẩu), bỏ qua và đi tiếp
+            pass
+
+        # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
             await page.wait_for_selector('input[type="password"], input[name="passwd"], #i0118', state="visible", timeout=15000)
@@ -92,34 +93,19 @@ async def main():
             await pass_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
             await pass_input.press("Enter")
-            await asyncio.sleep(2)
-            
-            try:
-                next_btn = page.locator('#idSIButton9')
-                if await next_btn.is_visible():
-                    await next_btn.click()
-            except:
-                pass
-            
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
             print(f"👉 URL hiện tại: {page.url}")
-            
-            # IN NỘI DUNG TRANG ĐỂ XEM MICROSOFT BÁO GÌ
             print("\n================ NỘI DUNG TRANG MICROSOFT TRẢ VỀ ================\n")
             try:
-                body_text = await page.evaluate("document.body.innerText")
-                print(body_text[:1000])
-            except:
-                print("Không thể đọc nội dung trang.")
+                print((await page.evaluate("document.body.innerText"))[:1000])
+            except: pass
             print("\n==================================================================\n")
-            
             await browser.close()
             return
 
-        # --- BƯỚC 3: XỬ LÝ OTP ---
-        # (Giữ nguyên phần OTP và cày điểm như cũ)
+        # --- BƯỚC 4: XỬ LÝ OTP (NẾU CÓ) ---
         if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
@@ -139,7 +125,7 @@ async def main():
                 await browser.close()
                 return
 
-        # --- BƯỚC 4: CÀY ĐIỂM ---
+        # --- BƯỚC 5: CÀY ĐIỂM ---
         try:
             await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
             await asyncio.sleep(5)
