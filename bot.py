@@ -5,6 +5,7 @@ import re
 import os
 import random
 import time
+import sys
 import requests
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
@@ -15,7 +16,7 @@ EMAIL_PASS = os.getenv("ACCOUNT_1_PASSWORD")
 GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS")
 
 def get_dynamic_keywords(count=50):
-    print("🔍 Đang lấy từ khóa động...")
+    print("🔍 Đang lấy từ khóa...")
     keywords = []
     try:
         trends_url = "https://trends.google.com/trending/rss?geo=VN"
@@ -70,7 +71,7 @@ def get_otp_from_gmail():
                                 mail.logout()
                                 return otp_match.group(1)
             mail.logout()
-        except Exception as e:
+        except Exception:
             pass
         time.sleep(10)
     return None
@@ -99,55 +100,66 @@ async def main():
 
         print("🚀 Bắt đầu đăng nhập...")
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
-        await asyncio.sleep(5)
+        await asyncio.sleep(4)
 
-        # --- ĐĂNG NHẬP ---
+        # --- ĐĂNG NHẬP (SỬ DỤNG LẠI CODE CŨ ĐÃ THÀNH CÔNG) ---
         try:
             print("📧 Đang nhập Email...")
-            await page.wait_for_selector('input[type="email"]', state="visible", timeout=20000)
+            await page.wait_for_selector('input[type="email"]', state="visible", timeout=15000)
             await page.locator('input[type="email"]').first.fill(EMAIL_USER)
             await page.keyboard.press("Enter")
-            await asyncio.sleep(5)
+            await asyncio.sleep(4)
             
-            # TÌM NÚT "SỬ DỤNG MẬT KHẨU" (HỖ TRỢ CẢ ANH VÀ VIỆT)
+            # Xử lý trang "Sign in another way" (Giữ nguyên như code OK)
+            print("🔍 Đang kiểm tra trang 'Sign in another way'...")
             try:
-                use_pass_btn = page.locator('text="Use your password", text="Sử dụng mật khẩu của bạn", text*="mật khẩu"').first
+                use_pass_btn = page.locator('text="Use your password"').first
                 if await use_pass_btn.is_visible(timeout=5000):
-                    print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
+                    print("👉 Tìm thấy nút 'Use your password', đang click...")
                     await use_pass_btn.click()
                     await asyncio.sleep(3)
             except Exception:
                 pass
                 
-            print("🔑 Đang tìm ô Mật khẩu...")
-            await page.wait_for_selector('input[type="password"]', state="visible", timeout=20000)
-            await page.locator('input[type="password"]').first.fill(EMAIL_PASS)
+            print("🔑 Đang nhập Mật khẩu...")
+            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=15000)
+            await page.locator('input[type="password"], #i0118').first.fill(EMAIL_PASS)
             await page.keyboard.press("Enter")
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi đăng nhập: {e}")
+            print(f"👉 URL hiện tại: {page.url}")
             await page.screenshot(path="debug.png")
             await browser.close()
-            return
+            sys.exit(1) # Thoát với mã lỗi để bật bước chụp ảnh
 
-        # --- XỬ LÝ OTP ---
+        # --- XỬ LÝ OTP (ĐÃ FIX LỖI TÌM Ô NHẬP) ---
         if "identity/confirm" in page.url or "proofs" in page.url:
-            print("⚠️ Đang lấy OTP từ Gmail...")
+            print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
             if otp:
                 try:
-                    otp_input = page.locator('input[type="text"], #idTxtBx_SAOTCC_OTC').first
-                    await otp_input.wait_for(state="visible", timeout=15000)
+                    print("👉 Đang tìm ô nhập OTP...")
+                    # Thêm nhiều selector để chắc chắn tìm thấy (text, tel, id)
+                    otp_input = page.locator('input[type="text"], input[type="tel"], input[name="otc"], #idTxtBx_SAOTCC_OTC').first
+                    await otp_input.wait_for(state="visible", timeout=20000)
+                    
+                    await otp_input.click()
+                    await asyncio.sleep(0.5)
                     await page.keyboard.type(otp, delay=100)
+                    await asyncio.sleep(1)
                     await page.keyboard.press("Enter")
                     await asyncio.sleep(5)
-                except Exception:
+                    print("✅ Đã nhập OTP thành công!")
+                except Exception as e:
+                    print(f"❌ Lỗi nhập OTP: {e}")
                     await page.screenshot(path="debug.png")
                     await browser.close()
-                    return
+                    sys.exit(1)
             else:
+                print("❌ Không lấy được OTP.")
                 await browser.close()
-                return
+                sys.exit(1)
 
         # --- CÀY ĐIỂM ---
         try:
