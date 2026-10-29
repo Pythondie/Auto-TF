@@ -102,7 +102,7 @@ async def main():
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(4)
 
-        # --- ĐĂNG NHẬP (SỬ DỤNG LẠI CODE CŨ ĐÃ THÀNH CÔNG) ---
+        # --- ĐĂNG NHẬP ---
         try:
             print("📧 Đang nhập Email...")
             await page.wait_for_selector('input[type="email"]', state="visible", timeout=15000)
@@ -110,16 +110,17 @@ async def main():
             await page.keyboard.press("Enter")
             await asyncio.sleep(4)
             
-            # Xử lý trang "Sign in another way" (Giữ nguyên như code OK)
-            print("🔍 Đang kiểm tra trang 'Sign in another way'...")
+            # SỬA LỖI TẠI ĐÂY: Tìm nút cả tiếng Anh và tiếng Việt
+            print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
             try:
-                use_pass_btn = page.locator('text="Use your password"').first
+                # Tìm thẻ div hoặc thẻ a có chứa chữ "Sử dụng mật khẩu" hoặc "Use your password"
+                use_pass_btn = page.locator('text="Sử dụng mật khẩu của bạn", text="Use your password"').first
                 if await use_pass_btn.is_visible(timeout=5000):
-                    print("👉 Tìm thấy nút 'Use your password', đang click...")
+                    print("👉 Đã tìm thấy nút 'Sử dụng mật khẩu', đang click...")
                     await use_pass_btn.click()
                     await asyncio.sleep(3)
             except Exception:
-                pass
+                print("👉 Không thấy nút phụ, có thể form mật khẩu đã hiện sẵn.")
                 
             print("🔑 Đang nhập Mật khẩu...")
             await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=15000)
@@ -131,16 +132,15 @@ async def main():
             print(f"👉 URL hiện tại: {page.url}")
             await page.screenshot(path="debug.png")
             await browser.close()
-            sys.exit(1) # Thoát với mã lỗi để bật bước chụp ảnh
+            sys.exit(1)
 
-        # --- XỬ LÝ OTP (ĐÃ FIX LỖI TÌM Ô NHẬP) ---
+        # --- XỬ LÝ OTP ---
         if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
             if otp:
                 try:
                     print("👉 Đang tìm ô nhập OTP...")
-                    # Thêm nhiều selector để chắc chắn tìm thấy (text, tel, id)
                     otp_input = page.locator('input[type="text"], input[type="tel"], input[name="otc"], #idTxtBx_SAOTCC_OTC').first
                     await otp_input.wait_for(state="visible", timeout=20000)
                     
