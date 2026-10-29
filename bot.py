@@ -6,7 +6,6 @@ import imaplib
 import email
 import requests
 from bs4 import BeautifulSoup
-# SỬ DỤNG PATCHRIGHT THAY VÌ PLAYWRIGHT
 from patchright.sync_api import sync_playwright
 
 # ================= CẤU HÌNH =================
@@ -16,7 +15,6 @@ GMAIL_PASS = os.getenv("GMAIL_APP_PASS")
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TG_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 
-# Số lượt cày
 TARGET_PC = 30     
 TARGET_MOBILE = 20 
 TARGET_READ = 5     
@@ -75,50 +73,65 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM (ĐA TẦNG) =================
+# ================= HÀM CÀO ĐIỂM (RETRY 3 LẦN + TAB MỚI) =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
-    try:
-        if "rewards.bing.com" not in page.url:
-            page.goto("https://rewards.bing.com/", wait_until="networkidle", timeout=60000)
-            time.sleep(4)
-
-        # Tầng 1: Gọi API JSON ngầm
+    for attempt in range(3): # Thử tối đa 3 lần
         try:
-            points_json = page.evaluate("""async () => {
-                try {
-                    const res = await fetch('https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLHttpRequest');
-                    const data = await res.json();
-                    if (data && data.dashboard && data.dashboard.userStatus) {
-                        return data.dashboard.userStatus.availablePoints || data.dashboard.userStatus.balance;
-                    }
-                } catch (e) {}
-                return null;
-            }""")
-            if points_json is not None and points_json != "":
-                print(f"✅ Điểm (API JSON): {points_json}")
-                return str(points_json)
-        except: pass
+            # Mở tab mới để đảm bảo lấy dữ liệu tươi mới nhất, không bị ảnh hưởng bởi session cũ
+            new_page = page.context.new_page()
+            new_page.goto("https://rewards.bing.com/", wait_until="networkidle", timeout=60000)
+            time.sleep(5)
+            
+            # Tầng 1: Gọi API JSON
+            try:
+                points_json = new_page.evaluate("""async () => {
+                    try {
+                        const res = await fetch('https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLHttpRequest');
+                        const data = await res.json();
+                        if (data && data.dashboard && data.dashboard.userStatus) {
+                            return data.dashboard.userStatus.availablePoints || data.dashboard.userStatus.balance;
+                        }
+                    } catch (e) {}
+                    return null;
+                }""")
+                if points_json is not None and str(points_json).strip() != "":
+                    print(f"✅ Điểm (API): {points_json}")
+                    new_page.close()
+                    return str(points_json)
+            except: pass
 
-        # Tầng 2: Tìm thẻ điểm trong Dashboard mới
-        try:
-            card_locator = page.locator('a[href*="redeem"] p.text-title1.font-semibold').first
-            if card_locator.is_visible(timeout=3000):
-                points_text = card_locator.inner_text().strip().replace(",", "").replace(".", "")
-                if points_text.isdigit():
-                    return points_text
-        except: pass
+            # Tầng 2: XPath thẻ div bên cạnh chữ "Available points"
+            try:
+                locator = new_page.locator("xpath=//*[contains(text(), 'Available points')]/following-sibling::*[1]").first
+                if locator.is_visible(timeout=3000):
+                    text = locator.inner_text().strip().replace(",", "").replace(".", "")
+                    if text.isdigit():
+                        print(f"✅ Điểm (XPath): {text}")
+                        new_page.close()
+                        return text
+            except: pass
+            
+            # Tầng 3: Regex tìm trong text
+            try:
+                body_text = new_page.locator("body").inner_text()
+                match = re.search(r'(?:Available points|Điểm khả dụng)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
+                if match:
+                    text = match.group(1).replace(",", "").replace(".", "")
+                    print(f"✅ Điểm (Regex): {text}")
+                    new_page.close()
+                    return text
+            except: pass
 
-        # Tầng 3: Regex Text
-        body_text = page.locator("body").inner_text()
-        match = re.search(r'(?:Available points|Điểm khả dụng|Points disponibles|Số dư)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
-        if match:
-            return match.group(1).replace(",", "").replace(".", "")
-
-        return "Không xác định"
-    except Exception as e:
-        print(f"⚠️ Lỗi khi lấy điểm: {e}")
-        return "Không xác định"
+            new_page.close()
+            print(f"⚠️ Lần {attempt+1} không lấy được điểm, thử lại sau 5s...")
+            time.sleep(5)
+            
+        except Exception as e:
+            print(f"⚠️ Lỗi lấy điểm (lần {attempt+1}): {e}")
+            time.sleep(5)
+            
+    return "Không xác định"
 
 def complete_task(page, task_element):
     try:
@@ -166,7 +179,6 @@ def run():
     keywords = get_trending_keywords()
 
     with sync_playwright() as p:
-        # KHỞI CHẠY VỚI PATCHRIGHT VÀ CÁC CỜ CHỐNG PHÁT HIỆN
         browser = p.chromium.launch(
             headless=True, 
             args=[
@@ -256,15 +268,16 @@ def run():
                         dashboard_completed += 1
 
             print("📰 Đang đọc báo (Read to Earn)...")
-            news_links = page.locator("a[href*='msn.com'], a[href*='news']").all()
+            news_links = page.locator('a[href*="msn.com"], a[href*="news"], a[href*="article"]').all()
             for link in news_links:
                 if read_count >= TARGET_READ: break 
                 try:
                     if link.is_visible():
                         link.click()
+                        print(f"  -> Đang đọc bài {read_count+1}...")
                         time.sleep(15) 
                         page.go_back()
-                        time.sleep(3)
+                        time.sleep(4) # Tăng thời gian chờ khi quay lại
                         read_count += 1
                 except: pass
 
@@ -334,9 +347,8 @@ def run():
             
             total_points = get_current_points(page)
             total_search = pc_success + mobile_success
-            elapsed_time = round((time.time() - start_time) / 60, 1) # phút
+            elapsed_time = round((time.time() - start_time) / 60, 1)
             
-            # THIẾT KẾ BÁO CÁO TELEGRAM DẠNG DASHBOARD
             report_msg = (
                 f"🚀 **BÁO CÁO CÀY BING REWARDS (PRO)**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
