@@ -4,22 +4,22 @@ import email
 import re
 import os
 import random
-from playwright.async_api import async_playwright
+import time
+from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
 
 # Lấy thông tin từ Github Secrets
 EMAIL_USER = os.getenv("ACCOUNT_1_EMAIL")
 EMAIL_PASS = os.getenv("ACCOUNT_1_PASSWORD")
-GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS") # Mật khẩu ứng dụng 16 ký tự
+GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS")
 
-# Hàm đọc OTP từ Gmail
+# Hàm đọc OTP từ Gmail (giữ nguyên)
 def get_otp_from_gmail():
     print("⏳ Đang chờ email chứa mã OTP từ Microsoft...")
-    for _ in range(12): # Thử trong 2 phút
+    for _ in range(18): # Thử trong 3 phút
         try:
             mail = imaplib.IMAP4_SSL("imap.gmail.com")
             mail.login(EMAIL_USER, GMAIL_APP_PASS)
             mail.select("inbox")
-            # Tìm email chưa đọc từ Microsoft
             status, messages = mail.search(None, '(UNSEEN FROM "account-security-noreply@accountprotection.microsoft.com")')
             if status == "OK":
                 email_ids = messages[0].split()
@@ -37,7 +37,6 @@ def get_otp_from_gmail():
                             else:
                                 body = msg.get_payload(decode=True).decode()
                             
-                            # Tìm mã 6 số
                             otp_match = re.search(r'\b(\d{6})\b', body)
                             if otp_match:
                                 print(f"✅ Lấy được OTP: {otp_match.group(1)}")
@@ -45,8 +44,7 @@ def get_otp_from_gmail():
                                 return otp_match.group(1)
             mail.logout()
         except Exception as e:
-            pass
-        import time
+            print(f"⚠️ Lỗi khi đọc email: {e}")
         time.sleep(10)
     return None
 
@@ -59,51 +57,83 @@ async def main():
         page = await context.new_page()
 
         print("🚀 Bắt đầu đăng nhập...")
-        await page.goto("https://login.live.com/")
-        
-        # Nhập Email
-        await page.fill('input[type="email"]', EMAIL_USER)
-        await page.click('input[type="submit"]')
+        await page.goto("https://login.live.com/", wait_until="domcontentloaded")
         await asyncio.sleep(3)
 
-        # Nhập Password
+        # --- BƯỚC 1: NHẬP EMAIL ---
         try:
-            await page.fill('input[type="password"]', EMAIL_PASS)
-            await page.click('input[type="submit"]')
-            await asyncio.sleep(5)
-        except:
-            print("⚠️ Không tìm thấy ô mật khẩu, có thể đã đăng nhập sẵn.")
+            print("📧 Đang nhập Email...")
+            await page.wait_for_selector('input[type="email"], input[name="loginfmt"]', state="visible", timeout=15000)
+            email_input = page.locator('input[type="email"], input[name="loginfmt"]').first
+            await email_input.fill(EMAIL_USER)
+            await asyncio.sleep(random.uniform(1, 2))
+            
+            # Thử nhấn Enter thay vì click
+            await email_input.press("Enter")
+            await asyncio.sleep(random.uniform(3, 5))
+        except Exception as e:
+            print(f"❌ Lỗi ở bước nhập Email: {e}")
+            await browser.close()
+            return
 
-        # Xử lý OTP
-        if "identity/confirm" in page.url:
+        # --- BƯỚC 2: NHẬP PASSWORD ---
+        try:
+            print("🔑 Đang nhập Mật khẩu...")
+            # Chờ ô mật khẩu xuất hiện
+            await page.wait_for_selector('input[type="password"], input[name="passwd"]', state="visible", timeout=15000)
+            pass_input = page.locator('input[type="password"], input[name="passwd"]').first
+            await pass_input.fill(EMAIL_PASS)
+            await asyncio.sleep(random.uniform(1, 2))
+            
+            # Nhấn Enter để submit
+            await pass_input.press("Enter")
+            await asyncio.sleep(random.uniform(5, 8))
+        except Exception as e:
+            print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
+            await browser.close()
+            return
+
+        # --- BƯỚC 3: XỬ LÝ OTP (NẾU CÓ) ---
+        if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
             if otp:
-                await page.fill('input[type="text"]', otp)
-                await page.click('input[type="submit"]')
-                await asyncio.sleep(5)
-                print("✅ Đã nhập OTP thành công!")
+                try:
+                    await page.wait_for_selector('input[type="text"], input[name="otc"]', state="visible", timeout=10000)
+                    otp_input = page.locator('input[type="text"], input[name="otc"]').first
+                    await otp_input.fill(otp)
+                    await asyncio.sleep(1)
+                    await otp_input.press("Enter")
+                    await asyncio.sleep(5)
+                    print("✅ Đã nhập OTP thành công!")
+                except Exception as e:
+                    print(f"❌ Lỗi khi nhập OTP: {e}")
+                    await browser.close()
+                    return
             else:
                 print("❌ Không lấy được OTP. Dừng bot.")
+                await browser.close()
                 return
 
-        # Chuyển đến trang Rewards
-        await page.goto("https://rewards.bing.com/")
-        await asyncio.sleep(5)
-        
-        if "rewards.bing.com" in page.url:
-            print("🎯 Đã vào được Rewards. Bắt đầu cày điểm (PC + Mobile)...")
-            # Cày PC (30 lượt)
-            for i in range(30):
-                await page.goto("https://www.bing.com")
-                await page.fill('input#sb_form_q', random.choice(["tin tức", "thời tiết", "bóng đá", "giá vàng"]))
-                await page.keyboard.press("Enter")
-                await asyncio.sleep(random.uniform(5, 10))
-            print("✅ Đã cày xong PC Search.")
+        # --- BƯỚC 4: VÀO REWARDS VÀ CÀY ĐIỂM ---
+        try:
+            await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
+            await asyncio.sleep(5)
             
-            # Mobile Search (có thể viết thêm tương tự nếu cần)
-        else:
-            print("❌ Không thể vào Rewards. Tài khoản có thể bị chặn.")
+            if "rewards.bing.com" in page.url:
+                print("🎯 Đã vào được Rewards. Bắt đầu cày điểm PC Search...")
+                for i in range(30):
+                    await page.goto("https://www.bing.com")
+                    search_box = page.locator('input#sb_form_q')
+                    if await search_box.is_visible():
+                        await search_box.fill(random.choice(["tin tức", "thời tiết", "bóng đá", "giá vàng"]))
+                        await search_box.press("Enter")
+                    await asyncio.sleep(random.uniform(5, 10))
+                print("✅ Đã cày xong PC Search.")
+            else:
+                print("❌ Không thể vào Rewards. Tài khoản có thể bị chặn.")
+        except Exception as e:
+            print(f"❌ Lỗi khi cày điểm: {e}")
 
         await browser.close()
 
