@@ -18,9 +18,12 @@ GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS")
 def get_dynamic_keywords(count=50):
     print("🔍 Đang lấy từ khóa...")
     keywords = []
+    # Sửa lỗi Wikipedia chặn request bằng cách thêm User-Agent
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'}
+    
     try:
         trends_url = "https://trends.google.com/trending/rss?geo=VN"
-        res = requests.get(trends_url, timeout=10)
+        res = requests.get(trends_url, timeout=10, headers=headers)
         soup = BeautifulSoup(res.text, 'xml')
         for item in soup.find_all('title')[:count//2]:
             if item.text and item.text != "Daily Search Trends":
@@ -30,7 +33,7 @@ def get_dynamic_keywords(count=50):
 
     try:
         wiki_url = f"https://vi.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit={count//2}&format=json"
-        res = requests.get(wiki_url, timeout=10).json()
+        res = requests.get(wiki_url, timeout=10, headers=headers).json()
         for item in res['query']['random']:
             keywords.append(item['title'])
     except Exception as e:
@@ -100,30 +103,45 @@ async def main():
 
         print("🚀 Bắt đầu đăng nhập...")
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
-        await asyncio.sleep(4)
+        await asyncio.sleep(5)
 
         # --- ĐĂNG NHẬP ---
         try:
             print("📧 Đang nhập Email...")
-            await page.wait_for_selector('input[type="email"]', state="visible", timeout=15000)
+            await page.wait_for_selector('input[type="email"]', state="visible", timeout=20000)
             await page.locator('input[type="email"]').first.fill(EMAIL_USER)
             await page.keyboard.press("Enter")
-            await asyncio.sleep(4)
+            await asyncio.sleep(5)
             
-            # SỬA LỖI TẠI ĐÂY: Tìm nút cả tiếng Anh và tiếng Việt
+            # SỬA LỖI TẠI ĐÂY: Dùng Javascript ép click nếu tìm bằng text thất bại
             print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
+            await asyncio.sleep(2) # Chờ trang load xong
             try:
-                # Tìm thẻ div hoặc thẻ a có chứa chữ "Sử dụng mật khẩu" hoặc "Use your password"
-                use_pass_btn = page.locator('text="Sử dụng mật khẩu của bạn", text="Use your password"').first
-                if await use_pass_btn.is_visible(timeout=5000):
+                # Cách 1: Tìm theo text chứa từ khóa (không cần khớp 100%)
+                use_pass_btn = page.locator('text*="Sử dụng mật khẩu"').first
+                if await use_pass_btn.is_visible(timeout=3000):
                     print("👉 Đã tìm thấy nút 'Sử dụng mật khẩu', đang click...")
                     await use_pass_btn.click()
                     await asyncio.sleep(3)
+                else:
+                    raise Exception("Không thấy nút bằng locator")
             except Exception:
-                print("👉 Không thấy nút phụ, có thể form mật khẩu đã hiện sẵn.")
-                
+                # Cách 2: Nếu Cách 1 thất bại, dùng Javascript quét toàn bộ trang và click
+                print("👉 Thử ép click bằng Javascript...")
+                await page.evaluate("""() => {
+                    let elements = Array.from(document.querySelectorAll('*'));
+                    for (let el of elements) {
+                        if (el.innerText && (el.innerText.includes('Sử dụng mật khẩu của bạn') || el.innerText.includes('Use your password'))) {
+                            el.click();
+                            return;
+                        }
+                    }
+                }""")
+                await asyncio.sleep(4) # Chờ form mật khẩu hiện ra
+
             print("🔑 Đang nhập Mật khẩu...")
-            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=15000)
+            # Tăng thời gian chờ lên 20s đề phòng mạng lag
+            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=20000)
             await page.locator('input[type="password"], #i0118').first.fill(EMAIL_PASS)
             await page.keyboard.press("Enter")
             await asyncio.sleep(5)
