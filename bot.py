@@ -15,6 +15,10 @@ GMAIL_PASS = os.getenv("GMAIL_APP_PASS")
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TG_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 
+# BẠN CÓ THỂ SỬA SỐ LƯỢT TÌM KIẾM Ở ĐÂY
+TARGET_PC = 30     # Số lượt PC Search
+TARGET_MOBILE = 20 # Số lượt Mobile Search
+
 def send_telegram_msg(text):
     if not TG_TOKEN or not TG_CHAT_ID: return
     url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
@@ -69,58 +73,41 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM ĐÃ ĐƯỢC FIX CHO GIAO DIỆN MỚI =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
     try:
-        # Bắt buộc quay về trang chủ Rewards để lấy điểm chuẩn xác
         page.goto("https://rewards.bing.com/", timeout=60000)
-        page.wait_for_load_state("networkidle") # Đợi trang load xong hoàn toàn
+        page.wait_for_load_state("networkidle")
         time.sleep(5)
         
-        # 1. Thử tìm thẻ ID chuẩn (Đề phòng giao diện cũ)
         try:
             points_element = page.locator("#id_rc").first
             if points_element.is_visible(timeout=3000):
-                points_text = points_element.inner_text().replace(",", "").replace(".", "").strip()
-                print(f"✅ Điểm hiện tại (ID cũ): {points_text}")
-                return points_text
+                return points_element.inner_text().replace(",", "").replace(".", "").strip()
         except: pass
         
-        # 2. Quét theo text "Available points" hoặc "Điểm khả dụng" (Giao diện mới)
         body_text = page.locator("body").inner_text()
-        
-        # Tìm mẫu: "Available points" hoặc "Điểm khả dụng" theo sau là số
         match = re.search(r'(?:Available points|Điểm khả dụng|Points)\s*([\d,]+)', body_text, re.IGNORECASE)
         if match:
-            points_text = match.group(1).replace(",", "").replace(".", "")
-            print(f"✅ Điểm hiện tại (Giao diện mới): {points_text}")
-            return points_text
+            return match.group(1).replace(",", "").replace(".", "")
 
-        # 3. Phương án dự phòng: Quét toàn bộ các thẻ div xem cái nào chứa số to nhất
         all_divs = page.locator("div").all()
         max_points = 0
         for div in all_divs:
             try:
                 text = div.inner_text().strip()
-                # Nếu text chỉ chứa số (có thể có dấu phẩy) và độ dài < 10 (tránh nhầm với ngày tháng)
                 if re.match(r'^[\d,]+$', text) and len(text) < 10:
                     val = int(text.replace(",", ""))
-                    if val > max_points:
-                        max_points = val
+                    if val > max_points: max_points = val
             except: pass
-            
-        if max_points > 0:
-            print(f"✅ Điểm hiện tại (Quét Max): {max_points}")
-            return str(max_points)
-
+        if max_points > 0: return str(max_points)
         return "Không xác định"
     except Exception as e:
         print(f"⚠️ Lỗi khi lấy điểm: {e}")
         return "Không xác định"
 
+# Hàm trả về True nếu làm thành công, False nếu lỗi
 def complete_task(page, task_element):
-    print("   -> Bấm vào nhiệm vụ...")
     try:
         task_element.click()
         time.sleep(4)
@@ -153,12 +140,13 @@ def complete_task(page, task_element):
         else:
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(3)
-    except Exception as e:
-        print(f"   ⚠️ Lỗi làm nhiệm vụ: {e}")
+        return True
+    except Exception:
         if len(page.context.pages) > 1:
             page.context.pages[-1].close()
         page.goto("https://rewards.bing.com/", timeout=60000)
         time.sleep(3)
+        return False
 
 def run():
     keywords = get_trending_keywords()
@@ -175,11 +163,19 @@ def run():
         context = browser.new_context(storage_state=storage_state, viewport={"width": 1280, "height": 800}, locale="vi-VN")
         page = context.new_page()
 
+        # Biến đếm
+        dashboard_completed = 0
+        pc_success = 0
+        pc_failed = 0
+        mobile_success = 0
+        mobile_failed = 0
+
         try:
             print("🚀 Đang truy cập Microsoft Rewards...")
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
 
+            # ĐĂNG NHẬP
             if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
                 print("🔑 Phiên cũ đã hết hạn hoặc chưa có. Tiến hành đăng nhập mới...")
                 page.goto("https://login.live.com/", timeout=60000)
@@ -192,7 +188,6 @@ def run():
                 try:
                     alt_btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
                     if alt_btn.is_visible(timeout=5000):
-                        print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
                         alt_btn.click()
                         time.sleep(3)
                 except Exception: pass
@@ -231,15 +226,19 @@ def run():
                     time.sleep(2)
             except: pass
 
-            print("📅 Đang dọn dẹp Daily Set...")
+            # DASHBOARD TASKS
+            print("📅 Đang dọn dẹp Daily Set & More Activities...")
             daily_cards = page.locator("a[href*='daily'], a[href*='quiz'], a[href*='poll']").all()
             for card in daily_cards:
-                if card.is_visible(): complete_task(page, card)
+                if card.is_visible():
+                    if complete_task(page, card):
+                        dashboard_completed += 1
 
-            print("🎁 Đang dọn dẹp More Activities...")
             more_activities = page.locator("a[href*='activities'], div[class*='more-activities'] a").all()
             for act in more_activities:
-                if act.is_visible(): complete_task(page, act)
+                if act.is_visible():
+                    if complete_task(page, act):
+                        dashboard_completed += 1
 
             print("📰 Đang đọc báo (Read to Earn)...")
             news_links = page.locator("a[href*='msn.com'], a[href*='news']").all()
@@ -256,11 +255,11 @@ def run():
                 except: pass
 
             # PC SEARCH
-            print("🖥️ Bắt đầu PC Search (30 lượt)...")
+            print(f"🖥️ Bắt đầu PC Search ({TARGET_PC} lượt)...")
             page.goto("https://www.bing.com/", timeout=60000)
             time.sleep(3)
 
-            for i in range(1, 31):
+            for i in range(1, TARGET_PC + 1):
                 query = random.choice(keywords) + f" {random.randint(100, 999)}"
                 try:
                     search_box = page.locator("textarea#sb_form_q, input#sb_form_q").first
@@ -270,20 +269,22 @@ def run():
                     search_box.type(query, delay=random.randint(80, 150)) 
                     search_box.press("Enter")
                     page.wait_for_load_state("load")
+                    pc_success += 1
                 except Exception as e:
                     print(f"  Lỗi gõ search PC: {e}")
+                    pc_failed += 1
 
                 delay = random.uniform(20, 35)
-                print(f"  [{i}/30] Đã search: {query} (Chờ {round(delay, 1)}s)")
+                print(f"  [{i}/{TARGET_PC}] Đã search: {query} (Chờ {round(delay, 1)}s)")
                 time.sleep(delay)
 
-                if i % 10 == 0 and i < 30:
+                if i % 10 == 0 and i < TARGET_PC:
                     rest = random.randint(60, 120)
                     print(f"  ☕ Nghỉ ngơi chống ban {rest} giây...")
                     time.sleep(rest)
 
             # MOBILE SEARCH
-            print("📱 Bắt đầu Mobile Search (20 lượt)...")
+            print(f"📱 Bắt đầu Mobile Search ({TARGET_MOBILE} lượt)...")
             mobile_context = browser.new_context(
                 storage_state="auth.json",
                 user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.5 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
@@ -293,7 +294,7 @@ def run():
             mobile_page.goto("https://www.bing.com/", timeout=60000)
             time.sleep(3)
 
-            for i in range(1, 21):
+            for i in range(1, TARGET_MOBILE + 1):
                 query = random.choice(keywords) + f" mobile {random.randint(100, 999)}"
                 try:
                     search_box = mobile_page.locator("textarea#sb_form_q, input#sb_form_q").first
@@ -303,13 +304,15 @@ def run():
                     search_box.type(query, delay=random.randint(80, 150))
                     search_box.press("Enter")
                     mobile_page.wait_for_load_state("load")
-                except: pass
+                    mobile_success += 1
+                except: 
+                    mobile_failed += 1
 
                 delay = random.uniform(20, 35)
-                print(f"  [{i}/20] Đã search Mobile: {query} (Chờ {round(delay, 1)}s)")
+                print(f"  [{i}/{TARGET_MOBILE}] Đã search Mobile: {query} (Chờ {round(delay, 1)}s)")
                 time.sleep(delay)
 
-                if i % 10 == 0 and i < 20:
+                if i % 10 == 0 and i < TARGET_MOBILE:
                     rest = random.randint(60, 120)
                     print(f"  ☕ Nghỉ ngơi chống ban mobile {rest} giây...")
                     time.sleep(rest)
@@ -319,12 +322,18 @@ def run():
             print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM!")
             
             total_points = get_current_points(page)
+            total_search = pc_success + mobile_success
             
+            # ================= BÁO CÁO TELEGRAM (FORMAT PRIME) =================
             report_msg = (
-                f"✅ **BOT CHẠY THÀNH CÔNG!**\n\n"
-                f"Đã dọn sạch: Daily Set, Activities, Đọc báo, PC & Mobile Search.\n\n"
-                f"💰 **Tổng điểm hiện tại:** `{total_points}` điểm.\n"
-                f"🕐 *Thời gian:* {time.strftime('%H:%M:%S %d/%m/%Y')}"
+                f"🚀 *BÁO CÁO CÀY BING REWARDS (PRIME)*\n\n"
+                f"🖥 PC Search: `{pc_success}/{TARGET_PC}` (lỗi: {pc_failed})\n"
+                f"📱 Mobile Search: `{mobile_success}/{TARGET_MOBILE}` (lỗi: {mobile_failed})\n"
+                f"🎯 Dashboard: `{dashboard_completed}` nhiệm vụ\n"
+                f"📊 Tổng Search: `{total_search}/{TARGET_PC + TARGET_MOBILE}`\n\n"
+                f"💰 *Tổng điểm hiện tại:* `{total_points}` điểm\n\n"
+                f"✅ Trạng thái: Hoàn thành\n"
+                f"🕐 {time.strftime('%H:%M:%S %d/%m/%Y')}"
             )
             send_telegram_msg(report_msg)
 
