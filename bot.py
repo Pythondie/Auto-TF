@@ -72,32 +72,39 @@ async def main():
             await browser.close()
             return
 
-        # --- BƯỚC 2: XỬ LÝ TRANG "SIGN IN ANOTHER WAY" (ĐÃ NÂNG CẤP) ---
+        # --- BƯỚC 2: XỬ LÝ TRANG "ĐĂNG NHẬP THEO CÁCH KHÁC" (CỰC MẠNH) ---
         print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
         try:
-            # Tìm nút "Sử dụng mật khẩu" (cả tiếng Anh và tiếng Việt) với timeout dài hơn
-            use_pass_btn = page.locator('text="Use your password", text="Sử dụng mật khẩu của bạn"').first
-            await use_pass_btn.wait_for(state="visible", timeout=10000)
-            print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
-            
-            # Dùng JavaScript để click mạnh hơn, tránh bị chặn bởi animation
-            await page.evaluate("""() => {
-                let buttons = Array.from(document.querySelectorAll('*'));
-                for (let btn of buttons) {
-                    if (btn.innerText && (btn.innerText.includes('Sử dụng mật khẩu') || btn.innerText.includes('Use your password'))) {
-                        btn.click();
-                        if (btn.parentElement) btn.parentElement.click();
-                        return;
+            # Quét toàn bộ trang tìm chữ "Sử dụng mật khẩu" và click vào thẻ cha của nó
+            clicked = await page.evaluate("""() => {
+                // 1. Tìm tất cả các thẻ có chứa chữ
+                let elements = Array.from(document.querySelectorAll('*'));
+                for (let el of elements) {
+                    if (el.innerText && (el.innerText.includes('Sử dụng mật khẩu của bạn') || el.innerText.includes('Use your password'))) {
+                        // 2. Tìm thẻ cha gần nhất có thuộc tính role='button' hoặc thẻ div bao ngoài
+                        let clickable = el.closest('div[role="button"]') || el.closest('div[tabindex="0"]') || el.closest('button') || el.parentElement;
+                        if (clickable) {
+                            clickable.click();
+                            return true;
+                        }
                     }
                 }
+                return false;
             }""")
-            await asyncio.sleep(4) # Chờ form mật khẩu hiện ra
+            
+            if clicked:
+                print("👉 Đã tìm thấy và click vào nút 'Sử dụng mật khẩu' thành công!")
+            else:
+                print("👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn).")
+                
+            await asyncio.sleep(5) # Chờ form mật khẩu load xong
         except Exception as e:
-            print(f"👉 Không cần click (có thể form mật khẩu đã hiện sẵn): {e}")
+            print(f"👉 Lỗi khi click: {e}")
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
+            # Tăng timeout lên 30s phòng trường hợp mạng lag
             await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=30000)
             pass_input = page.locator('input[type="password"], #i0118').first
             await pass_input.fill(EMAIL_PASS)
