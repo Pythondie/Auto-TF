@@ -73,15 +73,21 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM (RETRY 3 LẦN + TAB MỚI) =================
+# ================= HÀM CÀO ĐIỂM (ĐÃ FIX LỖI TIẾNG VIỆT) =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
-    for attempt in range(3): # Thử tối đa 3 lần
+    for attempt in range(3):
         try:
-            # Mở tab mới để đảm bảo lấy dữ liệu tươi mới nhất, không bị ảnh hưởng bởi session cũ
             new_page = page.context.new_page()
-            new_page.goto("https://rewards.bing.com/", wait_until="networkidle", timeout=60000)
-            time.sleep(5)
+            # Chuyển thẳng đến trang dashboard để tránh các popup quảng cáo
+            new_page.goto("https://rewards.bing.com/dashboard", wait_until="networkidle", timeout=60000)
+            
+            # Chờ cho đến khi có chữ "Available points" hoặc "Điểm khả dụng" xuất hiện
+            try:
+                new_page.wait_for_selector('text="Available points", text="Điểm khả dụng"', timeout=15000)
+            except: pass
+            
+            time.sleep(3) # Thêm 3s để đảm bảo React render xong số
             
             # Tầng 1: Gọi API JSON
             try:
@@ -101,9 +107,10 @@ def get_current_points(page):
                     return str(points_json)
             except: pass
 
-            # Tầng 2: XPath thẻ div bên cạnh chữ "Available points"
+            # Tầng 2: Quét XPath (Hỗ trợ cả Anh và Việt)
             try:
-                locator = new_page.locator("xpath=//*[contains(text(), 'Available points')]/following-sibling::*[1]").first
+                # Tìm thẻ div chứa text, sau đó lấy thẻ anh em ruột kế tiếp
+                locator = new_page.locator("xpath=//*[contains(text(), 'Available points') or contains(text(), 'Điểm khả dụng')]/following-sibling::*[1]").first
                 if locator.is_visible(timeout=3000):
                     text = locator.inner_text().strip().replace(",", "").replace(".", "")
                     if text.isdigit():
@@ -112,9 +119,10 @@ def get_current_points(page):
                         return text
             except: pass
             
-            # Tầng 3: Regex tìm trong text
+            # Tầng 3: Quét toàn bộ text của body
             try:
                 body_text = new_page.locator("body").inner_text()
+                # Tìm số đứng sau chữ "Available points" hoặc "Điểm khả dụng"
                 match = re.search(r'(?:Available points|Điểm khả dụng)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
                 if match:
                     text = match.group(1).replace(",", "").replace(".", "")
@@ -277,7 +285,7 @@ def run():
                         print(f"  -> Đang đọc bài {read_count+1}...")
                         time.sleep(15) 
                         page.go_back()
-                        time.sleep(4) # Tăng thời gian chờ khi quay lại
+                        time.sleep(4)
                         read_count += 1
                 except: pass
 
