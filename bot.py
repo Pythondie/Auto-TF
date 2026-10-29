@@ -12,7 +12,7 @@ EMAIL_PASS = os.getenv("ACCOUNT_1_PASSWORD")
 GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS")
 
 def get_otp_from_gmail():
-    print("⏳ Đang chờ email chứa mã OTP từ Microsoft...")
+    print("⏳ Đang chờ email chứa mã OTP...")
     for _ in range(18):
         try:
             mail = imaplib.IMAP4_SSL("imap.gmail.com")
@@ -40,7 +40,7 @@ def get_otp_from_gmail():
                                 mail.logout()
                                 return otp_match.group(1)
             mail.logout()
-        except Exception as e:
+        except Exception:
             pass
         time.sleep(10)
     return None
@@ -96,40 +96,69 @@ async def main():
                 await browser.close()
                 return
 
-        # --- CÀY ĐIỂM (FIX LỖI COOKIE) ---
+        # --- CÀY ĐIỂM TỔNG HỢP ---
         try:
-            print("🎯 Đang vào Bing để cày điểm...")
-            # 1. Chấp nhận Cookie trước khi tìm kiếm
-            await page.goto("https://www.bing.com", wait_until="domcontentloaded")
-            await asyncio.sleep(3)
+            print("🎯 Đang vào trang Rewards...")
+            await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
+            await asyncio.sleep(5)
+            
+            # Xử lý Cookie nếu có
             try:
-                # Tìm và bấm nút Accept/Chấp nhận cookie
                 accept_btn = page.locator('button:has-text("Accept"), button:has-text("Chấp nhận")').first
                 if await accept_btn.is_visible():
                     await accept_btn.click()
-                    print("🍪 Đã xử lý bảng Cookie.")
-            except:
-                pass
+            except: pass
 
-            # 2. Cày PC Search
+            # 1. LÀM DAILY SET & MORE ACTIVITIES
+            print("📅 Đang tìm và làm Daily Set / Activities...")
+            # Tìm tất cả các thẻ link có chứa chữ daily, quiz, poll
+            cards = await page.locator('a[href*="daily"], a[href*="quiz"], a[href*="poll"]').all()
+            for card in cards:
+                try:
+                    if await card.is_visible():
+                        await card.click()
+                        await asyncio.sleep(random.uniform(5, 8)) # Đợi trang load
+                        
+                        # Nếu là Quiz, cố gắng click các đáp án
+                        for _ in range(5):
+                            ans_btns = await page.locator('button[class*="answer"], div[class*="choice"]').all()
+                            if ans_btns:
+                                await random.choice(ans_btns).click()
+                                await asyncio.sleep(2)
+                        
+                        # Quay lại trang Rewards
+                        await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
+                        await asyncio.sleep(3)
+                except: pass
+            print("✅ Đã cố gắng hoàn thành Daily Set.")
+
+            # 2. READ TO EARN (ĐỌC BÁO)
+            print("📰 Đang tìm bài báo để đọc (Read to Earn)...")
+            # Tìm các bài báo trên trang chủ Rewards (thường có class chứa chữ 'news' hoặc 'article')
+            news_links = await page.locator('a[href*="msn.com"], a[href*="news"]').all()
+            for link in news_links[:5]: # Chỉ đọc 5 bài
+                try:
+                    if await link.is_visible():
+                        await link.click()
+                        print("   -> Đang đọc bài báo...")
+                        await asyncio.sleep(15) # Đợi 15s để tính điểm đọc báo
+                        await page.go_back()
+                        await asyncio.sleep(3)
+                except: pass
+            print("✅ Đã cố gắng đọc báo.")
+
+            # 3. SEARCH (PC & MOBILE)
             print("🖥️ Bắt đầu tìm kiếm PC...")
             for i in range(30):
                 await page.goto("https://www.bing.com", wait_until="domcontentloaded")
                 search_box = page.locator('textarea#sb_form_q, input#sb_form_q').first
                 if await search_box.is_visible():
                     await search_box.click()
-                    # Dùng từ khóa dài hơn chút
-                    keyword = random.choice(["thời tiết hà nội hôm nay", "tin tức công nghệ mới nhất", "giá vàng hôm nay bao nhiêu"])
-                    await page.keyboard.type(keyword, delay=random.randint(50, 100))
-                    await asyncio.sleep(1)
+                    await page.keyboard.type(random.choice(["thời tiết hà nội", "tin tức công nghệ", "giá vàng hôm nay"]), delay=50)
                     await page.keyboard.press("Enter")
-                    print(f"  [{i+1}/30] Đã tìm: {keyword}")
-                
-                # Chờ lâu hơn (10-15s) để Microsoft kịp xác nhận
-                await asyncio.sleep(random.uniform(10, 15))
-                
-            print("✅ Đã chạy xong PC Search (Hy vọng được cộng điểm).")
+                await asyncio.sleep(random.uniform(6, 10))
 
+            print("🏁 HOÀN THÀNH TẤT CẢ TÁC VỤ (Hy vọng có điểm).")
         except Exception as e:
             print(f"❌ Lỗi khi cày điểm: {e}")
 
