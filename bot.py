@@ -79,44 +79,40 @@ async def main():
             await browser.close()
             sys.exit(1)
 
-        # --- BƯỚC 2: ÉP CLICK NÚT "SỬ DỤNG MẬT KHẨU" (BẰNG JS) ---
+        # --- BƯỚC 2: CLICK NÚT "SỬ DỤNG MẬT KHẨU" BẰNG PLAYWRIGHT ---
         print("🔍 Đang xử lý trang 'Đăng nhập theo cách khác'...")
-        await asyncio.sleep(2) # Chờ React render xong
-        
-        # Dùng Javascript quét tìm chữ và click thẳng vào thẻ cha
-        clicked = await page.evaluate("""() => {
-            let elements = Array.from(document.querySelectorAll('*'));
-            for (let el of elements) {
-                if (el.innerText && (el.innerText.includes('Sử dụng mật khẩu của bạn') || el.innerText.includes('Use your password'))) {
-                    let clickable = el.closest('div[role="button"]') || el.closest('td') || el.closest('button') || el.parentElement;
-                    if (clickable) {
-                        clickable.click();
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }""")
-        
-        if clicked:
-            print("👉 Đã tìm thấy và click vào nút 'Sử dụng mật khẩu' (bằng JS).")
-        else:
-            print("👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn).")
-
-        await asyncio.sleep(3) # Chờ chuyển trang
+        try:
+            # Chờ một chút để trang render
+            await asyncio.sleep(2)
+            
+            # Playwright sẽ tự động tìm thẻ chứa chữ và click vào tâm thẻ đó
+            # (Sử dụng get_by_text thay vì cú pháp JS thuần)
+            btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
+            
+            # Chờ nút hiện ra (tối đa 10s)
+            await btn.wait_for(state="visible", timeout=10000)
+            print("👉 Đã tìm thấy nút 'Sử dụng mật khẩu', đang click bằng Playwright...")
+            
+            # Click bằng Playwright (gửi tín hiệu chuột thật)
+            await btn.click()
+            
+            # Chờ một chút để React chuyển trang
+            await asyncio.sleep(3)
+            print("👉 Đã click xong.")
+        except Exception as e:
+            print(f"👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn): {e}")
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
             password_input = page.locator('input[type="password"], input[name="passwd"], #i0118').first
-            await password_input.wait_for(state="visible", timeout=20000)
+            await password_input.wait_for(state="visible", timeout=25000) # Tăng thời gian chờ
             await password_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
             await password_input.press("Enter")
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
-            # Đồng bộ tên file ảnh là debug.png để YAML tải lên được
             await page.screenshot(path="debug.png") 
             print("📸 Đã chụp ảnh lỗi vào debug.png")
             await browser.close()
