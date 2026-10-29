@@ -6,7 +6,8 @@ import imaplib
 import email
 import requests
 from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright
+# SỬ DỤNG PATCHRIGHT THAY VÌ PLAYWRIGHT
+from patchright.sync_api import sync_playwright
 
 # ================= CẤU HÌNH =================
 EMAIL_ACC = os.getenv("ACCOUNT_1_EMAIL")
@@ -15,6 +16,7 @@ GMAIL_PASS = os.getenv("GMAIL_APP_PASS")
 TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TG_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 
+# Số lượt cày
 TARGET_PC = 30     
 TARGET_MOBILE = 20 
 TARGET_READ = 5     
@@ -24,6 +26,7 @@ def send_telegram_msg(text):
     url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
     try:
         requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text, "parse_mode": "Markdown"}, timeout=10)
+        print("📨 Đã gửi báo cáo Telegram.")
     except Exception as e:
         print(f"Lỗi gửi Telegram: {e}")
 
@@ -72,7 +75,7 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM (ĐA TẦNG - CHUẨN XÁC) =================
+# ================= HÀM CÀO ĐIỂM (ĐA TẦNG) =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
     try:
@@ -80,7 +83,7 @@ def get_current_points(page):
             page.goto("https://rewards.bing.com/", wait_until="networkidle", timeout=60000)
             time.sleep(4)
 
-        # Tầng 1: Gọi API JSON ngầm của Microsoft
+        # Tầng 1: Gọi API JSON ngầm
         try:
             points_json = page.evaluate("""async () => {
                 try {
@@ -103,27 +106,14 @@ def get_current_points(page):
             if card_locator.is_visible(timeout=3000):
                 points_text = card_locator.inner_text().strip().replace(",", "").replace(".", "")
                 if points_text.isdigit():
-                    print(f"✅ Điểm (Available Points Card): {points_text}")
                     return points_text
         except: pass
 
-        # Tầng 3: Tìm thẻ điểm ở góc trên bên phải
-        try:
-            header_locator = page.locator('button[aria-label*="profile" i], button[aria-label*="hồ sơ" i], button[aria-label*="tài khoản" i]').locator('p').first
-            if header_locator.is_visible(timeout=3000):
-                points_text = header_locator.inner_text().strip().replace(",", "").replace(".", "")
-                if points_text.isdigit():
-                    print(f"✅ Điểm (Profile Header): {points_text}")
-                    return points_text
-        except: pass
-
-        # Tầng 4: Quét Regex văn bản
+        # Tầng 3: Regex Text
         body_text = page.locator("body").inner_text()
         match = re.search(r'(?:Available points|Điểm khả dụng|Points disponibles|Số dư)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
         if match:
-            points_text = match.group(1).replace(",", "").replace(".", "")
-            print(f"✅ Điểm (Regex Text): {points_text}")
-            return points_text
+            return match.group(1).replace(",", "").replace(".", "")
 
         return "Không xác định"
     except Exception as e:
@@ -172,10 +162,20 @@ def complete_task(page, task_element):
         return False
 
 def run():
+    start_time = time.time()
     keywords = get_trending_keywords()
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        # KHỞI CHẠY VỚI PATCHRIGHT VÀ CÁC CỜ CHỐNG PHÁT HIỆN
+        browser = p.chromium.launch(
+            headless=True, 
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu"
+            ]
+        )
         
         storage_state = "auth.json" if os.path.exists("auth.json") else None
         if storage_state:
@@ -191,6 +191,7 @@ def run():
         pc_failed = 0
         mobile_success = 0
         mobile_failed = 0
+        read_count = 0
 
         try:
             print("🚀 Đang truy cập Microsoft Rewards...")
@@ -198,7 +199,7 @@ def run():
             time.sleep(5)
 
             if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
-                print("🔑 Phiên cũ đã hết hạn hoặc chưa có. Tiến hành đăng nhập mới...")
+                print("🔑 Phiên cũ đã hết hạn. Tiến hành đăng nhập mới...")
                 page.goto("https://login.live.com/", timeout=60000)
                 time.sleep(3)
 
@@ -235,7 +236,7 @@ def run():
                 context.storage_state(path="auth.json")
                 print("💾 Đã lưu auth.json thành công.")
             else:
-                print("✅ Đăng nhập bằng session cũ thành công! Không cần nhập mật khẩu.")
+                print("✅ Đăng nhập bằng session cũ thành công!")
 
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
@@ -256,7 +257,6 @@ def run():
 
             print("📰 Đang đọc báo (Read to Earn)...")
             news_links = page.locator("a[href*='msn.com'], a[href*='news']").all()
-            read_count = 0
             for link in news_links:
                 if read_count >= TARGET_READ: break 
                 try:
@@ -283,16 +283,16 @@ def run():
                     search_box.press("Enter")
                     page.wait_for_load_state("load")
                     pc_success += 1
-                except Exception as e:
+                except Exception:
                     pc_failed += 1
 
                 delay = random.uniform(20, 35)
-                print(f"  [{i}/{TARGET_PC}] Đã search: {query} (Chờ {round(delay, 1)}s)")
+                print(f"  [{i}/{TARGET_PC}] Đã search (Chờ {round(delay, 1)}s)")
                 time.sleep(delay)
 
                 if i % 10 == 0 and i < TARGET_PC:
                     rest = random.randint(60, 120)
-                    print(f"  ☕ Nghỉ ngơi chống ban {rest} giây...")
+                    print(f"  ☕ Nghỉ ngơi {rest}s...")
                     time.sleep(rest)
 
             print(f"📱 Bắt đầu Mobile Search ({TARGET_MOBILE} lượt)...")
@@ -320,30 +320,35 @@ def run():
                     mobile_failed += 1
 
                 delay = random.uniform(20, 35)
-                print(f"  [{i}/{TARGET_MOBILE}] Đã search Mobile: {query} (Chờ {round(delay, 1)}s)")
+                print(f"  [{i}/{TARGET_MOBILE}] Đã search Mobile (Chờ {round(delay, 1)}s)")
                 time.sleep(delay)
 
                 if i % 10 == 0 and i < TARGET_MOBILE:
                     rest = random.randint(60, 120)
-                    print(f"  ☕ Nghỉ ngơi chống ban mobile {rest} giây...")
+                    print(f"  ☕ Nghỉ ngơi mobile {rest}s...")
                     time.sleep(rest)
             
             mobile_context.close()
 
-            print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM!")
+            print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH!")
             
             total_points = get_current_points(page)
             total_search = pc_success + mobile_success
+            elapsed_time = round((time.time() - start_time) / 60, 1) # phút
             
+            # THIẾT KẾ BÁO CÁO TELEGRAM DẠNG DASHBOARD
             report_msg = (
-                f"🚀 *BÁO CÁO CÀY BING REWARDS (PRIME)*\n\n"
-                f"🖥 PC Search: `{pc_success}/{TARGET_PC}` (lỗi: {pc_failed})\n"
-                f"📱 Mobile Search: `{mobile_success}/{TARGET_MOBILE}` (lỗi: {mobile_failed})\n"
-                f"🎯 Dashboard: `{dashboard_completed}` nhiệm vụ\n"
-                f"📊 Tổng Search: `{total_search}/{TARGET_PC + TARGET_MOBILE}`\n\n"
-                f"💰 *Tổng điểm hiện tại:* `{total_points}` điểm\n\n"
-                f"✅ Trạng thái: Hoàn thành\n"
-                f"🕐 {time.strftime('%H:%M:%S %d/%m/%Y')}"
+                f"🚀 **BÁO CÁO CÀY BING REWARDS (PRO)**\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"🖥 **PC Search:** `{pc_success}/{TARGET_PC}` (lỗi: {pc_failed})\n"
+                f"📱 **Mobile:** `{mobile_success}/{TARGET_MOBILE}` (lỗi: {mobile_failed})\n"
+                f"📰 **Đọc báo:** `{read_count}/{TARGET_READ}` bài\n"
+                f"🎯 **Daily Set:** `{dashboard_completed}` nhiệm vụ\n"
+                f"⏱ **Thời gian:** {elapsed_time} phút\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"💰 **TỔNG ĐIỂM HIỆN TẠI:** `{total_points}`\n"
+                f"📅 **Ngày:** {time.strftime('%d/%m/%Y - %H:%M:%S')}\n"
+                f"✅ **Trạng thái:** Hoàn thành xuất sắc"
             )
             send_telegram_msg(report_msg)
 
