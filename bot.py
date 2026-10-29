@@ -73,16 +73,13 @@ async def main():
             return
 
         # --- BƯỚC 2: XỬ LÝ TRANG "SIGN IN ANOTHER WAY" ---
-        print("🔍 Đang kiểm tra xem có bị chuyển hướng sang trang 'Sign in another way' không...")
         try:
-            # Tìm dòng chữ "Use your password"
             use_pass_btn = page.locator('text="Use your password"').first
             if await use_pass_btn.is_visible(timeout=5000):
                 print("👉 Tìm thấy nút 'Use your password', đang click...")
                 await use_pass_btn.click()
-                await asyncio.sleep(3) # Đợi form mật khẩu hiện ra
+                await asyncio.sleep(3)
         except Exception:
-            # Nếu không thấy (nghĩa là nó hiện thẳng form mật khẩu), bỏ qua và đi tiếp
             pass
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
@@ -96,29 +93,35 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
-            print(f"👉 URL hiện tại: {page.url}")
-            print("\n================ NỘI DUNG TRANG MICROSOFT TRẢ VỀ ================\n")
-            try:
-                print((await page.evaluate("document.body.innerText"))[:1000])
-            except: pass
-            print("\n==================================================================\n")
             await browser.close()
             return
 
-        # --- BƯỚC 4: XỬ LÝ OTP (NẾU CÓ) ---
+        # --- BƯỚC 4: XỬ LÝ OTP (ĐÃ NÂNG CẤP) ---
         if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
             if otp:
                 try:
-                    await page.wait_for_selector('input[type="text"], input[name="otc"]', state="visible", timeout=10000)
-                    otp_input = page.locator('input[type="text"], input[name="otc"]').first
-                    await otp_input.fill(otp)
-                    await otp_input.press("Enter")
+                    print("👉 Đang tìm ô nhập OTP...")
+                    # Thêm ID #idTxtBx_SAOTCC_OTC (ID chuẩn của Microsoft) và tăng thời gian chờ
+                    otp_input = page.locator('input[type="text"], input[name="otc"], #idTxtBx_SAOTCC_OTC, input[type="tel"]').first
+                    await otp_input.wait_for(state="visible", timeout=20000)
+                    
+                    # Dùng click và gõ phím thay vì fill() để giống người thật
+                    await otp_input.click()
+                    await asyncio.sleep(0.5)
+                    await page.keyboard.type(otp, delay=100)
+                    await asyncio.sleep(1)
+                    await page.keyboard.press("Enter")
                     await asyncio.sleep(5)
-                    print("✅ Đã nhập OTP!")
+                    print("✅ Đã nhập OTP thành công!")
                 except Exception as e:
                     print(f"❌ Lỗi nhập OTP: {e}")
+                    # IN RA NỘI DUNG TRANG NẾU VẪN LỖI
+                    print("\n--- NỘI DUNG TRANG LÚC NÀY ---")
+                    try: print((await page.evaluate("document.body.innerText"))[:500])
+                    except: pass
+                    print("------------------------------\n")
                     await browser.close()
                     return
             else:
@@ -139,6 +142,8 @@ async def main():
                         await search_box.press("Enter")
                     await asyncio.sleep(random.uniform(5, 10))
                 print("✅ Đã cày xong PC Search.")
+            else:
+                print(f"❌ Không thể vào Rewards. URL hiện tại: {page.url}")
         except Exception as e:
             print(f"❌ Lỗi khi cày điểm: {e}")
 
