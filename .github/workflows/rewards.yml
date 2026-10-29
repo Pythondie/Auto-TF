@@ -1,50 +1,45 @@
 name: AI-Powered Rewards Bot (Max Points)
 
 on:
-  workflow_dispatch: # Cho phép bấm nút chạy thủ công
+  workflow_dispatch: # Chạy thủ công
   schedule:
-    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng VN mỗi ngày
+    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng VN
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 90 
+    timeout-minutes: 60 # Chạy tối đa 1 tiếng, nếu xong sớm sẽ tự thoát
 
     steps:
-      - name: 1. Checkout Repo
+      - name: 1. Checkout Config Repo
         uses: actions/checkout@v4
 
-      - name: 2. Setup Python
-        uses: actions/setup-python@v5
+      - name: 2. Checkout TheNetsky Script
+        uses: actions/checkout@v4
         with:
-          python-version: '3.12'
+          repository: TheNetsky/Microsoft-Rewards-Script
+          ref: v4
+          path: script
 
-      - name: 3. Generate AI Queries
-        run: |
-          # Cào dữ liệu từ Google Trends thông qua repo rewards-farmer
-          git clone https://github.com/User0332/rewards-farmer.git ai-brain
-          cd ai-brain
-          pip install -r requirements.txt
-          # Lệnh này có thể lỗi nếu repo gốc thay đổi cấu trúc, nên dùng continue-on-error
-          python src/main.py --query-source trends --output queries.txt --count 20 || true
-          if [ -f queries.txt ]; then
-            cp queries.txt ${{ github.workspace }}/queries.txt
-            echo "✅ Tạo file queries.txt thành công."
-          else
-            echo "⚠️ Không tạo được queries.txt, sẽ dùng từ khóa mặc định."
-          fi
-        continue-on-error: true
+      - name: 3. Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
 
-      - name: 4. Setup TheNetsky & Config
+      - name: 4. Install Dependencies
         run: |
-          git clone https://github.com/TheNetsky/Microsoft-Rewards-Script.git
-          cd Microsoft-Rewards-Script
-          
-          # Tạo file .env
+          cd script
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: 5. Setup Config
+        run: |
+          cd script
+          # Tạo file .env chứa tài khoản
           echo "ACCOUNT_1_EMAIL=${{ secrets.ACCOUNT_1_EMAIL }}" > .env
           echo "ACCOUNT_1_PASSWORD=${{ secrets.ACCOUNT_1_PASSWORD }}" >> .env
           
-          # Tạo file config.json bật mọi tính năng
+          # Tạo file config.json bật toàn bộ tính năng
           cat <<EOF > config.json
           {
             "headless": true,
@@ -67,19 +62,10 @@ jobs:
             }
           }
           EOF
-          
-          # Kiểm tra an toàn: Nếu file queries.txt tồn tại thì mới copy
-          if [ -f ${{ github.workspace }}/queries.txt ]; then
-            cp ${{ github.workspace }}/queries.txt .
-            echo "✅ Đã copy queries.txt vào TheNetsky."
-          else
-            echo "⚠️ Bỏ qua bước copy queries.txt vì không có file."
-          fi
 
-      - name: 5. Run Bot
+      - name: 6. Run Bot
         run: |
-          # Chạy bot qua Docker, mount các file cấu hình đã tạo
-          docker run --rm \
-            -v ${{ github.workspace }}/Microsoft-Rewards-Script/.env:/app/.env \
-            -v ${{ github.workspace }}/Microsoft-Rewards-Script/config.json:/app/config.json \
-            ghcr.io/thenetsky/microsoft-rewards-script:latest
+          cd script
+          npm run pre-build
+          npm run build
+          npm run start
