@@ -69,31 +69,50 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM ĐÃ ĐƯỢC FIX =================
+# ================= HÀM CÀO ĐIỂM ĐÃ ĐƯỢC FIX CHO GIAO DIỆN MỚI =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
     try:
         # Bắt buộc quay về trang chủ Rewards để lấy điểm chuẩn xác
         page.goto("https://rewards.bing.com/", timeout=60000)
+        page.wait_for_load_state("networkidle") # Đợi trang load xong hoàn toàn
         time.sleep(5)
         
-        # 1. Thử tìm thẻ ID chuẩn
+        # 1. Thử tìm thẻ ID chuẩn (Đề phòng giao diện cũ)
         try:
             points_element = page.locator("#id_rc").first
             if points_element.is_visible(timeout=3000):
                 points_text = points_element.inner_text().replace(",", "").replace(".", "").strip()
-                print(f"✅ Điểm hiện tại: {points_text}")
+                print(f"✅ Điểm hiện tại (ID cũ): {points_text}")
                 return points_text
         except: pass
         
-        # 2. Nếu thất bại, quét toàn bộ text của trang để tìm chữ "Points" hoặc "Điểm"
+        # 2. Quét theo text "Available points" hoặc "Điểm khả dụng" (Giao diện mới)
         body_text = page.locator("body").inner_text()
-        # Tìm mẫu số đứng trước chữ points/điểm
-        match = re.search(r'([\d,]+)\s*(?:points|điểm)', body_text, re.IGNORECASE)
+        
+        # Tìm mẫu: "Available points" hoặc "Điểm khả dụng" theo sau là số
+        match = re.search(r'(?:Available points|Điểm khả dụng|Points)\s*([\d,]+)', body_text, re.IGNORECASE)
         if match:
             points_text = match.group(1).replace(",", "").replace(".", "")
-            print(f"✅ Điểm (Regex): {points_text}")
+            print(f"✅ Điểm hiện tại (Giao diện mới): {points_text}")
             return points_text
+
+        # 3. Phương án dự phòng: Quét toàn bộ các thẻ div xem cái nào chứa số to nhất
+        all_divs = page.locator("div").all()
+        max_points = 0
+        for div in all_divs:
+            try:
+                text = div.inner_text().strip()
+                # Nếu text chỉ chứa số (có thể có dấu phẩy) và độ dài < 10 (tránh nhầm với ngày tháng)
+                if re.match(r'^[\d,]+$', text) and len(text) < 10:
+                    val = int(text.replace(",", ""))
+                    if val > max_points:
+                        max_points = val
+            except: pass
+            
+        if max_points > 0:
+            print(f"✅ Điểm hiện tại (Quét Max): {max_points}")
+            return str(max_points)
 
         return "Không xác định"
     except Exception as e:
@@ -299,7 +318,6 @@ def run():
 
             print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM!")
             
-            # GỌI HÀM LẤY ĐIỂM (Đã fix)
             total_points = get_current_points(page)
             
             report_msg = (
