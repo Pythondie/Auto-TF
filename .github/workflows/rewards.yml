@@ -21,11 +21,18 @@ jobs:
 
       - name: 3. Generate AI Queries
         run: |
+          # Cào dữ liệu từ Google Trends thông qua repo rewards-farmer
           git clone https://github.com/User0332/rewards-farmer.git ai-brain
           cd ai-brain
           pip install -r requirements.txt
-          python src/main.py --query-source trends --output queries.txt --count 20
-          cp queries.txt ${{ github.workspace }}/queries.txt
+          # Lệnh này có thể lỗi nếu repo gốc thay đổi cấu trúc, nên dùng continue-on-error
+          python src/main.py --query-source trends --output queries.txt --count 20 || true
+          if [ -f queries.txt ]; then
+            cp queries.txt ${{ github.workspace }}/queries.txt
+            echo "✅ Tạo file queries.txt thành công."
+          else
+            echo "⚠️ Không tạo được queries.txt, sẽ dùng từ khóa mặc định."
+          fi
         continue-on-error: true
 
       - name: 4. Setup TheNetsky & Config
@@ -33,9 +40,11 @@ jobs:
           git clone https://github.com/TheNetsky/Microsoft-Rewards-Script.git
           cd Microsoft-Rewards-Script
           
+          # Tạo file .env
           echo "ACCOUNT_1_EMAIL=${{ secrets.ACCOUNT_1_EMAIL }}" > .env
           echo "ACCOUNT_1_PASSWORD=${{ secrets.ACCOUNT_1_PASSWORD }}" >> .env
           
+          # Tạo file config.json bật mọi tính năng
           cat <<EOF > config.json
           {
             "headless": true,
@@ -59,10 +68,17 @@ jobs:
           }
           EOF
           
-          cp ${{ github.workspace }}/queries.txt .
+          # Kiểm tra an toàn: Nếu file queries.txt tồn tại thì mới copy
+          if [ -f ${{ github.workspace }}/queries.txt ]; then
+            cp ${{ github.workspace }}/queries.txt .
+            echo "✅ Đã copy queries.txt vào TheNetsky."
+          else
+            echo "⚠️ Bỏ qua bước copy queries.txt vì không có file."
+          fi
 
       - name: 5. Run Bot
         run: |
+          # Chạy bot qua Docker, mount các file cấu hình đã tạo
           docker run --rm \
             -v ${{ github.workspace }}/Microsoft-Rewards-Script/.env:/app/.env \
             -v ${{ github.workspace }}/Microsoft-Rewards-Script/config.json:/app/config.json \
