@@ -69,29 +69,32 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM MỚI =================
+# ================= HÀM CÀO ĐIỂM ĐÃ ĐƯỢC FIX =================
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
     try:
-        # Quay về trang chủ Rewards để đọc điểm
+        # Bắt buộc quay về trang chủ Rewards để lấy điểm chuẩn xác
         page.goto("https://rewards.bing.com/", timeout=60000)
         time.sleep(5)
         
-        # Selector chứa tổng điểm (thường là #id_rc)
-        points_element = page.locator("#id_rc").first
-        if points_element.is_visible(timeout=5000):
-            points_text = points_element.inner_text()
-            # Làm sạch chuỗi (xóa dấu phẩy, dấu chấm nếu có)
-            points_text = points_text.replace(",", "").replace(".", "").strip()
-            print(f"✅ Điểm hiện tại: {points_text}")
+        # 1. Thử tìm thẻ ID chuẩn
+        try:
+            points_element = page.locator("#id_rc").first
+            if points_element.is_visible(timeout=3000):
+                points_text = points_element.inner_text().replace(",", "").replace(".", "").strip()
+                print(f"✅ Điểm hiện tại: {points_text}")
+                return points_text
+        except: pass
+        
+        # 2. Nếu thất bại, quét toàn bộ text của trang để tìm chữ "Points" hoặc "Điểm"
+        body_text = page.locator("body").inner_text()
+        # Tìm mẫu số đứng trước chữ points/điểm
+        match = re.search(r'([\d,]+)\s*(?:points|điểm)', body_text, re.IGNORECASE)
+        if match:
+            points_text = match.group(1).replace(",", "").replace(".", "")
+            print(f"✅ Điểm (Regex): {points_text}")
             return points_text
-            
-        # Fallback: Tìm thẻ hiển thị điểm khác nếu #id_rc thất bại
-        fallback_el = page.locator("span[class*='points'], div[class*='points']").first
-        if fallback_el.is_visible():
-             points_text = fallback_el.inner_text().split()[0].replace(",", "")
-             return points_text
-             
+
         return "Không xác định"
     except Exception as e:
         print(f"⚠️ Lỗi khi lấy điểm: {e}")
@@ -105,7 +108,6 @@ def complete_task(page, task_element):
         pages = page.context.pages
         target_page = pages[-1] if len(pages) > 1 else page
         
-        # Vòng lặp "đập phá" để làm Quiz
         for _ in range(10): 
             clicked = False
             buttons = target_page.locator("button:has-text('Next'), button:has-text('Submit'), button:has-text('Tiếp tục'), button:has-text('Gửi'), button[class*='submit']").all()
@@ -159,7 +161,6 @@ def run():
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
 
-            # XỬ LÝ ĐĂNG NHẬP
             if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
                 print("🔑 Phiên cũ đã hết hạn hoặc chưa có. Tiến hành đăng nhập mới...")
                 page.goto("https://login.live.com/", timeout=60000)
@@ -204,7 +205,6 @@ def run():
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
 
-            # Chấp nhận Cookie
             try:
                 accept_btn = page.locator('button:has-text("Accept"), button:has-text("Chấp nhận")').first
                 if accept_btn.is_visible(timeout=3000):
@@ -212,7 +212,6 @@ def run():
                     time.sleep(2)
             except: pass
 
-            # ================= CÀY ĐIỂM =================
             print("📅 Đang dọn dẹp Daily Set...")
             daily_cards = page.locator("a[href*='daily'], a[href*='quiz'], a[href*='poll']").all()
             for card in daily_cards:
@@ -298,13 +297,11 @@ def run():
             
             mobile_context.close()
 
-            # ================= BÁO CÁO TELEGRAM =================
             print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM!")
             
-            # Gọi hàm lấy điểm thực tế
+            # GỌI HÀM LẤY ĐIỂM (Đã fix)
             total_points = get_current_points(page)
             
-            # Gửi tin nhắn kèm số điểm
             report_msg = (
                 f"✅ **BOT CHẠY THÀNH CÔNG!**\n\n"
                 f"Đã dọn sạch: Daily Set, Activities, Đọc báo, PC & Mobile Search.\n\n"
