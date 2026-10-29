@@ -16,45 +16,42 @@ TG_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TG_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 
 def send_telegram_msg(text):
-    if not TG_TOKEN or not TG_CHAT_ID:
-        print("Thiếu thông tin cấu hình Telegram.")
-        return
+    if not TG_TOKEN or not TG_CHAT_ID: return
     url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
     try:
-        requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text}, timeout=10)
+        requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text, "parse_mode": "Markdown"}, timeout=10)
         print("📨 Đã gửi báo cáo Telegram.")
     except Exception as e:
         print(f"Lỗi gửi Telegram: {e}")
 
 def get_gmail_otp():
+    print("  ⏳ Đang quét hộp thư Gmail để tìm OTP...")
     try:
         mail = imaplib.IMAP4_SSL("imap.gmail.com")
         mail.login(EMAIL_ACC, GMAIL_PASS)
         mail.select("inbox")
         status, messages = mail.search(None, '(UNSEEN FROM "account-security-noreply@accountprotection.microsoft.com")')
-        if status != "OK":
-            return None
-        
-        for num in messages[0].split():
-            status, data = mail.fetch(num, "(RFC822)")
-            if status == "OK":
-                msg = email.message_from_bytes(data[0][1])
-                body = ""
-                if msg.is_multipart():
-                    for part in msg.walk():
-                        if part.get_content_type() == "text/plain":
-                            body = part.get_payload(decode=True).decode()
-                            break
-                else:
-                    body = msg.get_payload(decode=True).decode()
-                
-                match = re.search(r'\b\d{6}\b', body)
-                if match:
-                    mail.logout()
-                    return match.group(0)
+        if status == "OK":
+            for num in messages[0].split():
+                status, data = mail.fetch(num, "(RFC822)")
+                if status == "OK":
+                    msg = email.message_from_bytes(data[0][1])
+                    body = ""
+                    if msg.is_multipart():
+                        for part in msg.walk():
+                            if part.get_content_type() == "text/plain":
+                                body = part.get_payload(decode=True).decode()
+                                break
+                    else:
+                        body = msg.get_payload(decode=True).decode()
+                    match = re.search(r'\b\d{6}\b', body)
+                    if match:
+                        print(f"  ✅ Tìm thấy OTP: {match.group(0)}")
+                        mail.logout()
+                        return match.group(0)
         mail.logout()
     except Exception as e:
-        print(f"Lỗi IMAP Gmail: {e}")
+        print(f"  ⚠️ Lỗi đọc Gmail: {e}")
     return None
 
 def get_trending_keywords():
@@ -66,38 +63,59 @@ def get_trending_keywords():
         items = soup.find_all("item")
         keywords = [item.find("title").text for item in items if item.find("title")]
         if keywords:
-            print(f"Đã lấy thành công {len(keywords)} từ khóa từ Google Trends.")
+            print(f"✅ Đã lấy {len(keywords)} từ khóa từ Google Trends VN.")
             return keywords
     except Exception as e:
-        print(f"Lỗi lấy Google Trends: {e}")
+        print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM XỬ LÝ NHIỆM VỤ (TINH HOA TỪ SAFARSIN) =================
-def complete_task(page, task_element):
-    print("   -> Đang xử lý nhiệm vụ...")
+# ================= HÀM CÀO ĐIỂM MỚI =================
+def get_current_points(page):
+    print("💰 Đang lấy số điểm hiện tại...")
     try:
-        # 1. Click vào thẻ nhiệm vụ
+        # Quay về trang chủ Rewards để đọc điểm
+        page.goto("https://rewards.bing.com/", timeout=60000)
+        time.sleep(5)
+        
+        # Selector chứa tổng điểm (thường là #id_rc)
+        points_element = page.locator("#id_rc").first
+        if points_element.is_visible(timeout=5000):
+            points_text = points_element.inner_text()
+            # Làm sạch chuỗi (xóa dấu phẩy, dấu chấm nếu có)
+            points_text = points_text.replace(",", "").replace(".", "").strip()
+            print(f"✅ Điểm hiện tại: {points_text}")
+            return points_text
+            
+        # Fallback: Tìm thẻ hiển thị điểm khác nếu #id_rc thất bại
+        fallback_el = page.locator("span[class*='points'], div[class*='points']").first
+        if fallback_el.is_visible():
+             points_text = fallback_el.inner_text().split()[0].replace(",", "")
+             return points_text
+             
+        return "Không xác định"
+    except Exception as e:
+        print(f"⚠️ Lỗi khi lấy điểm: {e}")
+        return "Không xác định"
+
+def complete_task(page, task_element):
+    print("   -> Bấm vào nhiệm vụ...")
+    try:
         task_element.click()
         time.sleep(4)
-        
-        # 2. Kiểm tra xem có mở tab mới không
         pages = page.context.pages
         target_page = pages[-1] if len(pages) > 1 else page
         
-        # 3. Vòng lặp "đập phá" (Brute-force) để hoàn thành Quiz/Poll
-        for _ in range(10): # Thử tối đa 10 lần click
+        # Vòng lặp "đập phá" để làm Quiz
+        for _ in range(10): 
             clicked = False
-            # Các nút cần tìm (Next, Submit, Tiếp tục, Gửi)
-            buttons = target_page.locator("button:has-text('Next'), button:has-text('Submit'), button:has-text('Tiếp tục'), button:has-text('Gửi'), button[class*='submit'], div[role='button']:has-text('Next')").all()
-            if buttons:
-                for btn in buttons:
-                    if btn.is_visible():
-                        btn.click()
-                        time.sleep(2)
-                        clicked = True
-                        break
+            buttons = target_page.locator("button:has-text('Next'), button:has-text('Submit'), button:has-text('Tiếp tục'), button:has-text('Gửi'), button[class*='submit']").all()
+            for btn in buttons:
+                if btn.is_visible():
+                    btn.click()
+                    time.sleep(2)
+                    clicked = True
+                    break
             
-            # Các ô đáp án (Radio, Checkbox, Choice)
             choices = target_page.locator("input[type='radio'], input[type='checkbox'], div[class*='choice'], button[class*='answer']").all()
             if choices and not clicked:
                 for choice in choices:
@@ -106,23 +124,16 @@ def complete_task(page, task_element):
                         time.sleep(1.5)
                         clicked = True
                         break
-            
-            if not clicked:
-                break # Không còn gì để click -> Đã xong nhiệm vụ
+            if not clicked: break
                 
         time.sleep(2)
-        
-        # 4. Đóng tab nếu mở tab mới
         if len(pages) > 1:
             target_page.close()
         else:
-            # Nếu cùng tab, quay lại trang Rewards
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(3)
-            
     except Exception as e:
-        print(f"   ⚠️ Lỗi khi làm nhiệm vụ: {e}")
-        # Đảm bảo luôn quay về trang chủ dù lỗi
+        print(f"   ⚠️ Lỗi làm nhiệm vụ: {e}")
         if len(page.context.pages) > 1:
             page.context.pages[-1].close()
         page.goto("https://rewards.bing.com/", timeout=60000)
@@ -135,6 +146,11 @@ def run():
         browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         
         storage_state = "auth.json" if os.path.exists("auth.json") else None
+        if storage_state:
+            print("🔄 Tìm thấy file auth.json. Đang thử dùng lại phiên đăng nhập cũ...")
+        else:
+            print("⚠️ Không có auth.json. Sẽ phải đăng nhập mới từ đầu.")
+
         context = browser.new_context(storage_state=storage_state, viewport={"width": 1280, "height": 800}, locale="vi-VN")
         page = context.new_page()
 
@@ -143,9 +159,9 @@ def run():
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
 
-            # ================= XỬ LÝ ĐĂNG NHẬP =================
+            # XỬ LÝ ĐĂNG NHẬP
             if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
-                print(f"🔑 Tiến hành đăng nhập tài khoản: {EMAIL_ACC}")
+                print("🔑 Phiên cũ đã hết hạn hoặc chưa có. Tiến hành đăng nhập mới...")
                 page.goto("https://login.live.com/", timeout=60000)
                 time.sleep(3)
 
@@ -159,8 +175,7 @@ def run():
                         print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
                         alt_btn.click()
                         time.sleep(3)
-                except Exception:
-                    pass
+                except Exception: pass
 
                 page.fill("input[type='password']", PASSWORD)
                 page.press("input[type='password']", "Enter")
@@ -172,19 +187,19 @@ def run():
                     for _ in range(12):
                         time.sleep(5)
                         otp_code = get_gmail_otp()
-                        if otp_code:
-                            break
+                        if otp_code: break
                     
                     if otp_code:
-                        print(f"✅ Đã tìm thấy mã OTP: {otp_code}")
                         page.fill("#idTxtBx_SAOTCC_OTC", otp_code)
                         page.press("#idTxtBx_SAOTCC_OTC", "Enter")
                         time.sleep(5)
                     else:
-                        raise Exception("Không thể lấy mã OTP từ Gmail trong thời gian cho phép.")
+                        raise Exception("Không thể lấy mã OTP từ Gmail.")
 
                 context.storage_state(path="auth.json")
                 print("💾 Đã lưu auth.json thành công.")
+            else:
+                print("✅ Đăng nhập bằng session cũ thành công! Không cần nhập mật khẩu.")
 
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
@@ -198,25 +213,17 @@ def run():
             except: pass
 
             # ================= CÀY ĐIỂM =================
-            # 1. DAILY SET (Áp dụng tinh hoa của safarsin)
-            print("📅 Đang thực hiện Daily Set (Safarsin Style)...")
-            # Quét các thẻ nhiệm vụ ở trên cùng
+            print("📅 Đang dọn dẹp Daily Set...")
             daily_cards = page.locator("a[href*='daily'], a[href*='quiz'], a[href*='poll']").all()
             for card in daily_cards:
-                if card.is_visible():
-                    complete_task(page, card)
-            print("✅ Đã dọn sạch Daily Set.")
+                if card.is_visible(): complete_task(page, card)
 
-            # 2. MORE ACTIVITIES (Quét thêm các nhiệm vụ bên dưới)
-            print("🎁 Đang thực hiện More Activities...")
+            print("🎁 Đang dọn dẹp More Activities...")
             more_activities = page.locator("a[href*='activities'], div[class*='more-activities'] a").all()
             for act in more_activities:
-                if act.is_visible():
-                    complete_task(page, act)
-            print("✅ Đã dọn sạch More Activities.")
+                if act.is_visible(): complete_task(page, act)
 
-            # 3. READ TO EARN (Đọc báo)
-            print("📰 Đang thực hiện đọc báo (Read to Earn)...")
+            print("📰 Đang đọc báo (Read to Earn)...")
             news_links = page.locator("a[href*='msn.com'], a[href*='news']").all()
             read_count = 0
             for link in news_links:
@@ -224,15 +231,13 @@ def run():
                 try:
                     if link.is_visible():
                         link.click()
-                        print(f"   -> Đang đọc bài báo {read_count + 1}/5...")
                         time.sleep(15) 
                         page.go_back()
                         time.sleep(3)
                         read_count += 1
                 except: pass
-            print("✅ Đã hoàn thành đọc báo.")
 
-            # 4. PC SEARCH
+            # PC SEARCH
             print("🖥️ Bắt đầu PC Search (30 lượt)...")
             page.goto("https://www.bing.com/", timeout=60000)
             time.sleep(3)
@@ -242,8 +247,9 @@ def run():
                 try:
                     search_box = page.locator("textarea#sb_form_q, input#sb_form_q").first
                     search_box.click()
-                    search_box.fill("")
-                    search_box.type(query, delay=100) 
+                    page.keyboard.press("Control+A")
+                    page.keyboard.press("Backspace")
+                    search_box.type(query, delay=random.randint(80, 150)) 
                     search_box.press("Enter")
                     page.wait_for_load_state("load")
                 except Exception as e:
@@ -258,14 +264,12 @@ def run():
                     print(f"  ☕ Nghỉ ngơi chống ban {rest} giây...")
                     time.sleep(rest)
 
-            # 5. MOBILE SEARCH
+            # MOBILE SEARCH
             print("📱 Bắt đầu Mobile Search (20 lượt)...")
             mobile_context = browser.new_context(
                 storage_state="auth.json",
                 user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.5 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-                viewport={"width": 390, "height": 844},
-                is_mobile=True,
-                has_touch=True
+                viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
             )
             mobile_page = mobile_context.new_page()
             mobile_page.goto("https://www.bing.com/", timeout=60000)
@@ -276,12 +280,12 @@ def run():
                 try:
                     search_box = mobile_page.locator("textarea#sb_form_q, input#sb_form_q").first
                     search_box.click()
-                    search_box.fill("")
-                    search_box.type(query, delay=100)
+                    mobile_page.keyboard.press("Control+A")
+                    mobile_page.keyboard.press("Backspace")
+                    search_box.type(query, delay=random.randint(80, 150))
                     search_box.press("Enter")
                     mobile_page.wait_for_load_state("load")
-                except Exception as e:
-                    print(f"  Lỗi gõ search Mobile: {e}")
+                except: pass
 
                 delay = random.uniform(20, 35)
                 print(f"  [{i}/20] Đã search Mobile: {query} (Chờ {round(delay, 1)}s)")
@@ -294,8 +298,20 @@ def run():
             
             mobile_context.close()
 
+            # ================= BÁO CÁO TELEGRAM =================
             print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM!")
-            send_telegram_msg("✅ **BOT CHẠY THÀNH CÔNG!**\nĐã dọn sạch: Daily Set, More Activities, Đọc báo, PC Search, Mobile Search.")
+            
+            # Gọi hàm lấy điểm thực tế
+            total_points = get_current_points(page)
+            
+            # Gửi tin nhắn kèm số điểm
+            report_msg = (
+                f"✅ **BOT CHẠY THÀNH CÔNG!**\n\n"
+                f"Đã dọn sạch: Daily Set, Activities, Đọc báo, PC & Mobile Search.\n\n"
+                f"💰 **Tổng điểm hiện tại:** `{total_points}` điểm.\n"
+                f"🕐 *Thời gian:* {time.strftime('%H:%M:%S %d/%m/%Y')}"
+            )
+            send_telegram_msg(report_msg)
 
         except Exception as e:
             print(f"❌ Đã xảy ra lỗi: {e}")
