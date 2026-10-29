@@ -1,0 +1,69 @@
+name: AI-Powered Rewards Bot (Max Points)
+
+on:
+  workflow_dispatch: # Cho phép bấm nút chạy thủ công
+  schedule:
+    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng VN mỗi ngày
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 
+
+    steps:
+      - name: 1. Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 3. Generate AI Queries
+        run: |
+          git clone https://github.com/User0332/rewards-farmer.git ai-brain
+          cd ai-brain
+          pip install -r requirements.txt
+          python src/main.py --query-source trends --output queries.txt --count 20
+          cp queries.txt ${{ github.workspace }}/queries.txt
+        continue-on-error: true
+
+      - name: 4. Setup TheNetsky & Config
+        run: |
+          git clone https://github.com/TheNetsky/Microsoft-Rewards-Script.git
+          cd Microsoft-Rewards-Script
+          
+          echo "ACCOUNT_1_EMAIL=${{ secrets.ACCOUNT_1_EMAIL }}" > .env
+          echo "ACCOUNT_1_PASSWORD=${{ secrets.ACCOUNT_1_PASSWORD }}" >> .env
+          
+          cat <<EOF > config.json
+          {
+            "headless": true,
+            "clusters": 1,
+            "workers": {
+              "doDailySet": true,
+              "doMorePromotions": true,
+              "doPunchCards": true,
+              "doDesktopSearch": true,
+              "doMobileSearch": true,
+              "doReadToEarn": true,
+              "doQuizzes": true
+            },
+            "searchSettings": {
+              "searchDelay": { "min": "30sec", "max": "1min" },
+              "readDelay": { "min": "1min", "max": "3min" },
+              "scrollRandomResults": true,
+              "clickRandomResults": true,
+              "parallelSearching": false
+            }
+          }
+          EOF
+          
+          cp ${{ github.workspace }}/queries.txt .
+
+      - name: 5. Run Bot
+        run: |
+          docker run --rm \
+            -v ${{ github.workspace }}/Microsoft-Rewards-Script/.env:/app/.env \
+            -v ${{ github.workspace }}/Microsoft-Rewards-Script/config.json:/app/config.json \
+            ghcr.io/thenetsky/microsoft-rewards-script:latest
