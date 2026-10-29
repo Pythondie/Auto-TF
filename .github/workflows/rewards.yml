@@ -1,14 +1,14 @@
 name: Auto Microsoft Rewards Bot
 
 on:
-  workflow_dispatch: # Cho phép chạy thủ công bằng tay
+  workflow_dispatch: 
   schedule:
-    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng giờ Việt Nam (2h sáng UTC)
+    - cron: '0 2 * * *' 
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # Tự động hủy nếu chạy quá 60 phút
+    timeout-minutes: 60 
 
     steps:
       - name: 1. Checkout Code
@@ -26,13 +26,14 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
-      # BƯỚC QUAN TRỌNG: Tự động khôi phục phiên đăng nhập (auth.json) từ lần chạy trước
+      # SỬA LỖI CACHE TẠI ĐÂY: Dùng key động dựa trên run_id
       - name: 4. Restore Auth Session
         uses: actions/cache/restore@v4
         with:
           path: auth.json
-          key: auth-session-v1
-          restore-keys: auth-session-v1
+          key: auth-session-${{ github.run_id }}
+          restore-keys: |
+            auth-session-
 
       - name: 5. Run Bot
         env:
@@ -43,15 +44,14 @@ jobs:
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
         run: python bot.py
 
-      # BƯỚC QUAN TRỌNG: Lưu lại phiên đăng nhập mới (nếu có) để lần sau chạy nhanh hơn
+      # SỬA LỖI CACHE TẠI ĐÂY: Lưu với key động
       - name: 6. Save Auth Session
         uses: actions/cache/save@v4
         if: always() 
         with:
           path: auth.json
-          key: auth-session-v1
+          key: auth-session-${{ github.run_id }}
 
-      # Tự động chụp và lưu ảnh màn hình nếu Bot bị lỗi để dễ debug
       - name: 7. Upload Debug Screenshot
         if: failure() 
         uses: actions/upload-artifact@v4
