@@ -56,32 +56,31 @@ async def main():
 
         print("🚀 Bắt đầu đăng nhập...")
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
-        print("⏳ Đã tải trang, đợi 5 giây...")
         await asyncio.sleep(5)
 
         # --- BƯỚC 1: NHẬP EMAIL ---
         try:
             print("📧 Đang tìm ô nhập Email...")
-            # In ra URL hiện tại để xem có bị redirect không
-            print(f"👉 URL hiện tại: {page.url}")
-            
             await page.wait_for_selector('input[type="email"], input[name="loginfmt"]', state="visible", timeout=15000)
             email_input = page.locator('input[type="email"], input[name="loginfmt"]').first
             await email_input.fill(EMAIL_USER)
-            await asyncio.sleep(2)
-            await email_input.press("Enter")
-            await asyncio.sleep(5)
+            await asyncio.sleep(1)
             
+            # Thử ấn Enter
+            await email_input.press("Enter")
+            await asyncio.sleep(2)
+            
+            # Thử click nút Next (ID của Microsoft)
+            try:
+                next_btn = page.locator('#idSIButton9') # Nút Next của Microsoft
+                if await next_btn.is_visible():
+                    await next_btn.click()
+            except:
+                pass
+            
+            await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
-            print(f"👉 Tiêu đề trang: {await page.title()}")
-            
-            # LẤY NỘI DUNG TRANG ĐỂ XEM MICROSOFT ĐANG CHẶN CÁI GÌ
-            body_text = await page.evaluate("document.body.innerText")
-            print("\n================ NỘI DUNG TRANG MICROSOFT TRẢ VỀ ================\n")
-            print(body_text[:1000]) # In 1000 ký tự đầu tiên
-            print("\n==================================================================\n")
-            
             await browser.close()
             return
 
@@ -91,16 +90,36 @@ async def main():
             await page.wait_for_selector('input[type="password"], input[name="passwd"], #i0118', state="visible", timeout=15000)
             pass_input = page.locator('input[type="password"], input[name="passwd"], #i0118').first
             await pass_input.fill(EMAIL_PASS)
-            await asyncio.sleep(2)
+            await asyncio.sleep(1)
             await pass_input.press("Enter")
+            await asyncio.sleep(2)
+            
+            try:
+                next_btn = page.locator('#idSIButton9')
+                if await next_btn.is_visible():
+                    await next_btn.click()
+            except:
+                pass
+            
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
             print(f"👉 URL hiện tại: {page.url}")
+            
+            # IN NỘI DUNG TRANG ĐỂ XEM MICROSOFT BÁO GÌ
+            print("\n================ NỘI DUNG TRANG MICROSOFT TRẢ VỀ ================\n")
+            try:
+                body_text = await page.evaluate("document.body.innerText")
+                print(body_text[:1000])
+            except:
+                print("Không thể đọc nội dung trang.")
+            print("\n==================================================================\n")
+            
             await browser.close()
             return
 
         # --- BƯỚC 3: XỬ LÝ OTP ---
+        # (Giữ nguyên phần OTP và cày điểm như cũ)
         if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
