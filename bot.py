@@ -60,11 +60,13 @@ async def main():
         )
         page = await context.new_page()
 
+        # ============================================================
+        # PHẦN 1: ĐĂNG NHẬP (GIỮ NGUYÊN BẢN ĐÃ CHẠY THÀNH CÔNG)
+        # ============================================================
         print("🚀 Bắt đầu đăng nhập...")
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(4)
 
-        # --- BƯỚC 1: NHẬP EMAIL ---
         try:
             print("📧 Đang nhập Email...")
             email_input = page.locator('input[type="email"], input[name="loginfmt"], #i0116').first
@@ -75,38 +77,24 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
-            await page.screenshot(path="debug.png")
             await browser.close()
             sys.exit(1)
 
-        # --- BƯỚC 2: CLICK NÚT "SỬ DỤNG MẬT KHẨU" BẰNG PLAYWRIGHT ---
         print("🔍 Đang xử lý trang 'Đăng nhập theo cách khác'...")
         try:
-            # Chờ một chút để trang render
             await asyncio.sleep(2)
-            
-            # Playwright sẽ tự động tìm thẻ chứa chữ và click vào tâm thẻ đó
-            # (Sử dụng get_by_text thay vì cú pháp JS thuần)
             btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
-            
-            # Chờ nút hiện ra (tối đa 10s)
             await btn.wait_for(state="visible", timeout=10000)
-            print("👉 Đã tìm thấy nút 'Sử dụng mật khẩu', đang click bằng Playwright...")
-            
-            # Click bằng Playwright (gửi tín hiệu chuột thật)
+            print("👉 Đã tìm thấy nút 'Sử dụng mật khẩu', đang click...")
             await btn.click()
-            
-            # Chờ một chút để React chuyển trang
             await asyncio.sleep(3)
-            print("👉 Đã click xong.")
-        except Exception as e:
-            print(f"👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn): {e}")
+        except Exception:
+            pass # Có thể form đã hiện sẵn
 
-        # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
             password_input = page.locator('input[type="password"], input[name="passwd"], #i0118').first
-            await password_input.wait_for(state="visible", timeout=25000) # Tăng thời gian chờ
+            await password_input.wait_for(state="visible", timeout=25000) 
             await password_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
             await password_input.press("Enter")
@@ -114,17 +102,15 @@ async def main():
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
             await page.screenshot(path="debug.png") 
-            print("📸 Đã chụp ảnh lỗi vào debug.png")
             await browser.close()
             sys.exit(1)
 
-        # --- BƯỚC 4: XỬ LÝ OTP ---
+        # Xử lý OTP nếu bị chặn
         if "identity/confirm" in page.url or "proofs" in page.url:
             print("⚠️ Bị chặn bởi xác minh danh tính. Đang lấy mã từ Gmail...")
             otp = get_otp_from_gmail()
             if otp:
                 try:
-                    print("👉 Đang tìm ô nhập OTP...")
                     otp_input = page.locator('input[type="text"], input[name="otc"], #idTxtBx_SAOTCC_OTC, input[type="tel"]').first
                     await otp_input.wait_for(state="visible", timeout=20000)
                     await otp_input.click()
@@ -136,39 +122,138 @@ async def main():
                     print("✅ Đã nhập OTP thành công!")
                 except Exception as e:
                     print(f"❌ Lỗi nhập OTP: {e}")
-                    await page.screenshot(path="debug.png")
                     await browser.close()
                     sys.exit(1)
             else:
-                print("❌ Không lấy được OTP.")
                 await browser.close()
                 sys.exit(1)
 
-        # --- BƯỚC 5: CÀY ĐIỂM ---
+        # ============================================================
+        # PHẦN 2: CÀY ĐIỂM TỔNG HỢP
+        # ============================================================
         try:
-            print("🎯 Đang vào trang Rewards...")
+            print("\n🎯 Đã đăng nhập thành công! Chuyển đến trang Rewards...")
             await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
             await asyncio.sleep(5)
+
+            # Chấp nhận Cookie nếu có
+            try:
+                accept_btn = page.locator('button:has-text("Accept"), button:has-text("Chấp nhận")').first
+                if await accept_btn.is_visible(timeout=3000):
+                    await accept_btn.click()
+                    await asyncio.sleep(2)
+            except: pass
+
+            # --------------------------------------------------------
+            # 2.1. ĐIỂM DANH & DAILY SET (Nhiệm vụ hàng ngày)
+            # --------------------------------------------------------
+            print("\n📅 [1/4] Đang tìm và làm Daily Set / Quiz / Điểm danh...")
+            # Tìm các thẻ link chứa từ khóa nhiệm vụ
+            cards = await page.locator('a[href*="daily"], a[href*="quiz"], a[href*="poll"], div[class*="dailySet"] a').all()
+            for card in cards:
+                try:
+                    if await card.is_visible():
+                        await card.click()
+                        await asyncio.sleep(random.uniform(4, 7))
+                        
+                        # Cố gắng click các đáp án trắc nghiệm (nếu có)
+                        for _ in range(5):
+                            ans_btns = await page.locator('button[class*="answer"], div[class*="choice"], input[type="radio"]').all()
+                            if ans_btns:
+                                await random.choice(ans_btns).click()
+                                await asyncio.sleep(2)
+                        
+                        # Quay lại trang chủ
+                        await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
+                        await asyncio.sleep(3)
+                except Exception:
+                    pass
+            print("✅ Đã hoàn thành Daily Set (nếu có).")
+
+            # --------------------------------------------------------
+            # 2.2. ĐỌC BÁO (Read to Earn)
+            # --------------------------------------------------------
+            print("\n📰 [2/4] Đang tìm bài báo để đọc (Read to Earn)...")
+            news_links = await page.locator('a[href*="msn.com"], a[href*="news"]').all()
+            for link in news_links[:6]: # Thường tối đa được 5-6 bài
+                try:
+                    if await link.is_visible():
+                        await link.click()
+                        print("   -> Đang đọc bài báo trong 15 giây...")
+                        await asyncio.sleep(15)
+                        await page.go_back()
+                        await asyncio.sleep(3)
+                except Exception:
+                    pass
+            print("✅ Đã hoàn thành đọc báo.")
+
+            # --------------------------------------------------------
+            # 2.3. TÌM KIẾM TRÊN PC (PC Search)
+            # --------------------------------------------------------
+            print("\n🖥️ [3/4] Bắt đầu tìm kiếm PC (30 lượt - Chế độ an toàn)...")
+            for i in range(30):
+                await page.goto("https://www.bing.com", wait_until="domcontentloaded")
+                search_box = page.locator('textarea#sb_form_q, input#sb_form_q').first
+                
+                if await search_box.is_visible():
+                    await search_box.click()
+                    await page.keyboard.type(
+                        random.choice(["tin tức mới nhất hôm nay", "thời tiết hà nội ngày mai", "giá vàng trong nước", "lịch thi đấu bóng đá", "review công nghệ mới"]),
+                        delay=random.randint(100, 200) 
+                    )
+                    await asyncio.sleep(1)
+                    await page.keyboard.press("Enter")
+                    print(f"  [{i+1}/30] Đã tìm PC")
+                
+                # Nghỉ ngơi
+                if (i + 1) % 10 == 0 and (i + 1) < 30:
+                    break_time = random.randint(60, 120)
+                    print(f"  ☕ Đã tìm 10 lượt. Nghỉ ngơi {break_time}s...")
+                    await asyncio.sleep(break_time)
+                else:
+                    await asyncio.sleep(random.uniform(20, 35))
+            print("✅ Đã cày xong PC Search.")
+
+            # --------------------------------------------------------
+            # 2.4. TÌM KIẾM TRÊN MOBILE (Mobile Search)
+            # --------------------------------------------------------
+            print("\n📱 [4/4] Chuyển sang giả lập Mobile để cày 20 lượt...")
+            # Tạo context mới giả lập iPhone
+            mobile_context = await browser.new_context(
+                user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1",
+                viewport={"width": 390, "height": 844},
+                is_mobile=True,
+                has_touch=True,
+                locale="vi-VN"
+            )
+            mobile_page = await mobile_context.new_page()
             
-            if "rewards.bing.com" in page.url:
-                print("✅ Đã vào Rewards. Bắt đầu cày điểm!")
-                for i in range(30):
-                    await page.goto("https://www.bing.com", wait_until="domcontentloaded")
-                    search_box = page.locator('textarea#sb_form_q, input#sb_form_q').first
-                    if await search_box.is_visible():
-                        await search_box.click()
-                        await page.keyboard.type(
-                            random.choice(["tin tức mới nhất", "thời tiết hôm nay", "giá vàng", "bóng đá", "công nghệ ai"]),
-                            delay=random.randint(50, 100)
-                        )
-                        await page.keyboard.press("Enter")
-                        print(f"  [{i+1}/30] Đã tìm PC")
-                    await asyncio.sleep(random.uniform(8, 15))
-                print("🏁 HOÀN THÀNH TÌM KIẾM PC!")
-            else:
-                print(f"❌ Không thể vào Rewards. URL hiện tại: {page.url}")
+            # Copy cookies từ PC sang Mobile để không phải đăng nhập lại
+            cookies = await context.cookies()
+            await mobile_context.add_cookies(cookies)
+            
+            await mobile_page.goto("https://www.bing.com", wait_until="domcontentloaded")
+            for i in range(20):
+                search_box_mb = mobile_page.locator('textarea#sb_form_q, input#sb_form_q').first
+                if await search_box_mb.is_visible():
+                    await search_box_mb.click()
+                    await mobile_page.keyboard.type(
+                        random.choice(["thời sự mới nhất", "phim hay 2024", "du lịch đà lạt", "ẩm thực đường phố"]),
+                        delay=random.randint(100, 200)
+                    )
+                    await mobile_page.keyboard.press("Enter")
+                    print(f"  [{i+1}/20] Đã tìm Mobile")
+                
+                await asyncio.sleep(random.uniform(20, 35))
+            
+            await mobile_context.close()
+            print("✅ Đã cày xong Mobile Search.")
+
+            print("\n🏁🏁🏁 HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH CÀY ĐIỂM! 🏁🏁🏁")
+
         except Exception as e:
-            print(f"❌ Lỗi khi cày điểm: {e}")
+            print(f"\n❌ Có lỗi xảy ra trong quá trình cày điểm: {e}")
+            await page.screenshot(path="debug_rewards.png")
 
         await browser.close()
 
