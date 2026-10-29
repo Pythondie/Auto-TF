@@ -72,47 +72,44 @@ def get_trending_keywords():
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
     return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
 
-# ================= HÀM CÀO ĐIỂM (NÂNG CẤP THEO SAFARSIN) =================
+# ================= HÀM CÀO ĐIỂM (DÙNG API - CHUẨN 100%) =================
 def get_current_points(page):
-    print("💰 Đang lấy số điểm hiện tại (Phương pháp đa tầng)...")
+    print("💰 Đang lấy số điểm hiện tại (Phương pháp API)...")
     try:
-        page.goto("https://rewards.bing.com/", timeout=60000)
-        page.wait_for_load_state("networkidle")
-        time.sleep(5) # Chờ giao diện render hoàn toàn
-        
-        # Tầng 1: Tìm thẻ ID cũ (nếu Microsoft quay lại giao diện cũ)
-        try:
-            points_element = page.locator("#id_rc").first
-            if points_element.is_visible(timeout=3000):
-                return points_element.inner_text().replace(",", "").replace(".", "").strip()
-        except: pass
-        
-        # Tầng 2: Dùng XPath chính xác cho giao diện mới (Dựa trên text "Available points")
-        try:
-            # Tìm thẻ chứa text "Available points", sau đó tìm thẻ div chứa số ngay bên dưới
-            # Cấu trúc: <div>Available points</div> <div>404</div>
-            points_xpath = page.locator("xpath=//div[contains(text(), 'Available points')]/following-sibling::div[1]").first
-            if points_xpath.is_visible(timeout=3000):
-                return points_xpath.inner_text().replace(",", "").replace(".", "").strip()
-        except: pass
+        # Đảm bảo đang ở trang chủ Rewards
+        if "rewards.bing.com" not in page.url:
+            page.goto("https://rewards.bing.com/", timeout=60000)
+            time.sleep(3)
 
-        # Tầng 3: Quét toàn bộ text, tìm số đứng sau "Available points"
-        body_text = page.locator("body").inner_text()
-        match = re.search(r'Available points\s*([\d,]+)', body_text, re.IGNORECASE)
-        if match:
-            return match.group(1).replace(",", "").replace(".", "")
-            
-        # Tầng 4: Tìm số lớn nhất trên trang (phương án cuối)
-        all_divs = page.locator("div").all()
-        max_points = 0
-        for div in all_divs:
-            try:
-                text = div.inner_text().strip()
-                if re.match(r'^[\d,]+$', text) and len(text) < 10:
-                    val = int(text.replace(",", ""))
-                    if val > max_points: max_points = val
-            except: pass
-        if max_points > 0: return str(max_points)
+        # Gọi API ngầm của Microsoft để lấy JSON chuẩn xác
+        points = page.evaluate("""async () => {
+            try {
+                const res = await fetch('https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLHttpRequest');
+                const data = await res.json();
+                if (data && data.dashboard && data.dashboard.userStatus) {
+                    return data.dashboard.userStatus.availablePoints || data.dashboard.userStatus.balance || "Unknown";
+                }
+                return "Unknown";
+            } catch (e) {
+                return "Unknown";
+            }
+        }""")
+        
+        if points != "Unknown":
+            print(f"✅ Điểm hiện tại (Từ API): {points}")
+            return str(points)
+
+        # Nếu API lỗi, dùng XPath (dự phòng)
+        print("⚠️ API thất bại, chuyển sang cào giao diện (XPath)...")
+        points_text = page.evaluate("""() => {
+            const iter = document.evaluate("//div[contains(text(), 'Available points')]/following-sibling::div[1]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+            if (iter.singleNodeValue) return iter.singleNodeValue.innerText.trim();
+            return "Unknown";
+        }""")
+        
+        if points_text != "Unknown":
+            print(f"✅ Điểm hiện tại (Từ XPath): {points_text}")
+            return points_text.replace(",", "").replace(".", "")
 
         return "Không xác định"
     except Exception as e:
