@@ -37,7 +37,6 @@ def get_dynamic_keywords(count=50):
 
     if len(keywords) < 10:
         keywords.extend(["thời tiết hôm nay", "tin tức mới nhất", "giá vàng", "bóng đá"])
-    
     random.shuffle(keywords)
     return keywords
 
@@ -108,16 +107,16 @@ async def main():
             await page.wait_for_selector('input[type="email"]', state="visible", timeout=20000)
             await page.locator('input[type="email"]').first.fill(EMAIL_USER)
             await page.keyboard.press("Enter")
-            await asyncio.sleep(5) # Chờ lâu hơn để trang chuyển
+            await asyncio.sleep(5)
             
-            # Thử tìm nút "Use your password"
+            # TÌM NÚT "SỬ DỤNG MẬT KHẨU" (HỖ TRỢ CẢ ANH VÀ VIỆT)
             try:
-                use_pass_btn = page.locator('text="Use your password"').first
-                if await use_pass_btn.is_visible(timeout=3000):
-                    print("👉 Click 'Use your password'...")
+                use_pass_btn = page.locator('text="Use your password", text="Sử dụng mật khẩu của bạn", text*="mật khẩu"').first
+                if await use_pass_btn.is_visible(timeout=5000):
+                    print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
                     await use_pass_btn.click()
                     await asyncio.sleep(3)
-            except:
+            except Exception:
                 pass
                 
             print("🔑 Đang tìm ô Mật khẩu...")
@@ -127,12 +126,7 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi đăng nhập: {e}")
-            print(f"👉 URL hiện tại: {page.url}")
-            print("\n================ NỘI DUNG TRANG MICROSOFT TRẢ VỀ ================\n")
-            try:
-                print((await page.evaluate("document.body.innerText"))[:1000])
-            except: pass
-            print("\n==================================================================\n")
+            await page.screenshot(path="debug.png")
             await browser.close()
             return
 
@@ -148,6 +142,7 @@ async def main():
                     await page.keyboard.press("Enter")
                     await asyncio.sleep(5)
                 except Exception:
+                    await page.screenshot(path="debug.png")
                     await browser.close()
                     return
             else:
