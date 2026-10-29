@@ -26,14 +26,33 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
-      - name: 4. Run Bot
+      # Khôi phục phiên đăng nhập từ lần chạy trước
+      - name: 4. Restore Auth Session
+        uses: actions/cache/restore@v4
+        with:
+          path: auth.json
+          key: auth-session-v1
+          restore-keys: auth-session-v1
+
+      - name: 5. Run Bot
         env:
           ACCOUNT_1_EMAIL: ${{ secrets.ACCOUNT_1_EMAIL }}
           ACCOUNT_1_PASSWORD: ${{ secrets.ACCOUNT_1_PASSWORD }}
           GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
         run: python bot.py
 
-      - name: 5. Upload Debug Screenshot
+      # Lưu lại phiên đăng nhập mới (nếu có cập nhật)
+      - name: 6. Save Auth Session
+        uses: actions/cache/save@v4
+        if: always() 
+        with:
+          path: auth.json
+          key: auth-session-v1
+
+      # Lưu ảnh chụp màn hình nếu có lỗi để debug
+      - name: 7. Upload Debug Screenshot
         if: failure() 
         uses: actions/upload-artifact@v4
         with:
