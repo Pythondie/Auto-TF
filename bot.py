@@ -64,10 +64,9 @@ async def main():
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(4)
 
-        # --- BƯỚC 1: NHẬP EMAIL (SỬA LỖI SELECTOR) ---
+        # --- BƯỚC 1: NHẬP EMAIL ---
         try:
             print("📧 Đang nhập Email...")
-            # Quét cả 3 loại selector để chắc chắn tìm thấy
             email_input = page.locator('input[type="email"], input[name="loginfmt"], #i0116').first
             await email_input.wait_for(state="visible", timeout=20000)
             await email_input.fill(EMAIL_USER)
@@ -76,41 +75,40 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
-            await page.screenshot(path="debug_email.png")
-            print("📸 Đã chụp ảnh lỗi vào debug_email.png")
-            print(f"👉 URL hiện tại: {page.url}")
-            try:
-                print(f"👉 Tiêu đề trang: {await page.title()}")
-                body_text = await page.evaluate("document.body.innerText")
-                print(f"👉 Nội dung trang (đoạn đầu):\n{body_text[:500]}")
-            except: pass
+            await page.screenshot(path="debug.png")
             await browser.close()
             sys.exit(1)
 
-        # --- BƯỚC 2: XỬ LÝ TRANG "ĐĂNG NHẬP THEO CÁCH KHÁC" ---
-        print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
-        try:
-            await asyncio.sleep(2)
-            btn_locator = page.locator('div[role="button"]:has-text("Sử dụng mật khẩu của bạn"), div[role="button"]:has-text("Use your password")').first
-            
-            if await btn_locator.is_visible(timeout=5000):
-                print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
-                await btn_locator.dispatch_event("click")
-                await asyncio.sleep(1)
-                try:
-                    await btn_locator.click(force=True, timeout=3000)
-                except:
-                    pass
-                await asyncio.sleep(4)
-            else:
-                print("👉 Form mật khẩu đã hiện sẵn, không cần click.")
-        except Exception as e:
-            print(f"👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn): {e}")
+        # --- BƯỚC 2: ÉP CLICK NÚT "SỬ DỤNG MẬT KHẨU" (BẰNG JS) ---
+        print("🔍 Đang xử lý trang 'Đăng nhập theo cách khác'...")
+        await asyncio.sleep(2) # Chờ React render xong
+        
+        # Dùng Javascript quét tìm chữ và click thẳng vào thẻ cha
+        clicked = await page.evaluate("""() => {
+            let elements = Array.from(document.querySelectorAll('*'));
+            for (let el of elements) {
+                if (el.innerText && (el.innerText.includes('Sử dụng mật khẩu của bạn') || el.innerText.includes('Use your password'))) {
+                    let clickable = el.closest('div[role="button"]') || el.closest('td') || el.closest('button') || el.parentElement;
+                    if (clickable) {
+                        clickable.click();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }""")
+        
+        if clicked:
+            print("👉 Đã tìm thấy và click vào nút 'Sử dụng mật khẩu' (bằng JS).")
+        else:
+            print("👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn).")
+
+        await asyncio.sleep(3) # Chờ chuyển trang
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
-            password_input = page.locator('input[type="password"], #i0118').first
+            password_input = page.locator('input[type="password"], input[name="passwd"], #i0118').first
             await password_input.wait_for(state="visible", timeout=20000)
             await password_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
@@ -118,8 +116,9 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
-            await page.screenshot(path="debug_password.png")
-            print("📸 Đã chụp ảnh lỗi vào debug_password.png")
+            # Đồng bộ tên file ảnh là debug.png để YAML tải lên được
+            await page.screenshot(path="debug.png") 
+            print("📸 Đã chụp ảnh lỗi vào debug.png")
             await browser.close()
             sys.exit(1)
 
@@ -141,7 +140,7 @@ async def main():
                     print("✅ Đã nhập OTP thành công!")
                 except Exception as e:
                     print(f"❌ Lỗi nhập OTP: {e}")
-                    await page.screenshot(path="debug_otp.png")
+                    await page.screenshot(path="debug.png")
                     await browser.close()
                     sys.exit(1)
             else:
