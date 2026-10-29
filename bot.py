@@ -6,7 +6,7 @@ import os
 import random
 import time
 import sys
-from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
+from playwright.async_api import async_playwright
 
 # ================= LẤY CẤU HÌNH =================
 EMAIL_USER = os.getenv("ACCOUNT_1_EMAIL")
@@ -64,10 +64,11 @@ async def main():
         await page.goto("https://login.live.com/", wait_until="domcontentloaded", timeout=60000)
         await asyncio.sleep(4)
 
-        # --- BƯỚC 1: NHẬP EMAIL ---
+        # --- BƯỚC 1: NHẬP EMAIL (SỬA LỖI SELECTOR) ---
         try:
             print("📧 Đang nhập Email...")
-            email_input = page.locator("#i0116")
+            # Quét cả 3 loại selector để chắc chắn tìm thấy
+            email_input = page.locator('input[type="email"], input[name="loginfmt"], #i0116').first
             await email_input.wait_for(state="visible", timeout=20000)
             await email_input.fill(EMAIL_USER)
             await asyncio.sleep(1)
@@ -75,24 +76,28 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
+            await page.screenshot(path="debug_email.png")
+            print("📸 Đã chụp ảnh lỗi vào debug_email.png")
+            print(f"👉 URL hiện tại: {page.url}")
+            try:
+                print(f"👉 Tiêu đề trang: {await page.title()}")
+                body_text = await page.evaluate("document.body.innerText")
+                print(f"👉 Nội dung trang (đoạn đầu):\n{body_text[:500]}")
+            except: pass
             await browser.close()
-            return
+            sys.exit(1)
 
         # --- BƯỚC 2: XỬ LÝ TRANG "ĐĂNG NHẬP THEO CÁCH KHÁC" ---
         print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
         try:
-            await asyncio.sleep(2) # Chờ một chút cho React render xong
-            
-            # Tìm thẻ div role="button" chứa chữ tương ứng
+            await asyncio.sleep(2)
             btn_locator = page.locator('div[role="button"]:has-text("Sử dụng mật khẩu của bạn"), div[role="button"]:has-text("Use your password")').first
             
             if await btn_locator.is_visible(timeout=5000):
                 print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
-                # Dùng dispatch_event để đánh thức React
                 await btn_locator.dispatch_event("click")
                 await asyncio.sleep(1)
                 try:
-                    # Thử click chuột thật nếu dispatch không ăn
                     await btn_locator.click(force=True, timeout=3000)
                 except:
                     pass
@@ -105,7 +110,7 @@ async def main():
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
-            password_input = page.locator("#i0118")
+            password_input = page.locator('input[type="password"], #i0118').first
             await password_input.wait_for(state="visible", timeout=20000)
             await password_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
@@ -113,8 +118,8 @@ async def main():
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
-            await page.screenshot(path="debug.png")
-            print("📸 Đã chụp ảnh lỗi vào debug.png")
+            await page.screenshot(path="debug_password.png")
+            print("📸 Đã chụp ảnh lỗi vào debug_password.png")
             await browser.close()
             sys.exit(1)
 
@@ -136,7 +141,7 @@ async def main():
                     print("✅ Đã nhập OTP thành công!")
                 except Exception as e:
                     print(f"❌ Lỗi nhập OTP: {e}")
-                    await page.screenshot(path="debug.png")
+                    await page.screenshot(path="debug_otp.png")
                     await browser.close()
                     sys.exit(1)
             else:
