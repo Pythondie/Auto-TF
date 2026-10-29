@@ -5,44 +5,13 @@ import re
 import os
 import random
 import time
-import requests
-from bs4 import BeautifulSoup
+import sys
 from playwright.async_api import async_playwright
 
-# ================= LẤY THÔNG TIN TỪ GITHUB SECRETS =================
 EMAIL_USER = os.getenv("ACCOUNT_1_EMAIL")
 EMAIL_PASS = os.getenv("ACCOUNT_1_PASSWORD")
 GMAIL_APP_PASS = os.getenv("GMAIL_APP_PASS")
 
-# ================= HÀM TẠO TỪ KHÓA ĐỘNG (AI) =================
-def get_dynamic_keywords(count=50):
-    print("🔍 Đang lấy từ khóa động từ Google Trends & Wikipedia...")
-    keywords = []
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    
-    try:
-        trends_url = "https://trends.google.com/trending/rss?geo=VN"
-        res = requests.get(trends_url, timeout=10, headers=headers)
-        soup = BeautifulSoup(res.text, 'xml')
-        for item in soup.find_all('title')[:count//2]:
-            if item.text and item.text != "Daily Search Trends":
-                keywords.append(item.text.strip())
-    except Exception: pass
-
-    try:
-        wiki_url = f"https://vi.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit={count//2}&format=json"
-        res = requests.get(wiki_url, timeout=10, headers=headers).json()
-        for item in res['query']['random']:
-            keywords.append(item['title'])
-    except Exception: pass
-
-    if len(keywords) < 10:
-        keywords.extend(["thời tiết hôm nay", "tin tức mới nhất", "giá vàng", "bóng đá", "công nghệ ai"])
-    
-    random.shuffle(keywords)
-    return keywords
-
-# ================= HÀM ĐỌC OTP TỪ GMAIL =================
 def get_otp_from_gmail():
     print("⏳ Đang chờ email chứa mã OTP...")
     for _ in range(18):
@@ -77,21 +46,7 @@ def get_otp_from_gmail():
         time.sleep(10)
     return None
 
-# ================= HÀM GÕ PHÍM GIỐNG NGƯỜI THẬT =================
-async def human_typing(page, selector, text):
-    await page.click(selector)
-    await asyncio.sleep(random.uniform(0.5, 1.0))
-    await page.keyboard.press("Control+A")
-    await page.keyboard.press("Backspace")
-    for char in text:
-        await page.keyboard.type(char, delay=random.randint(60, 150))
-    await asyncio.sleep(random.uniform(0.5, 1.5))
-    await page.keyboard.press("Enter")
-
-# ================= HÀM CHÍNH =================
 async def main():
-    keywords = get_dynamic_keywords(50)
-
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         context = await browser.new_context(
@@ -107,40 +62,54 @@ async def main():
         # --- BƯỚC 1: NHẬP EMAIL ---
         try:
             print("📧 Đang nhập Email...")
-            await page.wait_for_selector('input[type="email"], input[name="loginfmt"]', state="visible", timeout=15000)
-            email_input = page.locator('input[type="email"], input[name="loginfmt"]').first
-            await email_input.fill(EMAIL_USER)
+            await page.wait_for_selector('input[type="email"], input[name="loginfmt"]', state="visible", timeout=20000)
+            await page.locator('input[type="email"], input[name="loginfmt"]').first.fill(EMAIL_USER)
             await asyncio.sleep(1)
-            await email_input.press("Enter")
-            await asyncio.sleep(4)
+            await page.keyboard.press("Enter")
+            await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Email: {e}")
             await browser.close()
             return
 
-        # --- BƯỚC 2: XỬ LÝ TRANG "SIGN IN ANOTHER WAY" ---
+        # --- BƯỚC 2: XỬ LÝ TRANG "SIGN IN ANOTHER WAY" (ĐÃ NÂNG CẤP) ---
+        print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
         try:
-            use_pass_btn = page.locator('text="Use your password"').first
-            if await use_pass_btn.is_visible(timeout=5000):
-                print("👉 Tìm thấy nút 'Use your password', đang click...")
-                await use_pass_btn.click()
-                await asyncio.sleep(3)
-        except Exception:
-            pass
+            # Tìm nút "Sử dụng mật khẩu" (cả tiếng Anh và tiếng Việt) với timeout dài hơn
+            use_pass_btn = page.locator('text="Use your password", text="Sử dụng mật khẩu của bạn"').first
+            await use_pass_btn.wait_for(state="visible", timeout=10000)
+            print("👉 Tìm thấy nút 'Sử dụng mật khẩu', đang click...")
+            
+            # Dùng JavaScript để click mạnh hơn, tránh bị chặn bởi animation
+            await page.evaluate("""() => {
+                let buttons = Array.from(document.querySelectorAll('*'));
+                for (let btn of buttons) {
+                    if (btn.innerText && (btn.innerText.includes('Sử dụng mật khẩu') || btn.innerText.includes('Use your password'))) {
+                        btn.click();
+                        if (btn.parentElement) btn.parentElement.click();
+                        return;
+                    }
+                }
+            }""")
+            await asyncio.sleep(4) # Chờ form mật khẩu hiện ra
+        except Exception as e:
+            print(f"👉 Không cần click (có thể form mật khẩu đã hiện sẵn): {e}")
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
-            await page.wait_for_selector('input[type="password"], input[name="passwd"], #i0118', state="visible", timeout=15000)
-            pass_input = page.locator('input[type="password"], input[name="passwd"], #i0118').first
+            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=30000)
+            pass_input = page.locator('input[type="password"], #i0118').first
             await pass_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
-            await pass_input.press("Enter")
+            await page.keyboard.press("Enter")
             await asyncio.sleep(5)
         except Exception as e:
             print(f"❌ Lỗi ở bước nhập Mật khẩu: {e}")
+            await page.screenshot(path="debug.png")
+            print("📸 Đã chụp ảnh lỗi vào debug.png")
             await browser.close()
-            return
+            sys.exit(1)
 
         # --- BƯỚC 4: XỬ LÝ OTP ---
         if "identity/confirm" in page.url or "proofs" in page.url:
@@ -160,13 +129,15 @@ async def main():
                     print("✅ Đã nhập OTP thành công!")
                 except Exception as e:
                     print(f"❌ Lỗi nhập OTP: {e}")
+                    await page.screenshot(path="debug.png")
                     await browser.close()
-                    return
+                    sys.exit(1)
             else:
+                print("❌ Không lấy được OTP.")
                 await browser.close()
-                return
+                sys.exit(1)
 
-        # --- BƯỚC 5: CÀY ĐIỂM TỔNG HỢP (NÂNG CẤP) ---
+        # --- BƯỚC 5: CÀY ĐIỂM ---
         try:
             print("🎯 Đang vào trang Rewards...")
             await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
@@ -174,80 +145,15 @@ async def main():
             
             if "rewards.bing.com" in page.url:
                 print("✅ Đã vào Rewards. Bắt đầu cày điểm!")
-                
-                # Xử lý Cookie
-                try:
-                    accept_btn = page.locator('button:has-text("Accept"), button:has-text("Chấp nhận")').first
-                    if await accept_btn.is_visible():
-                        await accept_btn.click()
-                except: pass
-
-                # 1. LÀM DAILY SET & QUIZ
-                print("📅 Đang làm Daily Set / Activities...")
-                cards = await page.locator('a[href*="daily"], a[href*="quiz"], a[href*="poll"]').all()
-                for card in cards:
-                    try:
-                        if await card.is_visible():
-                            await card.click()
-                            await asyncio.sleep(random.uniform(5, 8))
-                            # Click đáp án
-                            for _ in range(5):
-                                ans_btns = await page.locator('button[class*="answer"], div[class*="choice"]').all()
-                                if ans_btns:
-                                    await random.choice(ans_btns).click()
-                                    await asyncio.sleep(2)
-                            await page.goto("https://rewards.bing.com/", wait_until="domcontentloaded")
-                            await asyncio.sleep(3)
-                    except: pass
-                print("✅ Đã xong Daily Set.")
-
-                # 2. READ TO EARN
-                print("📰 Đang đọc báo (Read to Earn)...")
-                news_links = await page.locator('a[href*="msn.com"], a[href*="news"]').all()
-                for link in news_links[:5]:
-                    try:
-                        if await link.is_visible():
-                            await link.click()
-                            await asyncio.sleep(15)
-                            await page.go_back()
-                            await asyncio.sleep(3)
-                    except: pass
-                print("✅ Đã đọc báo xong.")
-
-                # 3. SEARCH PC
-                print("🖥️ Bắt đầu tìm kiếm PC (30 lượt)...")
                 for i in range(30):
                     await page.goto("https://www.bing.com", wait_until="domcontentloaded")
                     search_box = page.locator('input#sb_form_q').first
                     if await search_box.is_visible():
-                        await human_typing(page, 'input#sb_form_q', random.choice(keywords))
-                        print(f"  [{i+1}/30] Đã tìm PC")
+                        await search_box.fill(random.choice(["tin tức", "thời tiết", "bóng đá", "giá vàng"]))
+                        await page.keyboard.press("Enter")
+                    print(f"  [{i+1}/30] Đã tìm PC")
                     await asyncio.sleep(random.uniform(8, 15))
-
-                # 4. SEARCH MOBILE
-                print("📱 Bắt đầu tìm kiếm Mobile (20 lượt)...")
-                mobile_context = await browser.new_context(
-                    user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1",
-                    viewport={"width": 390, "height": 844},
-                    is_mobile=True,
-                    has_touch=True,
-                    locale="vi-VN"
-                )
-                mobile_page = await mobile_context.new_page()
-                cookies = await context.cookies()
-                await mobile_context.add_cookies(cookies)
-                
-                await mobile_page.goto("https://www.bing.com", wait_until="domcontentloaded")
-                for i in range(20):
-                    search_box_mb = mobile_page.locator('input#sb_form_q').first
-                    if await search_box_mb.is_visible():
-                        await human_typing(mobile_page, 'input#sb_form_q', random.choice(keywords))
-                        print(f"  [{i+1}/20] Đã tìm Mobile")
-                    await asyncio.sleep(random.uniform(8, 15))
-                
-                await mobile_context.close()
-                print("🏁 HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH!")
-                
+                print("🏁 HOÀN THÀNH TÌM KIẾM PC!")
             else:
                 print(f"❌ Không thể vào Rewards. URL hiện tại: {page.url}")
         except Exception as e:
