@@ -1,14 +1,14 @@
 name: AI-Powered Rewards Bot (Max Points)
 
 on:
-  workflow_dispatch: # Chạy thủ công
+  workflow_dispatch: # Cho phép bấm chạy thủ công
   schedule:
-    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng VN
+    - cron: '0 2 * * *' # Tự động chạy lúc 9h sáng VN mỗi ngày
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # Chạy tối đa 1 tiếng, nếu xong sớm sẽ tự thoát
+    timeout-minutes: 90
 
     steps:
       - name: 1. Checkout Config Repo
@@ -32,14 +32,26 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: 5. Setup Config
+      - name: 5. Generate AI Queries (Optional)
+        run: |
+          # Cào dữ liệu từ Google Trends thông qua repo rewards-farmer
+          git clone https://github.com/User0332/rewards-farmer.git ai-brain
+          cd ai-brain
+          pip install -r requirements.txt
+          # Lệnh này có thể lỗi nếu repo gốc thay đổi, thêm || true để không làm sập workflow
+          python src/main.py --query-source trends --output queries.txt --count 20 || true
+          if [ -f queries.txt ]; then
+            cp queries.txt ${{ github.workspace }}/script/queries.txt
+            echo "✅ Đã tạo và copy queries.txt thành công."
+          else
+            echo "⚠️ Không tạo được queries.txt, sẽ dùng từ khóa mặc định."
+          fi
+        continue-on-error: true
+
+      - name: 6. Setup Config File
         run: |
           cd script
-          # Tạo file .env chứa tài khoản
-          echo "ACCOUNT_1_EMAIL=${{ secrets.ACCOUNT_1_EMAIL }}" > .env
-          echo "ACCOUNT_1_PASSWORD=${{ secrets.ACCOUNT_1_PASSWORD }}" >> .env
-          
-          # Tạo file config.json bật toàn bộ tính năng
+          # Tạo file config.json để bật toàn bộ tính năng "liếm điểm"
           cat <<EOF > config.json
           {
             "headless": true,
@@ -63,7 +75,11 @@ jobs:
           }
           EOF
 
-      - name: 6. Run Bot
+      - name: 7. Run Bot
+        env:
+          # Truyền trực tiếp tài khoản từ GitHub Secrets vào môi trường
+          ACCOUNT_1_EMAIL: ${{ secrets.ACCOUNT_1_EMAIL }}
+          ACCOUNT_1_PASSWORD: ${{ secrets.ACCOUNT_1_PASSWORD }}
         run: |
           cd script
           npm run pre-build
