@@ -72,40 +72,25 @@ async def main():
             await browser.close()
             return
 
-        # --- BƯỚC 2: XỬ LÝ TRANG "ĐĂNG NHẬP THEO CÁCH KHÁC" (CỰC MẠNH) ---
+        # --- BƯỚC 2: XỬ LÝ TRANG "ĐĂNG NHẬP THEO CÁCH KHÁC" (FIX CHUẨN PLAYWRIGHT) ---
         print("🔍 Đang kiểm tra trang 'Đăng nhập theo cách khác'...")
         try:
-            # Quét toàn bộ trang tìm chữ "Sử dụng mật khẩu" và click vào thẻ cha của nó
-            clicked = await page.evaluate("""() => {
-                // 1. Tìm tất cả các thẻ có chứa chữ
-                let elements = Array.from(document.querySelectorAll('*'));
-                for (let el of elements) {
-                    if (el.innerText && (el.innerText.includes('Sử dụng mật khẩu của bạn') || el.innerText.includes('Use your password'))) {
-                        // 2. Tìm thẻ cha gần nhất có thuộc tính role='button' hoặc thẻ div bao ngoài
-                        let clickable = el.closest('div[role="button"]') || el.closest('div[tabindex="0"]') || el.closest('button') || el.parentElement;
-                        if (clickable) {
-                            clickable.click();
-                            return true;
-                        }
-                    }
-                }
-                return false;
-            }""")
+            # Tìm thẻ div có role="button" và chứa chữ "Sử dụng mật khẩu"
+            btn_locator = page.locator('div[role="button"]:has-text("Sử dụng mật khẩu của bạn"), div[role="button"]:has-text("Use your password")').first
             
-            if clicked:
-                print("👉 Đã tìm thấy và click vào nút 'Sử dụng mật khẩu' thành công!")
+            if await btn_locator.is_visible(timeout=5000):
+                print("👉 Tìm thấy nút, đang dùng chuột Playwright click (force=True)...")
+                await btn_locator.click(force=True)
+                await asyncio.sleep(4) # Chờ React chuyển trang
             else:
-                print("👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn).")
-                
-            await asyncio.sleep(5) # Chờ form mật khẩu load xong
+                print("👉 Form mật khẩu đã hiện sẵn, không cần click.")
         except Exception as e:
-            print(f"👉 Lỗi khi click: {e}")
+            print(f"👉 Không tìm thấy nút (có thể form mật khẩu đã hiện sẵn): {e}")
 
         # --- BƯỚC 3: NHẬP PASSWORD ---
         try:
             print("🔑 Đang nhập Mật khẩu...")
-            # Tăng timeout lên 30s phòng trường hợp mạng lag
-            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=30000)
+            await page.wait_for_selector('input[type="password"], #i0118', state="visible", timeout=20000)
             pass_input = page.locator('input[type="password"], #i0118').first
             await pass_input.fill(EMAIL_PASS)
             await asyncio.sleep(1)
