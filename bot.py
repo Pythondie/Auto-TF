@@ -6,6 +6,7 @@ import imaplib
 import email
 import requests
 import json
+import math
 from bs4 import BeautifulSoup
 from patchright.sync_api import sync_playwright
 
@@ -72,7 +73,20 @@ def get_trending_keywords():
             return keywords
     except Exception as e:
         print(f"⚠️ Lỗi lấy Google Trends: {e}")
-    return ["tin tức mới nhất", "thời tiết hà nội", "giá vàng hôm nay", "bóng đá việt nam", "công nghệ ai"]
+    return ["latest news", "weather today", "gold price", "football match", "technology trends"]
+
+# Hàm di chuyển chuột giả lập người thật
+def human_mouse_move(page, start_x, start_y, end_x, end_y):
+    try:
+        steps = random.randint(10, 20)
+        for i in range(steps):
+            t = i / steps
+            # Công thức Bezier bậc 2
+            x = int((1-t)**2 * start_x + 2*(1-t)*t * random.randint(0, 1280) + t**2 * end_x)
+            y = int((1-t)**2 * start_y + 2*(1-t)*t * random.randint(0, 800) + t**2 * end_y)
+            page.mouse.move(x, y)
+            time.sleep(random.uniform(0.01, 0.05))
+    except: pass
 
 def get_current_points(page):
     print("💰 Đang lấy số điểm hiện tại...")
@@ -101,27 +115,6 @@ def get_current_points(page):
                     new_page.close()
                     return str(points_json)
             except: pass
-
-            try:
-                locator = new_page.locator("xpath=//*[contains(text(), 'Available points') or contains(text(), 'Điểm khả dụng')]/following-sibling::*[1]").first
-                if locator.is_visible(timeout=3000):
-                    text = locator.inner_text().strip().replace(",", "").replace(".", "")
-                    if text.isdigit():
-                        print(f"✅ Điểm (XPath): {text}")
-                        new_page.close()
-                        return text
-            except: pass
-            
-            try:
-                body_text = new_page.locator("body").inner_text()
-                match = re.search(r'(?:Available points|Điểm khả dụng)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
-                if match:
-                    text = match.group(1).replace(",", "").replace(".", "")
-                    print(f"✅ Điểm (Regex): {text}")
-                    new_page.close()
-                    return text
-            except: pass
-
             new_page.close()
             time.sleep(5)
         except Exception as e:
@@ -130,6 +123,10 @@ def get_current_points(page):
 
 def complete_task(page, task_element):
     try:
+        # Di chuyển chuột đến element trước khi click
+        box = task_element.bounding_box()
+        if box:
+            human_mouse_move(page, 0, 0, box['x'] + box['width']/2, box['y'] + box['height']/2)
         task_element.click()
         time.sleep(4)
         pages = page.context.pages
@@ -173,19 +170,34 @@ def run():
     start_time = time.time()
     keywords = get_trending_keywords()
 
-    # Đọc danh sách Proxy từ Secret PROXY_LIST
     proxies = []
     proxy_list_str = os.getenv("PROXY_LIST")
     if proxy_list_str:
         try:
             proxies = json.loads(proxy_list_str)
-            print(f"🌐 Đã tải {len(proxies)} proxy từ danh sách.")
-        except Exception as e:
-            print(f"⚠️ Lỗi đọc danh sách Proxy: {e}")
+        except Exception: pass
 
-    # Chọn ngẫu nhiên 1 proxy cho PC và 1 proxy khác cho Mobile
     proxy_pc = random.choice(proxies) if proxies else None
-    proxy_mobile = random.choice(proxies) if len(proxies) > 1 else proxy_pc
+    
+    # Tự động phát hiện quốc gia của Proxy để đổi ngôn ngữ/múi giờ
+    locale = "en-US"
+    timezone = "America/New_York"
+    if proxy_pc:
+        print(f"🌐 Đang kiểm tra vị trí của Proxy: {proxy_pc['server']}...")
+        try:
+            # Dùng API của ip-api.com để check vị trí proxy
+            ip = proxy_pc['server'].split('//')[1].split(':')[0]
+            geo = requests.get(f"http://ip-api.com/json/{ip}?fields=status,countryCode", timeout=10).json()
+            if geo['status'] == 'success':
+                cc = geo['countryCode']
+                print(f"👉 Proxy đang ở quốc gia: {cc}")
+                if cc == 'US': locale, timezone = "en-US", "America/New_York"
+                elif cc == 'GB': locale, timezone = "en-GB", "Europe/London"
+                elif cc == 'DE': locale, timezone = "de-DE", "Europe/Berlin"
+                elif cc == 'VN': locale, timezone = "vi-VN", "Asia/Ho_Chi_Minh"
+                else: locale, timezone = "en-US", "America/New_York" # Mặc định
+        except Exception as e:
+            print(f"⚠️ Không check được vị trí Proxy: {e}")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -194,38 +206,42 @@ def run():
                 "--disable-blink-features=AutomationControlled",
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
-                "--disable-gpu"
+                "--disable-gpu",
+                "--lang=" + locale
             ]
         )
         
         storage_state = "auth.json" if os.path.exists("auth.json") else None
+        print(f"🌐 Sử dụng Proxy PC: {proxy_pc['server'] if proxy_pc else 'Không có'} | Ngôn ngữ: {locale}")
         
-        # Khởi tạo context cho PC với proxy đã chọn
-        print(f"🌐 Sử dụng Proxy cho PC: {proxy_pc['server'] if proxy_pc else 'Không có'}")
-        context = browser.new_context(storage_state=storage_state, viewport={"width": 1280, "height": 800}, locale="vi-VN", proxy=proxy_pc)
+        # Giả lập Fingerprint cực mạnh
+        context = browser.new_context(
+            storage_state=storage_state, 
+            viewport={"width": 1280, "height": 800}, 
+            locale=locale, 
+            timezone_id=timezone,
+            proxy=proxy_pc,
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        )
+        
+        # Inject script để xóa dấu vết tự động hóa
+        context.add_init_script("""
+            Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+            Object.defineProperty(navigator, 'languages', {get: () => ['en-US', 'en']});
+            Object.defineProperty(navigator, 'plugins', {get: () => [1, 2, 3, 4, 5]});
+        """)
+        
         page = context.new_page()
 
-        dashboard_completed = 0
         pc_success = 0
-        pc_failed = 0
-        mobile_success = 0
-        mobile_failed = 0
-        read_count = 0
-
+        dashboard_completed = 0
+        
         try:
-            # Kiểm tra IP
-            print("🔍 Đang kiểm tra IP...")
-            try:
-                page.goto("https://api.ipify.org?format=json", timeout=20000)
-                ip_info = page.locator("body").inner_text()
-                print(f"👉 IP hiện tại đang dùng: {ip_info}")
-            except Exception:
-                print("⚠️ Không thể check IP.")
-
             print("🚀 Đang truy cập Microsoft Rewards...")
             page.goto("https://rewards.bing.com/", timeout=60000)
             time.sleep(5)
 
+            # Đăng nhập
             if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
                 print("🔑 Tiến hành đăng nhập mới...")
                 page.goto("https://login.live.com/", timeout=60000)
@@ -235,7 +251,10 @@ def run():
                 time.sleep(4)
 
                 try:
-                    alt_btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
+                    alt_btn = page.get_by_text("Use your password", exact=False).first
+                    if not alt_btn.is_visible():
+                        alt_btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
+                    
                     if alt_btn.is_visible(timeout=5000):
                         alt_btn.click()
                         time.sleep(3)
@@ -246,19 +265,12 @@ def run():
                 time.sleep(5)
 
                 if "identity/confirm" in page.url or page.locator("#idTxtBx_SAOTCC_OTC").count() > 0:
-                    print("⚠️ Phát hiện yêu cầu mã OTP, đang quét Gmail...")
-                    otp_code = None
-                    for _ in range(12):
-                        time.sleep(5)
-                        otp_code = get_gmail_otp()
-                        if otp_code: break
-                    
+                    print("⚠️ Phát hiện OTP...")
+                    otp_code = get_gmail_otp()
                     if otp_code:
                         page.fill("#idTxtBx_SAOTCC_OTC", otp_code)
                         page.press("#idTxtBx_SAOTCC_OTC", "Enter")
                         time.sleep(5)
-                    else:
-                        raise Exception("Không thể lấy mã OTP từ Gmail.")
                 context.storage_state(path="auth.json")
             else:
                 print("✅ Đăng nhập bằng session cũ thành công!")
@@ -282,6 +294,7 @@ def run():
 
             print("📰 Đang đọc báo (Read to Earn)...")
             news_links = page.locator('a[href*="msn.com"], a[href*="news"], a[href*="article"]').all()
+            read_count = 0
             for link in news_links:
                 if read_count >= TARGET_READ: break 
                 try:
@@ -300,92 +313,57 @@ def run():
             for i in range(1, TARGET_PC + 1):
                 query = random.choice(keywords) + f" {random.randint(100, 999)}"
                 try:
+                    # Di chuyển chuột đến ô search trước
                     search_box = page.locator("textarea#sb_form_q, input#sb_form_q").first
+                    box = search_box.bounding_box()
+                    if box: human_mouse_move(page, 0, 0, box['x'], box['y'])
+                    
                     search_box.click()
                     page.keyboard.press("Control+A")
                     page.keyboard.press("Backspace")
-                    search_box.type(query, delay=random.randint(80, 150)) 
-                    search_box.press("Enter")
+                    # Gõ phím chậm rãi
+                    for char in query:
+                        page.keyboard.type(char)
+                        time.sleep(random.uniform(0.05, 0.15))
+                    
+                    page.keyboard.press("Enter")
                     page.wait_for_load_state("load")
+                    
+                    # Cuộn chuột ngẫu nhiên
+                    page.mouse.wheel(0, random.randint(200, 600))
+                    time.sleep(random.uniform(1, 3))
+                    
                     pc_success += 1
                 except Exception:
-                    pc_failed += 1
+                    pass
 
                 delay = random.uniform(20, 35)
                 print(f"  [{i}/{TARGET_PC}] Đã search (Chờ {round(delay, 1)}s)")
                 time.sleep(delay)
 
                 if i % 10 == 0 and i < TARGET_PC:
-                    rest = random.randint(60, 120)
-                    print(f"  ☕ Nghỉ ngơi {rest}s...")
-                    time.sleep(rest)
+                    time.sleep(random.randint(60, 120))
 
-            print(f"📱 Bắt đầu Mobile Search ({TARGET_MOBILE} lượt)...")
-            print(f"🌐 Sử dụng Proxy cho Mobile: {proxy_mobile['server'] if proxy_mobile else 'Không có'}")
-            
-            # Khởi tạo context cho Mobile với proxy đã chọn
-            mobile_context = browser.new_context(
-                storage_state="auth.json",
-                proxy=proxy_mobile,
-                user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.5 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-                viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
-            )
-            mobile_page = mobile_context.new_page()
-            mobile_page.goto("https://www.bing.com/", timeout=60000)
-            time.sleep(3)
-
-            for i in range(1, TARGET_MOBILE + 1):
-                query = random.choice(keywords) + f" mobile {random.randint(100, 999)}"
-                try:
-                    search_box = mobile_page.locator("textarea#sb_form_q, input#sb_form_q").first
-                    search_box.click()
-                    mobile_page.keyboard.press("Control+A")
-                    mobile_page.keyboard.press("Backspace")
-                    search_box.type(query, delay=random.randint(80, 150))
-                    search_box.press("Enter")
-                    mobile_page.wait_for_load_state("load")
-                    mobile_success += 1
-                except: 
-                    mobile_failed += 1
-
-                delay = random.uniform(20, 35)
-                print(f"  [{i}/{TARGET_MOBILE}] Đã search Mobile (Chờ {round(delay, 1)}s)")
-                time.sleep(delay)
-
-                if i % 10 == 0 and i < TARGET_MOBILE:
-                    rest = random.randint(60, 120)
-                    print(f"  ☕ Nghỉ ngơi mobile {rest}s...")
-                    time.sleep(rest)
-            
-            mobile_context.close()
-
-            print("🏁 ĐÃ HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH!")
-            
+            print("🏁 ĐÃ HOÀN THÀNH!")
             total_points = get_current_points(page)
-            total_search = pc_success + mobile_success
-            elapsed_time = round((time.time() - start_time) / 60, 1)
             
             report_msg = (
-                f"🚀 **BÁO CÁO CÀY BING REWARDS (PROXY)**\n"
+                f"🚀 **BÁO CÁO CÀY BING REWARDS (GOD-TIER)**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"🌐 **Proxy PC:** `{proxy_pc['server'] if proxy_pc else 'Không có'}`\n"
-                f"🌐 **Proxy Mobile:** `{proxy_mobile['server'] if proxy_mobile else 'Không có'}`\n"
-                f"🖥 **PC Search:** `{pc_success}/{TARGET_PC}` (lỗi: {pc_failed})\n"
-                f"📱 **Mobile:** `{mobile_success}/{TARGET_MOBILE}` (lỗi: {mobile_failed})\n"
-                f"📰 **Đọc báo:** `{read_count}/{TARGET_READ}` bài\n"
+                f"🌐 **Proxy:** `{proxy_pc['server'] if proxy_pc else 'Không có'}`\n"
+                f"🌍 **Ngôn ngữ/Múi giờ:** `{locale} / {timezone}`\n"
+                f"🖥 **PC Search:** `{pc_success}/{TARGET_PC}`\n"
                 f"🎯 **Daily Set:** `{dashboard_completed}` nhiệm vụ\n"
-                f"⏱ **Thời gian:** {elapsed_time} phút\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"💰 **TỔNG ĐIỂM HIỆN TẠI:** `{total_points}`\n"
-                f"📅 **Ngày:** {time.strftime('%d/%m/%Y - %H:%M:%S')}\n"
-                f"✅ **Trạng thái:** Hoàn thành xuất sắc"
+                f"💰 **TỔNG ĐIỂM:** `{total_points}`\n"
+                f"🕐 {time.strftime('%H:%M:%S %d/%m/%Y')}"
             )
             send_telegram_msg(report_msg)
 
         except Exception as e:
             print(f"❌ Đã xảy ra lỗi: {e}")
             page.screenshot(path="debug.png")
-            send_telegram_msg(f"❌ **BOT GẶP LỖI:**\n`{str(e)}`\nĐã chụp ảnh debug.png")
+            send_telegram_msg(f"❌ **BOT GẶP LỖI:**\n`{str(e)}`")
         finally:
             browser.close()
 
