@@ -1,9 +1,9 @@
 name: Check Points 7 Accounts
 
 on:
-  workflow_dispatch: # Cho phép bấm chạy thử bằng tay
+  workflow_dispatch: 
   schedule:
-    - cron: '0 15 * * *' # Chạy lúc 15:00 UTC = 22:00 (10h đêm) giờ Việt Nam
+    - cron: '0 15 * * *' 
 
 jobs:
   check-points:
@@ -26,7 +26,6 @@ jobs:
           patchright install chromium
           patchright install-deps chromium
 
-      # Khôi phục session của cả 7 acc
       - name: 4. Restore Auth Sessions
         uses: actions/cache/restore@v4
         with:
@@ -34,6 +33,10 @@ jobs:
           key: auth-sessions-${{ github.run_id }}
           restore-keys: |
             auth-sessions-
+
+      # TẠO FILE RÁC ĐỂ TRÁNH LỖI CACHE TRỐNG
+      - name: Pre-create dummy auth file
+        run: touch auth_dummy.json
 
       - name: 5. Run Point Tracker
         env:
@@ -43,10 +46,16 @@ jobs:
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
         run: python check_points.py
 
-      # Lưu lại session mới cho ngày hôm sau
       - name: 6. Save Auth Sessions
         uses: actions/cache/save@v4
         if: always() 
         with:
           path: auth_*.json
           key: auth-sessions-${{ github.run_id }}
+
+      - name: 7. Upload Debug Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-screenshots
+          path: "*.png"
