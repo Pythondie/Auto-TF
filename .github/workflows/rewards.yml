@@ -1,14 +1,14 @@
-name: Auto Microsoft Rewards Bot (Pro)
+name: Check Points 7 Accounts
 
 on:
-  workflow_dispatch: 
+  workflow_dispatch: # Cho phép bấm chạy thử bằng tay
   schedule:
-    - cron: '0 2 * * *' 
+    - cron: '0 15 * * *' # Chạy lúc 15:00 UTC = 22:00 (10h đêm) giờ Việt Nam
 
 jobs:
-  run-bot:
+  check-points:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 
+    timeout-minutes: 30
 
     steps:
       - name: 1. Checkout Code
@@ -26,34 +26,27 @@ jobs:
           patchright install chromium
           patchright install-deps chromium
 
-      - name: 4. Restore Auth Session
+      # Khôi phục session của cả 7 acc
+      - name: 4. Restore Auth Sessions
         uses: actions/cache/restore@v4
         with:
-          path: auth.json
-          key: auth-session-${{ github.run_id }}
+          path: auth_*.json
+          key: auth-sessions-${{ github.run_id }}
           restore-keys: |
-            auth-session-
+            auth-sessions-
 
-      - name: 5. Run Bot
+      - name: 5. Run Point Tracker
         env:
-          ACCOUNT_1_EMAIL: ${{ secrets.ACCOUNT_1_EMAIL }}
-          ACCOUNT_1_PASSWORD: ${{ secrets.ACCOUNT_1_PASSWORD }}
+          ACCOUNTS_DATA: ${{ secrets.ACCOUNTS_DATA }}
           GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
-          PROXY_LIST: ${{ secrets.PROXY_LIST }} # Đã thêm dòng này để lấy danh sách proxy
-        run: python bot.py
+        run: python check_points.py
 
-      - name: 6. Save Auth Session
+      # Lưu lại session mới cho ngày hôm sau
+      - name: 6. Save Auth Sessions
         uses: actions/cache/save@v4
         if: always() 
         with:
-          path: auth.json
-          key: auth-session-${{ github.run_id }}
-
-      - name: 7. Upload Debug Screenshot
-        if: failure() 
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-screenshot
-          path: debug.png
+          path: auth_*.json
+          key: auth-sessions-${{ github.run_id }}
