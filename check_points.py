@@ -25,27 +25,22 @@ def send_telegram_msg(text):
         print(f"Lỗi gửi Telegram: {e}")
 
 def get_gmail_otp(recovery_gmail, gmail_app_pass):
-    print(f"  ⏳ Đang quét Gmail ({recovery_gmail}) tìm OTP mới...")
+    print(f"  ⏳ Đang quét Gmail ({recovery_gmail}) tìm OTP...")
     try:
         mail = imaplib.IMAP4_SSL("imap.gmail.com")
         mail.login(recovery_gmail, gmail_app_pass)
         mail.select("inbox")
-        # Chỉ tìm email chưa đọc từ Microsoft
         status, messages = mail.search(None, '(UNSEEN FROM "account-security-noreply@accountprotection.microsoft.com")')
         if status == "OK" and messages[0]:
             email_ids = messages[0].split()
-            # Duyệt từ email mới nhất đến cũ nhất
             for num in reversed(email_ids):
                 status, data = mail.fetch(num, "(RFC822)")
                 if status == "OK":
                     msg = email.message_from_bytes(data[0][1])
-                    
-                    # Kiểm tra thời gian: Chỉ lấy email trong vòng 3 phút gần đây
                     try:
                         email_date = parsedate_to_datetime(msg["Date"])
                         now = datetime.now(email_date.tzinfo)
-                        if (now - email_date) > timedelta(minutes=3):
-                            continue 
+                        if (now - email_date) > timedelta(minutes=3): continue 
                     except: continue
                     
                     body = ""
@@ -60,7 +55,6 @@ def get_gmail_otp(recovery_gmail, gmail_app_pass):
                     if match:
                         otp = match.group(0)
                         print(f"  ✅ Tìm thấy OTP: {otp}")
-                        # ĐÁNH DẤU ĐÃ ĐỌC để acc sau không lấy nhầm
                         mail.store(num, '+FLAGS', '\\Seen') 
                         mail.logout()
                         return otp
@@ -69,61 +63,94 @@ def get_gmail_otp(recovery_gmail, gmail_app_pass):
         print(f"  ⚠️ Lỗi đọc Gmail: {e}")
     return None
 
-def get_current_points(page):
+# ================= HÀM LẤY ĐIỂM "BẮT BỆNH" =================
+def get_current_points(page, email_acc):
     print("  💰 Đang lấy số điểm...")
-    for attempt in range(2):
-        try:
-            new_page = page.context.new_page()
-            new_page.goto("https://rewards.bing.com/dashboard", wait_until="domcontentloaded", timeout=45000)
-            
-            # Chờ cho chữ Available points hiện ra
-            try:
-                new_page.wait_for_selector('text="Available points", text="Điểm khả dụng"', timeout=15000)
-            except: pass
-            time.sleep(3) 
-            
-            # Tầng 1: API JSON
-            try:
-                points_json = new_page.evaluate("""async () => {
-                    try {
-                        const res = await fetch('https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLHttpRequest');
-                        const data = await res.json();
-                        if (data && data.dashboard && data.dashboard.userStatus) {
-                            return data.dashboard.userStatus.availablePoints || data.dashboard.userStatus.balance;
-                        }
-                    } catch (e) {}
-                    return null;
-                }""")
-                if points_json is not None and str(points_json).strip() != "":
-                    new_page.close()
-                    return str(points_json)
-            except: pass
+    
+    # Ép trình duyệt chuyển hướng thẳng đến trang Dashboard (không qua trang chủ)
+    try:
+        page.goto("https://rewards.bing.com/dashboard", wait_until="networkidle", timeout=60000)
+    except Exception as e:
+        print(f"    ⚠️ Lỗi load trang Dashboard: {e}")
 
-            # Tầng 2: XPath
-            try:
-                locator = new_page.locator("xpath=//*[contains(text(), 'Available points') or contains(text(), 'Điểm khả dụng')]/following-sibling::*[1]").first
-                if locator.is_visible(timeout=2000):
-                    text = locator.inner_text().strip().replace(",", "").replace(".", "")
-                    if text.isdigit():
-                        new_page.close()
-                        return text
-            except: pass
-            
-            # Tầng 3: Regex Text
-            try:
-                body_text = new_page.locator("body").inner_text()
-                match = re.search(r'(?:Available points|Điểm khả dụng)\s*[\n\r]*\s*([\d,]+)', body_text, re.IGNORECASE)
-                if match:
-                    text = match.group(1).replace(",", "").replace(".", "")
-                    new_page.close()
-                    return text
-            except: pass
+    time.sleep(3) # Đợi React render
 
-            new_page.close()
-            time.sleep(3)
-        except Exception as e:
-            print(f"  ⚠️ Lỗi lấy điểm: {e}")
-            time.sleep(3)
+    # Kiểm tra xem có bị đá văng ra trang đăng nhập không
+    if "login.live.com" in page.url:
+        print("    ❌ Bị đá văng ra trang đăng nhập (Session hỏng).")
+        return "Lỗi Session"
+
+    # --- BẮT ĐẦU CÁC TẦNG CÀO ĐIỂM ---
+    # 1. Đọc từ thẻ Script của Next.js (Giao diện mới thường giấu data ở đây)
+    try:
+        next_data = page.evaluate("""() => {
+            const script = document.getElementById('__NEXT_DATA__');
+            if (script) {
+                const json = JSON.parse(script.textContent);
+                if (json.props && json.props.pageProps && json.props.pageProps.balance) {
+                    return json.props.pageProps.balance;
+                }
+            }
+            return null;
+        }""")
+        if next_data is not None and str(next_data).isdigit():
+            print(f"    ✅ Tầng 1 (Next.js Data): {next_data}")
+            return str(next_data)
+    except: pass
+
+    # 2. Gọi API JSON
+    try:
+        api_res = page.evaluate("""async () => {
+            try {
+                const res = await fetch('https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLHttpRequest');
+                const data = await res.json();
+                if (data && data.dashboard && data.dashboard.userStatus) {
+                    return data.dashboard.userStatus.availablePoints;
+                }
+            } catch(e) {}
+            return null;
+        }""")
+        if api_res is not None and str(api_res).isdigit():
+            print(f"    ✅ Tầng 2 (API JSON): {api_res}")
+            return str(api_res)
+    except: pass
+
+    # 3. XPath Quét chữ
+    try:
+        locator = page.locator("xpath=//*[contains(text(), 'Available points') or contains(text(), 'Điểm khả dụng')]").first
+        if locator.is_visible(timeout=2000):
+            parent_text = locator.locator("..").inner_text()
+            match = re.search(r'([\d,]+)', parent_text)
+            if match:
+                pts = match.group(1).replace(",", "").replace(".", "")
+                print(f"    ✅ Tầng 3 (XPath): {pts}")
+                return pts
+    except: pass
+
+    # 4. Quét Class Tailwind
+    try:
+        class_res = page.evaluate("""() => {
+            const els = document.querySelectorAll('p.text-title1.font-semibold, div.text-title1.font-semibold');
+            for (let el of els) {
+                if (el.innerText && /^[\\d,]+$/.test(el.innerText.trim())) {
+                    return el.innerText.trim().replace(/,/g, '').replace(/\\./g, '');
+                }
+            }
+            return null;
+        }""")
+        if class_res:
+            print(f"    ✅ Tầng 4 (Class): {class_res}")
+            return class_res
+    except: pass
+
+    # --- NẾU TẤT CẢ ĐỀU THẤT BẠI, CHỤP ẢNH LẠI ĐỂ DEBUG ---
+    print(f"    ❌ TẤT CẢ CÁC TẦNG ĐỀU THẤT BẠI. Đang chụp ảnh màn hình...")
+    try:
+        screenshot_path = f"debug_{email_acc.split('@')[0]}.png"
+        page.screenshot(path=screenshot_path)
+        print(f"    📸 Đã lưu ảnh: {screenshot_path}")
+    except: pass
+
     return "Không xác định"
 
 def process_account(account, browser):
@@ -151,21 +178,19 @@ def process_account(account, browser):
     final_points = "Lỗi kết nối"
 
     try:
-        page.goto("https://rewards.bing.com/", timeout=45000)
+        # Đi thẳng vào Dashboard luôn để tiết kiệm thời gian
+        page.goto("https://rewards.bing.com/dashboard", timeout=45000)
         time.sleep(4)
 
-        # Nếu bị văng ra trang đăng nhập (chưa có session)
-        if "login.live.com" in page.url or page.locator("a[id='id_s']").count() > 0:
-            print("  🔑 Chưa có session, tiến hành đăng nhập...")
+        if "login.live.com" in page.url:
+            print("  🔑 Session hết hạn, tiến hành đăng nhập...")
             page.goto("https://login.live.com/", timeout=45000)
             time.sleep(2)
             
-            # Nhập Email
             page.fill("input[type='email']", email_acc)
             page.press("input[type='email']", "Enter")
             time.sleep(3)
 
-            # Bấm nút "Sử dụng mật khẩu"
             try:
                 alt_btn = page.get_by_text("Use your password", exact=False).first
                 if not alt_btn.is_visible(): alt_btn = page.get_by_text("Sử dụng mật khẩu của bạn", exact=False).first
@@ -174,16 +199,14 @@ def process_account(account, browser):
                     time.sleep(2)
             except: pass
 
-            # Nhập Mật khẩu
             page.fill("input[type='password']", password)
             page.press("input[type='password']", "Enter")
             time.sleep(5)
 
-            # Xử lý OTP
             if "identity/confirm" in page.url or page.locator("#idTxtBx_SAOTCC_OTC").count() > 0:
                 print("  ⚠️ Phát hiện yêu cầu OTP, đang chờ Gmail...")
                 if recovery_gmail and GMAIL_APP_PASS:
-                    time.sleep(8) # Đợi 8s cho email bay về
+                    time.sleep(8)
                     otp = get_gmail_otp(recovery_gmail, GMAIL_APP_PASS)
                     if otp:
                         page.fill("#idTxtBx_SAOTCC_OTC", otp)
@@ -192,15 +215,15 @@ def process_account(account, browser):
                     else:
                         raise Exception("Không tìm thấy OTP trong Gmail!")
                 else:
-                    raise Exception("Bị kẹt OTP nhưng thiếu Gmail/App Pass!")
+                    raise Exception("Bị kẹt OTP nhưng thiếu Gmail!")
             
-            # Lưu phiên đăng nhập cho lần sau
             context.storage_state(path=auth_file)
+            # Sau khi login lại, đợi 2s rồi mới cào điểm
+            time.sleep(2)
         else:
             print("  ✅ Đăng nhập bằng session cũ thành công!")
 
-        # Cào điểm
-        final_points = get_current_points(page)
+        final_points = get_current_points(page, email_acc)
 
     except Exception as e:
         print(f"  ❌ Lỗi: {e}")
@@ -232,11 +255,10 @@ def run():
             print(f"⏳ Progress: {i+1}/{len(accounts)}")
             result = process_account(acc, browser)
             if result: results.append(result)
-            time.sleep(5) # Nghỉ 5s giữa các acc
+            time.sleep(2) 
 
         browser.close()
 
-    # ================= BÁO CÁO TELEGRAM =================
     total_points = 0
     report_msg = f"📊 **BÁO CÁO ĐIỂM DANH HÀNG NGÀY**\n"
     report_msg += f"━━━━━━━━━━━━━━━━━━━━━━\n"
