@@ -20,8 +20,8 @@ from patchright.sync_api import sync_playwright
 # ----------------------------------------------------------------------------
 # CAU HINH (bien moi truong)
 # ----------------------------------------------------------------------------
-ACCOUNT_NAME = os.environ.get("ACCOUNT_NAME", "").strip()
-ACCOUNT_PASS = os.environ.get("ACCOUNT_PASS", "")
+ACCOUNT_NAMES = os.environ.get("ACCOUNT_NAMES", "")  # nhieu email, cach nhau boi dau phay
+ACCOUNT_PASS = os.environ.get("ACCOUNT_PASS", "")    # mat khau chung cho tat ca tai khoan
 GMAIL_RECOVERY = os.environ.get("GMAIL_RECOVERY", "").strip()
 GMAIL_APP_PASS = os.environ.get("GMAIL_APP_PASS", "").replace(" ", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -42,6 +42,28 @@ USE_PWD_RE = re.compile(
     r"Use your password|Use my password|Sử dụng mật khẩu của bạn|Dùng mật khẩu", re.I)
 SKIP_RE = re.compile(r"Skip for now|Maybe later|Not now|Bỏ qua|Để sau|Lúc khác", re.I)
 SEND_CODE_RE = re.compile(r"Send code|Get code|Gửi mã|Nhận mã", re.I)
+
+
+def parse_accounts(raw):
+    """Tach chuoi 'a@x.com, b@y.com,c@z.com' thanh list email (bo khoang trang,
+    bo muc rong, bo trung lap nhung giu nguyen thu tu)."""
+    seen, result = set(), []
+    for item in re.split(r"[,\n;]+", raw or ""):
+        mail = item.strip().strip("\"'")
+        if mail and mail.lower() not in seen:
+            seen.add(mail.lower())
+            result.append(mail)
+    return result
+
+
+def mask_email(mail):
+    """Rut gon email de in log (khong lo day du dia chi)."""
+    name, _, domain = mail.partition("@")
+    return f"{name[:3]}***@{domain}" if domain else mail
+
+
+# Cac ma OTP da dung trong phien chay nay - tranh acc sau lay lai ma cua acc truoc
+USED_OTP_CODES = set()
 
 
 def log(msg):
@@ -83,7 +105,7 @@ def extract_code(text):
     return m.group(1) if m else None
 
 
-def scan_folder(imap, folder):
+def scan_folder(imap, folder, since_ts):
     typ, _ = imap.select(f'"{folder}"')
     if typ != "OK":
         return None
@@ -108,23 +130,31 @@ def scan_folder(imap, folder):
             age = (now - sent).total_seconds()
         except Exception:  # noqa: BLE001
             continue
-        if age > OTP_MAX_AGE_SECONDS:
+        if age > OTP_MAX_AGE_SECONDS:  # chi lay email trong 3 phut gan nhat
+            continue
+        # Chi nhan email gui SAU khi acc hien tai bat dau dang nhap (du phong lech dong ho 30s)
+        if sent.timestamp() < since_ts - 30:
             continue
         subject = str(make_header(decode_header(msg.get("Subject", ""))))
         code = extract_code(subject + "\n" + message_text(msg))
-        if code:
+        if not code:
+            continue
+        if code in USED_OTP_CODES:  # ma cua acc truoc -> bo qua
             imap.store(mid, "+FLAGS", "\\Seen")
-            log(f"Tim thay OTP trong email ({int(age)}s truoc).")
-            return code
+            continue
+        imap.store(mid, "+FLAGS", "\\Seen")
+        USED_OTP_CODES.add(code)
+        log(f"Tim thay OTP trong email ({int(age)}s truoc).")
+        return code
     return None
 
 
-def scan_mailbox():
+def scan_mailbox(since_ts):
     imap = imaplib.IMAP4_SSL("imap.gmail.com")
     try:
         imap.login(GMAIL_RECOVERY, GMAIL_APP_PASS)
         for folder in ("INBOX", "[Gmail]/Spam"):
-            code = scan_folder(imap, folder)
+            code = scan_folder(imap, folder, since_ts)
             if code:
                 return code
         return None
@@ -135,12 +165,12 @@ def scan_mailbox():
             pass
 
 
-def fetch_otp(timeout=120):
+def fetch_otp(since_ts, timeout=120):
     log("Dang cho OTP tu Gmail...")
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            code = scan_mailbox()
+            code = scan_mailbox(since_ts)
             if code:
                 return code
         except Exception as exc:  # noqa: BLE001
@@ -265,7 +295,7 @@ def find_email_input(page):
     return None
 
 
-def enter_email(page):
+def enter_email(page, account):
     """Cho o email xuat hien (co co che danh thuc/reload) roi dien + Enter."""
     page.wait_for_load_state("domcontentloaded")
     email_box = None
@@ -315,20 +345,20 @@ def enter_email(page):
         except Exception:  # noqa: BLE001
             pass
     try:
-        email_box.fill(ACCOUNT_NAME, timeout=8000)
+        email_box.fill(account, timeout=8000)
     except Exception:  # noqa: BLE001
         log("fill() loi, chuyen sang go phim...")
         try:
             email_box.press("Control+A")
         except Exception:  # noqa: BLE001
             pass
-        page.keyboard.type(ACCOUNT_NAME, delay=60)
+        page.keyboard.type(account, delay=60)
 
     # Kiem tra gia tri da vao o nhap chua
     try:
-        if email_box.input_value(timeout=2000).strip().lower() != ACCOUNT_NAME.lower():
+        if email_box.input_value(timeout=2000).strip().lower() != account.lower():
             email_box.fill("")
-            page.keyboard.type(ACCOUNT_NAME, delay=60)
+            page.keyboard.type(account, delay=60)
     except Exception:  # noqa: BLE001
         pass
 
@@ -427,10 +457,14 @@ def click_generic_buttons(page):
     return False
 
 
-def login(page):
-    log("Mo trang dang nhap Microsoft...")
+def login(page, account):
+    """Dang nhap 1 tai khoan. Mat khau (ACCOUNT_PASS) va Gmail khoi phuc
+    (GMAIL_RECOVERY) dung chung cho moi tai khoan."""
+    log(f"Mo trang dang nhap Microsoft cho {mask_email(account)}...")
+    # Moc thoi gian: chi chap nhan OTP gui SAU thoi diem nay (tranh nham OTP cua acc truoc)
+    login_started = time.time()
     page.goto(LOGIN_URL, wait_until="domcontentloaded")
-    enter_email(page)
+    enter_email(page, account)
 
     pwd_done = False       # chi la thong tin (tai khoan passwordless se khong bao gio nhap mat khau)
     otp_tries = 0
@@ -464,7 +498,7 @@ def login(page):
             otp_tries += 1
             if otp_tries > 3:
                 raise RuntimeError("Nhap OTP that bai nhieu lan.")
-            code = fetch_otp()
+            code = fetch_otp(login_started)
             if not code:
                 raise RuntimeError("Khong lay duoc OTP tu Gmail (qua 3 phut/khong co email).")
             log("Dien OTP...")
@@ -533,7 +567,7 @@ def login(page):
         if idle >= 6 and email_retries < 2 and find_email_input(page) is not None:
             email_retries += 1
             log("Van o buoc email - nhap lai email...")
-            enter_email(page)
+            enter_email(page, account)
             idle = 0
 
     raise RuntimeError(f"Het thoi gian dang nhap (url cuoi: {page.url}).")
@@ -630,8 +664,8 @@ def tier5_regex(page):
     return None
 
 
-def scrape_points(page):
-    log("Mo dashboard Rewards...")
+def scrape_points(page, account, idx=1):
+    log(f"Mo dashboard Rewards ({mask_email(account)})...")
     page.goto(DASHBOARD_URL, wait_until="domcontentloaded")
     page.wait_for_timeout(5000)
     if any(h in urlparse(page.url).netloc for h in AUTH_HOSTS):
@@ -652,7 +686,7 @@ def scrape_points(page):
             log(f"{name}: khong co ket qua")
         except Exception as exc:  # noqa: BLE001
             log(f"{name}: loi {exc}")
-    safe_screenshot(page, "debug.png")
+    safe_screenshot(page, f"debug_{idx}.png")
     return None, None
 
 
@@ -663,16 +697,23 @@ def esc_md(text):
     return re.sub(r"([_*`\[])", r"\\\1", str(text))
 
 
-def send_telegram(points, tier, error, started):
+def send_telegram(results, started):
+    """Gui DUY NHAT 1 tin nhan tong hop: danh sach 'Email - Diem' + dong Tong cong.
+    results: list[dict(email, points, tier, error)]"""
     lines = ["*🎁 Microsoft Rewards - Báo cáo hàng ngày*", ""]
-    lines.append(f"📧 *Email:* `{ACCOUNT_NAME or 'N/A'}`")
-    if points is not None:
-        lines.append(f"💰 *Điểm hiện tại:* *{points:,}*")
-        lines.append(f"🔎 *Nguồn:* {esc_md(tier)}")
-    else:
-        lines.append("❌ *Lỗi:* không lấy được điểm")
-        if error:
-            lines.append(f"⚠️ {esc_md(str(error)[:300])}")
+    total = 0
+    ok_count = 0
+    for i, r in enumerate(results, 1):
+        if r["points"] is not None:
+            total += r["points"]
+            ok_count += 1
+            lines.append(f"{i}. `{r['email']}` - *{r['points']:,}* điểm")
+        else:
+            lines.append(f"{i}. `{r['email']}` - ❌ Lỗi")
+            if r.get("error"):
+                lines.append(f"    ⚠️ {esc_md(str(r['error'])[:160])}")
+    lines.append("")
+    lines.append(f"💰 *Tổng cộng:* *{total:,}* điểm ({ok_count}/{len(results)} tài khoản)")
     lines.append(f"🕒 *Thời gian chạy:* {started:%d/%m/%Y %H:%M:%S} (GMT+7)")
 
     if not TELEGRAM_BOT_TOKEN or not ADMIN_CHAT_ID:
@@ -695,44 +736,80 @@ def send_telegram(points, tier, error, started):
 # ----------------------------------------------------------------------------
 # MAIN
 # ----------------------------------------------------------------------------
-def main():
-    started = datetime.now(VN_TZ)
-    points, tier, error = None, None, None
-
+def run_account(p, account, idx):
+    """Chay day du 1 tai khoan trong 1 trinh duyet RIENG (cookie/session tach biet).
+    Tra ve dict ket qua; khong bao gio nem exception ra ngoai."""
+    result = {"email": account, "points": None, "tier": None, "error": None}
+    browser = None
+    page = None
     try:
-        required = {"ACCOUNT_NAME": ACCOUNT_NAME, "ACCOUNT_PASS": ACCOUNT_PASS,
-                    "GMAIL_RECOVERY": GMAIL_RECOVERY, "GMAIL_APP_PASS": GMAIL_APP_PASS}
-        missing = [k for k, v in required.items() if not v]
-        if missing:
-            raise RuntimeError("Thieu bien moi truong: " + ", ".join(missing))
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled",
+                  "--no-sandbox", "--disable-dev-shm-usage"],
+        )
+        ctx = browser.new_context(viewport={"width": 1366, "height": 768}, locale="en-US")
+        page = ctx.new_page()
+        page.set_default_timeout(30000)
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=True,
-                args=["--disable-blink-features=AutomationControlled",
-                      "--no-sandbox", "--disable-dev-shm-usage"],
-            )
-            try:
-                ctx = browser.new_context(viewport={"width": 1366, "height": 768},
-                                          locale="en-US")
-                page = ctx.new_page()
-                page.set_default_timeout(30000)
-                try:
-                    login(page)
-                    points, tier = scrape_points(page)
-                    if points is None:
-                        error = "Ca 5 tang deu that bai (xem debug.png)."
-                except Exception:
-                    safe_screenshot(page, "debug.png")
-                    raise
-            finally:
-                browser.close()
+        login(page, account)
+        points, tier = scrape_points(page, account, idx)
+        result["points"], result["tier"] = points, tier
+        if points is None:
+            result["error"] = f"Ca 5 tang deu that bai (xem debug_{idx}.png)."
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
-        error = f"{type(exc).__name__}: {exc}"
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        if page is not None:
+            safe_screenshot(page, f"debug_{idx}.png")
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:  # noqa: BLE001
+                pass
+    return result
 
-    send_telegram(points, tier, error, started)
-    sys.exit(0 if points is not None else 1)
+
+def main():
+    started = datetime.now(VN_TZ)
+    results = []
+
+    required = {"ACCOUNT_NAMES": ACCOUNT_NAMES, "ACCOUNT_PASS": ACCOUNT_PASS,
+                "GMAIL_RECOVERY": GMAIL_RECOVERY, "GMAIL_APP_PASS": GMAIL_APP_PASS}
+    missing = [k for k, v in required.items() if not v]
+    accounts = parse_accounts(ACCOUNT_NAMES)
+
+    if missing or not accounts:
+        msg = ("Thieu bien moi truong: " + ", ".join(missing)) if missing \
+            else "ACCOUNT_NAMES khong chua email hop le."
+        log(msg)
+        results.append({"email": "N/A", "points": None, "tier": None, "error": msg})
+        send_telegram(results, started)
+        sys.exit(1)
+
+    log(f"Se kiem tra {len(accounts)} tai khoan: " + ", ".join(mask_email(a) for a in accounts))
+
+    try:
+        with sync_playwright() as p:
+            for idx, account in enumerate(accounts, 1):
+                log(f"===== [{idx}/{len(accounts)}] {mask_email(account)} =====")
+                results.append(run_account(p, account, idx))
+
+                # Nghi 15 giay giua cac tai khoan de giam rui ro Microsoft chan IP
+                if idx < len(accounts):
+                    log("Nghi 15 giay truoc khi chuyen sang tai khoan tiep theo...")
+                    time.sleep(15)
+    except Exception as exc:  # noqa: BLE001  (loi nghiem trong: Playwright sap...)
+        traceback.print_exc()
+        done = {r["email"] for r in results}
+        for account in accounts:
+            if account not in done:
+                results.append({"email": account, "points": None, "tier": None,
+                                "error": f"{type(exc).__name__}: {exc}"})
+
+    send_telegram(results, started)
+    sys.exit(0 if all(r["points"] is not None for r in results) else 1)
 
 
 if __name__ == "__main__":
