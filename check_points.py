@@ -186,22 +186,187 @@ def click_text(page, regex):
     return False
 
 
+EMAIL_SEL = 'input[type="email"], input[name="loginfmt"], #i0116'
+EMAIL_LABEL_RE = re.compile(
+    r"Email or phone|Email, phone|Email hoặc số điện thoại|Email hoặc điện thoại|"
+    r"Email, điện thoại", re.I)
+COOKIE_RE = re.compile(
+    r"^\s*(Accept all|Accept|Chấp nhận tất cả|Chấp nhận|Đồng ý|I agree|Agree)\s*$", re.I)
+NEXT_RE = re.compile(r"^\s*(Next|Tiếp theo|Tiếp)\s*$", re.I)
+
+
+def dismiss_cookie_banner(page):
+    """Dong banner Cookie/Consent neu dang che o nhap lieu."""
+    closed = False
+    # Banner cookie chuan cua Microsoft (WCP consent)
+    for sel in ("#wcpConsentBannerCtrl button", "#onetrust-accept-btn-handler",
+                "button#acceptAll", "[id*='cookie' i] button", "[class*='cookie' i] button"):
+        try:
+            for btn in page.locator(sel).all()[:6]:
+                if btn.is_visible() and COOKIE_RE.search(btn.inner_text() or ""):
+                    btn.click(timeout=2000)
+                    closed = True
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+        if closed:
+            break
+    # Du phong: nut co text Accept / Chap nhan
+    if not closed:
+        try:
+            btn = page.get_by_role("button", name=COOKIE_RE).first
+            if btn.is_visible():
+                btn.click(timeout=2000)
+                closed = True
+        except Exception:  # noqa: BLE001
+            pass
+    if closed:
+        log("Da dong banner Cookie.")
+        page.wait_for_timeout(500)
+    return closed
+
+
+def wake_dom(page):
+    """Danh thuc DOM khi trang bi ket/cham: click vao khoang trang + Tab."""
+    try:
+        page.wait_for_load_state("domcontentloaded", timeout=5000)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        page.locator("body").click(position={"x": 5, "y": 5}, timeout=2000, force=True)
+    except Exception:  # noqa: BLE001
+        try:
+            page.mouse.click(5, 5)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        page.keyboard.press("Tab")
+    except Exception:  # noqa: BLE001
+        pass
+    page.wait_for_timeout(500)
+
+
+def find_email_input(page):
+    """Tim o nhap email: selector da nang -> placeholder/label -> trong iframe."""
+    candidates = [
+        page.locator(EMAIL_SEL).first,
+        page.get_by_placeholder(EMAIL_LABEL_RE).first,
+        page.get_by_label(EMAIL_LABEL_RE).first,
+    ]
+    for frame in page.frames:
+        if frame != page.main_frame:
+            candidates.append(frame.locator(EMAIL_SEL).first)
+    for loc in candidates:
+        try:
+            if loc.is_visible():
+                return loc
+        except Exception:  # noqa: BLE001
+            pass
+    return None
+
+
+def enter_email(page):
+    """Cho o email xuat hien (co co che danh thuc/reload) roi dien + Enter."""
+    page.wait_for_load_state("domcontentloaded")
+    email_box = None
+    deadline = time.time() + 75
+    attempt = 0
+    while time.time() < deadline:
+        attempt += 1
+        dismiss_cookie_banner(page)
+
+        # Uu tien: page.locator(...).first
+        primary = page.locator(EMAIL_SEL).first
+        try:
+            primary.wait_for(state="visible", timeout=6000)
+            email_box = primary
+            break
+        except Exception:  # noqa: BLE001
+            pass
+
+        email_box = find_email_input(page)
+        if email_box is not None:
+            break
+
+        log(f"Chua thay o email (lan {attempt}) - url={page.url} - danh thuc DOM...")
+        wake_dom(page)
+        if attempt % 3 == 0:
+            log("Tai lai trang dang nhap...")
+            try:
+                page.goto(LOGIN_URL, wait_until="domcontentloaded")
+            except Exception as exc:  # noqa: BLE001
+                log(f"Reload loi: {exc}")
+
+    if email_box is None:
+        try:
+            title = page.title()
+        except Exception:  # noqa: BLE001
+            title = "?"
+        raise RuntimeError(f"Khong tim thay o nhap Email (url={page.url}, title={title}).")
+
+    log("Dien email...")
+    dismiss_cookie_banner(page)
+    try:
+        email_box.click(timeout=5000)
+    except Exception:  # noqa: BLE001
+        wake_dom(page)
+        try:
+            email_box.click(timeout=5000, force=True)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        email_box.fill(ACCOUNT_NAME, timeout=8000)
+    except Exception:  # noqa: BLE001
+        log("fill() loi, chuyen sang go phim...")
+        try:
+            email_box.press("Control+A")
+        except Exception:  # noqa: BLE001
+            pass
+        page.keyboard.type(ACCOUNT_NAME, delay=60)
+
+    # Kiem tra gia tri da vao o nhap chua
+    try:
+        if email_box.input_value(timeout=2000).strip().lower() != ACCOUNT_NAME.lower():
+            email_box.fill("")
+            page.keyboard.type(ACCOUNT_NAME, delay=60)
+    except Exception:  # noqa: BLE001
+        pass
+
+    page.keyboard.press("Enter")
+
+    # Neu Enter khong chuyen trang thi bam nut Next
+    page.wait_for_timeout(2000)
+    try:
+        if find_email_input(page) is not None and not visible(page, "#usernameError"):
+            nxt = page.locator('#idSIButton9, input[type="submit"], button[type="submit"]').first
+            if nxt.is_visible():
+                nxt.click(timeout=3000)
+            else:
+                click_text(page, NEXT_RE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def login(page):
     log("Mo trang dang nhap Microsoft...")
     page.goto(LOGIN_URL, wait_until="domcontentloaded")
-    page.wait_for_selector('input[name="loginfmt"]', timeout=30000)
-    page.fill('input[name="loginfmt"]', ACCOUNT_NAME)
-    page.keyboard.press("Enter")
+    enter_email(page)
 
     pwd_done = False
     otp_tries = 0
     other_clicks = 0
     start = time.time()
 
+    idle = 0
+    last_url = ""
     while time.time() - start < 180:
         page.wait_for_timeout(2500)
+        dismiss_cookie_banner(page)  # banner co the che o nhap lieu o bat ky buoc nao
         url = page.url
         host = urlparse(url).netloc
+        if url != last_url:
+            idle = 0
+            last_url = url
 
         if pwd_done and not any(h in host for h in AUTH_HOSTS):
             log(f"Dang nhap xong -> {host}")
@@ -266,6 +431,16 @@ def login(page):
                     page, re.compile(r"Other ways to sign in|Đăng nhập cách khác", re.I)):
                 other_clicks += 1
                 continue
+
+        # Khong co hanh dong nao -> trang co the bi ket/cham: danh thuc DOM
+        idle += 1
+        if idle >= 2:
+            log(f"Trang dung yen ({idle} luot) - danh thuc DOM (click body + Tab)...")
+            wake_dom(page)
+        if idle >= 6 and not pwd_done and find_email_input(page) is not None:
+            log("Van o buoc email - nhap lai email...")
+            enter_email(page)
+            idle = 0
 
     if not pwd_done:
         raise RuntimeError("Het thoi gian dang nhap (khong tim thay o mat khau).")
