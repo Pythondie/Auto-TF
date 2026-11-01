@@ -347,28 +347,110 @@ def enter_email(page):
         pass
 
 
+YES_RE = re.compile(r"^\s*(Yes|Có|Đồng ý)\s*$", re.I)
+STAY_TITLE_RE = re.compile(
+    r"Stay signed in\??|Duy trì đăng nhập|Giữ trạng thái đăng nhập|Giữ đăng nhập", re.I)
+YES_BTN_SEL = ('#acceptButton, #idSIButton9, input[type="submit"][value="Yes"], '
+               'button:has-text("Yes"), button:has-text("Có")')
+REWARDS_HOSTS = ("rewards.bing.com", "rewards.microsoft.com")
+
+
+def is_stay_signed_in_page(page):
+    """Nhan dien trang 'Stay signed in?' / 'Duy tri dang nhap?'."""
+    try:
+        if page.locator("#KmsiCheckboxField, input[name='DontShowAgain'], #kmsiTitle").first.is_visible():
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        if page.get_by_role("heading", name=STAY_TITLE_RE).first.is_visible():
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return bool(STAY_TITLE_RE.search(page.inner_text("body", timeout=2000)[:1500]))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def click_yes(page):
+    """Bam nut 'Yes' (ID #acceptButton / #idSIButton9 / button 'Yes')."""
+    try:
+        btn = page.get_by_role("button", name=YES_RE).first
+        if btn.is_visible():
+            btn.click(timeout=4000)
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for btn in page.locator(YES_BTN_SEL).all()[:6]:
+            if btn.is_visible():
+                btn.click(timeout=4000)
+                return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
+def finish_stay_signed_in(page):
+    """Bam 'Yes' o trang 'Stay signed in?' roi cho chuyen huong."""
+    log("Trang 'Stay signed in?' -> bam 'Yes'...")
+    if not click_yes(page):
+        log("Khong bam duoc nut Yes, thu nhan Enter...")
+        page.keyboard.press("Enter")
+    try:
+        page.wait_for_load_state("domcontentloaded", timeout=10000)
+    except Exception:  # noqa: BLE001
+        pass
+    # Doi toi da ~15s de roi khoi trang dang nhap (khong bat buoc)
+    for _ in range(15):
+        if not any(h in urlparse(page.url).netloc for h in AUTH_HOSTS):
+            break
+        page.wait_for_timeout(1000)
+    log(f"Dang nhap thanh cong -> {urlparse(page.url).netloc}")
+
+
+def click_generic_buttons(page):
+    """Trang dung yen: thu bam Yes / Next / Accept / Skip."""
+    if click_yes(page):
+        log("Trang dung yen -> da bam 'Yes'.")
+        return True
+    if click_text(page, NEXT_RE):
+        log("Trang dung yen -> da bam 'Next'.")
+        return True
+    if dismiss_cookie_banner(page) or click_text(page, COOKIE_RE):
+        log("Trang dung yen -> da bam 'Accept'.")
+        return True
+    if click_text(page, SKIP_RE):
+        log("Trang dung yen -> da bam 'Skip'.")
+        return True
+    return False
+
+
 def login(page):
     log("Mo trang dang nhap Microsoft...")
     page.goto(LOGIN_URL, wait_until="domcontentloaded")
     enter_email(page)
 
-    pwd_done = False
+    pwd_done = False       # chi la thong tin (tai khoan passwordless se khong bao gio nhap mat khau)
     otp_tries = 0
     other_clicks = 0
-    start = time.time()
-
+    email_retries = 0
     idle = 0
     last_url = ""
+    start = time.time()
+
     while time.time() - start < 180:
         page.wait_for_timeout(2500)
-        dismiss_cookie_banner(page)  # banner co the che o nhap lieu o bat ky buoc nao
+        dismiss_cookie_banner(page)  # banner co the che nut/o nhap o bat ky buoc nao
         url = page.url
         host = urlparse(url).netloc
         if url != last_url:
             idle = 0
             last_url = url
 
-        if pwd_done and not any(h in host for h in AUTH_HOSTS):
+        # --- THANH CONG: da roi khoi trang dang nhap (vd rewards.bing.com) ---
+        if any(h in host for h in REWARDS_HOSTS) or not any(h in host for h in AUTH_HOSTS):
             log(f"Dang nhap xong -> {host}")
             return
 
@@ -389,62 +471,72 @@ def login(page):
             page.locator(OTP_SEL).first.click()
             page.keyboard.type(code, delay=80)
             page.keyboard.press("Enter")
+            idle = 0
             continue
 
-        # 2) Xac nhan email khoi phuc
+        # 2) 'Stay signed in?' / 'Duy tri dang nhap?' -> bam Yes -> THANH CONG
+        #    (khong phu thuoc pwd_done, vi luong passwordless khong co buoc mat khau)
+        if is_stay_signed_in_page(page):
+            finish_stay_signed_in(page)
+            return
+
+        # 3) Xac nhan email khoi phuc
         if visible(page, PROOF_SEL):
             log("Xac nhan email khoi phuc...")
             page.locator(PROOF_SEL).first.fill(GMAIL_RECOVERY)
             page.keyboard.press("Enter")
+            idle = 0
             continue
 
-        # 3) Trang identity/confirm: chon email nhan ma / gui ma
+        # 4) Trang identity/confirm: chon email nhan ma / gui ma
         if "identity/confirm" in url or "proofs" in url:
             log("Trang identity/confirm - chon phuong thuc Email...")
             masked = re.compile(re.escape(GMAIL_RECOVERY[:2]) + r"\*+", re.I)
             if click_text(page, masked) or click_text(page, SEND_CODE_RE):
+                idle = 0
                 continue
 
-        # 4) Nhap mat khau
+        # 5) Nhap mat khau (neu tai khoan co yeu cau)
         if not pwd_done and visible(page, PWD_SEL):
             log("Nhap mat khau...")
             page.locator(PWD_SEL).first.fill(ACCOUNT_PASS)
             page.keyboard.press("Enter")
             pwd_done = True
+            idle = 0
             continue
 
-        # 5) Stay signed in / Skip passkey...
-        if pwd_done:
-            if visible(page, "#acceptButton"):
-                log("Bam 'Yes' (Stay signed in)...")
-                page.locator("#acceptButton").first.click()
-                continue
-            if click_text(page, SKIP_RE):
-                continue
+        # 6) Bo qua passkey / 'Skip for now' ...
+        if click_text(page, SKIP_RE):
+            log("Da bam 'Skip'.")
+            idle = 0
+            continue
 
-        # 6) Trang 'Dang nhap cach khac' -> 'Use your password'
+        # 7) Trang 'Dang nhap cach khac' -> 'Use your password'
         if not pwd_done and not visible(page, PWD_SEL):
             if click_text(page, USE_PWD_RE):
                 log("Da chon 'Use your password'.")
+                idle = 0
                 continue
             if other_clicks < 2 and click_text(
                     page, re.compile(r"Other ways to sign in|Đăng nhập cách khác", re.I)):
                 other_clicks += 1
+                idle = 0
                 continue
 
-        # Khong co hanh dong nao -> trang co the bi ket/cham: danh thuc DOM
+        # 8) Trang dung yen: thu bam nut Yes / Next / Accept (khong con 'danh thuc DOM')
         idle += 1
         if idle >= 2:
-            log(f"Trang dung yen ({idle} luot) - danh thuc DOM (click body + Tab)...")
-            wake_dom(page)
-        if idle >= 6 and not pwd_done and find_email_input(page) is not None:
+            log(f"Trang dung yen ({idle} luot) - url={url}")
+            if click_generic_buttons(page):
+                idle = 0
+                continue
+        if idle >= 6 and email_retries < 2 and find_email_input(page) is not None:
+            email_retries += 1
             log("Van o buoc email - nhap lai email...")
             enter_email(page)
             idle = 0
 
-    if not pwd_done:
-        raise RuntimeError("Het thoi gian dang nhap (khong tim thay o mat khau).")
-    log("Het thoi gian vong lap dang nhap, thu tiep tuc toi dashboard...")
+    raise RuntimeError(f"Het thoi gian dang nhap (url cuoi: {page.url}).")
 
 
 # ----------------------------------------------------------------------------
