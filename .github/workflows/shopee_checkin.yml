@@ -1,0 +1,102 @@
+name: Shopee Coins Check-in
+
+on:
+  schedule:
+    - cron: "23 1 * * *"   # 01:23 UTC = 08:23 gio Viet Nam (Shopee reset luc 00:00)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shopee-checkin
+  cancel-in-progress: false
+
+env:
+  # Khoa ma hoa phien luu trong cache (tuy chon). Khong dat -> chi dung secret, khong lam moi cookie.
+  SHOPEE_STATE_KEY: ${{ secrets.SHOPEE_STATE_KEY }}
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        id: deps
+        run: |
+          pip install -r requirements.txt
+          echo "patchright=$(python -c 'import importlib.metadata as m; print(m.version("patchright"))')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-patchright-${{ steps.deps.outputs.patchright }}
+
+      - name: Install Chromium
+        run: |
+          patchright install chromium
+          patchright install-deps chromium
+
+      # Phien moi nhat tu lan chay truoc (cookie da duoc Shopee gia han), da ma hoa
+      - name: Restore refreshed session
+        if: env.SHOPEE_STATE_KEY != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: shopee_state.enc
+          key: shopee-state-${{ github.run_id }}
+          restore-keys: shopee-state-
+
+      - name: Decrypt refreshed session
+        if: env.SHOPEE_STATE_KEY != '' && hashFiles('shopee_state.enc') != ''
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in shopee_state.enc -out shopee_state.json \
+            -pass env:SHOPEE_STATE_KEY || { echo "Khong giai ma duoc cache, dung secret."; rm -f shopee_state.json; }
+
+      - name: Check in
+        env:
+          SHOPEE_STORAGE_STATE: ${{ secrets.SHOPEE_STORAGE_STATE }}
+          SHOPEE_STATE_FILE: shopee_state.json
+          SHOPEE_STATE_OUT: ${{ env.SHOPEE_STATE_KEY != '' && 'shopee_state.new.json' || '' }}
+          SHOPEE_DOMAIN: ${{ vars.SHOPEE_DOMAIN || 'shopee.vn' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          NOTIFY_SUCCESS: "1"
+        run: python shopee/checkin.py
+
+      - name: Encrypt refreshed session
+        if: success() && env.SHOPEE_STATE_KEY != '' && hashFiles('shopee_state.new.json') != ''
+        run: |
+          openssl enc -e -aes-256-cbc -pbkdf2 -salt -in shopee_state.new.json -out shopee_state.enc \
+            -pass env:SHOPEE_STATE_KEY
+          rm -f shopee_state.new.json shopee_state.json
+
+      - name: Save refreshed session
+        if: success() && env.SHOPEE_STATE_KEY != '' && hashFiles('shopee_state.enc') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: shopee_state.enc
+          key: shopee-state-${{ github.run_id }}
+
+      - name: Upload debug screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shopee-debug
+          path: shopee_*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remove session files
+        if: always()
+        run: rm -f shopee_state*.json shopee_state.enc

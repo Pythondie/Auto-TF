@@ -1,2 +1,6 @@
 __pycache__/
 *.png
+# Phien dang nhap Shopee - KHONG BAO GIO commit
+shopee_state*.json
+shopee_state*.b64
+shopee_state*.enc
