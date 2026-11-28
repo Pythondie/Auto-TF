@@ -48,6 +48,9 @@ USE_PWD_RE = re.compile(
     r"Use your password|Use my password|Sử dụng mật khẩu của bạn|Dùng mật khẩu", re.I)
 SKIP_RE = re.compile(r"Skip for now|Maybe later|Not now|Bỏ qua|Để sau|Lúc khác", re.I)
 SEND_CODE_RE = re.compile(r"Send code|Get code|Gửi mã|Nhận mã", re.I)
+OTHER_WAYS_RE = re.compile(r"Other ways to sign in|Sign in another way|Đăng nhập cách khác|"
+                           r"Cách khác để đăng nhập", re.I)
+SEND_FAILED_RE = re.compile(r"couldn.t send the code|không thể gửi mã|try again later", re.I)
 
 
 def parse_accounts(raw):
@@ -602,6 +605,25 @@ def submit_recovery_email(page):
     return False, page_error_text(page)
 
 
+def switch_to_password(page):
+    """Tu trang 'Verify your email' / 'Enter code' chuyen sang dang nhap bang mat khau:
+    'Other ways to sign in' -> 'Use your password'. Tra ve True neu da bam duoc."""
+    if not ACCOUNT_PASS:
+        return False
+    if click_text(page, USE_PWD_RE):  # co trang hien san nut nay
+        return True
+    if not click_text(page, OTHER_WAYS_RE):
+        return False
+    log("Da bam 'Other ways to sign in'.")
+    for _ in range(8):  # cho danh sach phuong thuc hien ra
+        page.wait_for_timeout(1000)
+        if click_text(page, USE_PWD_RE):
+            return True
+        if visible(page, PWD_SEL):
+            return True
+    return False
+
+
 def login(page, account):
     """Dang nhap 1 tai khoan. Mat khau (ACCOUNT_PASS) va Gmail khoi phuc
     (GMAIL_RECOVERY) dung chung cho moi tai khoan."""
@@ -617,6 +639,7 @@ def login(page, account):
     email_retries = 0
     net_errors = 0
     proof_tries = 0
+    pwd_switches = 0
     idle = 0
     last_url = ""
     start = time.time()
@@ -663,6 +686,11 @@ def login(page, account):
                 raise RuntimeError("Nhap OTP that bai nhieu lan.")
             code = fetch_otp(login_started)
             if not code:
+                if not pwd_done and pwd_switches < 2 and switch_to_password(page):
+                    pwd_switches += 1
+                    log("Khong nhan duoc OTP -> chuyen sang dang nhap bang mat khau.")
+                    idle = 0
+                    continue
                 raise RuntimeError("Khong lay duoc OTP tu Gmail (qua 3 phut/khong co email).")
             log("Dien OTP...")
             page.locator(OTP_SEL).first.click()
@@ -679,6 +707,12 @@ def login(page, account):
 
         # 3) Xac nhan email khoi phuc (toi da 3 lan, tranh spam gui ma -> bi Microsoft chan)
         if visible(page, PROOF_SEL):
+            # Uu tien mat khau: khong can Microsoft gui ma (hay bi tu choi/gioi han)
+            if not pwd_done and pwd_switches < 2 and switch_to_password(page):
+                pwd_switches += 1
+                log("Trang 'Verify your email' -> chon 'Use your password' (khong can gui ma).")
+                idle = 0
+                continue
             proof_tries += 1
             log(f"Xac nhan email khoi phuc (lan {proof_tries}/3)...")
             ok, err = submit_recovery_email(page)
@@ -687,6 +721,11 @@ def login(page, account):
             else:
                 log(f"Trang khong chuyen sau khi gui email khoi phuc. Loi tren trang: {err or '(khong co)'}")
                 safe_screenshot(page, f"debug_proof_{int(time.time())}.png")
+                if SEND_FAILED_RE.search(err or ""):
+                    # Thu lai chi lam nang them gioi han gui ma -> dung ngay
+                    raise FatalLoginError(
+                        "Microsoft tu choi gui ma ve email khoi phuc (gioi han so lan gui "
+                        "hoac IP bi nghi ngo) va khong co lua chon dang nhap bang mat khau.")
                 if proof_tries >= 3:
                     raise FatalLoginError(
                         "Ket o buoc xac nhan email khoi phuc: " + (err or "trang khong chuyen"))
@@ -741,7 +780,13 @@ def login(page, account):
             enter_email(page, account)
             idle = 0
 
-    raise RuntimeError(f"Het thoi gian dang nhap (url cuoi: {page.url}).")
+    try:
+        heading = " ".join(page.locator("h1, [role='heading']").first.inner_text(timeout=2000).split())
+    except Exception:  # noqa: BLE001
+        heading = ""
+    safe_screenshot(page, f"debug_timeout_{int(time.time())}.png")
+    raise RuntimeError(f"Het thoi gian dang nhap (trang: '{heading[:80]}', "
+                       f"url: {page.url.split('?')[0]}).")
 
 
 # ----------------------------------------------------------------------------
