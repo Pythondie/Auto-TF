@@ -26,6 +26,11 @@ GMAIL_RECOVERY = os.environ.get("GMAIL_RECOVERY", "").strip()
 GMAIL_APP_PASS = os.environ.get("GMAIL_APP_PASS", "").replace(" ", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "").strip()
+HEADLESS = os.environ.get("HEADLESS", "1").strip().lower() not in ("0", "false", "no")
+try:  # so lan thu lai cho moi tai khoan bi loi (mac dinh 1)
+    MAX_RETRIES = max(0, int(os.environ.get("MAX_RETRIES", "1")))
+except ValueError:
+    MAX_RETRIES = 1
 
 LOGIN_URL = "https://login.live.com/"
 DASHBOARD_URL = "https://rewards.bing.com/dashboard"
@@ -33,6 +38,7 @@ API_URL = "https://rewards.bing.com/api/getuserinfo?type=1&X-Requested-With=XMLH
 AUTH_HOSTS = ("login.live.com", "login.microsoftonline.com", "account.live.com")
 OTP_MAX_AGE_SECONDS = 180  # chi lay email trong 3 phut gan nhat
 VN_TZ = timezone(timedelta(hours=7))
+ACCOUNT_DELAY = 5  # giay nghi giua cac tai khoan
 
 PWD_SEL = 'input[name="passwd"], input[type="password"]'
 OTP_SEL = ('input[name="otc"], #idTxtBx_SAOTCC_OTC, input[id^="codeEntry"], '
@@ -60,6 +66,10 @@ def mask_email(mail):
     """Rut gon email de in log (khong lo day du dia chi)."""
     name, _, domain = mail.partition("@")
     return f"{name[:3]}***@{domain}" if domain else mail
+
+
+class FatalLoginError(RuntimeError):
+    """Loi khong nen thu lai (sai email/mat khau, tai khoan bi khoa...)."""
 
 
 # Cac ma OTP da dung trong phien chay nay - tranh acc sau lay lai ma cua acc truoc
@@ -149,11 +159,37 @@ def scan_folder(imap, folder, since_ts):
     return None
 
 
+_SPAM_FOLDER = None  # cache ten thu muc Spam (tim 1 lan / phien chay)
+LIST_RE = re.compile(rb'\((?P<flags>[^)]*)\)\s+(?:"[^"]*"|NIL)\s+(?P<name>.+)$')
+
+
+def find_spam_folder(imap):
+    """Tim thu muc Spam theo co \\Junk (ten thu muc bi dich theo ngon ngu Gmail,
+    vd '[Gmail]/Thư rác', '[Google Mail]/Spam'...). Du phong '[Gmail]/Spam'."""
+    global _SPAM_FOLDER
+    if _SPAM_FOLDER:
+        return _SPAM_FOLDER
+    try:
+        typ, data = imap.list()
+        if typ == "OK":
+            for line in data or []:
+                if not isinstance(line, bytes):
+                    continue
+                m = LIST_RE.search(line)
+                if m and b"\\junk" in m.group("flags").lower():
+                    _SPAM_FOLDER = m.group("name").decode("utf-8", "replace").strip().strip('"')
+                    break
+    except Exception as exc:  # noqa: BLE001
+        log(f"Khong liet ke duoc thu muc IMAP: {exc}")
+    _SPAM_FOLDER = _SPAM_FOLDER or "[Gmail]/Spam"
+    return _SPAM_FOLDER
+
+
 def scan_mailbox(since_ts):
-    imap = imaplib.IMAP4_SSL("imap.gmail.com")
+    imap = imaplib.IMAP4_SSL("imap.gmail.com", timeout=30)
     try:
         imap.login(GMAIL_RECOVERY, GMAIL_APP_PASS)
-        for folder in ("INBOX", "[Gmail]/Spam"):
+        for folder in ("INBOX", find_spam_folder(imap)):
             code = scan_folder(imap, folder, since_ts)
             if code:
                 return code
@@ -457,6 +493,115 @@ def click_generic_buttons(page):
     return False
 
 
+PROOF_BTN_RE = re.compile(
+    r"^\s*(Send code|Get code|Send|Next|Verify|Gửi mã|Nhận mã|Gửi|Tiếp theo|Tiếp|Xác minh)\s*$", re.I)
+PROOF_SUBMIT_SEL = ('[data-testid="primaryButton"], #iSelectProofAction, #idSubmit_SAOTCS_SendCode, '
+                    'button[type="submit"], input[type="submit"]')
+ERROR_SEL = ('[role="alert"], [aria-live="assertive"], [id*="error" i], [class*="error" i], '
+             '[data-testid*="error" i]')
+MASKED_EMAIL_RE = re.compile(r"([A-Za-z0-9._%+-]{1,6})\*{2,}@([A-Za-z0-9.*-]+\.[A-Za-z]{2,})")
+
+
+def page_error_text(page):
+    """Lay noi dung thong bao loi dang hien tren trang (neu co)."""
+    texts = []
+    try:
+        for loc in page.locator(ERROR_SEL).all()[:10]:
+            try:
+                if loc.is_visible():
+                    t = " ".join(loc.inner_text(timeout=1000).split())
+                    if t and len(t) < 400 and t not in texts:
+                        texts.append(t)
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception:  # noqa: BLE001
+        pass
+    return " | ".join(texts)[:300]
+
+
+def recovery_hint_mismatch(page):
+    """Neu trang hien email bi che (vd 'jo*****@gmail.com') ma khong khop GMAIL_RECOVERY
+    -> tra ve chuoi goi y do; khop / khong tim thay -> None."""
+    try:
+        body = page.inner_text("body", timeout=3000)
+    except Exception:  # noqa: BLE001
+        return None
+    hints = MASKED_EMAIL_RE.findall(body)
+    if not hints:
+        return None
+    rec_name, _, rec_domain = GMAIL_RECOVERY.lower().partition("@")
+    for prefix, domain in hints:
+        dom_ok = "*" in domain or domain.lower() == rec_domain
+        if rec_name.startswith(prefix.lower()) and dom_ok:
+            return None  # co it nhat 1 goi y khop
+    prefix, domain = hints[0]
+    return f"{prefix}***@{domain}"
+
+
+def click_proof_submit(page):
+    """Bam nut gui ma (Send code / Next...). Tra ve True neu bam duoc."""
+    for role in ("button", "link"):
+        try:
+            loc = page.get_by_role(role, name=PROOF_BTN_RE).first
+            if loc.is_visible() and loc.is_enabled():
+                loc.click(timeout=4000)
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        for btn in page.locator(PROOF_SUBMIT_SEL).all()[:6]:
+            if btn.is_visible() and btn.is_enabled():
+                btn.click(timeout=4000)
+                return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
+def submit_recovery_email(page):
+    """Trang 'Verify your email': dien email khoi phuc -> bam 'Send code' -> cho trang chuyen.
+    Tra ve (True, "") neu da qua buoc nay, (False, loi) neu trang khong chuyen."""
+    mismatch = recovery_hint_mismatch(page)
+    if mismatch:
+        raise FatalLoginError(
+            f"Email khoi phuc cua tai khoan la {mismatch}, khong khop GMAIL_RECOVERY.")
+
+    baseline_err = page_error_text(page)  # chu "loi" co san tu truoc -> khong tinh
+    box = page.locator(PROOF_SEL).first
+    try:
+        box.click(timeout=4000)
+        box.fill(GMAIL_RECOVERY, timeout=5000)
+        if box.input_value(timeout=2000).strip().lower() != GMAIL_RECOVERY.lower():
+            raise ValueError("fill khong an")
+    except Exception:  # noqa: BLE001
+        # Go tung phim de kich hoat su kien cua React (nut Send code moi duoc bat)
+        try:
+            box.fill("")
+        except Exception:  # noqa: BLE001
+            pass
+        page.keyboard.type(GMAIL_RECOVERY, delay=50)
+    page.wait_for_timeout(500)
+
+    if click_proof_submit(page):
+        log("Da bam nut gui ma.")
+    else:
+        log("Khong thay nut gui ma -> nhan Enter.")
+        try:
+            box.press("Enter")
+        except Exception:  # noqa: BLE001
+            page.keyboard.press("Enter")
+
+    # Cho toi da 20s: o OTP hien ra hoac o email khoi phuc bien mat
+    for _ in range(20):
+        page.wait_for_timeout(1000)
+        if visible(page, OTP_SEL) or not visible(page, PROOF_SEL):
+            return True, ""
+        err = page_error_text(page)
+        if err and err != baseline_err:
+            return False, err
+    return False, page_error_text(page)
+
+
 def login(page, account):
     """Dang nhap 1 tai khoan. Mat khau (ACCOUNT_PASS) va Gmail khoi phuc
     (GMAIL_RECOVERY) dung chung cho moi tai khoan."""
@@ -470,6 +615,8 @@ def login(page, account):
     otp_tries = 0
     other_clicks = 0
     email_retries = 0
+    net_errors = 0
+    proof_tries = 0
     idle = 0
     last_url = ""
     start = time.time()
@@ -483,6 +630,22 @@ def login(page, account):
             idle = 0
             last_url = url
 
+        # --- Loi mang (trang chrome-error) / trang trong: tai lai, KHONG coi la thanh cong ---
+        if url.startswith("chrome-error://") or not host:
+            net_errors += 1
+            if net_errors > 4:
+                raise RuntimeError(f"Loi mang khi dang nhap (url: {url}).")
+            log(f"Trang loi/trong ({url}) - tai lai (lan {net_errors})...")
+            try:
+                page.reload(wait_until="domcontentloaded")
+            except Exception:  # noqa: BLE001
+                pass
+            continue
+
+        # --- Tai khoan bi khoa / can xac minh thu cong -> dung luon ---
+        if "account.live.com" in host and re.search(r"/Abuse\b", url, re.I):
+            raise FatalLoginError(f"Tai khoan bi khoa/can xac minh thu cong (url: {url[:120]}).")
+
         # --- THANH CONG: da roi khoi trang dang nhap (vd rewards.bing.com) ---
         if any(h in host for h in REWARDS_HOSTS) or not any(h in host for h in AUTH_HOSTS):
             log(f"Dang nhap xong -> {host}")
@@ -491,7 +654,7 @@ def login(page, account):
         for sel, label in (("#usernameError", "email"), ("#passwordError", "mat khau")):
             if visible(page, sel):
                 detail = page.locator(sel).first.inner_text()[:200]
-                raise RuntimeError(f"Sai {label}: {detail}")
+                raise FatalLoginError(f"Sai {label}: {detail}")
 
         # 1) Nhap OTP
         if visible(page, OTP_SEL):
@@ -514,11 +677,19 @@ def login(page, account):
             finish_stay_signed_in(page)
             return
 
-        # 3) Xac nhan email khoi phuc
+        # 3) Xac nhan email khoi phuc (toi da 3 lan, tranh spam gui ma -> bi Microsoft chan)
         if visible(page, PROOF_SEL):
-            log("Xac nhan email khoi phuc...")
-            page.locator(PROOF_SEL).first.fill(GMAIL_RECOVERY)
-            page.keyboard.press("Enter")
+            proof_tries += 1
+            log(f"Xac nhan email khoi phuc (lan {proof_tries}/3)...")
+            ok, err = submit_recovery_email(page)
+            if ok:
+                log("Da gui ma ve email khoi phuc.")
+            else:
+                log(f"Trang khong chuyen sau khi gui email khoi phuc. Loi tren trang: {err or '(khong co)'}")
+                safe_screenshot(page, f"debug_proof_{int(time.time())}.png")
+                if proof_tries >= 3:
+                    raise FatalLoginError(
+                        "Ket o buoc xac nhan email khoi phuc: " + (err or "trang khong chuyen"))
             idle = 0
             continue
 
@@ -697,46 +868,122 @@ def esc_md(text):
     return re.sub(r"([_*`\[])", r"\\\1", str(text))
 
 
-def send_telegram(results, started):
-    """Gui DUY NHAT 1 tin nhan tong hop: danh sach 'Email - Diem' + dong Tong cong.
-    results: list[dict(email, points, tier, error)]"""
+TG_MAX_LEN = 4000  # gioi han Telegram la 4096 ky tu/tin
+
+
+def split_message(lines, limit=TG_MAX_LEN):
+    """Ghep cac dong thanh nhieu tin <= limit ky tu (khong cat giua dong)."""
+    chunks, cur = [], ""
+    for line in lines:
+        line = line[:limit]
+        if cur and len(cur) + 1 + len(line) > limit:
+            chunks.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def tg_post(text, markdown=True):
+    payload = {"chat_id": ADMIN_CHAT_ID, "text": text, "disable_web_page_preview": True}
+    if markdown:
+        payload["parse_mode"] = "Markdown"
+    for attempt in range(3):
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                              json=payload, timeout=30)
+        except Exception as exc:  # noqa: BLE001
+            log(f"Gui Telegram loi mang (lan {attempt + 1}): {exc}")
+            time.sleep(3)
+            continue
+        if r.status_code == 429:  # bi gioi han toc do -> doi theo retry_after
+            try:
+                wait = int(r.json().get("parameters", {}).get("retry_after", 5))
+            except Exception:  # noqa: BLE001
+                wait = 5
+            time.sleep(min(wait, 30))
+            continue
+        return r
+    return None
+
+
+def build_report(results, started):
+    """Tao noi dung bao cao (list cac dong Markdown)."""
     lines = ["*🎁 Microsoft Rewards - Báo cáo hàng ngày*", ""]
     total = 0
     ok_count = 0
-    for i, r in enumerate(results, 1):
+    for r in results:
         if r["points"] is not None:
             total += r["points"]
             ok_count += 1
-            lines.append(f"{i}. `{r['email']}` - *{r['points']:,}* điểm")
+            lines.append(f"👤 `{r['email']}` - *{r['points']:,}* điểm")
         else:
-            lines.append(f"{i}. `{r['email']}` - ❌ Lỗi")
+            lines.append(f"👤 `{r['email']}` - ❌ Lỗi")
             if r.get("error"):
                 lines.append(f"    ⚠️ {esc_md(str(r['error'])[:160])}")
     lines.append("")
-    lines.append(f"💰 *Tổng cộng:* *{total:,}* điểm ({ok_count}/{len(results)} tài khoản)")
+    accounts_txt = (f"{ok_count} tài khoản" if ok_count == len(results)
+                    else f"{ok_count}/{len(results)} tài khoản")
+    lines.append(f"💰 *Tổng cộng:* *{total:,}* điểm ({accounts_txt})")
     lines.append(f"🕒 *Thời gian chạy:* {started:%d/%m/%Y %H:%M:%S} (GMT+7)")
+    run_url = github_run_url()
+    if ok_count < len(results) and run_url:
+        lines.append(f"🔗 [Xem log / ảnh debug]({run_url})")
+    return lines
 
+
+def github_run_url():
+    server = os.environ.get("GITHUB_SERVER_URL")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    return f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else ""
+
+
+def send_telegram(results, started):
+    """Gui bao cao tong hop: danh sach 'Email - Diem' + dong Tong cong.
+    Tu tach thanh nhieu tin neu qua dai; neu Telegram tu choi Markdown thi gui text thuong.
+    results: list[dict(email, points, tier, error)]"""
+    lines = build_report(results, started)
     if not TELEGRAM_BOT_TOKEN or not ADMIN_CHAT_ID:
         log("Thieu TELEGRAM_BOT_TOKEN/ADMIN_CHAT_ID, bo qua gui tin.")
         return
-    try:
-        r = requests.post(
-            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
-            json={"chat_id": ADMIN_CHAT_ID, "text": "\n".join(lines),
-                  "parse_mode": "Markdown"},
-            timeout=30,
-        )
+    for chunk in split_message(lines):
+        r = tg_post(chunk, markdown=True)
+        if r is not None and r.status_code == 400:
+            log(f"Telegram tu choi Markdown ({r.text[:200]}) -> gui lai dang text thuong.")
+            r = tg_post(re.sub(r"\\([_*`\[])", r"\1", chunk).replace("*", "").replace("`", ""),
+                        markdown=False)
+        if r is None:
+            log("Gui Telegram that bai sau 3 lan thu.")
+            continue
         log(f"Telegram: HTTP {r.status_code}")
         if r.status_code != 200:
             log(r.text[:300])
+
+
+def write_step_summary(results):
+    """Ghi bang ket qua vao trang tom tat cua GitHub Actions (email da duoc che)."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    rows = ["| # | Tai khoan | Diem | Tang | Loi |", "|---|---|---|---|---|"]
+    for i, r in enumerate(results, 1):
+        pts = f"{r['points']:,}" if r["points"] is not None else "❌"
+        err = str(r.get("error") or "").replace("|", "\\|").replace("\n", " ")[:200]
+        rows.append(f"| {i} | {mask_email(r['email'])} | {pts} | {r.get('tier') or ''} | {err} |")
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("## Microsoft Rewards\n\n" + "\n".join(rows) + "\n")
     except Exception as exc:  # noqa: BLE001
-        log(f"Gui Telegram that bai: {exc}")
+        log(f"Khong ghi duoc step summary: {exc}")
 
 
 # ----------------------------------------------------------------------------
 # MAIN
 # ----------------------------------------------------------------------------
-def run_account(p, account, idx):
+def run_account(p, account, idx):  # idx: so thu tu hoac nhan (vd "2_retry1")
     """Chay day du 1 tai khoan trong 1 trinh duyet RIENG (cookie/session tach biet).
     Tra ve dict ket qua; khong bao gio nem exception ra ngoai."""
     result = {"email": account, "points": None, "tier": None, "error": None}
@@ -744,7 +991,7 @@ def run_account(p, account, idx):
     page = None
     try:
         browser = p.chromium.launch(
-            headless=True,
+            headless=HEADLESS,
             args=["--disable-blink-features=AutomationControlled",
                   "--no-sandbox", "--disable-dev-shm-usage"],
         )
@@ -757,6 +1004,11 @@ def run_account(p, account, idx):
         result["points"], result["tier"] = points, tier
         if points is None:
             result["error"] = f"Ca 5 tang deu that bai (xem debug_{idx}.png)."
+    except FatalLoginError as exc:
+        result["error"] = str(exc)
+        result["fatal"] = True
+        if page is not None:
+            safe_screenshot(page, f"debug_{idx}.png")
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         result["error"] = f"{type(exc).__name__}: {exc}"
@@ -796,10 +1048,30 @@ def main():
                 log(f"===== [{idx}/{len(accounts)}] {mask_email(account)} =====")
                 results.append(run_account(p, account, idx))
 
-                # Nghi 15 giay giua cac tai khoan de giam rui ro Microsoft chan IP
+                # Nghi 5 giay giua cac tai khoan de tranh gui request qua don dap
                 if idx < len(accounts):
-                    log("Nghi 15 giay truoc khi chuyen sang tai khoan tiep theo...")
-                    time.sleep(15)
+                    log(f"Nghi {ACCOUNT_DELAY} giay truoc khi chuyen sang tai khoan tiep theo...")
+                    time.sleep(ACCOUNT_DELAY)
+
+            # Thu lai cac tai khoan loi tam thoi (timeout, OTP den cham, trang ket...)
+            for attempt in range(1, MAX_RETRIES + 1):
+                retry_idx = [i for i, r in enumerate(results)
+                             if r["points"] is None and not r.get("fatal")]
+                if not retry_idx:
+                    break
+                log(f"Thu lai lan {attempt} cho {len(retry_idx)} tai khoan loi (nghi 30 giay)...")
+                time.sleep(30)
+                for n, i in enumerate(retry_idx):
+                    account = results[i]["email"]
+                    log(f"===== [thu lai {attempt}] {mask_email(account)} =====")
+                    res = run_account(p, account, f"{i + 1}_retry{attempt}")
+                    if res["points"] is not None:
+                        results[i] = res
+                    else:  # giu loi moi nhat
+                        results[i]["error"] = res["error"]
+                        results[i]["fatal"] = res.get("fatal")
+                    if n < len(retry_idx) - 1:
+                        time.sleep(ACCOUNT_DELAY)
     except Exception as exc:  # noqa: BLE001  (loi nghiem trong: Playwright sap...)
         traceback.print_exc()
         done = {r["email"] for r in results}
@@ -809,6 +1081,7 @@ def main():
                                 "error": f"{type(exc).__name__}: {exc}"})
 
     send_telegram(results, started)
+    write_step_summary(results)
     sys.exit(0 if all(r["points"] is not None for r in results) else 1)
 
 

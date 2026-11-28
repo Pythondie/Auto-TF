@@ -2,24 +2,45 @@ name: Microsoft Rewards Checker
 
 on:
   schedule:
-    - cron: "0 15 * * *"   # 15:00 UTC = 22:00 gio Viet Nam
+    # 15:07 UTC = 22:07 gio Viet Nam. Tranh phut :00 vi GitHub hay tri hoan
+    # (thuc te da tre 4-9 tieng) cac lich chay dung dau gio.
+    - cron: "7 15 * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Khong cho 2 lan chay song song: cung 1 hop thu Gmail -> de lay nham OTP cua nhau
+concurrency:
+  group: rewards-checker
+  cancel-in-progress: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
-        run: pip install patchright requests beautifulsoup4 lxml
+        id: deps
+        run: |
+          pip install -r requirements.txt
+          echo "patchright=$(python -c 'import importlib.metadata as m; print(m.version("patchright"))')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-patchright-${{ steps.deps.outputs.patchright }}
 
       - name: Install Chromium
         run: |
@@ -34,11 +55,12 @@ jobs:
           GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          MAX_RETRIES: "1"   # so lan thu lai cho tai khoan bi loi tam thoi
         run: python check_points.py
 
       - name: Upload debug screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-screenshots
           path: "*.png"
