@@ -5,17 +5,19 @@ import { AnimatePresence, MotionConfig } from "framer-motion";
 import { APPS, findApp } from "../_apps/registry";
 import { readStore, writeStore } from "../_lib/storage";
 import { loadVault, setVaultAuth } from "../_lib/vault";
+import { api } from "../_lib/api";
 import { initPwa } from "../_lib/pwa";
 import CommandPalette from "./CommandPalette";
 import { DesktopContext } from "./DesktopContext";
 import Dock from "./Dock";
-import Window from "./Window";
+import AppWindow from "./AppWindow";
 
 let seq = 0;
 
 /**
- * "He dieu hanh mini": noi dung trang (children, render tu server) + lop cua so noi + Dock
- * + Command Palette. Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP).
+ * WebOS "Minimalist Gothic Cyberpunk": man hinh Desktop (children: mua + dong ho + quote + icon)
+ * + lop cua so <AppWindow /> + Dock + Command Palette.
+ * Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP nonce).
  */
 export default function Desktop({ children }) {
   const [mounted, setMounted] = useState(false);
@@ -47,6 +49,16 @@ export default function Desktop({ children }) {
     loadVault();
     setVaultAuth(authed);
   }, [mounted, authed]);
+
+  // Quyen admin (cookie HttpOnly sau OTP Telegram) do server quyet dinh. Truoc day bang Automation nam tren
+  // man hinh chinh va bao trang thai nay; nay no nam trong cua so rieng -> Desktop tu hoi 1 lan khi mo trang.
+  useEffect(() => {
+    let alive = true;
+    api("/api/session")
+      .then((s) => alive && setAuthed(s?.role === "admin" || Boolean(s?.authenticated)))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -155,7 +167,7 @@ export default function Desktop({ children }) {
                 const app = findApp(w.app);
                 const App = app.component;
                 return (
-                  <Window
+                  <AppWindow
                     key={w.app}
                     win={w}
                     app={app}
@@ -175,7 +187,7 @@ export default function Desktop({ children }) {
                       mini={w.mini && !compact}
                       onMini={() => toggleMini(w.app)}
                     />
-                  </Window>
+                  </AppWindow>
                 );
               })}
             </AnimatePresence>

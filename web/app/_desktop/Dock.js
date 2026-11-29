@@ -1,56 +1,77 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
-import { Command, Crown, Gamepad2, LayoutDashboard, Lock } from "lucide-react";
+import { Command, Crown, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import usePointerGlow from "./usePointerGlow";
 
+// Hieu ung Magnification kieu macOS: icon gan con tro phong to + nhay len (spring), xa dan thi nho lai.
+const MAGNIFY = 1.38; // ti le phong to toi da ("phong to nhe")
+const LIFT = 12; //      do nhay len (px) cua icon ngay duoi con tro
+const RANGE = 140; //    ban kinh anh huong (px)
+const SPRING = { mass: 0.12, stiffness: 200, damping: 15 };
+
 function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, base, locked = false, testId }) {
   const ref = useRef(null);
+  const [bounce, setBounce] = useState(0);
   const distance = useTransform(mouseX, (v) => {
     const r = ref.current?.getBoundingClientRect();
     return r ? v - r.left - r.width / 2 : Infinity;
   });
-  const target = useTransform(distance, [-130, 0, 130], [base, reduce ? base : Math.round(base * 1.4), base]);
-  const size = useSpring(target, { mass: 0.12, stiffness: 190, damping: 15 });
+  const size = useSpring(useTransform(distance, [-RANGE, 0, RANGE], [base, reduce ? base : Math.round(base * MAGNIFY), base]), SPRING);
+  const lift = useSpring(useTransform(distance, [-RANGE, 0, RANGE], [0, reduce ? 0 : -LIFT, 0]), SPRING);
+
+  const press = () => {
+    if (state === "closed" && !reduce) setBounce((n) => n + 1); // mo ung dung: nay 2 nhip nhu macOS
+    onClick();
+  };
 
   return (
     <div className="group/item relative flex flex-col items-center">
-      <span className="pointer-events-none absolute -top-10 whitespace-nowrap rounded-lg border border-white/10 bg-[#0d0a10]/90 px-2.5 py-1 text-xs text-stone-200 opacity-0 shadow-lg backdrop-blur-xl transition-opacity duration-200 group-hover/item:opacity-100 group-focus-within/item:opacity-100">
+      <span className="pointer-events-none absolute -top-12 whitespace-nowrap rounded-lg border border-violet-300/20 bg-black/80 px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_rgba(176,38,255,0.8)] backdrop-blur-xl transition-opacity duration-200 group-hover/item:opacity-100 group-focus-within/item:opacity-100">
         {label}
       </span>
-      <motion.button
-        ref={ref}
-        type="button"
-        onClick={onClick}
-        aria-label={label}
-        data-testid={testId}
-        whileTap={{ scale: 0.9 }}
-        style={{ width: size, height: size }}
-        className={[
-          "relative grid place-items-center rounded-2xl border",
-          "bg-gradient-to-b from-white/[0.10] to-white/[0.02]",
-          "shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_10px_24px_-12px_rgba(0,0,0,0.9)]",
-          "transition-[border-color,background-color] duration-300",
-          state === "active" ? "border-white/25" : "border-white/10 hover:border-white/20",
-        ].join(" ")}
-      >
-        <span aria-hidden="true" className="absolute inset-x-2 top-0.5 h-1/2 rounded-xl bg-gradient-to-b from-white/15 to-transparent" />
-        <Icon className={`relative size-[46%] ${tint}`} strokeWidth={1.5} aria-hidden="true" />
-        {locked && (
-          <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border border-amber-200/40 bg-[#1a1208] text-amber-200">
-            <Lock className="size-2.5" />
-          </span>
-        )}
-      </motion.button>
+      <motion.div style={{ y: lift }}>
+        <motion.div
+          key={bounce}
+          animate={bounce ? { y: [0, -18, 0, -8, 0] } : undefined}
+          transition={{ duration: 0.75, times: [0, 0.3, 0.55, 0.78, 1], ease: "easeOut" }}
+        >
+          <motion.button
+            ref={ref}
+            type="button"
+            onClick={press}
+            aria-label={label}
+            data-testid={testId}
+            whileTap={{ scale: 0.9 }}
+            style={{ width: size, height: size }}
+            className={[
+              "relative grid place-items-center rounded-[30%] border",
+              "bg-gradient-to-b from-white/[0.09] to-white/[0.01] backdrop-blur-xl",
+              "transition-[border-color,box-shadow] duration-300",
+              state === "active"
+                ? "border-violet-300/45 shadow-[0_0_22px_-6px_rgba(176,38,255,0.85),inset_0_1px_0_rgba(255,255,255,0.18)]"
+                : "border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-violet-300/35 hover:shadow-[0_0_20px_-6px_rgba(176,38,255,0.7),inset_0_1px_0_rgba(255,255,255,0.16)]",
+            ].join(" ")}
+          >
+            <span aria-hidden="true" className="absolute inset-x-[12%] top-[3%] h-1/2 rounded-[28%] bg-gradient-to-b from-white/[0.14] to-transparent" />
+            <Icon className={`relative size-[46%] ${tint}`} strokeWidth={1.5} aria-hidden="true" />
+            {locked && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border border-amber-200/40 bg-black text-amber-200">
+                <Lock className="size-2.5" />
+              </span>
+            )}
+          </motion.button>
+        </motion.div>
+      </motion.div>
       <span
         aria-hidden="true"
         className={[
           "mt-1 size-1 rounded-full transition-colors",
-          state === "active" ? "bg-[#e2bd6b] shadow-[0_0_6px_rgba(226,189,107,0.9)]" : state === "open" ? "bg-stone-400" : "bg-transparent",
+          state === "active" ? "bg-[#e9c46a] shadow-[0_0_8px_rgba(233,196,106,0.95)]" : state === "open" ? "bg-violet-300/70" : "bg-transparent",
         ].join(" ")}
       />
     </div>
@@ -95,7 +116,7 @@ function ProfileChip({ plan, compact, floating = false }) {
   );
 }
 
-/** Thanh Dock kinh: mo / thu gon ung dung, Tram Game, command palette, ho so. Chi render phia client. */
+/** Dock kinh neon: Automation Control + ung dung, command palette, Tram Game, ho so. Chi render phia client. */
 export default function Dock({ windows, topId, onApp, onPalette }) {
   const router = useRouter();
   const plan = usePlan();
@@ -131,39 +152,32 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
         onMouseMove={(e) => mouseX.set(e.clientX)}
         onMouseLeave={() => mouseX.set(Infinity)}
         onPointerMove={onPointerMove}
+        data-testid="dock"
         className={[
-          "group/dock pointer-events-auto relative flex max-w-full items-end gap-1.5 rounded-[26px] border border-white/[0.1] px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
-          "glass-fill backdrop-blur-2xl backdrop-saturate-150",
-          "shadow-[0_30px_60px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.1)]",
+          "group/dock pointer-events-auto relative flex max-w-full items-end gap-1.5 rounded-[26px] px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
+          "glass-fill neon-frame backdrop-blur-3xl backdrop-saturate-150",
         ].join(" ")}
       >
-        <div aria-hidden="true" className="glass-edge" />
+        <div aria-hidden="true" className="gold-hairline" />
         <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover/dock:opacity-100" />
-        <DockItem
-          mouseX={mouseX}
-          reduce={reduce}
-          base={base}
-          label="Bảng điều khiển"
-          icon={LayoutDashboard}
-          tint="text-stone-200"
-          state="closed"
-          onClick={() => window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" })}
-        />
-        <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-white/10" />
-        {APPS.map((a) => (
-          <DockItem
-            key={a.id}
-            mouseX={mouseX}
-            reduce={reduce}
-          base={base}
-            label={a.title}
-            icon={a.icon}
-            tint={a.tint}
-            state={stateOf(a.id)}
-            onClick={() => onApp(a.id)}
-          />
+        {APPS.map((a, i) => (
+          <Fragment key={a.id}>
+            <DockItem
+              mouseX={mouseX}
+              reduce={reduce}
+              base={base}
+              label={a.title}
+              icon={a.icon}
+              tint={a.tint}
+              state={stateOf(a.id)}
+              testId={`dock-${a.id}`}
+              onClick={() => onApp(a.id)}
+            />
+            {/* Automation Control dung rieng dau Dock, ngan voi cac ung dung khac */}
+            {i === 0 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
+          </Fragment>
         ))}
-        <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-white/10" />
+        <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />
         {base >= 40 && (
           <DockItem
             mouseX={mouseX}
@@ -182,13 +196,13 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
           base={base}
           label={plan.vip ? "Trạm Game cổ điển" : "Trạm Game cổ điển · VIP"}
           icon={Gamepad2}
-          tint="text-amber-200"
+          tint="text-[#e9c46a]"
           state="closed"
           locked={!plan.vip}
           testId="dock-arcade"
           onClick={() => router.push("/arcade")}
         />
-        {base >= 40 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-white/10" />}
+        {base >= 40 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
         <ProfileChip plan={plan} compact={base < 46} floating={base < 40} />
       </div>
     </motion.nav>

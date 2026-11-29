@@ -1,0 +1,200 @@
+"use client";
+
+// <AppWindow />: cua so ung dung kieu macOS cho WebOS.
+//  - Mo: truot tu duoi len (slide-up) + lo xo (spring); thu gon: tut xuong ve phia Dock; dong: mo dan.
+//  - Keo tha bang thanh tieu de (Framer Motion drag, transform ghi qua CSSOM -> hop CSP nonce).
+//  - 3 nut "den giao thong" (dong / thu gon / phong to), double-click thanh tieu de = phong to,
+//    keo goc duoi phai de doi kich thuoc, che do mini (goc man hinh) cho ung dung ho tro.
+// Cau truc 2 lop de 2 chuyen dong khong dung nhau:
+//  - lop ngoai (motion.section): vi tri keo tha (x / y);
+//  - lop trong (motion.div): kinh long + hieu ung mo / thu gon (y / scale / opacity) nhan qua variants.
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { motion, useDragControls, useMotionValue } from "framer-motion";
+import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
+import usePointerGlow from "./usePointerGlow";
+
+export const windowSpring = { type: "spring", stiffness: 280, damping: 26, mass: 0.9 };
+
+// Lop ngoai chi can nhan dung ten variant de truyen xuong lop trong (AnimatePresence cho exit cua lop trong)
+const shellVariants = { hidden: {}, shown: {}, minimized: {}, exit: {} };
+const glassVariants = {
+  hidden: { opacity: 0, y: 140, scale: 0.94, filter: "blur(8px)" },
+  shown: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", visibility: "visible", transition: windowSpring },
+  minimized: {
+    opacity: 0, y: 220, scale: 0.55, filter: "blur(6px)",
+    transition: { type: "spring", stiffness: 320, damping: 32 }, transitionEnd: { visibility: "hidden" },
+  },
+  exit: { opacity: 0, y: 60, scale: 0.96, filter: "blur(8px)", transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
+};
+
+function Light({ label, onClick, color, children, testId }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+      className={`grid size-3.5 place-items-center rounded-full border border-black/30 ${color} text-black/0 transition group-hover/lights:text-black/70`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function AppWindow({
+  win, app, active, compact, constraintsRef, onFocus, onClose, onMinimize, onMaximize, onMini, onMove, children,
+}) {
+  const controls = useDragControls();
+  const x = useMotionValue(win.x);
+  const y = useMotionValue(win.y);
+  const saved = useRef({ x: win.x, y: win.y });
+  const { ref: glowRef, onPointerMove } = usePointerGlow();
+  const shellRef = useRef(null);
+  const glassRef = useRef(null);
+  const Icon = app.icon;
+  const max = win.maximized || compact;
+  const mini = win.mini && !compact;
+
+  // Phong to / mini: dua transform ve 0 (vi tri do class quyet dinh), khoi phuc khi tro lai
+  useEffect(() => {
+    if (max || mini) {
+      if (x.get() !== 0 || y.get() !== 0) saved.current = { x: x.get(), y: y.get() };
+      x.set(0);
+      y.set(0);
+      // xoa kich thuoc do nguoi dung keo (CSS resize ghi inline width/height qua CSSOM)
+      glassRef.current?.style.removeProperty("width");
+      glassRef.current?.style.removeProperty("height");
+    } else {
+      x.set(saved.current.x);
+      y.set(saved.current.y);
+    }
+  }, [max, mini, x, y]);
+
+  // Lan dau hien: neu cua so tran khoi man hinh (hoac de len Dock) -> dua vao vung nhin thay
+  useLayoutEffect(() => {
+    const el = shellRef.current;
+    if (!el || max || mini) return;
+    const maxY = window.innerHeight - 96 - el.offsetHeight;
+    const maxX = window.innerWidth - 8 - el.offsetWidth;
+    const nx = Math.max(8, Math.min(x.get(), maxX));
+    const ny = Math.max(8, Math.min(y.get(), maxY));
+    if (nx !== x.get() || ny !== y.get()) {
+      x.set(nx);
+      y.set(ny);
+      saved.current = { x: nx, y: ny };
+    }
+    // chi khi mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const setGlassRef = (el) => {
+    glassRef.current = el;
+    glowRef.current = el;
+  };
+
+  const shellFrame = max
+    ? "left-2 top-2 right-2 bottom-[92px] sm:left-4 sm:top-4 sm:right-4 sm:bottom-[100px]"
+    : mini
+      ? "right-4 bottom-[100px] w-[min(360px,calc(100vw-2rem))]"
+      : "left-0 top-0";
+  const glassFrame = max
+    ? "size-full"
+    : mini
+      ? "w-full"
+      : `resize ${app.size} max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-7.5rem)] min-w-[300px] min-h-[220px]`;
+
+  return (
+    <motion.section
+      ref={shellRef}
+      role="dialog"
+      aria-label={app.title}
+      data-testid={`window-${app.id}`}
+      variants={shellVariants}
+      initial="hidden"
+      animate={win.minimized ? "minimized" : "shown"}
+      exit="exit"
+      drag={!max && !mini}
+      dragControls={controls}
+      dragListener={false}
+      dragMomentum={false}
+      dragElastic={0}
+      dragConstraints={constraintsRef}
+      onDragStart={() => document.documentElement.classList.add("is-dragging")}
+      onDragEnd={() => {
+        document.documentElement.classList.remove("is-dragging");
+        saved.current = { x: x.get(), y: y.get() };
+        onMove?.(saved.current);
+      }}
+      onPointerDownCapture={onFocus}
+      style={{ x, y, zIndex: 30 + win.z }}
+      className={["fixed", win.minimized ? "pointer-events-none" : "", shellFrame].join(" ")}
+    >
+      <motion.div
+        ref={setGlassRef}
+        variants={glassVariants}
+        onPointerMove={onPointerMove}
+        className={[
+          "group/win relative isolate flex flex-col overflow-hidden rounded-[22px]",
+          "glass-fill-strong backdrop-blur-3xl backdrop-saturate-150",
+          active ? "neon-frame-active" : "neon-frame",
+          glassFrame,
+        ].join(" ")}
+      >
+        <span aria-hidden="true" className={`gold-hairline transition-opacity duration-500 ${active ? "opacity-100" : "opacity-30"}`} />
+        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover/win:opacity-60" />
+
+        {/* Thanh tieu de = tay nam keo */}
+        <header
+          onPointerDown={(e) => { if (!max && !mini) controls.start(e); }}
+          onDoubleClick={() => !compact && !mini && onMaximize()}
+          data-testid={`window-titlebar-${app.id}`}
+          className={[
+            "relative z-10 grid shrink-0 select-none grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-white/[0.06] px-3.5 py-2.5",
+            !max && !mini ? "cursor-grab active:cursor-grabbing" : "",
+          ].join(" ")}
+        >
+          <div className="group/lights flex items-center gap-2">
+            <Light label="Đóng" onClick={onClose} color="bg-[#ff5f57]" testId={`window-close-${app.id}`}>
+              <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
+            </Light>
+            {!mini && (
+              <Light label="Thu gọn xuống Dock" onClick={onMinimize} color="bg-[#febc2e]" testId={`window-minimize-${app.id}`}>
+                <Minus className="size-2.5" strokeWidth={3} aria-hidden="true" />
+              </Light>
+            )}
+            {!compact && !mini && (
+              <Light label={win.maximized ? "Thu về" : "Phóng to"} onClick={onMaximize} color="bg-[#28c840]" testId={`window-maximize-${app.id}`}>
+                {win.maximized
+                  ? <Minimize2 className="size-2" strokeWidth={3} aria-hidden="true" />
+                  : <Maximize2 className="size-2" strokeWidth={3} aria-hidden="true" />}
+              </Light>
+            )}
+          </div>
+          <h2 className={`flex min-w-0 items-center justify-center gap-2 truncate font-serif text-[15px] font-semibold tracking-wide ${active ? "text-stone-100" : "text-stone-500"}`}>
+            <Icon className={`size-4 shrink-0 ${app.tint}`} strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">{app.title}</span>
+          </h2>
+          <div className="flex min-w-[3.25rem] justify-end">
+            {app.mini && !compact && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onMini(); }}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"}
+                title={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"}
+                className="grid size-7 place-items-center rounded-full text-stone-500 transition-colors hover:bg-white/10 hover:text-stone-100"
+              >
+                <PictureInPicture2 className="size-3.5" strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="relative z-10 min-h-0 flex-1">{children}</div>
+      </motion.div>
+    </motion.section>
+  );
+}

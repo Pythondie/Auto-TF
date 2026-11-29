@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, Workflow } from "lucide-react";
 
 const Loading = ({ error, onRetry }) => (
   <div className="grid h-full place-items-center text-xs text-stone-500">
@@ -44,6 +44,15 @@ function lazyApp(load) {
 
 // Moi ung dung tai rieng (code-splitting) - chi tai khi mo lan dau (registry chi dung phia client)
 export const APPS = [
+  {
+    id: "automation",
+    title: "Automation Control",
+    icon: Workflow,
+    tint: "text-[#c084fc]",
+    size: "w-[1040px] h-[720px]",
+    keywords: "automation control github actions workflow microsoft rewards shopee osint bot chay ngay lich",
+    component: lazyApp(() => import("./AutomationControl")),
+  },
   {
     id: "calculator",
     title: "Máy tính",

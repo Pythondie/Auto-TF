@@ -358,9 +358,9 @@ export default function Dashboard() {
       <section aria-labelledby="automations-title" className="space-y-6">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-600">GitHub Actions</p>
-            <h2 id="automations-title" className="mt-1 font-serif text-3xl font-medium tracking-[-0.01em] text-stone-200 sm:text-4xl">
-              Sảnh automation
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-violet-300/60">GitHub Actions</p>
+            <h2 id="automations-title" className="mt-1 font-serif text-3xl font-medium tracking-[-0.01em] text-stone-100 @2xl:text-4xl">
+              Automation Control
             </h2>
           </div>
           <div className="flex items-center gap-2">
@@ -403,7 +403,8 @@ export default function Dashboard() {
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 
         {visible.length > 0 ? (
-          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
+          // Container query: so cot theo be rong CUA SO (khong theo man hinh)
+          <ul className="grid grid-cols-1 gap-5 @3xl:grid-cols-2 @3xl:gap-6">
             {visible.map((a, i) => (
               <WorkflowCard
                 key={a.id}
