@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, KeyRound, RotateCcw, Send, ShieldCheck } from "lucide-react";
+import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
 import { GlassButton, LiquidButton } from "./LiquidButton";
-import { itemVariants, panelVariants } from "./motion";
+import { fadeVariants, panelVariants } from "./motion";
 
 /**
  * Panel kinh dang nhap bang ma Telegram. Chi render phia client (sau khi tai session),
@@ -53,26 +54,19 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
       initial="hidden"
       animate="show"
       exit="exit"
-      className={[
-        "relative isolate mb-10 overflow-hidden rounded-[32px] [--accent:96_165_250] [--accent-2:167_139_250]",
-        "border border-white/[0.08] bg-white/[0.03] backdrop-blur-[40px] backdrop-saturate-[1.8]",
-        "shadow-[0_24px_48px_-12px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.15),inset_0_-1px_1px_rgba(0,0,0,0.5)]",
-      ].join(" ")}
+      className={`${GLASS_SURFACE} mb-8 rounded-[28px] border border-white/[0.08]`}
     >
-      <div aria-hidden="true" className="liquid-parallax opacity-60" />
-      <div aria-hidden="true" className="liquid-sheen" />
-      <div aria-hidden="true" className="liquid-rim opacity-80" />
-      <div aria-hidden="true" className="liquid-edge" />
+      <GlassLayers />
+      <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-[#5b0f1f]/40 blur-3xl" />
 
       <div className="relative z-10 flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-        <motion.div variants={itemVariants} className="flex items-center gap-4">
-          <div className="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 shadow-[0_10px_28px_-6px_rgba(96,165,250,0.7),inset_0_1px_1px_rgba(255,255,255,0.55)] motion-safe:animate-float">
-            <span aria-hidden="true" className="absolute inset-x-1.5 top-1 h-1/2 rounded-xl bg-gradient-to-b from-white/45 to-white/0" />
-            <KeyRound className="relative size-5 text-white" strokeWidth={1.75} aria-hidden="true" />
+        <motion.div variants={fadeVariants} className="flex items-center gap-4">
+          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.01] text-rose-200 shadow-[0_0_24px_-6px_rgba(190,40,70,0.6),inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <KeyRound className="size-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-lg font-medium tracking-[-0.02em] text-white/95">Đăng nhập để chạy automation</h3>
-            <p className="mt-0.5 text-sm text-white/50">Mã đăng nhập một lần sẽ được gửi về Telegram của admin.</p>
+            <h3 className="font-serif text-2xl font-semibold tracking-[-0.01em] text-stone-100">Đăng nhập để chạy automation</h3>
+            <p className="mt-0.5 text-sm text-stone-400">Mã đăng nhập một lần sẽ được gửi về Telegram của admin.</p>
           </div>
         </motion.div>
 
@@ -80,11 +74,11 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
           {step === "unconfigured" && (
             <motion.p
               key="unconfigured"
-              variants={itemVariants}
+              variants={fadeVariants}
               initial="hidden"
               animate="show"
               exit="exit"
-              className="inline-flex items-center gap-2 rounded-full border border-rose-400/20 bg-rose-500/10 px-4 py-2 text-sm text-rose-200"
+              className="inline-flex items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-sm text-red-300"
             >
               <CircleAlert className="size-4" strokeWidth={2} aria-hidden="true" />
               Server chưa cấu hình GH_PAT / TELEGRAM_BOT_TOKEN / ADMIN_CHAT_ID
@@ -92,7 +86,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
           )}
 
           {step === "request" && (
-            <motion.div key="request" variants={itemVariants} initial="hidden" animate="show" exit="exit">
+            <motion.div key="request" variants={fadeVariants} initial="hidden" animate="show" exit="exit">
               <LiquidButton icon={Send} busy={busy} onClick={onRequest}>
                 {busy ? "Đang gửi…" : "Gửi mã qua Telegram"}
               </LiquidButton>
@@ -102,7 +96,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
           {step === "code" && (
             <motion.form
               key="code"
-              variants={itemVariants}
+              variants={fadeVariants}
               initial="hidden"
               animate="show"
               exit="exit"
@@ -120,11 +114,11 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
                 spellCheck={false}
                 maxLength={12}
                 className={[
-                  "w-44 rounded-full border border-white/10 bg-black/30 px-5 py-2.5 text-center font-mono text-sm uppercase",
-                  "tracking-[0.3em] text-white placeholder:text-white/20 backdrop-blur-md outline-none",
-                  "shadow-[inset_0_2px_6px_rgba(0,0,0,0.5),inset_0_-1px_0_rgba(255,255,255,0.06)]",
-                  "transition-[border-color,box-shadow] duration-300 focus:border-blue-400/50",
-                  "focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.5),0_0_0_4px_rgba(59,130,246,0.15)]",
+                  "w-44 rounded-full border border-white/10 bg-black/40 px-5 py-2.5 text-center font-mono text-sm uppercase",
+                  "tracking-[0.3em] text-stone-100 placeholder:text-stone-700 outline-none backdrop-blur-md",
+                  "shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),inset_0_-1px_0_rgba(255,255,255,0.05)]",
+                  "transition-[border-color,box-shadow] duration-300 focus:border-[#d4a64a]/50",
+                  "focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),0_0_0_4px_rgba(212,166,74,0.12)]",
                 ].join(" ")}
               />
               <LiquidButton type="submit" icon={ShieldCheck} busy={busy} disabled={!codeReady}>
@@ -142,14 +136,14 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
         {msg.text && (
           <motion.p
             key={msg.text}
-            variants={itemVariants}
+            variants={fadeVariants}
             initial="hidden"
             animate="show"
             exit="exit"
-            className={`relative z-10 -mt-2 px-6 pb-6 text-sm sm:px-8 sm:pb-7 ${msg.ok ? "text-emerald-300/90" : "text-rose-300"}`}
+            className={`relative z-10 -mt-2 px-6 pb-6 text-sm sm:px-8 sm:pb-7 ${msg.ok ? "text-emerald-300/90" : "text-red-400"}`}
             role="status"
           >
-            {msg.ok ? "📨 " : "✕ "}{msg.text}
+            {msg.text}
           </motion.p>
         )}
       </AnimatePresence>

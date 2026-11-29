@@ -1,90 +1,57 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Gift, Lock, LogOut, Play, Rocket, ShieldCheck, ShoppingBag, Zap } from "lucide-react";
+import { LogOut, SearchX } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
-import GlassCard from "./_components/GlassCard";
+import { isActive, isFailed, isSuccess } from "@/lib/runs";
+import { api } from "./_lib/api";
 import LoginPanel from "./_components/LoginPanel";
-import StatusBadge from "./_components/StatusBadge";
-import { GlassButton, LiquidButton } from "./_components/LiquidButton";
-import { actionsVariants, itemVariants, popVariants } from "./_components/motion";
+import OverviewBar from "./_components/OverviewBar";
+import RunDrawer from "./_components/RunDrawer";
+import Toolbar from "./_components/Toolbar";
+import WorkflowCard from "./_components/WorkflowCard";
+import { GlassButton } from "./_components/LiquidButton";
+import { popVariants } from "./_components/motion";
 
-// ---------------------------------------------------------------------------
-// API client (custom header + CSRF token chi giu trong bo nho)
-// ---------------------------------------------------------------------------
-let csrfToken = null;
+const POLL_MS = 10_000; // tu lam moi khi co run queued / in_progress
+const ARM_TIMEOUT_MS = 3500; // bam lan 1 = "xac nhan", lan 2 = thuc hien
+const PENDING_TTL_MS = 90_000; // giu run "lac quan" toi da 90s cho GitHub liet ke run moi
+const STALE_MS = 60_000;
 
-async function request(path, options) {
-  const res = await fetch(path, {
-    ...options,
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
-      ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  let data = {};
-  try {
-    data = await res.json();
-  } catch { /* bo qua */ }
-  return { res, data };
-}
-
-async function api(path, options = {}) {
-  let { res, data } = await request(path, options);
-  // Token CSRF het han / chua co -> lay token moi roi thu lai 1 lan
-  if (res.status === 403 && String(data.error || "").includes("CSRF") && path !== "/api/session") {
-    const fresh = await request("/api/session", {});
-    if (fresh.res.ok) csrfToken = fresh.data.csrfToken || null;
-    ({ res, data } = await request(path, options));
-  }
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  if (path === "/api/session") csrfToken = data.csrfToken || null;
-  return data;
-}
-
-// ---------------------------------------------------------------------------
-// Giao dien tung automation: icon lucide + mau accent (Tailwind class tinh)
-// ---------------------------------------------------------------------------
-const VISUALS = {
-  rewards: {
-    icon: Gift,
-    accent: { vars: "[--accent:139_92_246] [--accent-2:59_130_246]", icon: "from-violet-400 to-indigo-600" },
-  },
-  shopee: {
-    icon: ShoppingBag,
-    accent: { vars: "[--accent:244_63_94] [--accent-2:251_146_60]", icon: "from-rose-400 to-orange-500" },
-  },
-  osint: {
-    icon: ShieldCheck,
-    accent: { vars: "[--accent:16_185_129] [--accent-2:34_211_238]", icon: "from-emerald-400 to-teal-600" },
-  },
-  deploy: {
-    icon: Rocket,
-    accent: { vars: "[--accent:56_189_248] [--accent-2:167_139_250]", icon: "from-sky-400 to-blue-600" },
-  },
-};
-const FALLBACK_VISUAL = {
-  icon: Zap,
-  accent: { vars: "[--accent:148_163_184] [--accent-2:100_116_139]", icon: "from-slate-400 to-slate-600" },
-};
-
-const ARM_TIMEOUT_MS = 3500;
+const fold = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 
 export default function Dashboard() {
-  const [session, setSession] = useState(null); // {authenticated, config}
+  const [session, setSession] = useState(null); // {authenticated, config} - null = dang kiem tra (SSR)
   const [runs, setRuns] = useState({});
-  const [busy, setBusy] = useState({});
-  const [armed, setArmed] = useState({}); // bam lan 1 = "xac nhan", lan 2 = chay
-  const [notice, setNotice] = useState({});
-  const timer = useRef(null);
-  const armTimers = useRef({});
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [ui, setUi] = useState({}); // {id: {run, cancel, notice}}
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState(null);
+  const [now, setNow] = useState(null); // null tren server -> tranh lech hydrate
 
+  const pending = useRef({}); // {id: {run, at}} run vua dispatch, GitHub co the chua liet ke
+  const cancelling = useRef({}); // {id: runId}
+  const armTimers = useRef({});
+  const noticeTimers = useRef({});
+  const inFlight = useRef(false);
+  const lastFetch = useRef(0);
+
+  const authed = Boolean(session?.authenticated);
+
+  const patchUi = useCallback((id, patch) => {
+    setUi((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
+  }, []);
+
+  const notify = useCallback((id, ok, text) => {
+    patchUi(id, { notice: { ok, text } });
+    clearTimeout(noticeTimers.current[id]);
+    noticeTimers.current[id] = setTimeout(() => patchUi(id, { notice: null }), 9000);
+  }, [patchUi]);
+
+  // ---------------------------------------------------------------- data
   const loadSession = useCallback(async () => {
     try {
       setSession(await api("/api/session"));
@@ -94,37 +61,75 @@ export default function Dashboard() {
   }, []);
 
   const loadRuns = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLoading(true);
     try {
       const data = await api("/api/workflows");
-      setRuns(data.runs || {});
-      return data.runs || {};
+      const merged = { ...(data.runs || {}) };
+      const t = Date.now();
+
+      // Gop run "lac quan" (vua dispatch) cho toi khi GitHub tra ve run that
+      for (const [id, p] of Object.entries(pending.current)) {
+        const got = merged[id];
+        const caughtUp = got && !got.error
+          && ((p.run.id && got.id === p.run.id) || (!p.run.id && Date.parse(got.createdAt) >= p.at - 15_000));
+        if (caughtUp || t - p.at > PENDING_TTL_MS) delete pending.current[id];
+        else merged[id] = p.run;
+      }
+      // Danh dau run dang bi huy (GitHub can vai giay de chuyen sang completed)
+      for (const [id, runId] of Object.entries(cancelling.current)) {
+        const got = merged[id];
+        if (got?.id === runId && isActive(got)) merged[id] = { ...got, cancelling: true };
+        else delete cancelling.current[id];
+      }
+
+      setRuns(merged);
+      setFetchedAt(data.fetchedAt || new Date().toISOString());
+      lastFetch.current = t;
     } catch (err) {
-      if (err.message.includes("đăng nhập")) setSession((s) => ({ ...s, authenticated: false }));
-      return {};
+      if (err.status === 401) setSession((s) => ({ ...s, authenticated: false }));
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => { loadSession(); }, [loadSession]);
+  useEffect(() => { if (authed) loadRuns(); }, [authed, loadRuns]);
 
-  // Tu lam moi trang thai: 10s/lan khi co workflow dang chay, 60s/lan khi khong
+  // ---------------------------------------------------------------- smart polling
+  const polling = authed && Object.values(runs).some(isActive);
+
   useEffect(() => {
-    if (!session?.authenticated) return undefined;
-    let stopped = false;
-    async function tick() {
-      const latest = await loadRuns();
-      if (stopped) return;
-      const active = Object.values(latest).some((r) => r && r.status && r.status !== "completed");
-      timer.current = setTimeout(tick, active ? 10_000 : 60_000);
+    if (!polling) return undefined;
+    const t = setInterval(() => { if (!document.hidden) loadRuns(); }, POLL_MS);
+    return () => clearInterval(t);
+  }, [polling, loadRuns]);
+
+  // Quay lai tab: lam moi ngay neu dang co run chay hoac du lieu da cu
+  useEffect(() => {
+    if (!authed) return undefined;
+    function onVisible() {
+      if (!document.hidden && (polling || Date.now() - lastFetch.current > STALE_MS)) loadRuns();
     }
-    tick();
-    return () => {
-      stopped = true;
-      clearTimeout(timer.current);
-    };
-  }, [session?.authenticated, loadRuns]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [authed, polling, loadRuns]);
 
-  useEffect(() => () => Object.values(armTimers.current).forEach(clearTimeout), []);
+  // Dong ho cho "x phut truoc" / thoi luong run dang chay
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), polling ? 1000 : 30_000);
+    return () => clearInterval(t);
+  }, [polling]);
 
+  useEffect(() => () => {
+    Object.values(armTimers.current).forEach(clearTimeout);
+    Object.values(noticeTimers.current).forEach(clearTimeout);
+  }, []);
+
+  // ---------------------------------------------------------------- auth
   async function requestCode() {
     const data = await api("/api/auth/request", { method: "POST" });
     return data.challenge;
@@ -135,49 +140,119 @@ export default function Dashboard() {
     await loadSession();
   }
 
-  function disarm(id) {
-    clearTimeout(armTimers.current[id]);
-    setArmed((a) => ({ ...a, [id]: false }));
-  }
-
-  async function runNow(a) {
-    if (!armed[a.id]) {
-      setArmed((s) => ({ ...s, [a.id]: true }));
-      clearTimeout(armTimers.current[a.id]);
-      armTimers.current[a.id] = setTimeout(() => disarm(a.id), ARM_TIMEOUT_MS);
-      return;
-    }
-    disarm(a.id);
-    setBusy((b) => ({ ...b, [a.id]: true }));
-    setNotice((n) => ({ ...n, [a.id]: null }));
-    try {
-      await api(`/api/workflows/${a.id}/run`, { method: "POST" });
-      setNotice((n) => ({ ...n, [a.id]: { ok: true, text: "Đã kích hoạt · trạng thái cập nhật sau vài giây" } }));
-      setTimeout(loadRuns, 4000);
-      setTimeout(loadRuns, 12000);
-    } catch (err) {
-      setNotice((n) => ({ ...n, [a.id]: { ok: false, text: err.message } }));
-    } finally {
-      setBusy((b) => ({ ...b, [a.id]: false }));
-    }
-  }
-
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     setRuns({});
+    setFetchedAt(null);
+    setUi({});
+    pending.current = {};
+    cancelling.current = {};
     loadSession();
   }
 
-  const authed = Boolean(session?.authenticated);
+  // ---------------------------------------------------------------- actions
+  const disarm = useCallback((id, kind) => {
+    clearTimeout(armTimers.current[`${id}:${kind}`]);
+    setUi((s) => (s[id]?.[kind] === "armed" ? { ...s, [id]: { ...s[id], [kind]: "idle" } } : s));
+  }, []);
+
+  /** true neu vua "len co" (lan bam 1), false neu da xac nhan (lan bam 2). */
+  function arm(id, kind) {
+    if (ui[id]?.[kind] === "armed") {
+      disarm(id, kind);
+      return false;
+    }
+    patchUi(id, { [kind]: "armed" });
+    clearTimeout(armTimers.current[`${id}:${kind}`]);
+    armTimers.current[`${id}:${kind}`] = setTimeout(() => disarm(id, kind), ARM_TIMEOUT_MS);
+    return true;
+  }
+
+  async function runNow(a) {
+    if (ui[a.id]?.run === "sending" || isActive(runs[a.id])) return;
+    if (arm(a.id, "run")) return;
+
+    patchUi(a.id, { run: "sending", notice: null });
+    try {
+      const data = await api(`/api/workflows/${a.id}/run`, { method: "POST" });
+      const at = Date.now();
+      const optimistic = {
+        ...(data.run || {}),
+        status: "queued",
+        conclusion: null,
+        event: "workflow_dispatch",
+        createdAt: new Date(at).toISOString(),
+        startedAt: null,
+      };
+      pending.current[a.id] = { run: optimistic, at };
+      setRuns((r) => ({ ...r, [a.id]: optimistic }));
+      notify(a.id, true, data.run?.id
+        ? "Đã gửi lệnh · run đang xếp hàng trên GitHub Actions"
+        : "Đã gửi lệnh · trạng thái cập nhật sau vài giây");
+      setTimeout(loadRuns, 3000);
+    } catch (err) {
+      notify(a.id, false, err.message);
+    } finally {
+      patchUi(a.id, { run: "idle" });
+    }
+  }
+
+  async function cancelRun(a, run) {
+    if (!run?.id || ui[a.id]?.cancel === "sending") return;
+    if (arm(a.id, "cancel")) return;
+
+    patchUi(a.id, { cancel: "sending", notice: null });
+    try {
+      await api(`/api/workflows/${a.id}/cancel`, { method: "POST", body: JSON.stringify({ runId: run.id }) });
+      cancelling.current[a.id] = run.id;
+      delete pending.current[a.id];
+      setRuns((r) => ({ ...r, [a.id]: { ...run, cancelling: true } }));
+      notify(a.id, true, "Đã gửi yêu cầu hủy · GitHub sẽ dừng run trong giây lát");
+      setTimeout(loadRuns, 2500);
+    } catch (err) {
+      notify(a.id, false, err.message);
+      if (err.status === 409 || err.status === 404) loadRuns();
+    } finally {
+      patchUi(a.id, { cancel: "idle" });
+    }
+  }
+
+  // ---------------------------------------------------------------- derived
+  const stats = useMemo(() => {
+    const list = AUTOMATIONS.map((a) => runs[a.id]);
+    return {
+      success: list.filter(isSuccess).length,
+      failure: list.filter(isFailed).length,
+      active: list.filter(isActive).length,
+    };
+  }, [runs]);
+
+  const counts = { all: AUTOMATIONS.length, active: stats.active, failed: stats.failure };
+
+  const visible = useMemo(() => {
+    const q = fold(query.trim());
+    return AUTOMATIONS.filter((a) => {
+      if (filter === "active" && !isActive(runs[a.id])) return false;
+      if (filter === "failed" && !isFailed(runs[a.id])) return false;
+      return !q || fold(`${a.name} ${a.source} ${a.file}`).includes(q);
+    });
+  }, [filter, query, runs]);
+
+  const closeDrawer = useCallback(() => setOpenId(null), []);
+  const openAutomation = AUTOMATIONS.find((a) => a.id === openId) || null;
+  const openRun = openAutomation ? runs[openAutomation.id] : undefined;
+  const drawerKey = openRun
+    ? `${openRun.id}|${openRun.status}|${openRun.conclusion}|${isActive(openRun) ? fetchedAt : ""}`
+    : "";
 
   return (
     <MotionConfig reducedMotion="user">
-      <section aria-labelledby="automations-title">
-        <div className="mb-6 flex items-end justify-between gap-4">
+      <section aria-labelledby="automations-title" className="space-y-6">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/35">GitHub Actions</p>
-            <h2 id="automations-title" className="mt-2 text-2xl font-light tracking-[-0.03em] text-white/90 sm:text-3xl">
-              Các automation trong repo
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-600">GitHub Actions</p>
+            <h2 id="automations-title" className="mt-1 font-serif text-3xl font-medium tracking-[-0.01em] text-stone-200 sm:text-4xl">
+              Sảnh automation
             </h2>
           </div>
           <AnimatePresence>
@@ -195,73 +270,70 @@ export default function Dashboard() {
           )}
         </AnimatePresence>
 
-        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
-          {AUTOMATIONS.map((a, i) => {
-            const v = VISUALS[a.id] || FALLBACK_VISUAL;
-            return (
-              <GlassCard key={a.id} automation={a} accent={v.accent} icon={v.icon} index={i}>
-                <div className="hairline mb-5" />
-                <AnimatePresence mode="wait" initial={false}>
-                  {authed ? (
-                    <motion.div
-                      key="actions"
-                      variants={actionsVariants}
-                      initial="hidden"
-                      animate="show"
-                      exit="exit"
-                      className="flex flex-col gap-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <motion.div variants={itemVariants} className="min-w-0">
-                          <StatusBadge run={runs[a.id]} />
-                        </motion.div>
-                        <motion.div variants={itemVariants}>
-                          <LiquidButton
-                            icon={Play}
-                            tone={armed[a.id] ? "amber" : "blue"}
-                            busy={busy[a.id]}
-                            onClick={() => runNow(a)}
-                            onBlur={() => armed[a.id] && disarm(a.id)}
-                            aria-label={armed[a.id] ? `Xác nhận chạy ${a.name}` : `Chạy ngay ${a.name}`}
-                          >
-                            {busy[a.id] ? "Đang gửi…" : armed[a.id] ? "Bấm lần nữa" : "Chạy Ngay"}
-                          </LiquidButton>
-                        </motion.div>
-                      </div>
-                      <AnimatePresence>
-                        {notice[a.id] && (
-                          <motion.p
-                            key={notice[a.id].text}
-                            variants={itemVariants}
-                            initial="hidden"
-                            animate="show"
-                            exit="exit"
-                            role="status"
-                            className={`text-xs ${notice[a.id].ok ? "text-emerald-300/90" : "text-rose-300"}`}
-                          >
-                            {notice[a.id].ok ? "🚀 " : "✕ "}{notice[a.id].text}
-                          </motion.p>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  ) : (
-                    // Render tu server -> chi co `exit` (khong initial/animate => khong sinh style="...")
-                    <motion.p
-                      key="locked"
-                      variants={itemVariants}
-                      exit="exit"
-                      className="flex items-center gap-2 text-xs text-white/35"
-                    >
-                      <Lock className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                      {session ? "Đăng nhập để chạy ngay" : "Đang kiểm tra phiên…"}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </GlassCard>
-            );
-          })}
-        </ul>
+        <OverviewBar
+          total={AUTOMATIONS.length}
+          stats={authed && fetchedAt ? stats : null}
+          fetchedAt={fetchedAt}
+          loading={loading}
+          polling={polling}
+          authed={authed}
+          onRefresh={loadRuns}
+        />
+
+        <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
+
+        {visible.length > 0 ? (
+          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
+            {visible.map((a, i) => (
+              <WorkflowCard
+                key={a.id}
+                automation={a}
+                index={i}
+                session={session}
+                run={runs[a.id]}
+                ui={ui[a.id]}
+                now={now}
+                onOpen={setOpenId}
+                onRun={runNow}
+                onCancel={cancelRun}
+                onDisarm={disarm}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center gap-3 rounded-[26px] border border-dashed border-white/[0.08] px-6 py-16 text-center">
+            <SearchX className="size-7 text-stone-600" strokeWidth={1.5} aria-hidden="true" />
+            <p className="font-serif text-xl text-stone-300">Không có workflow nào khớp</p>
+            <p className="text-sm text-stone-500">
+              {!authed && filter !== "all"
+                ? "Đăng nhập để lọc theo trạng thái chạy."
+                : filter === "active"
+                  ? "Hiện không có run nào đang chạy."
+                  : filter === "failed"
+                    ? "Không có workflow nào thất bại ở lần chạy gần nhất."
+                    : "Thử từ khóa khác."}
+            </p>
+          </div>
+        )}
       </section>
+
+      <AnimatePresence>
+        {openAutomation && (
+          <RunDrawer
+            key={openAutomation.id}
+            automation={openAutomation}
+            session={session}
+            latestRun={openRun}
+            ui={ui[openAutomation.id]}
+            now={now}
+            refreshKey={drawerKey}
+            onClose={closeDrawer}
+            onRun={runNow}
+            onCancel={cancelRun}
+            onDisarm={disarm}
+          />
+        )}
+      </AnimatePresence>
     </MotionConfig>
   );
 }
