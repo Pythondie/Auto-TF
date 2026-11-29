@@ -122,14 +122,13 @@
 
   /* ---- Kinh toi cao cap ------------------------------------------------- */
   /* --px / --py (-0.5..0.5): vi tri chuot (spring) ghi qua CSSOM -> an toan CSP nonce */
+  /* (bien ghi tren phan tu cha -> cac lop ben trong ke thua; khong khai bao lai o day) */
   .glass-specular {
-    --px: 0;
-    --py: 0;
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background: radial-gradient(
-      320px circle at calc((var(--px) + 0.5) * 100%) calc((var(--py) + 0.5) * 100%),
+      320px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
       rgb(226 232 240 / 0.075),
       transparent 65%
     );
@@ -161,6 +160,26 @@
     pointer-events: none;
   }
 
+  /* Vet sang chay doc VIEN kinh theo con tro: gradient tron chi hien tren duong vien 1px (mask) */
+  .glass-rim-glow {
+    position: absolute;
+    inset: 0;
+    z-index: 20; /* tren noi dung (chi la vien 1px, khong bat chuot) */
+    border-radius: inherit;
+    padding: 1px;
+    background:
+      radial-gradient(
+        260px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
+        rgb(236 220 186 / 0.75),
+        rgb(167 139 250 / 0.28) 38%,
+        transparent 70%
+      );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
   .hairline {
     height: 1px;
     background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.10) 18%, rgb(255 255 255 / 0.10) 82%, transparent);
@@ -184,7 +203,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass-specular {
+  .glass-specular,
+  .glass-rim-glow {
     display: none;
   }
+}
+
+/* Dang keo cua so: khong boi den chu, iframe khong "nuot" su kien chuot */
+html.is-dragging,
+html.is-dragging * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing !important;
+}
+html.is-dragging iframe,
+html.is-dragging video {
+  pointer-events: none;
 }

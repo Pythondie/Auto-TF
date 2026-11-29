@@ -73,3 +73,52 @@ export async function recentRuns(file, limit = 5) {
   );
   return runs;
 }
+
+// ---------------------------------------------------------------------------
+// Cache ngan han trong bo nho instance (giam so request GitHub khi polling 10s)
+// ---------------------------------------------------------------------------
+const cache = new Map();
+
+export async function cached(key, ttlMs, fn) {
+  const hit = cache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  const value = await fn();
+  cache.set(key, { value, exp: Date.now() + ttlMs });
+  return value;
+}
+
+export function invalidate(key) {
+  cache.delete(key);
+}
+
+/** Trang thai cua tung file workflow: "active" | "disabled_manually" | "disabled_inactivity" ... */
+export async function workflowStates() {
+  return cached("workflow-states", 15_000, async () => {
+    const res = await github("/actions/workflows?per_page=100");
+    if (!res.ok) throw new Error(await githubError(res));
+    const { workflows = [] } = await res.json();
+    return Object.fromEntries(workflows.map((w) => [w.path, w.state]));
+  });
+}
+
+/**
+ * Ty le thanh cong tren cac run da hoan tat gan day cua nhung workflow trong whitelist.
+ * Bo qua run bi huy / bo qua (khong phan anh chat luong script).
+ */
+export async function successStats(files) {
+  return cached("success-stats", 30_000, async () => {
+    const res = await github("/actions/runs?per_page=100&status=completed");
+    if (!res.ok) throw new Error(await githubError(res));
+    const { workflow_runs: runs = [] } = await res.json();
+    const allowed = new Set(files.map(workflowPath));
+    let success = 0;
+    let failure = 0;
+    for (const r of runs) {
+      if (!allowed.has(String(r.path || "").split("@")[0])) continue;
+      if (r.conclusion === "success") success += 1;
+      else if (["failure", "timed_out", "startup_failure"].includes(r.conclusion)) failure += 1;
+    }
+    const total = success + failure;
+    return { success, failure, total, rate: total ? success / total : null };
+  });
+}

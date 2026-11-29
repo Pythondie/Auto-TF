@@ -36,6 +36,8 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false, // an header "X-Powered-By: Next.js"
   productionBrowserSourceMaps: false, // khong public source map
+  // Thu vien chi chay phia server (proxy che do doc): de Node nap truc tiep, khong bundle
+  serverExternalPackages: ["undici", "linkedom", "@mozilla/readability"],
 
   // Gia tri KHONG bi mat, duoc nhung luc build (thoi diem build hien o footer)
   env: {
