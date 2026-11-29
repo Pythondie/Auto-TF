@@ -310,6 +310,9 @@ export default function Cinema({ payload, mini, onMini }) {
                 <Clapperboard className="mx-auto size-8 text-rose-300/70" strokeWidth={1.25} aria-hidden="true" />
                 <p className="mt-2 font-serif text-3xl font-semibold text-stone-300">Rạp phim</p>
                 <p className="mt-1 text-sm text-stone-500">Hàng nghìn kênh từ iptv-org & Free-TV, kho phim mở Internet Archive, hoặc dán link YouTube · .m3u8 · .mp4</p>
+                <a href="/cinema" className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-amber-300/[0.06] px-4 py-2 text-sm text-amber-100/90 transition hover:border-amber-200/45 hover:shadow-[0_0_24px_-8px_rgba(212,166,74,0.8)]">
+                  <Clapperboard className="size-4" aria-hidden="true" /> Thư viện phim TMDB & trình phát vạn năng
+                </a>
               </div>
             </div>
           )}

@@ -78,6 +78,7 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: leak-canary-redis-token-91aa
           TURSO_DATABASE_URL: libsql://leak-canary-turso.invalid
           TURSO_AUTH_TOKEN: leak-canary-turso-token-7d3e
+          TMDB_API_KEY: leak-canary-tmdb-2c8f
         run: |
           npm run build
           if grep -rlE 'leak-canary|api\.github\.com/repos|sendMessage|v2/pipeline|CREATE TABLE' .next/static; then
@@ -159,6 +160,8 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          # Rap phim: metadata TMDB (API Key v3 hoac Read Access Token v4) - chi dung phia server
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -167,7 +170,7 @@ jobs:
           }
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
           runtime_env=(); missing=(); optional_missing=()
-          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN; do
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -176,6 +179,8 @@ jobs:
               :  # Turso thuong dat thang trong Vercel Environment Variables -> khong canh bao
             elif [[ "$name" == UPSTASH_* ]]; then
               optional_missing+=("$name")
+            elif [[ "$name" == TMDB_* ]]; then
+              annotate notice "Rap phim chua co TMDB" "Chua co secret TMDB_API_KEY -> /cinema van chay (thu vien + phat nhanh) nhung khong tim / hien metadata phim. Lay key tai themoviedb.org/settings/api"
             else
               missing+=("$name")
             fi
@@ -286,7 +291,23 @@ jobs:
             fi
           fi
 
-          # 4) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
+          # 4) Rap phim (/cinema + API metadata TMDB). Cho het cua so rate limit 1 phut cua cac buoc tren.
+          sleep 61
+          curl -sS -D cinema.txt -o cinema.html -A "$BROWSER_UA" "$site/cinema"
+          if grep -qE '^HTTP/[0-9.]+ 200' cinema.txt && grep -qiE "^content-security-policy: .*'nonce-" cinema.txt; then ok+=("/cinema (200 + CSP nonce)"); else bad+=("/cinema"); fi
+          curl -s -o movies.json -D movies.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+               -H "Sec-Fetch-Site: same-origin" "$site/api/movies?q=harry%20potter"
+          if grep -qE '^HTTP/[0-9.]+ 200' movies.txt && grep -q '"results"' movies.json; then
+            ok+=("/api/movies TMDB ($(grep -o '"id":"movie-' movies.json | wc -l) phim)")
+          elif grep -qE '^HTTP/[0-9.]+ 503' movies.txt && grep -q '"configured":false' movies.json; then
+            ok+=("/api/movies tra 503 (chua co / sai TMDB_API_KEY)")
+            annotate warning "TMDB chua san sang" "$(head -c 200 movies.json)"
+          else
+            bad+=("/api/movies")
+            annotate warning "TMDB API" "$(head -n 12 movies.txt) $(head -c 200 movies.json)"
+          fi
+
+          # 5) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
           codes=""
           for i in $(seq 1 30); do codes+="$(curl -s -o /dev/null -w '%{http_code}' "$site/api/session") "; done
           n429=$(grep -o 429 <<< "$codes" | wc -l)

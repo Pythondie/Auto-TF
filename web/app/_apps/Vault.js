@@ -91,8 +91,9 @@ export default function Vault() {
         {status.pending > 0 && <span className="shrink-0 font-mono text-[10px] text-stone-500">{status.pending} chờ gửi</span>}
       </p>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Stat icon={Film} label="Kênh & phim" value={count("channel") + count("movie")} />
+        <Stat icon={Film} label="Tập phim (Rạp)" value={count("episode")} />
         <Stat icon={Film} label="Video ngắn" value={count("short")} />
         <Stat icon={Bookmark} label="Dấu trang" value={bookmarks.length} />
         <Stat icon={History} label="Lịch sử công cụ" value={history.length} />

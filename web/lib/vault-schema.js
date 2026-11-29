@@ -3,7 +3,7 @@
 // server dung de kiem tra MOI ban ghi truoc khi ghi Turso.
 
 export const TABLES = {
-  media_items: { limit: 1000, kinds: ["channel", "movie", "short"] },
+  media_items: { limit: 1000, kinds: ["channel", "movie", "short", "episode"] },
   browser_bookmarks: { limit: 500 },
   tool_history: { limit: 500, tools: ["calc", "osint"] },
 };
@@ -52,6 +52,40 @@ function meta(v, maxBytes) {
   return JSON.parse(json);
 }
 
+export const TMDB_ID_RE = /^(movie|tv)-\d{1,9}$/;
+const SUB_LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+
+function int(v, min, max, name) {
+  if (v === undefined || v === null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw new VaultError(`${name} phải là số nguyên ${min}–${max}`);
+  return n;
+}
+
+/** meta cua kind "episode": { tmdb, season, episode, label, subtitles: [{ url, label, lang }] } */
+function cleanEpisodeMeta(m) {
+  const tmdb = str(m.tmdb, 20, "tmdb");
+  if (!TMDB_ID_RE.test(tmdb)) throw new VaultError("tmdb phải dạng movie-123 hoặc tv-456");
+  const poster = m.poster ? httpUrl(m.poster, "poster") : "";
+  const subtitles = (Array.isArray(m.subtitles) ? m.subtitles : []).slice(0, 6).map((s, i) => {
+    const url = httpUrl(s?.url, "link phụ đề");
+    if (!url.startsWith("https:")) throw new VaultError("Link phụ đề phải là https");
+    const lang = s?.lang ? str(s.lang, 12, "ngôn ngữ phụ đề") : "vi";
+    if (!SUB_LANG_RE.test(lang)) throw new VaultError("Mã ngôn ngữ phụ đề không hợp lệ (vd: vi, en)");
+    return { url, label: str(s?.label, 40, "tên phụ đề", { required: false }) || `Phụ đề ${i + 1}`, lang };
+  });
+  return {
+    tmdb,
+    season: int(m.season, 0, 200, "Mùa"),
+    episode: int(m.episode, 0, 5000, "Tập"),
+    label: str(m.label, 80, "tên tập", { required: false }),
+    subtitles,
+    // Ten + poster cua tua phim (de thu vien / trang chi tiet van hien khi TMDB tam loi)
+    show: str(m.show, 200, "tên phim", { required: false }),
+    poster: poster && /^https:\/\/image\.tmdb\.org\//.test(poster) ? poster : "",
+  };
+}
+
 /** Chuan hoa + kiem tra 1 ban ghi. Nem VaultError neu sai. */
 export function cleanItem(table, raw) {
   if (!raw || typeof raw !== "object") throw new VaultError("Bản ghi không hợp lệ");
@@ -66,10 +100,16 @@ export function cleanItem(table, raw) {
     if (Array.isArray(m.sources)) {
       m.sources = m.sources.slice(0, 8).map((s) => httpUrl(s, "nguồn dự phòng"));
     }
+    let url = httpUrl(raw.url);
+    if (kind === "episode") {
+      // Tap / phan phim gan voi 1 tua TMDB (movie-123 | tv-456). Chi nhan https: CSP media-src chan http.
+      if (!url.startsWith("https:")) throw new VaultError("Link video phải là https");
+      Object.assign(m, cleanEpisodeMeta(m));
+    }
     return {
       id, kind, created_at,
       title: str(raw.title, 200, "title"),
-      url: httpUrl(raw.url),
+      url,
       meta: m,
       updated_at: time(raw.updated_at ?? created_at),
     };

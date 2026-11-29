@@ -1,0 +1,210 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Clapperboard, Library, Link2, Loader2, Play, Search, Sparkles, X } from "lucide-react";
+import UniversalPlayer from "../../_components/UniversalPlayer";
+import { analyzeUrl } from "../../_lib/universal";
+import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
+import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
+
+const TYPES = [
+  { id: "all", label: "Tất cả" },
+  { id: "movie", label: "Phim lẻ" },
+  { id: "tv", label: "Phim bộ" },
+];
+
+/** Phat nhanh: dan bat ky link nao (YouTube / Drive / m3u8 / mp4 / webm / mkv) -> phat ngay, khong luu. */
+function QuickPlay() {
+  const [input, setInput] = useState("");
+  const [url, setUrl] = useState("");
+  const info = useMemo(() => analyzeUrl(input), [input]);
+  return (
+    <Glass className="p-4 sm:p-5">
+      <form onSubmit={(e) => { e.preventDefault(); setUrl(input.trim()); }} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-2 text-stone-300">
+          <Link2 className="size-4 text-amber-200/80" />
+          <span className="whitespace-nowrap text-sm font-medium">Phát nhanh</span>
+        </div>
+        <label className="relative flex-1">
+          <span className="sr-only">Link video</span>
+          <input value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
+            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-600 focus:border-amber-200/40 focus:outline-none focus:ring-1 focus:ring-amber-200/20"
+          />
+          <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>
+        </label>
+        <div className="flex gap-2">
+          <button type="submit" disabled={!input.trim()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-100/30 bg-gradient-to-b from-[#c69a3e] to-[#7a5716] px-4 py-2.5 text-sm font-medium text-[#1c1305] shadow-[0_0_20px_-6px_rgba(212,166,74,0.8)] transition hover:shadow-[0_0_30px_-4px_rgba(212,166,74,0.95)] disabled:opacity-40"
+          >
+            <Play className="size-4 fill-current" /> Phát
+          </button>
+          {url && (
+            <button type="button" onClick={() => { setUrl(""); setInput(""); }} aria-label="Đóng trình phát"
+              className="grid size-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-stone-400 hover:text-stone-100"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      </form>
+      {url && <UniversalPlayer url={url} title="Phát nhanh" className="mt-4" />}
+    </Glass>
+  );
+}
+
+/** Thu vien: cac tua da co link do admin them (nhom theo ma TMDB), van hien khi TMDB loi. */
+function LibraryRow() {
+  const episodes = useEpisodes(null);
+  const titles = useMemo(() => {
+    const map = new Map();
+    for (const e of episodes) {
+      const id = e.meta.tmdb;
+      const cur = map.get(id) || { id, type: id.startsWith("tv-") ? "tv" : "movie", title: e.meta.show || e.title, poster: e.meta.poster || null, overview: "", year: null, count: 0, updated: 0 };
+      cur.count += 1;
+      cur.updated = Math.max(cur.updated, e.updated_at || 0);
+      if (!cur.poster && e.meta.poster) cur.poster = e.meta.poster;
+      map.set(id, cur);
+    }
+    return [...map.values()].sort((a, b) => b.updated - a.updated);
+  }, [episodes]);
+  if (!titles.length) return null;
+  return (
+    <section className="mt-10" aria-labelledby="lib-h">
+      <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-serif text-2xl text-stone-100">
+        <Library className="size-5 text-amber-200/80" /> Thư viện Tộc vinhuni
+        <span className="font-mono text-xs text-stone-500">{titles.length} tựa</span>
+      </h2>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {titles.map((t) => <PosterCard key={t.id} item={t} badge={`${t.count} nguồn`} />)}
+      </div>
+    </section>
+  );
+}
+
+export default function CinemaHome() {
+  useCinemaSession();
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("all");
+  const [debounced, setDebounced] = useState("");
+  const [state, setState] = useState({ loading: true, error: null, results: [], page: 1, totalPages: 1, total: 0, key: "" });
+  const [moreLoading, setMoreLoading] = useState(false);
+  const inputRef = useRef(null);
+  const [ready, setReady] = useState(false); // da doc ?q= tu URL -> moi bat dau tai
+
+  // ?q= tren URL (chia se link tim kiem) - doc 1 lan khi mount
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q") || "";
+    const t = new URLSearchParams(window.location.search).get("type");
+    if (q) { setQuery(q); setDebounced(q.trim()); }
+    if (t === "movie" || t === "tv") setType(t);
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim().length >= 2 ? query.trim() : ""), 450);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const key = `${debounced}|${type}`;
+  useEffect(() => {
+    if (!ready) return undefined;
+    let alive = true;
+    const qs = new URLSearchParams({ ...(debounced ? { q: debounced } : {}), ...(type !== "all" ? { type } : {}) });
+    window.history.replaceState(window.history.state, "", `/cinema${qs.toString() ? `?${qs}` : ""}`);
+    setState((s) => ({ ...s, loading: true, error: null, key }));
+    fetchTmdb(`/api/movies?${qs}`).then(
+      (d) => alive && setState({ loading: false, error: null, results: d.results || [], page: d.page || 1, totalPages: d.totalPages || 1, total: d.total || 0, key }),
+      (error) => alive && setState({ loading: false, error, results: [], page: 1, totalPages: 1, total: 0, key }),
+    );
+    return () => { alive = false; };
+  }, [ready, debounced, type, key]);
+
+  async function loadMore() {
+    if (moreLoading || state.page >= state.totalPages || !debounced) return;
+    setMoreLoading(true);
+    try {
+      const qs = new URLSearchParams({ q: debounced, page: String(state.page + 1), ...(type !== "all" ? { type } : {}) });
+      const d = await fetchTmdb(`/api/movies?${qs}`);
+      setState((s) => (s.key !== key ? s : {
+        ...s,
+        page: d.page,
+        results: [...s.results, ...(d.results || []).filter((r) => !s.results.some((x) => x.id === r.id))],
+      }));
+    } catch (error) {
+      setState((s) => ({ ...s, error }));
+    } finally {
+      setMoreLoading(false);
+    }
+  }
+
+  const searching = Boolean(debounced);
+  return (
+    <>
+      {/* Thanh tim kiem kinh */}
+      <Glass className="p-2 sm:p-2.5">
+        <form onSubmit={(e) => { e.preventDefault(); setDebounced(query.trim().length >= 2 ? query.trim() : ""); }} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label className="relative flex-1">
+            <span className="sr-only">Tìm phim</span>
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-500" />
+            <input ref={inputRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm phim, phim bộ… vd. Harry Potter" autoComplete="off" enterKeyHint="search"
+              className="w-full rounded-xl border border-transparent bg-black/30 py-3.5 pl-12 pr-10 text-base text-stone-100 placeholder:text-stone-600 focus:border-amber-200/30 focus:bg-black/45 focus:outline-none focus:ring-1 focus:ring-amber-200/15"
+            />
+            {state.loading && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-amber-200/70" />}
+          </label>
+          <div role="tablist" aria-label="Loại phim" className="flex gap-1 rounded-xl bg-black/30 p-1">
+            {TYPES.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => setType(t.id)}
+                className={`flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_18px_-8px_rgba(212,166,74,0.8)]" : "text-stone-400 hover:text-stone-200"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </form>
+      </Glass>
+
+      <div className="mt-5"><QuickPlay /></div>
+
+      <LibraryRow />
+
+      <section className="mt-10" aria-labelledby="res-h" aria-busy={state.loading}>
+        <h2 id="res-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-serif text-2xl text-stone-100">
+          {searching ? <Search className="size-5 self-center text-amber-200/80" /> : <Sparkles className="size-5 self-center text-amber-200/80" />}
+          {searching ? <>Kết quả cho “{debounced}”</> : "Thịnh hành tuần này"}
+          {searching && !state.loading && !state.error && <span className="font-mono text-xs text-stone-500">{state.total} kết quả · TMDB</span>}
+        </h2>
+
+        {state.error ? (
+          <TmdbNotice error={state.error} />
+        ) : state.loading && !state.results.length ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {Array.from({ length: 12 }, (_, i) => <PosterSkeleton key={i} />)}
+          </div>
+        ) : state.results.length ? (
+          <>
+            <div className={`grid grid-cols-2 gap-4 transition-opacity sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 ${state.loading ? "opacity-50" : ""}`}>
+              {state.results.map((r) => <PosterCard key={r.id} item={r} />)}
+            </div>
+            {searching && state.page < state.totalPages && (
+              <div className="mt-8 text-center">
+                <button type="button" onClick={loadMore} disabled={moreLoading}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-amber-200/30 hover:text-amber-100"
+                >
+                  {moreLoading && <Loader2 className="size-4 animate-spin" />} Xem thêm
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <Glass className="p-8 text-center">
+            <Clapperboard className="mx-auto size-7 text-stone-500" />
+            <p className="mt-3 text-sm text-stone-400">Không tìm thấy phim nào cho “{debounced}”.</p>
+          </Glass>
+        )}
+        <p className="mt-8 text-center text-[11px] text-stone-600">
+          Dữ liệu phim từ TMDB. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác nhận hay chứng nhận.
+        </p>
+      </section>
+    </>
+  );
+}
