@@ -82,11 +82,11 @@ export function ensureAuthSchema() {
   return authSchemaReady;
 }
 
-/** Ban cong khai (khach): CHI danh sach kenh / phim dung chung - khong co bookmark / lich su (rieng tu). */
+/** Ban cong khai (khach): CHI danh sach kenh / phim / tap phim dung chung - khong co bookmark / lich su (rieng tu). */
 export async function readPublic() {
   await ensureSchema();
   const media = await db().execute({
-    sql: "SELECT id, kind, title, url, meta, created_at, updated_at FROM media_items WHERE kind IN ('channel', 'movie') ORDER BY created_at ASC LIMIT ?",
+    sql: "SELECT id, kind, title, url, meta, created_at, updated_at FROM media_items WHERE kind IN ('channel', 'movie', 'episode') ORDER BY created_at ASC LIMIT ?",
     args: [TABLES.media_items.limit],
   });
   return {

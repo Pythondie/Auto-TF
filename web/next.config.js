@@ -59,10 +59,10 @@ const nextConfig = {
         ],
       },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
-      // Moi API mac dinh no-store; RIENG reader/search va /api/sync?scope=public tu dat Cache-Control
-      // (CDN cache noi dung cong khai)
+      // Moi API mac dinh no-store; RIENG reader/search, metadata phim (movies/*) va /api/sync?scope=public
+      // tu dat Cache-Control (CDN cache noi dung cong khai)
       {
-        source: "/api/:path((?!reader$|search$|sync$).*)",
+        source: "/api/:path((?!reader$|search$|sync$|movies$|movies/).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {
