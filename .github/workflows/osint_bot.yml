@@ -1,0 +1,54 @@
+name: OSINT Telegram Bot
+
+on:
+  # Chi chay tay (Actions -> Run workflow). Muon chay theo lich moi gio (che do drain, ~720 phut/thang),
+  # bo comment 2 dong duoi:
+  # schedule:
+  #   - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "drain = xu ly lenh dang cho roi thoat; poll = chay lien tuc"
+        type: choice
+        options: [poll, drain]
+        default: poll
+      minutes:
+        description: "So phut chay o che do poll (toi da 340)"
+        type: number
+        default: 60
+
+permissions:
+  contents: read
+
+# Chi 1 bot duoc goi getUpdates tai mot thoi diem (Telegram bao loi Conflict neu chay song song)
+concurrency:
+  group: osint-bot
+  cancel-in-progress: false
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-osint.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-osint.txt
+
+      - name: Run bot
+        env:
+          OSINT_BOT_TOKEN: ${{ secrets.OSINT_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          SHODAN_API_KEY: ${{ secrets.SHODAN_API_KEY }}
+          ALLOWED_TARGETS: ${{ vars.ALLOWED_TARGETS }}
+          BOT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'drain' }}
+          BOT_RUNTIME_MINUTES: ${{ inputs.minutes && (inputs.minutes > 340 && 340 || inputs.minutes) || 60 }}
+        run: python osint_bot.py

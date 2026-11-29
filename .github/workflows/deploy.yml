@@ -1,0 +1,80 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Build thu truoc khi deploy: loi code se dung o day, khong day ban hong len Vercel
+      - name: Build check
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Deploy to Vercel (production)
+        id: deploy
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          annotate() {  # $1=level $2=title $3=message (nhieu dong)
+            local msg="$3"
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/'%0D'}"; msg="${msg//$'\n'/'%0A'}"
+            echo "::$1 title=$2::$msg"
+          }
+          if ! vercel deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
+            cat deploy-log.txt
+            annotate error "Vercel deploy failed" "$(tail -n 25 deploy-log.txt)"
+            exit 1
+          fi
+          cat deploy-log.txt
+          url="$(grep -Eo 'https://[^ ]+' deploy-url.txt | tail -n 1)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+          # Ten mien production (alias) cua project
+          vercel inspect "$url" --token=${{ secrets.VERCEL_TOKEN }} > inspect.txt 2>&1 || true
+          aliases="$(grep -Eo 'https://[A-Za-z0-9.-]+\.vercel\.app' inspect.txt | sort -u | tr '\n' ' ')"
+          annotate notice "Vercel deployment" "Deployment: $url"$'\n'"Aliases: ${aliases:-?}"
+          {
+            echo "### ✅ Deployed to Vercel"
+            echo "- Deployment: $url"
+            echo "- Aliases: ${aliases:-?}"
+          } >> "$GITHUB_STEP_SUMMARY"
