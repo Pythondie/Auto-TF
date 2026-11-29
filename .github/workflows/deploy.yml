@@ -335,12 +335,16 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                    -H "Origin: $site" -X POST "$site/api/auth/request")
           [ "$code" = 403 ] && ok+=("POST thieu CSRF bi chan ($code)") || bad+=("POST thieu CSRF bi chan ($code)")
-          # Chi admin (cookie phien sau OTP Telegram): doc day du Turso + dieu khien GitHub Actions -> khach phai 401
-          for path in "/api/sync" "/api/workflows" "/api/workflows/rewards/runs" "/api/health"; do
+          # Chi admin (cookie phien sau OTP Telegram): dieu khien GitHub Actions + suc khoe he thong -> khach phai 401
+          for path in "/api/workflows" "/api/workflows/rewards/runs" "/api/health"; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                      -H "Sec-Fetch-Site: same-origin" "$site$path")
             [ "$code" = 401 ] && ok+=("$path chi admin ($code)") || bad+=("$path chi admin ($code)")
           done
+          # Dong bo Cloud (Turso) chi VIP / admin: khach / thanh vien thuong -> 403 (du lieu chi o localStorage)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/sync")
+          [ "$code" = 403 ] && ok+=("/api/sync chi VIP / admin ($code)") || bad+=("/api/sync chi VIP / admin ($code)")
           # PWA: manifest + service worker phai tai duoc (cai dat ung dung / offline)
           m=$(curl -s -o manifest.json -w '%{http_code}' -A "$BROWSER_UA" "$site/manifest.webmanifest")
           if [ "$m" = 200 ] && grep -q '"display":"standalone"' manifest.json; then ok+=("PWA manifest"); else bad+=("PWA manifest ($m)"); fi
@@ -409,6 +413,21 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
                    -H 'X-Telegram-Bot-Api-Secret-Token: fake-secret' -d '{"update_id":1}' "$site/api/telegram/webhook")
           [ "$code" = 401 ] && ok+=("Webhook Telegram gia mao bi chan ($code)") || bad+=("Webhook Telegram gia mao bi chan ($code)")
+
+          # 4c) Tinh nang VIP: Tram Game (iframe sandbox), theme tuy bien, phong xem chung
+          #     (429 = bo dem rate limit cua runner da day -> bo qua, khong tinh la loi)
+          soft() { # soft <ten> <ma mong doi> <ma that>
+            if [ "$3" = "$2" ]; then ok+=("$1 ($3)"); elif [ "$3" = 429 ]; then ok+=("$1 (bo qua: 429)"); else bad+=("$1 ($3)"); fi
+          }
+          code=$(curl -s -o /dev/null -D arcade.txt -w '%{http_code}' -A "$BROWSER_UA" "$site/arcade/play")
+          if [ "$code" = 403 ] && ! grep -qi '^content-security-policy:.*sandbox' arcade.txt; then code="403-khong-sandbox"; fi
+          soft "/arcade/play khach bi chan + CSP sandbox" 403 "$code"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/me/theme")
+          soft "/api/me/theme chi VIP" 401 "$code"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/watch-party?room=ABCDEFGH")
+          soft "/api/watch-party can dang nhap" 401 "$code"
 
           # 5) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
           codes=""

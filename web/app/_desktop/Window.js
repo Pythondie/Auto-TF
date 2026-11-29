@@ -122,9 +122,9 @@ export default function Window({
       style={{ x, y, zIndex: 30 + win.z }}
       className={[
         "group/win fixed isolate flex flex-col overflow-hidden rounded-[22px] border",
-        "bg-gradient-to-b from-[#17121b]/85 to-[#0a080c]/90 backdrop-blur-2xl backdrop-saturate-150",
+        "glass-fill-strong backdrop-blur-2xl backdrop-saturate-150",
         "shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95),0_0_0_1px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.08)]",
-        active ? "border-white/[0.14]" : "border-white/[0.06]",
+        active ? "border-[var(--glass-border)]" : "border-white/[0.06]",
         win.minimized ? "pointer-events-none" : "",
         frame,
       ].join(" ")}

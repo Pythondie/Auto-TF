@@ -192,6 +192,7 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
           url={form.url.trim()}
           title="Xem thử"
           autoPlay={false}
+          userRole="admin"
           subtitles={form.subtitles.filter((x) => /^https:\/\//.test(x.url.trim())).map((x) => ({ url: x.url.trim(), label: x.label || "Phụ đề", lang: x.lang || "vi" }))}
           className="mt-4"
         />

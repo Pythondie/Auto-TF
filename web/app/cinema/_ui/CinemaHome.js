@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Library, Link2, Loader2, Play, Search, Sparkles, X } from "lucide-react";
 import UniversalPlayer from "../../_components/UniversalPlayer";
 import VipPromo from "../../_components/VipPromo";
+import { usePlan } from "../../_lib/plan";
 import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
 import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
@@ -16,6 +17,9 @@ const TYPES = [
 
 /** Phat nhanh: dan bat ky link nao (YouTube / Drive / m3u8 / mp4 / webm / mkv) -> phat ngay, khong luu. */
 function QuickPlay() {
+  const { admin } = useCinemaSession();
+  const plan = usePlan();
+  const userRole = admin ? "admin" : plan.role;
   const [input, setInput] = useState("");
   const [url, setUrl] = useState("");
   const info = useMemo(() => analyzeUrl(input), [input]);
@@ -48,7 +52,7 @@ function QuickPlay() {
           )}
         </div>
       </form>
-      {url && <UniversalPlayer url={url} title="Phát nhanh" className="mt-4" />}
+      {url && <UniversalPlayer url={url} title="Phát nhanh" className="mt-4" userRole={userRole} />}
     </Glass>
   );
 }

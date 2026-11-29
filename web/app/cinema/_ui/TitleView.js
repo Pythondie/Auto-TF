@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Clock, Clapperboard, ExternalLink, Film, ListVideo, Pencil, Play, Plus, Star, Tv, MonitorPlay } from "lucide-react";
 import UniversalPlayer from "../../_components/UniversalPlayer";
+import { usePlan } from "../../_lib/plan";
+import PartyPanel, { usePartyRoom } from "./PartyPanel";
 import EpisodeForm from "./EpisodeForm";
 import { episodeLabel, useCinemaSession, useEpisodes, useTmdb } from "./hooks";
 import { Glass, TmdbNotice } from "./ui";
@@ -67,6 +69,8 @@ function SourceChips({ links, current, onPick, type }) {
 export default function TitleView({ id }) {
   const type = id.startsWith("tv-") ? "tv" : "movie";
   const { admin } = useCinemaSession();
+  const plan = usePlan();
+  const userRole = admin ? "admin" : plan.role;
   const { data: detail, error } = useTmdb(`/api/movies/${id}`);
   const links = useEpisodes(id);
   const [current, setCurrent] = useState(null); // id nguon dang phat
@@ -105,6 +109,25 @@ export default function TitleView({ id }) {
 
   const playing = links.find((l) => l.id === current) || null;
   const order = links; // da sap theo mua / tap
+
+  // Phong xem chung: ?party=<ma phong> tren URL -> vao phong (nguon do chu phong chon)
+  const party = usePartyRoom({
+    mediaId: id,
+    userRole,
+    onJoin: (room) => {
+      setTrailer(false);
+      setUserPicked(true);
+      writeParam("v", room.linkId);
+      setCurrent(room.linkId);
+    },
+  });
+  const followHost = useCallback((linkId) => {
+    if (!links.some((l) => l.id === linkId)) return;
+    setCurrent(linkId);
+    writeParam("v", linkId);
+    const item = links.find((l) => l.id === linkId);
+    if (type === "tv" && item?.meta.season != null) setSeason(item.meta.season);
+  }, [links, type]);
 
   const play = useCallback((item) => {
     setTrailer(false);
@@ -215,8 +238,13 @@ export default function TitleView({ id }) {
             poster={detail?.backdrop || undefined}
             subtitles={trailer ? [] : playing?.meta.subtitles || []}
             autoPlay={userPicked}
-            onEnded={trailer ? undefined : playNext}
+            onEnded={trailer || (party.room && !party.room.isHost) ? undefined : playNext}
+            userRole={userRole}
+            party={party.room && !trailer ? { room: party.room.room, host: party.room.isHost, linkId: current } : null}
+            onPartyLink={followHost}
+            onPartyEnd={party.ended}
           />
+          <PartyPanel party={party} userRole={userRole} mediaId={id} title={title} playing={trailer ? null : playing} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Đang phát</p>

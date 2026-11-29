@@ -5,7 +5,7 @@
 //     VietQR (img.vietqr.io: so tien + noi dung NAPVIP_<user_id> dien san) va nhan tin cho admin kem 2 nut
 //     inline "Duyet" (approve_<id>) / "Tu choi" (reject_<id>).
 //  2. Admin kiem tra app BIDV da nhan tien -> bam nut -> Telegram goi /api/telegram/webhook -> decidePayment().
-//  3. Duyet: payment_requests.status = completed + users.is_vip = 1, vip_expires_at = (han cu neu con) + 30 ngay.
+//  3. Duyet: payment_requests.status = completed + users.role = 'vip' (is_vip = 1), vip_expires_at = (han cu neu con) + 30 ngay.
 import "server-only";
 import { db } from "./db";
 import { MemberError, ensureMemberSchema, getUser, isVipActive, shortId } from "./members";
@@ -210,7 +210,7 @@ export async function decidePayment(id, action, adminId) {
         args: [now, String(adminId), id],
       },
       {
-        sql: `UPDATE users SET is_vip = 1, vip_expires_at = MAX(COALESCE(vip_expires_at, 0), ?) + ?, updated_at = ?
+        sql: `UPDATE users SET role = 'vip', is_vip = 1, vip_expires_at = MAX(COALESCE(vip_expires_at, 0), ?) + ?, updated_at = ?
               WHERE id = ? AND changes() > 0`,
         args: [now, days * DAY_MS, now, req.user_id],
       },

@@ -1,6 +1,7 @@
 /**
  * Middleware bao mat chay TRUOC moi request (tru file tinh):
  *   1. Rate limiting: toi da 20 request / phut / IP -> 429 Too Many Requests.
+ *      Rieng /api/watch-party (dong bo phong xem chung 5 giay / lan) dung bo dem rieng 60 / phut / IP.
  *   2. Ep ten mien chinh thuc (chi trong production).
  *   3. Bao ve /api/*: chan User-Agent bot, Origin / Sec-Fetch-Site la, thieu custom header.
  *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline').
@@ -26,6 +27,7 @@ export const config = {
 // 1. Rate limiting
 // ---------------------------------------------------------------------------
 const LIMIT = 20;
+const PARTY_LIMIT = 60; // host day + nguoi xem hoi 5s / lan (12 / phut moi tab) -> du cho ca nha xem chung 1 IP
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -34,25 +36,28 @@ type LimitResult = { success: boolean; limit: number; remaining: number; reset: 
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
-const upstash =
-  redisUrl && redisToken
+const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+const makeLimiter = (limit: number, prefix: string) =>
+  redis
     ? new Ratelimit({
-        redis: new Redis({ url: redisUrl, token: redisToken }),
-        limiter: Ratelimit.slidingWindow(LIMIT, "1 m"),
-        prefix: "atf:ratelimit",
+        redis,
+        limiter: Ratelimit.slidingWindow(limit, "1 m"),
+        prefix,
         ephemeralCache: new Map(), // IP da bi chan -> tu choi ngay, khong ton request Redis
         timeout: 1000,
         analytics: false,
       })
     : null;
+const upstash = makeLimiter(LIMIT, "atf:ratelimit");
+const upstashParty = makeLimiter(PARTY_LIMIT, "atf:ratelimit:party");
 
 // Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
 const memoryHits = new Map<string, number[]>();
 
-function memoryLimit(key: string): LimitResult {
+function memoryLimit(key: string, max = LIMIT): LimitResult {
   const now = Date.now();
   const recent = (memoryHits.get(key) || []).filter((t) => now - t < WINDOW_MS);
-  const success = recent.length < LIMIT;
+  const success = recent.length < max;
   if (success) recent.push(now);
   memoryHits.delete(key);
   memoryHits.set(key, recent);
@@ -60,7 +65,7 @@ function memoryLimit(key: string): LimitResult {
     const oldest = memoryHits.keys().next().value;
     if (oldest !== undefined) memoryHits.delete(oldest);
   }
-  return { success, limit: LIMIT, remaining: Math.max(0, LIMIT - recent.length), reset: (recent[0] ?? now) + WINDOW_MS };
+  return { success, limit: max, remaining: Math.max(0, max - recent.length), reset: (recent[0] ?? now) + WINDOW_MS };
 }
 
 // Circuit breaker: Upstash loi / cham -> tam ngung goi Upstash 30s, dung bo nho tam.
@@ -68,10 +73,11 @@ function memoryLimit(key: string): LimitResult {
 const UPSTASH_COOLDOWN_MS = 30_000;
 let upstashDownUntil = 0;
 
-async function rateLimit(ip: string, event: NextFetchEvent): Promise<LimitResult> {
-  if (upstash && Date.now() >= upstashDownUntil) {
+async function rateLimit(ip: string, event: NextFetchEvent, party = false): Promise<LimitResult> {
+  const limiter = party ? upstashParty : upstash;
+  if (limiter && Date.now() >= upstashDownUntil) {
     try {
-      const r = await upstash.limit(ip);
+      const r = await limiter.limit(ip);
       event.waitUntil(r.pending);
       if (r.reason !== "timeout") {
         return { success: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
@@ -82,7 +88,7 @@ async function rateLimit(ip: string, event: NextFetchEvent): Promise<LimitResult
     }
     upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
   }
-  return memoryLimit(ip);
+  return party ? memoryLimit(`party:${ip}`, PARTY_LIMIT) : memoryLimit(ip);
 }
 
 function clientIp(request: NextRequest): string {
@@ -110,6 +116,11 @@ const BOT_UA =
   /(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|libwww-perl|lwp::|scrapy|httpclient|node-fetch|undici|axios|postman|insomnia|nikto|sqlmap|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|ffuf|wpscan|acunetix|nessus|openvas|burp|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|ccbot|claudebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|facebookexternalhit|spider|crawler)/i;
 
 const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
+const WATCH_PARTY = "/api/watch-party";
+const SYNC = "/api/sync";
+// Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
+const ARCADE_FRAME = "/arcade/play";
+const SESSION_COOKIE = "atf_session";
 
 function denyApi(status: number, error: string, extra: Record<string, string> = {}) {
   return NextResponse.json(
@@ -157,7 +168,8 @@ function buildCsp(nonce: string): string {
     // https: cho hls.js tai playlist / segment .m3u8 tu CDN bat ky
     "connect-src 'self' https:",
     "media-src 'self' blob: https:",
-    "frame-src https:",
+    // 'self': iframe sandbox cua Tram Game (/arcade/play)
+    "frame-src 'self' https:",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -174,7 +186,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event);
+  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY);
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));
@@ -199,11 +211,24 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server.
     // Webhook Telegram: request tu server Telegram (khong UA trinh duyet / Origin / custom header) ->
     // bo qua kiem tra trinh duyet; route tu xac thuc header X-Telegram-Bot-Api-Secret-Token.
-    const denied = pathname === TELEGRAM_WEBHOOK ? null : checkApiRequest(request);
+    let denied = pathname === TELEGRAM_WEBHOOK ? null : checkApiRequest(request);
+    // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
+    // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
+    // Quyen that (VIP con han / admin) duoc route kiem tra lai tu Turso.
+    if (!denied && pathname === SYNC && request.nextUrl.searchParams.get("scope") !== "public" && !request.cookies.get(SESSION_COOKIE)?.value) {
+      denied = denyApi(403, "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.");
+    }
     if (denied) {
       for (const [k, v] of Object.entries(rlHeaders)) denied.headers.set(k, v);
       return denied;
     }
+    const res = NextResponse.next();
+    for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
+    return res;
+  }
+
+  // Iframe tro choi: route /arcade/play tu dat CSP (sandbox, chi cho CDN EmulatorJS) -> khong ghi de
+  if (pathname === ARCADE_FRAME) {
     const res = NextResponse.next();
     for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
     return res;
