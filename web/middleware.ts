@@ -14,11 +14,6 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, siteOrigin } from "./lib/site";
-import { isAuthenticated } from "./lib/server";
-
-// Route co cache CDN cong khai (s-maxage): middleware chay TRUOC cache cua Vercel, nen kiem tra
-// dang nhap o day de ban da cache khong bi lay ra boi nguoi chua dang nhap.
-const CDN_CACHED_AUTH = new Set(["/api/reader", "/api/search"]);
 
 export const config = {
   runtime: "nodejs",
@@ -198,10 +193,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // 3. API: chan bot / request chéo trang
   if (isApi) {
-    let denied = checkApiRequest(request);
-    if (!denied && CDN_CACHED_AUTH.has(pathname) && !isAuthenticated(request)) {
-      denied = denyApi(401, "Đăng nhập để dùng chức năng này", { "Cache-Control": "no-store" });
-    }
+    // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server
+    const denied = checkApiRequest(request);
     if (denied) {
       for (const [k, v] of Object.entries(rlHeaders)) denied.headers.set(k, v);
       return denied;

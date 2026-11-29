@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import crypto from "node:crypto";
-import {
-  SESSION_COOKIE, SESSION_DAYS, codeDigest, cookieOptions, guardMutation, sign, verify,
-} from "@/lib/server";
+import { guardMutation, setAdminSession } from "@/lib/server";
+import { OtpError, consumeOtp } from "@/lib/otp";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** Nhap dung OTP -> cookie phien HttpOnly quyen admin. */
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
@@ -13,24 +15,19 @@ export async function POST(request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Dữ liệu không hợp lệ" }, { status: 400 });
+    return NextResponse.json({ error: "Dữ liệu không hợp lệ" }, { status: 400, headers: NO_STORE });
   }
-  const challenge = verify(body?.challenge);
-  if (!challenge || challenge.t !== "challenge") {
-    return NextResponse.json({ error: "Mã đã hết hạn, hãy yêu cầu mã mới." }, { status: 401 });
+  try {
+    await consumeOtp(body?.challenge, body?.code);
+  } catch (err) {
+    if (err instanceof OtpError) {
+      if (err.status === 401) await new Promise((r) => setTimeout(r, 800)); // lam cham do ma
+      return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
+    }
+    console.error(`[auth] verify: ${err?.message || err}`);
+    return NextResponse.json({ error: "Không kiểm tra được mã (Turso lỗi) – thử lại sau." }, { status: 503, headers: NO_STORE });
   }
-  const got = Buffer.from(codeDigest(body?.code, challenge.n));
-  const want = Buffer.from(challenge.d);
-  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
-    await new Promise((r) => setTimeout(r, 800)); // lam cham do mat ma
-    return NextResponse.json({ error: "Mã không đúng." }, { status: 401 });
-  }
-  const maxAge = SESSION_DAYS * 86400;
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(
-    SESSION_COOKIE,
-    sign({ t: "session", exp: Math.floor(Date.now() / 1000) + maxAge }),
-    cookieOptions(maxAge),
-  );
+  const res = NextResponse.json({ ok: true, role: "admin" }, { headers: NO_STORE });
+  setAdminSession(res);
   return res;
 }

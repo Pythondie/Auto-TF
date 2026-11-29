@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { FetchError, frameable, safeFetch } from "@/lib/fetcher";
-import { guardRead, isAuthenticated } from "@/lib/server";
+import { guardRead } from "@/lib/server";
 import { siteOrigin } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -10,14 +10,14 @@ export const maxDuration = 30;
 const RESOLVE_HOSTS = new Set(["vm.tiktok.com", "vt.tiktok.com", "www.tiktok.com", "tiktok.com", "youtu.be"]);
 
 /**
- * Trinh duyet ao (chi admin da dang nhap - tranh thanh open proxy). Che do doc: xem /api/reader.
+ * Trinh duyet ao - KHONG phai proxy: chi doc header (probe) / theo redirect cua link rut gon (resolve),
+ * khong bao gio tra noi dung trang. Mo cho ca khach (rate limit 20/phut/IP). Che do doc: xem /api/reader.
  *   ?mode=probe&url=...    trang co nhung iframe duoc khong (chi doc header, khong tai body)
  *   ?mode=resolve&url=...  theo redirect cua link rut gon -> URL cuoi
  */
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Đăng nhập để dùng chế độ proxy / đọc" }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("mode") || "probe";

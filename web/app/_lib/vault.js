@@ -1,51 +1,47 @@
 "use client";
 
-// Kho du lieu LOCAL-FIRST cho "Toc vinhuni":
-//  - Moi thao tac ghi ap dung NGAY vao bo nho + localStorage (chay ca khi offline / chua dang nhap / chua co Turso)
-//  - Thao tac duoc xep hang doi va day len Turso qua POST /api/sync (gom lo, debounce) khi co the
-//  - Khi dang nhap: day hang doi -> doc gop 1 lan GET /api/sync -> cache xuong localStorage
+// Kho du lieu LOCAL-FIRST cho "Toc vinhuni", tach theo quyen:
+//  - KHACH (chua nhap OTP): moi kenh / bookmark / lich su tu them CHI luu localStorage cua trinh duyet nay
+//    (khong bao gio gui len server). Danh sach kenh / phim DUNG CHUNG doc tu GET /api/sync?scope=public
+//    (Edge Cache s-maxage=30) - chi doc, khong sua / xoa duoc.
+//  - ADMIN (cookie phien sau OTP Telegram): ban sao Turso. Thao tac ghi ap dung ngay + xep hang doi,
+//    day len POST /api/sync (gom lo <= 200, debounce); dang nhap -> doc gop 1 lan GET /api/sync.
 import { useSyncExternalStore } from "react";
 import { MAX_OPS, TABLES, TABLE_NAMES, VaultError, cleanItem, parseBackup } from "@/lib/vault-schema";
 import { api } from "./api";
 import { readStore, writeStore } from "./storage";
 
-const DATA_KEY = "vault.data.v1";
-const QUEUE_KEY = "vault.queue.v1";
+const DATA_KEY = "vault.data.v1"; // ban sao Turso (admin)
+const QUEUE_KEY = "vault.queue.v1"; // thao tac admin chua day len
+const LOCAL_KEY = "vault.local.v1"; // du lieu rieng cua khach (chi tren may nay)
+const SHARED_KEY = "vault.shared.v1"; // danh sach dung chung (cache ban cong khai)
 const FLUSH_DELAY = 600;
+const SHARED_TTL = 30_000; // trung voi s-maxage=30 cua Edge Cache
 
 const EMPTY_TABLES = Object.freeze({ media_items: [], browser_bookmarks: [], tool_history: [] });
-const SERVER_STATE = Object.freeze({
-  tables: EMPTY_TABLES,
-  status: Object.freeze({ loaded: false, authed: false, configured: null, syncing: false, lastSync: null, pending: 0, error: "", online: true }),
+const SERVER_STATUS = Object.freeze({
+  loaded: false, authed: false, role: "guest", configured: null, syncing: false, lastSync: null,
+  pending: 0, error: "", online: true, localCount: 0, sharedCount: 0,
 });
 
-let state = SERVER_STATE;
+let cloud = EMPTY_TABLES;
+let local = EMPTY_TABLES;
+let shared = [];
+let sharedAt = 0;
+let view = EMPTY_TABLES;
+let status = SERVER_STATUS;
 let queue = [];
 let loaded = false;
 let flushTimer = null;
 let flushing = null;
+let sharedLoading = null;
 const listeners = new Set();
 
 function emit() {
   listeners.forEach((fn) => fn());
 }
-function setStatus(patch) {
-  state = { ...state, status: { ...state.status, ...patch, pending: queue.length } };
-  emit();
-}
-function setTables(tables) {
-  state = { ...state, tables, status: { ...state.status, pending: queue.length } };
-  emit();
-}
-function persist() {
-  writeStore(DATA_KEY, { tables: state.tables, lastSync: state.status.lastSync, configured: state.status.configured });
-  writeStore(QUEUE_KEY, queue);
-}
 
-export function newId() {
-  if (globalThis.crypto?.randomUUID) return crypto.randomUUID().replace(/-/g, "");
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-}
+const countAll = (t) => TABLE_NAMES.reduce((n, name) => n + t[name].length, 0);
 
 // Thu tu hien thi: media theo thoi gian them (cu -> moi), bookmark / lich su moi nhat truoc
 const SORTERS = {
@@ -53,6 +49,44 @@ const SORTERS = {
   browser_bookmarks: (a, b) => b.created_at - a.created_at,
   tool_history: (a, b) => b.created_at - a.created_at,
 };
+
+/** Bang hien thi theo quyen. Giu tham chieu cu khi khong doi (useSyncExternalStore khong render thua). */
+let marked = { src: null, list: [] }; // ban danh dau "shared" (tao lai CHI khi danh sach dung chung doi)
+
+function rebuildView() {
+  let next;
+  if (status.authed) next = cloud;
+  else {
+    if (marked.src !== shared) marked = { src: shared, list: shared.map((m) => ({ ...m, shared: true })) };
+    const mine = new Set(local.media_items.map((m) => m.url));
+    const media = [...marked.list.filter((m) => !mine.has(m.url)), ...local.media_items].sort(SORTERS.media_items);
+    next = { media_items: media, browser_bookmarks: local.browser_bookmarks, tool_history: local.tool_history };
+  }
+  const merged = {};
+  for (const name of TABLE_NAMES) {
+    const a = view[name];
+    const b = next[name];
+    merged[name] = a === b || (a.length === b.length && a.every((x, i) => x === b[i])) ? a : b;
+  }
+  if (TABLE_NAMES.some((n) => merged[n] !== view[n])) view = merged;
+}
+
+function update(patch = {}) {
+  status = { ...status, ...patch, pending: queue.length, localCount: countAll(local), sharedCount: shared.length };
+  rebuildView();
+  emit();
+}
+
+function persist() {
+  writeStore(DATA_KEY, { tables: cloud, lastSync: status.lastSync, configured: status.configured });
+  writeStore(QUEUE_KEY, queue);
+  writeStore(LOCAL_KEY, { tables: local });
+}
+
+export function newId() {
+  if (globalThis.crypto?.randomUUID) return crypto.randomUUID().replace(/-/g, "");
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
 
 function applyOp(tables, op) {
   const list = tables[op.table];
@@ -68,27 +102,31 @@ function applyOp(tables, op) {
   return { ...tables, [op.table]: next };
 }
 
+function readTables(raw) {
+  const t = { ...EMPTY_TABLES };
+  if (raw?.tables) for (const n of TABLE_NAMES) if (Array.isArray(raw.tables[n])) t[n] = raw.tables[n];
+  return t;
+}
+
 // ---------------------------------------------------------------------------- khoi dong
 function migrateLegacy(tables) {
-  // Du lieu cu (truoc khi co kho) -> chuyen 1 lan vao kho + hang doi dong bo
+  // Du lieu cu (truoc khi co kho) -> chuyen 1 lan vao kho cuc bo
   if (readStore("vault.migrated", false)) return tables;
-  const ops = [];
   const now = Date.now();
+  const items = [];
   for (const [i, x] of (readStore("cinema.playlist", []) || []).entries()) {
-    if (x?.url) ops.push({ op: "put", table: "media_items", item: { id: newId(), kind: "movie", title: x.label || x.url, url: x.url, meta: {}, created_at: now - 10_000 + i, updated_at: now } });
+    if (x?.url) items.push(["media_items", { id: newId(), kind: "movie", title: x.label || x.url, url: x.url, meta: {}, created_at: now - 10_000 + i, updated_at: now }]);
   }
   for (const [i, x] of (readStore("feed.items", []) || []).entries()) {
-    if (x?.url) ops.push({ op: "put", table: "media_items", item: { id: newId(), kind: "short", title: x.label || x.url, url: x.url, meta: {}, created_at: now - 5_000 + i, updated_at: now } });
+    if (x?.url) items.push(["media_items", { id: newId(), kind: "short", title: x.label || x.url, url: x.url, meta: {}, created_at: now - 5_000 + i, updated_at: now }]);
   }
   for (const x of readStore("calc.history", []) || []) {
-    if (x?.expr) ops.push({ op: "put", table: "tool_history", item: { id: newId(), tool: "calc", input: x.expr, output: String(x.out ?? ""), meta: { mode: x.mode }, created_at: x.at || now } });
+    if (x?.expr) items.push(["tool_history", { id: newId(), tool: "calc", input: x.expr, output: String(x.out ?? ""), meta: { mode: x.mode }, created_at: x.at || now }]);
   }
   let t = tables;
-  for (const op of ops) {
+  for (const [table, item] of items) {
     try {
-      const clean = { ...op, item: cleanItem(op.table, op.item) };
-      t = applyOp(t, clean);
-      queue.push(clean);
+      t = applyOp(t, { op: "put", table, item: cleanItem(table, item) });
     } catch { /* bo ban ghi hong */ }
   }
   writeStore("vault.migrated", true);
@@ -100,26 +138,31 @@ export function loadVault() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   const saved = readStore(DATA_KEY, null);
+  const savedLocal = readStore(LOCAL_KEY, null);
+  const savedShared = readStore(SHARED_KEY, null);
   queue = Array.isArray(readStore(QUEUE_KEY, [])) ? readStore(QUEUE_KEY, []) : [];
-  let tables = { ...EMPTY_TABLES };
-  if (saved?.tables) for (const n of TABLE_NAMES) if (Array.isArray(saved.tables[n])) tables[n] = saved.tables[n];
-  tables = migrateLegacy(tables);
-  state = {
-    tables,
-    status: {
-      ...SERVER_STATE.status, loaded: true, configured: saved?.configured ?? null, lastSync: saved?.lastSync ?? null,
-      pending: queue.length, online: navigator.onLine,
-    },
+  cloud = readTables(saved);
+  if (savedLocal) local = readTables(savedLocal);
+  else if (!saved?.lastSync) {
+    // Ban truoc tron chung khach / admin: may CHUA TUNG dong bo Turso -> du lieu do la cua khach
+    local = cloud;
+    cloud = { ...EMPTY_TABLES };
+    queue = [];
+  }
+  local = migrateLegacy(local);
+  if (Array.isArray(savedShared?.items)) shared = savedShared.items;
+  status = {
+    ...SERVER_STATUS, loaded: true, configured: saved?.configured ?? null, lastSync: saved?.lastSync ?? null, online: navigator.onLine,
   };
   persist();
-  emit();
-  window.addEventListener("online", () => { setStatus({ online: true }); syncVault(); });
-  window.addEventListener("offline", () => setStatus({ online: false }));
+  update();
+  window.addEventListener("online", () => { update({ online: true }); if (status.authed) syncVault(); else refreshShared(); });
+  window.addEventListener("offline", () => update({ online: false }));
 }
 
-// ---------------------------------------------------------------------------- dong bo
+// ---------------------------------------------------------------------------- dong bo (admin)
 async function flushQueue() {
-  const { authed, configured } = state.status;
+  const { authed, configured } = status;
   if (!authed || configured === false || queue.length === 0) return true;
   while (queue.length) {
     const batch = queue.slice(0, MAX_OPS);
@@ -130,15 +173,15 @@ async function flushQueue() {
         // Lo du lieu bi server tu choi (hiem: client da kiem tra truoc) -> bo de khong ket hang doi mai mai
         queue = queue.slice(batch.length);
         persist();
-        setStatus({ error: `Bỏ ${batch.length} thao tác không hợp lệ: ${err.message}` });
+        update({ error: `Bỏ ${batch.length} thao tác không hợp lệ: ${err.message}` });
         continue;
       }
-      if (err.status === 401) setStatus({ authed: false });
-      setStatus({ error: err.message || "Mất kết nối – sẽ thử lại" });
+      if (err.status === 401) update({ authed: false, role: "guest" }); // phien admin het han -> giu hang doi
+      update({ error: err.message || "Mất kết nối – sẽ thử lại" });
       return false;
     }
     queue = queue.slice(batch.length);
-    setStatus({ error: "", lastSync: Date.now() });
+    update({ error: "", lastSync: Date.now() });
     persist();
   }
   return true;
@@ -151,64 +194,131 @@ function scheduleFlush() {
   }, FLUSH_DELAY);
 }
 
-/** Day hang doi roi doc gop toan bo du lieu tu Turso (1 request). */
+/** Admin: day hang doi roi doc gop toan bo du lieu tu Turso (1 request). */
 export async function syncVault() {
-  if (!state.status.authed || state.status.syncing) return;
-  setStatus({ syncing: true });
+  if (!status.authed || status.syncing) return;
+  update({ syncing: true });
   try {
     await (flushing ?? flushQueue());
     const res = await api("/api/sync");
     if (!res.configured) {
-      setStatus({ configured: false, syncing: false, error: "" });
+      update({ configured: false, syncing: false, error: "" });
       persist();
       return;
     }
     let tables = { ...EMPTY_TABLES, ...res.tables };
     for (const op of queue) tables = applyOp(tables, op); // thao tac chua day kip -> giu ban cuc bo
-    setTables(tables);
-    setStatus({ configured: true, syncing: false, lastSync: res.syncedAt || Date.now(), error: "" });
+    cloud = tables;
+    update({ configured: true, syncing: false, lastSync: res.syncedAt || Date.now(), error: "" });
     persist();
   } catch (err) {
-    if (err.status === 401) setStatus({ authed: false });
-    setStatus({ syncing: false, error: err.message || "Không đồng bộ được" });
+    if (err.status === 401) update({ authed: false, role: "guest" });
+    update({ syncing: false, error: err.message || "Không đồng bộ được" });
   }
 }
 
-/** Goi khi trang thai dang nhap thay doi. */
+/** Khach: doc danh sach kenh / phim dung chung (Edge Cache 30 giay). Loi -> giu ban cache cu. */
+export async function refreshShared({ force = false } = {}) {
+  if (typeof window === "undefined") return;
+  if (!force && Date.now() - sharedAt < SHARED_TTL) return;
+  sharedLoading ??= (async () => {
+    try {
+      const res = await api("/api/sync?scope=public");
+      shared = Array.isArray(res.tables?.media_items) ? res.tables.media_items : [];
+      sharedAt = Date.now();
+      writeStore(SHARED_KEY, { items: shared, at: sharedAt });
+      update(status.authed ? {} : { configured: res.configured !== false, error: "" });
+    } catch (err) {
+      if (!status.authed) update({ error: err.message || "Không tải được danh sách dùng chung" });
+    } finally {
+      sharedLoading = null;
+    }
+  })();
+  await sharedLoading;
+}
+
+/** Goi khi quyen thay doi (Desktop theo doi /api/session). */
 export function setVaultAuth(authed) {
   loadVault();
-  if (state.status.authed === authed) return;
-  setStatus({ authed });
+  if (status.authed === authed) {
+    if (!authed) refreshShared();
+    return;
+  }
+  update({ authed, role: authed ? "admin" : "guest", error: "" });
   if (authed) syncVault();
+  else refreshShared();
+}
+
+/** Dang xuat: xoa ban sao Turso tren may (rieng tu), giu thao tac chua gui cho lan dang nhap sau. */
+export function forgetCloud() {
+  loadVault();
+  cloud = { ...EMPTY_TABLES };
+  update({ authed: false, role: "guest", lastSync: null, error: "" });
+  persist();
+  refreshShared({ force: true });
 }
 
 // ---------------------------------------------------------------------------- ghi
-/** Them / sua 1 ban ghi (ap dung ngay, dong bo nen). Nem VaultError neu du lieu sai. */
+function writeOp(op) {
+  if (status.authed) {
+    queue.push(op);
+    cloud = applyOp(cloud, op);
+    update();
+    persist();
+    scheduleFlush();
+  } else {
+    local = applyOp(local, op); // khach: chi tren trinh duyet nay
+    update();
+    persist();
+  }
+}
+
+/** Them / sua 1 ban ghi (ap dung ngay). Admin: dong bo Turso nen. Khach: chi localStorage. Nem VaultError neu sai. */
 export function putItem(table, item) {
   loadVault();
   const now = Date.now();
-  const clean = cleanItem(table, { id: newId(), created_at: now, updated_at: now, ...item });
-  const op = { op: "put", table, item: clean };
-  queue.push(op);
-  setTables(applyOp(state.tables, op));
-  persist();
-  scheduleFlush();
+  const { shared: _s, ...rest } = item; // eslint-disable-line no-unused-vars
+  const clean = cleanItem(table, { id: newId(), created_at: now, updated_at: now, ...rest });
+  writeOp({ op: "put", table, item: clean });
   return clean;
 }
 
 export function removeItem(table, id) {
   loadVault();
-  const op = { op: "del", table, id };
-  // Ban ghi chua kip day len -> bo luon thao tac put trong hang doi thay vi gui ca put lan del
-  queue = queue.filter((q) => !(q.op === "put" && q.table === table && q.item.id === id));
-  queue.push(op);
-  setTables(applyOp(state.tables, op));
-  persist();
-  scheduleFlush();
+  if (!status.authed && !local[table].some((x) => x.id === id)) {
+    if (shared.some((x) => x.id === id)) throw new VaultError("Mục dùng chung – chỉ admin xóa được");
+    return;
+  }
+  if (status.authed) {
+    // Ban ghi chua kip day len -> bo luon thao tac put trong hang doi thay vi gui ca put lan del
+    queue = queue.filter((q) => !(q.op === "put" && q.table === table && q.item.id === id));
+  }
+  writeOp({ op: "del", table, id });
 }
 
 export function clearTable(table, predicate = () => true) {
-  for (const x of state.tables[table].filter(predicate)) removeItem(table, x.id);
+  const src = status.authed ? cloud : local;
+  for (const x of src[table].filter(predicate)) removeItem(table, x.id);
+}
+
+/** Admin: dua du lieu da luu luc la khach (tren may nay) len Turso - chi khi bam nut. */
+export function pushLocalToCloud() {
+  loadVault();
+  if (!status.authed) throw new VaultError("Cần đăng nhập admin");
+  let moved = 0;
+  for (const name of TABLE_NAMES) {
+    for (const item of local[name]) {
+      const op = { op: "put", table: name, item };
+      queue.push(op);
+      cloud = applyOp(cloud, op);
+      moved += 1;
+    }
+  }
+  local = { ...EMPTY_TABLES };
+  update();
+  persist();
+  scheduleFlush();
+  return moved;
 }
 
 // ---------------------------------------------------------------------------- sao luu
@@ -216,12 +326,13 @@ export function exportVault() {
   return {
     app: "tocvinhuni",
     version: 1,
+    scope: status.authed ? "admin" : "guest",
     exportedAt: new Date().toISOString(),
-    tables: state.tables,
+    tables: status.authed ? cloud : local,
   };
 }
 
-/** Nhap file JSON: gop theo id (ban ghi trung id duoc ghi de), bo qua ban ghi loi. */
+/** Nhap file JSON vao kho hien tai (admin -> Turso, khach -> may nay): gop theo id, bo qua ban ghi loi. */
 export function importVault(text) {
   loadVault();
   let parsed;
@@ -230,19 +341,20 @@ export function importVault(text) {
   } catch (err) {
     throw new VaultError(err instanceof SyntaxError ? "File không phải JSON hợp lệ" : err.message);
   }
-  let tables = state.tables;
   let added = 0;
   for (const name of TABLE_NAMES) {
     for (const item of parsed.tables[name]) {
       const op = { op: "put", table: name, item };
-      tables = applyOp(tables, op);
-      queue.push(op);
+      if (status.authed) {
+        cloud = applyOp(cloud, op);
+        queue.push(op);
+      } else local = applyOp(local, op);
       added += 1;
     }
   }
-  setTables(tables);
+  update();
   persist();
-  scheduleFlush();
+  if (status.authed) scheduleFlush();
   return { added, skipped: parsed.skipped };
 }
 
@@ -252,11 +364,11 @@ function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-/** Bang du lieu (tham chieu on dinh toi khi bang doi). */
+/** Bang du lieu dang hien (admin: Turso; khach: dung chung + cua minh). Tham chieu on dinh toi khi bang doi. */
 export function useTable(name) {
-  return useSyncExternalStore(subscribe, () => state.tables[name], () => EMPTY_TABLES[name]);
+  return useSyncExternalStore(subscribe, () => view[name], () => EMPTY_TABLES[name]);
 }
 
 export function useVaultStatus() {
-  return useSyncExternalStore(subscribe, () => state.status, () => SERVER_STATE.status);
+  return useSyncExternalStore(subscribe, () => status, () => SERVER_STATUS);
 }

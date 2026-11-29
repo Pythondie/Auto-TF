@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { findAutomation } from "@/lib/automations";
 import { recentRuns, workflowUrl } from "@/lib/github";
-import { guardRead, isAuthenticated } from "@/lib/server";
+import { guardRead, requireAdmin } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request, { params }) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  // Chi admin (cookie phien sau OTP Telegram) - kiem tra o server, khong tin giao dien
+  const notAdmin = requireAdmin(request);
+  if (notAdmin) return notAdmin;
 
   const { id } = await params;
   const automation = findAutomation(id);

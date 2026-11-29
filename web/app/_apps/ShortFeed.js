@@ -7,7 +7,6 @@ import { api } from "../_lib/api";
 import { parseMedia, tiktokEmbed, tiktokId, youtubeEmbed, youtubeThumb } from "../_lib/media";
 import { useStoredState } from "../_lib/storage";
 import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
-import { useDesktop } from "../_desktop/DesktopContext";
 import { fadeVariants } from "../_components/motion";
 
 const slide = {
@@ -37,7 +36,6 @@ function Clip({ item }) {
  * Chi 1 iframe duoc render (video dang xem) -> nhe, khong phat nhieu tieng cung luc.
  */
 export default function ShortFeed({ payload, active }) {
-  const { authed } = useDesktop();
   // Video ngan luu trong kho (Turso media_items kind "short" + cache localStorage)
   const media = useTable("media_items");
   // Thu tu tron chi luu CUC BO (khong ghi DB) – Turso chi ghi khi them / xoa
@@ -87,7 +85,6 @@ export default function ShortFeed({ payload, active }) {
       let m = parseMedia(token);
       try {
         if (m?.kind === "tiktok-short") {
-          if (!authed) throw new Error("cần đăng nhập để mở link rút gọn");
           const { url } = await api(`/api/browse?mode=resolve&url=${encodeURIComponent(m.url)}`);
           const id = tiktokId(new URL(url));
           m = id ? parseMedia(url) : null;
@@ -111,7 +108,7 @@ export default function ShortFeed({ payload, active }) {
     }
     setReport({ added: unique.length, skipped, duplicate: added.length - unique.length });
     return { fresh: unique.length, firstNew: items.length };
-  }, [authed, items]);
+  }, [items]);
 
   // Mo tu Command Palette
   useEffect(() => {

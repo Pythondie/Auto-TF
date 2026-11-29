@@ -38,7 +38,7 @@ export function dbConfigured() {
   return Boolean(process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN);
 }
 
-function db() {
+export function db() {
   if (!dbConfigured()) throw new VaultError("Chưa cấu hình Turso (TURSO_DATABASE_URL / TURSO_AUTH_TOKEN)");
   client ??= createClient({
     url: process.env.TURSO_DATABASE_URL.trim(),
@@ -54,6 +54,45 @@ export function ensureSchema() {
     throw err;
   });
   return schemaReady;
+}
+
+// Bang OTP dang nhap admin: luu HASH (HMAC) cua ma, khong luu ma that. Nam tren Turso de
+// trang thai khong mat khi Vercel Serverless cold start / request roi vao instance khac.
+const AUTH_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS admin_otp (
+    id TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used_at INTEGER,
+    ip TEXT NOT NULL DEFAULT ''
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_admin_otp_created ON admin_otp (created_at)",
+];
+let authSchemaReady = null;
+
+export function ensureAuthSchema() {
+  authSchemaReady ??= db().batch(AUTH_SCHEMA, "write").catch((err) => {
+    authSchemaReady = null;
+    throw err;
+  });
+  return authSchemaReady;
+}
+
+/** Ban cong khai (khach): CHI danh sach kenh / phim dung chung - khong co bookmark / lich su (rieng tu). */
+export async function readPublic() {
+  await ensureSchema();
+  const media = await db().execute({
+    sql: "SELECT id, kind, title, url, meta, created_at, updated_at FROM media_items WHERE kind IN ('channel', 'movie') ORDER BY created_at ASC LIMIT ?",
+    args: [TABLES.media_items.limit],
+  });
+  return {
+    media_items: media.rows.map((r) => ({
+      id: r.id, kind: r.kind, title: r.title, url: r.url, meta: parseMeta(r.meta),
+      created_at: Number(r.created_at), updated_at: Number(r.updated_at),
+    })),
+  };
 }
 
 const parseMeta = (s) => {

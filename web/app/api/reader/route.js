@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { FetchError, frameable, safeFetch } from "@/lib/fetcher";
 import { extractArticle, extractText } from "@/lib/reader";
-import { guardRead, isAuthenticated } from "@/lib/server";
+import { guardRead } from "@/lib/server";
 import { siteOrigin } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +22,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) {
-    return NextResponse.json({ error: "Đăng nhập để dùng chế độ đọc" }, { status: 401, headers: NO_STORE });
-  }
+  // Khach vang lai dung tu do (chi doc HTML cong khai, chong SSRF trong safeFetch, rate limit 20/phut/IP,
+  // ket qua cache CDN 1 gio) - khong can quyen admin
 
   const target = new URL(request.url).searchParams.get("url") || "";
   if (!target) return NextResponse.json({ error: "Thiếu url" }, { status: 400, headers: NO_STORE });

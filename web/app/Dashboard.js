@@ -8,6 +8,7 @@ import { isActive, isFailed, isSuccess } from "@/lib/runs";
 import { api } from "./_lib/api";
 import { useDesktop } from "./_desktop/DesktopContext";
 import LoginPanel from "./_components/LoginPanel";
+import { forgetCloud } from "./_lib/vault";
 import OverviewBar from "./_components/OverviewBar";
 import RunDrawer from "./_components/RunDrawer";
 import Toolbar from "./_components/Toolbar";
@@ -43,7 +44,8 @@ export default function Dashboard() {
   const inFlight = useRef(false);
   const lastFetch = useRef(0);
 
-  const authed = Boolean(session?.authenticated);
+  // Quyen admin do server quyet dinh (cookie HttpOnly sau OTP Telegram); giao dien chi phan anh lai
+  const authed = session?.role === "admin" || Boolean(session?.authenticated);
 
   const patchUi = useCallback((id, patch) => {
     setUi((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
@@ -147,8 +149,7 @@ export default function Dashboard() {
 
   // ---------------------------------------------------------------- auth
   async function requestCode() {
-    const data = await api("/api/auth/request", { method: "POST" });
-    return data.challenge;
+    return api("/api/auth/request", { method: "POST" }); // { challenge, expiresIn, cooldown }
   }
 
   async function verifyCode(challenge, code) {
@@ -158,6 +159,7 @@ export default function Dashboard() {
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    forgetCloud(); // xoa ban sao Turso tren may, quay ve che do khach
     setRuns({});
     setStates({});
     setRate(null);
