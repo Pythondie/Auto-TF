@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { AUTOMATIONS } from "@/lib/automations";
-import { github, isAuthenticated } from "@/lib/server";
+import { github, guardRead, isAuthenticated } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
 // Trang thai lan chay gan nhat cua tung workflow
 export async function GET(request) {
+  const denied = guardRead(request);
+  if (denied) return denied;
   if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   const entries = await Promise.all(AUTOMATIONS.map(async (a) => {
     try {

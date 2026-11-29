@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { SESSION_COOKIE, SESSION_DAYS, codeDigest, sameOrigin, sign, verify } from "@/lib/server";
+import {
+  SESSION_COOKIE, SESSION_DAYS, codeDigest, cookieOptions, guardMutation, sign, verify,
+} from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "Origin không hợp lệ" }, { status: 403 });
+  const denied = guardMutation(request);
+  if (denied) return denied;
   let body;
   try {
     body = await request.json();
@@ -24,8 +27,10 @@ export async function POST(request) {
   }
   const maxAge = SESSION_DAYS * 86400;
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE, sign({ t: "session", exp: Math.floor(Date.now() / 1000) + maxAge }), {
-    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge,
-  });
+  res.cookies.set(
+    SESSION_COOKIE,
+    sign({ t: "session", exp: Math.floor(Date.now() / 1000) + maxAge }),
+    cookieOptions(maxAge),
+  );
   return res;
 }

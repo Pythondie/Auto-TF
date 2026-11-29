@@ -1,5 +1,11 @@
-// Chi dung phia server (API routes). KHONG import file nay tu client component.
+// Chi dung phia server (API routes). "server-only" lam BUILD THAT BAI neu file nay
+// (va cac bien moi truong bi mat ben trong) bi import vao client component.
+import "server-only";
 import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import {
+  CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, CSRF_HEADER, isAllowedOrigin,
+} from "./site";
 
 export const GH_PAT = process.env.GH_PAT || "";
 export const GH_REPO = process.env.GH_REPO || "Pythondie/Auto-TF";
@@ -11,6 +17,8 @@ const TELEGRAM_API = process.env.TELEGRAM_API_URL || "https://api.telegram.org";
 export const SESSION_COOKIE = "atf_session";
 export const SESSION_DAYS = 7;
 export const CODE_TTL_SECONDS = 300;
+const CSRF_DAYS = 7;
+const IS_PROD = process.env.NODE_ENV === "production";
 
 export function configStatus() {
   return {
@@ -54,12 +62,7 @@ export function verify(token) {
 }
 
 export function isAuthenticated(request) {
-  try {
-    const payload = verify(request.cookies.get(SESSION_COOKIE)?.value);
-    return Boolean(payload && payload.t === "session");
-  } catch {
-    return false;
-  }
+  return safeVerify(request.cookies.get(SESSION_COOKIE)?.value)?.t === "session";
 }
 
 // Ma dang nhap: 8 ky tu (bo ky tu de nham 0/O/1/I) ~ 32^8 to hop
@@ -82,15 +85,70 @@ export function randomNonce() {
   return crypto.randomBytes(12).toString("base64url");
 }
 
-// Chong CSRF: chi chap nhan request POST tu chinh trang web nay
-export function sameOrigin(request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
+function safeVerify(token) {
   try {
-    return new URL(origin).host === request.headers.get("host");
+    return verify(token);
   } catch {
-    return false;
+    return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Chong CSRF (signed double-submit token)
+//  - GET /api/session cap token (ky HMAC) vao cookie httpOnly + tra ve trong JSON.
+//  - Moi request nhay cam phai gui lai token qua header X-CSRF-Token, khop voi cookie.
+//  Trang khac khong doc duoc token (same-origin policy) nen khong gia mao duoc request.
+// ---------------------------------------------------------------------------
+export function cookieOptions(maxAge) {
+  return { httpOnly: true, secure: IS_PROD, sameSite: "strict", path: "/", maxAge };
+}
+
+/** Tra ve { token, isNew } - token hien tai neu con hop le, neu khong thi tao moi. */
+export function csrfToken(request) {
+  const current = request.cookies.get(CSRF_COOKIE)?.value;
+  if (safeVerify(current)?.t === "csrf") return { token: current, isNew: false };
+  const token = sign({
+    t: "csrf", r: randomNonce(), exp: Math.floor(Date.now() / 1000) + CSRF_DAYS * 86400,
+  });
+  return { token, isNew: true };
+}
+
+export function setCsrfCookie(response, token) {
+  response.cookies.set(CSRF_COOKIE, token, cookieOptions(CSRF_DAYS * 86400));
+}
+
+function validCsrf(request) {
+  const header = request.headers.get(CSRF_HEADER) || "";
+  const cookie = request.cookies.get(CSRF_COOKIE)?.value || "";
+  if (!header || !cookie) return false;
+  const a = Buffer.from(header);
+  const b = Buffer.from(cookie);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  return safeVerify(cookie)?.t === "csrf";
+}
+
+function deny(status, error) {
+  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/**
+ * Kiem tra bat buoc cho moi API thay doi trang thai (POST).
+ * Lop 2 sau middleware (phong khi middleware bi bo qua / cau hinh sai matcher).
+ * Tra ve NextResponse loi, hoac null neu hop le.
+ */
+export function guardMutation(request) {
+  if (!isAllowedOrigin(request.headers.get("origin"))) return deny(403, "Origin không hợp lệ");
+  if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) return deny(403, "Thiếu header bảo mật");
+  if (!validCsrf(request)) return deny(403, "CSRF token không hợp lệ – hãy tải lại trang.");
+  return null;
+}
+
+/** Kiem tra cho API chi doc (GET) can bao ve. */
+export function guardRead(request) {
+  if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) return deny(403, "Thiếu header bảo mật");
+  const origin = request.headers.get("origin");
+  if (origin && !isAllowedOrigin(origin)) return deny(403, "Origin không hợp lệ");
+  return null;
 }
 
 // ---------------------------------------------------------------------------

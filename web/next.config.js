@@ -1,0 +1,59 @@
+// @ts-check
+
+/**
+ * HTTP security headers ap dung cho MOI response (trang, API, file tinh).
+ *
+ * Content-Security-Policy:
+ *  - Trang HTML: CSP dung NONCE ngau nhien moi request, duoc dat trong middleware.ts.
+ *    Next.js App Router can vai <script> inline de khoi dong; nonce cho phep dung cac
+ *    script do ma KHONG can 'unsafe-inline' (CSP tinh khong the lam duoc dieu nay).
+ *  - API: CSP tinh "khoa chat" ben duoi (API chi tra JSON, khong tai tai nguyen nao).
+ */
+const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+  },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+];
+
+const apiCsp = [
+  "default-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false, // an header "X-Powered-By: Next.js"
+  productionBrowserSourceMaps: false, // khong public source map
+
+  // Gia tri KHONG bi mat, duoc nhung luc build (thoi diem build hien o footer)
+  env: {
+    BUILD_TIME: new Date().toISOString(),
+  },
+
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/api/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: apiCsp },
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+        ],
+      },
+    ];
+  },
+};
+
+module.exports = nextConfig;

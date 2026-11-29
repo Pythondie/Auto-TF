@@ -2,18 +2,40 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTOMATIONS } from "@/lib/automations";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
 
-async function api(path, options = {}) {
+// CSRF token chi giu trong bo nho (khong localStorage) - lay tu /api/session
+let csrfToken = null;
+
+async function request(path, options) {
   const res = await fetch(path, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    credentials: "same-origin",
     cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
+      ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
+      ...(options.headers || {}),
+    },
   });
   let data = {};
   try {
     data = await res.json();
   } catch { /* bo qua */ }
+  return { res, data };
+}
+
+async function api(path, options = {}) {
+  let { res, data } = await request(path, options);
+  // Token CSRF het han / chua co -> lay token moi roi thu lai 1 lan
+  if (res.status === 403 && String(data.error || "").includes("CSRF") && path !== "/api/session") {
+    const fresh = await request("/api/session", {});
+    if (fresh.res.ok) csrfToken = fresh.data.csrfToken || null;
+    ({ res, data } = await request(path, options));
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (path === "/api/session") csrfToken = data.csrfToken || null;
   return data;
 }
 

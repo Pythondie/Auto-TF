@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata = {
@@ -5,7 +6,9 @@ export const metadata = {
   description: "Hello World - Next.js deploy tu dong len Vercel bang GitHub Actions",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // Render dong moi request: bat buoc de Next.js gan nonce CSP (tu middleware) vao <script>
+  await connection();
   return (
     <html lang="vi">
       <body>{children}</body>
