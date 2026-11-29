@@ -54,13 +54,27 @@ jobs:
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # Bien moi truong RUNTIME cho API "Chay Ngay" (chi ton tai phia server Vercel)
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          GH_REPO: ${{ github.repository }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
             msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/'%0D'}"; msg="${msg//$'\n'/'%0A'}"
             echo "::$1 title=$2::$msg"
           }
-          if ! vercel deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
+          # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
+          runtime_env=(); missing=()
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_CHAT_ID GH_REPO; do
+            if [ -n "${!name}" ]; then runtime_env+=(--env "$name=${!name}"); else missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            annotate warning "Thieu secret cho nut Chay Ngay" "Chua co: ${missing[*]} (dat trong GitHub Secrets hoac Vercel Environment Variables)"
+          fi
+
+          if ! vercel deploy --prod --yes "${runtime_env[@]}" --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
             cat deploy-log.txt
             annotate error "Vercel deploy failed" "$(tail -n 25 deploy-log.txt)"
             exit 1
