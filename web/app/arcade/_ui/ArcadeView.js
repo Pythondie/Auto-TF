@@ -4,11 +4,26 @@
 // moi duoc gan vao trang (lazy) -> iframe tu nap EmulatorJS tu CDN -> nhan ROM qua postMessage.
 // Truoc khi bam "Choi", trang KHONG tai bat ky byte EmulatorJS nao.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, FileUp, Gamepad2, Keyboard, Loader2, Maximize2, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, FileUp, Gamepad2, Keyboard, Loader2, Maximize2, MousePointerClick, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
-import { ARCADE_ACCEPT, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, guessCore } from "@/lib/arcade";
+import { ARCADE_ACCEPT, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, ROM_HEADER_BYTES, guessCore, systemOf, validateRom } from "@/lib/arcade";
+import VirtualPad from "./VirtualPad";
+
+// Phim khong chuyen vao game khi nguoi dung dang thao tac o dieu khien cua trang
+const INTERACTIVE = "input, select, textarea, button, a[href], [contenteditable=''], [contenteditable='true']";
+// Phim game (mui ten, Space, Enter...) - chan cuon trang khi da chuyen vao game
+const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab"]);
 
 const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Thiet bi cam ung / man hinh hep -> bat tay cam ao (UA di dong, iPadOS, con tro tho hoac < 768px). */
+function detectTouch() {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const mq = (q) => window.matchMedia?.(q).matches;
+  return mobileUa || Boolean(mq("(pointer: coarse)") && mq("(max-width: 1024px)")) || Boolean(mq("(max-width: 767px)"));
+}
 
 function Panel({ className = "", children }) {
   return (
@@ -43,14 +58,40 @@ export function ArcadeTeaser() {
 export default function ArcadeView() {
   const [file, setFile] = useState(null);
   const [core, setCore] = useState("");
-  const [session, setSession] = useState(null); // { id, file, core } khi dang choi
-  const [phase, setPhase] = useState("idle"); // idle | loading | playing | error
+  const [romError, setRomError] = useState(""); //  loi header ROM (kiem tra truoc khi tai trinh gia lap)
+  const [session, setSession] = useState(null); //  { id, file, core } khi dang choi
+  const [phase, setPhase] = useState("idle"); //    idle | loading | playing | error
   const [error, setError] = useState("");
+  const [focused, setFocused] = useState(true); //  khung game co dang nhan ban phim truc tiep khong
+  const [touch, setTouch] = useState(false);
+  const [padPref, setPadPref] = useState(null); //  null = tu dong theo thiet bi
   const frameRef = useRef(null);
+  const stageRef = useRef(null);
   const inputRef = useRef(null);
+
+  useEffect(() => {
+    const update = () => setTouch(detectTouch());
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  // Kiem tra header ROM ngay khi chon file / doi he may (doc vai tram byte dau, khong tai ca file)
+  useEffect(() => {
+    if (!file || !core) {
+      setRomError("");
+      return undefined;
+    }
+    let alive = true;
+    file.slice(0, ROM_HEADER_BYTES).arrayBuffer()
+      .then((buf) => { if (alive) setRomError(validateRom(core, new Uint8Array(buf), file.name, file.size) || ""); })
+      .catch(() => { if (alive) setRomError("Không đọc được file ROM."); });
+    return () => { alive = false; };
+  }, [file, core]);
 
   function pick(f) {
     setError("");
+    setPhase("idle");
     if (!f) return;
     if (f.size > ARCADE_MAX_BYTES) {
       setFile(null);
@@ -61,9 +102,21 @@ export default function ArcadeView() {
     setCore(guessCore(f.name) || "");
   }
 
-  function start() {
+  async function start() {
     if (!file || !core) return;
     setError("");
+    // Kiem tra lai ngay truoc khi choi (khong phu thuoc thu tu effect)
+    let bad = "";
+    try {
+      bad = validateRom(core, new Uint8Array(await file.slice(0, ROM_HEADER_BYTES).arrayBuffer()), file.name, file.size) || "";
+    } catch {
+      bad = "Không đọc được file ROM.";
+    }
+    if (bad) {
+      setRomError(bad);
+      return;
+    }
+    setFocused(true);
     setPhase("loading");
     setSession({ id: Date.now(), file, core });
   }
@@ -71,7 +124,15 @@ export default function ArcadeView() {
   const stop = useCallback(() => {
     setSession(null);
     setPhase("idle");
+    setError("");
   }, []);
+
+  const system = systemOf(session?.core || core);
+  const padOn = Boolean(system?.pad) && (padPref ?? touch);
+  const playing = Boolean(session) && phase === "playing";
+
+  const send = useCallback((msg) => frameRef.current?.contentWindow?.postMessage(msg, "*"), []);
+  const onPadInput = useCallback((button, down) => send({ type: ARCADE_MSG.input, button, down }), [send]);
 
   // Giao tiep voi iframe sandbox: chi nhan tin tu chinh iframe do (origin "null")
   useEffect(() => {
@@ -85,14 +146,17 @@ export default function ArcadeView() {
         sent = true;
         try {
           const buffer = await session.file.arrayBuffer();
-          frame.contentWindow?.postMessage({ type: ARCADE_MSG.rom, buffer, core: session.core, name: session.file.name }, "*", [buffer]);
+          frame.contentWindow?.postMessage({ type: ARCADE_MSG.rom, buffer, core: session.core, name: session.file.name, pad: padOn }, "*", [buffer]);
         } catch {
           setPhase("error");
           setError("Không đọc được file ROM.");
         }
       } else if (d.type === ARCADE_MSG.started) {
         setPhase("playing");
-        frame.focus();
+        // Dua focus ban phim vao khung game ngay khi game chay
+        frame.focus({ preventScroll: true });
+      } else if (d.type === ARCADE_MSG.focus) {
+        setFocused(Boolean(d.focused));
       } else if (d.type === ARCADE_MSG.error) {
         setPhase("error");
         setError(String(d.message || "Trình giả lập gặp lỗi.").slice(0, 200));
@@ -100,15 +164,43 @@ export default function ArcadeView() {
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
+    // padOn chi doc luc gui ROM (doi giua chung khong nap lai game)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
-  const fullscreen = () => frameRef.current?.requestFullscreen?.().catch(() => {});
-  const system = ARCADE_SYSTEMS.find((s) => s.core === (session?.core || core));
+  // Bao iframe an / hien tay cam mac dinh khi bat / tat tay cam ao giua chung
+  useEffect(() => {
+    if (playing) send({ type: ARCADE_MSG.pad, pad: padOn });
+  }, [playing, padOn, send]);
+
+  // Du phong: focus dang o trang cha (vd. vua bam nut) -> chuyen phim game vao iframe
+  useEffect(() => {
+    if (!playing) return undefined;
+    function relay(e) {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.activeElement === frameRef.current) return;
+      if (e.target instanceof Element && e.target.closest(INTERACTIVE)) return;
+      send({ type: ARCADE_MSG.key, keyCode: e.keyCode, down: e.type === "keydown" });
+      if (SCROLL_KEYS.has(e.key)) e.preventDefault();
+    }
+    window.addEventListener("keydown", relay);
+    window.addEventListener("keyup", relay);
+    return () => {
+      window.removeEventListener("keydown", relay);
+      window.removeEventListener("keyup", relay);
+    };
+  }, [playing, send]);
+
+  const focusGame = () => frameRef.current?.focus({ preventScroll: true });
+  const fullscreen = () => stageRef.current?.requestFullscreen?.().catch(() => {});
+  const shownError = error || romError;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="relative overflow-hidden rounded-3xl border border-[var(--glass-border)] bg-black shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-30px_var(--glow-color)]">
-        <div className="relative aspect-[4/3] w-full" data-testid="arcade-stage">
+        <div ref={stageRef} data-testid="arcade-stage"
+          className={`relative w-full bg-black [&:fullscreen]:aspect-auto [&:fullscreen]:h-full ${session && padOn ? "aspect-[3/4] sm:aspect-[4/3]" : "aspect-[4/3]"}`}
+        >
           {session ? (
             <iframe
               key={session.id}
@@ -132,11 +224,32 @@ export default function ArcadeView() {
               </span>
             </button>
           )}
+
           {session && phase === "loading" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-xs text-stone-300 backdrop-blur">
                 <Loader2 className="size-3.5 animate-spin" /> Đang tải trình giả lập {system?.label}…
               </span>
+            </div>
+          )}
+
+          {playing && padOn && <VirtualPad onInput={onPadInput} />}
+
+          {/* Loi: thay man hinh den bang thong bao ro rang */}
+          {session && phase === "error" && (
+            <div data-testid="arcade-stage-error" role="alert" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-6 backdrop-blur-md">
+              <div className={`${GLASS_SURFACE} max-w-sm rounded-3xl p-6 text-center`}>
+                <GlassLayers />
+                <div className="relative z-10">
+                  <AlertTriangle className="mx-auto size-9 text-rose-300" strokeWidth={1.4} />
+                  <p className="mt-3 text-sm text-stone-100">{error || "Trình giả lập gặp lỗi."}</p>
+                  <button type="button" onClick={() => { stop(); inputRef.current?.click(); }}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-100/30 bg-white/[0.06] px-4 py-2 text-sm text-amber-50 transition hover:border-amber-100/60"
+                  >
+                    <FileUp className="size-4" /> Chọn ROM khác
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -173,7 +286,7 @@ export default function ArcadeView() {
           <div className="mt-4 flex flex-wrap gap-2">
             {session ? (
               <>
-                <button type="button" onClick={fullscreen} disabled={phase !== "playing"}
+                <button type="button" onClick={fullscreen} disabled={!playing}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-sm text-stone-200 transition hover:border-white/20 disabled:opacity-40"
                 >
                   <Maximize2 className="size-4" /> Toàn màn hình
@@ -185,23 +298,40 @@ export default function ArcadeView() {
                 </button>
               </>
             ) : (
-              <button type="button" onClick={start} disabled={!file || !core} data-testid="arcade-play"
+              <button type="button" onClick={start} disabled={!file || !core || Boolean(romError)} data-testid="arcade-play"
                 className="inline-flex items-center gap-2 rounded-full border border-amber-100/40 bg-gradient-to-b from-[#f0d290] to-[#a57a2c] px-5 py-2.5 text-sm font-semibold text-[#1c1305] shadow-[0_0_24px_-6px_rgba(212,166,74,0.9)] transition disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="size-4 fill-current" /> Chơi
               </button>
             )}
+            {system?.pad && (
+              <button type="button" onClick={() => setPadPref(!padOn)} aria-pressed={padOn} data-testid="arcade-pad-toggle"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition ${padOn ? "border-amber-200/40 bg-amber-200/10 text-amber-50" : "border-white/10 text-stone-300 hover:border-white/20"}`}
+              >
+                <Gamepad2 className="size-4" /> Tay cầm ảo
+              </button>
+            )}
           </div>
-          {error && (
+          {shownError && (
             <p role="alert" data-testid="arcade-error" className="mt-3 flex items-start gap-2 text-sm text-rose-300">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />{error}
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />{shownError}
             </p>
           )}
-          {phase === "playing" && <p data-testid="arcade-status" className="mt-3 text-xs text-emerald-300">Đang chơi · {system?.label}</p>}
+          {playing && (
+            <p data-testid="arcade-status" className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-emerald-300">
+              Đang chơi · {system?.label}
+              {!focused && (
+                <button type="button" onClick={focusGame} className="inline-flex items-center gap-1 text-amber-200/90 underline-offset-2 hover:underline">
+                  <MousePointerClick className="size-3.5" /> Bấm vào màn hình game để dùng bàn phím
+                </button>
+              )}
+            </p>
+          )}
         </Panel>
 
         <Panel className="space-y-3 p-5 text-sm text-stone-400">
-          <p className="flex items-start gap-2"><Keyboard className="mt-0.5 size-4 shrink-0 text-stone-500" />Phím mặc định: mũi tên di chuyển, Z / X / A / S là nút bấm, Enter = Start, Shift = Select. Đổi phím trong menu của trình giả lập; tay cầm USB / Bluetooth tự nhận.</p>
+          <p className="flex items-start gap-2"><Keyboard className="mt-0.5 size-4 shrink-0 text-stone-500" />Phím mặc định: mũi tên di chuyển, Z = A, X = B, Enter = Start, V = Select (A / S / Q / E cho máy nhiều nút). Đổi phím trong menu của trình giả lập; tay cầm USB / Bluetooth tự nhận.</p>
+          <p className="flex items-start gap-2"><Gamepad2 className="mt-0.5 size-4 shrink-0 text-stone-500" />Trên điện thoại, tay cầm ảo (D-pad, A, B, Start, Select) tự hiện phía dưới màn hình game.</p>
           <p className="flex items-start gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-stone-500" />ROM chạy ngay trên máy bạn và không được tải lên máy chủ. Hãy chỉ dùng game bạn sở hữu bản quyền hoặc homebrew.</p>
         </Panel>
       </div>
