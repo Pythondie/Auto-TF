@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity, CheckCircle2, Cloud, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
+  Activity, CheckCircle2, Clapperboard, Cloud, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { clearOfflineCache, promptInstall, requestPersist, storageEstimate, usePwa } from "../_lib/pwa";
@@ -210,6 +210,14 @@ export default function System({ active }) {
                 {tg.adminId && <Row label="Gửi OTP tới ID">{tg.adminId}</Row>}
                 <Problem error={tg.ok ? "" : tg.error} />
               </Card>
+
+              {health.tmdb && (
+                <Card icon={Clapperboard} title="TMDB (Rạp phim)" badge={!health.tmdb.configured ? <Badge warn>Chưa cấu hình</Badge> : health.tmdb.ok ? <Badge ok>{health.tmdb.latencyMs} ms</Badge> : <Badge>Lỗi</Badge>}>
+                  {health.tmdb.configured && <Row label="Loại key">{{ v3: "API Key v3", v4: "Read Access Token v4", unknown: "Không rõ định dạng" }[health.tmdb.kind]} · {health.tmdb.length} ký tự</Row>}
+                  {health.tmdb.cleaned && <Row label="Ghi chú">Đã bỏ khoảng trắng / dấu nháy / tiền tố thừa</Row>}
+                  <Problem error={health.tmdb.ok ? "" : health.tmdb.error} />
+                </Card>
+              )}
 
               <Card icon={Server} title="Vercel runtime" badge={<Badge ok={rt.env === "production"} warn={rt.env !== "production"}>{rt.env}</Badge>}>
                 <Row label="Vùng">{rt.region}</Row>
