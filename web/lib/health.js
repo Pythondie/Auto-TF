@@ -3,6 +3,7 @@
 import "server-only";
 import { db, dbConfigured, ensureAuthSchema, ensureSchema, tursoToken, tursoUrl } from "./db";
 import { GH_PAT, GH_REPO, etagStats, github, telegramStatus } from "./server";
+import { checkTmdb } from "./tmdb";
 
 const TIMEOUT_MS = 6000;
 
@@ -19,7 +20,7 @@ function withTimeout(promise, label) {
 /** Xoa moi chuoi bi mat khoi thong bao loi. */
 export function scrub(text) {
   let out = String(text || "");
-  for (const secret of [tursoUrl(), tursoToken(), GH_PAT, process.env.TELEGRAM_BOT_TOKEN]) {
+  for (const secret of [tursoUrl(), tursoToken(), GH_PAT, process.env.TELEGRAM_BOT_TOKEN, process.env.TMDB_API_KEY]) {
     if (secret && secret.length > 6) out = out.split(secret).join("***");
   }
   return out
@@ -111,6 +112,6 @@ export function runtimeInfo() {
 }
 
 export async function healthReport() {
-  const [turso, gh, telegram] = await Promise.all([checkTurso(), checkGithub(), telegramStatus()]);
-  return { checkedAt: Date.now(), runtime: runtimeInfo(), turso, github: gh, telegram };
+  const [turso, gh, telegram, tmdb] = await Promise.all([checkTurso(), checkGithub(), telegramStatus(), checkTmdb()]);
+  return { checkedAt: Date.now(), runtime: runtimeInfo(), turso, github: gh, telegram, tmdb };
 }

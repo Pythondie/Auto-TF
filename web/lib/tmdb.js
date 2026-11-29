@@ -11,8 +11,27 @@ const TIMEOUT_MS = 6000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX = 300;
 
-const apiKey = () => String(process.env.TMDB_API_KEY || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+/**
+ * Chuan hoa TMDB_API_KEY: bo khoang trang / xuong dong, dau nhay, tien to "Bearer" hoac "api_key=" dan nham.
+ *   v3 = 32 ky tu hex · v4 = Read Access Token (JWT 3 phan, bat dau "eyJ") -> gui qua header Authorization.
+ */
+const apiKey = () => String(process.env.TMDB_API_KEY || "")
+  .replace(/\s+/g, "")
+  .replace(/^["']+|["']+$/g, "")
+  .replace(/^Bearer/i, "")
+  .replace(/^api_key=/i, "");
+const V3_RE = /^[a-f0-9]{32}$/i;
+const V4_RE = /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/;
 export const tmdbConfigured = () => Boolean(apiKey());
+
+/** Mo ta dinh dang key (KHONG lo key): { configured, kind: "v3"|"v4"|"unknown", length, cleaned } */
+export function tmdbKeyInfo() {
+  const raw = String(process.env.TMDB_API_KEY || "");
+  const key = apiKey();
+  if (!key) return { configured: false, kind: null, length: 0, cleaned: false };
+  const kind = V4_RE.test(key) ? "v4" : V3_RE.test(key) ? "v3" : "unknown";
+  return { configured: true, kind, length: key.length, cleaned: key !== raw };
+}
 
 export class TmdbError extends Error {
   constructor(status, message) {
@@ -28,7 +47,7 @@ async function tmdb(path, params = {}) {
   const key = apiKey();
   if (!key) throw new TmdbError(503, "Chưa cấu hình TMDB_API_KEY trên server");
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
-  const bearer = key.startsWith("eyJ"); // v4 Read Access Token
+  const bearer = V4_RE.test(key) || key.startsWith("eyJ"); // v4 Read Access Token
   if (!bearer) qs.set("api_key", key);
   const url = `${API}${path}?${qs}`;
   const cacheKey = `${path}?${new URLSearchParams(Object.entries(params))}`;
@@ -45,7 +64,13 @@ async function tmdb(path, params = {}) {
   } catch (err) {
     throw new TmdbError(504, err?.name === "TimeoutError" ? "TMDB không phản hồi (6s)" : "Không kết nối được TMDB");
   }
-  if (res.status === 401) throw new TmdbError(503, "TMDB_API_KEY không hợp lệ");
+  if (res.status === 401) {
+    const { kind } = tmdbKeyInfo();
+    const hint = kind === "unknown"
+      ? " (sai định dạng: cần API Key v3 – 32 ký tự – hoặc Read Access Token v4 bắt đầu bằng eyJ)"
+      : ` (TMDB từ chối ${kind === "v4" ? "Read Access Token v4" : "API Key v3"} – kiểm tra lại trên themoviedb.org/settings/api)`;
+    throw new TmdbError(503, `TMDB_API_KEY không hợp lệ${hint}`);
+  }
   if (res.status === 404) throw new TmdbError(404, "Không tìm thấy phim trên TMDB");
   if (res.status === 429) throw new TmdbError(429, "TMDB đang giới hạn tần suất – thử lại sau ít giây");
   if (!res.ok) throw new TmdbError(502, `TMDB lỗi HTTP ${res.status}`);
@@ -191,4 +216,26 @@ export async function seasonDetail(id, number) {
       };
     }),
   };
+}
+
+/** Kiem tra ket noi TMDB cho /api/health (admin): dinh dang key + goi /configuration (khong cache). */
+export async function checkTmdb() {
+  const info = tmdbKeyInfo();
+  if (!info.configured) return { ...info, ok: false, error: "Chưa có TMDB_API_KEY" };
+  const key = apiKey();
+  const bearer = info.kind === "v4";
+  const started = Date.now();
+  try {
+    const res = await fetch(`${API}/configuration${bearer ? "" : `?api_key=${encodeURIComponent(key)}`}`, {
+      headers: { Accept: "application/json", ...(bearer ? { Authorization: `Bearer ${key}` } : {}) },
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const latencyMs = Date.now() - started;
+    if (res.ok) return { ...info, ok: true, latencyMs };
+    const body = await res.json().catch(() => ({}));
+    return { ...info, ok: false, latencyMs, code: res.status, error: `TMDB HTTP ${res.status}${body.status_message ? ` – ${String(body.status_message).slice(0, 120)}` : ""}` };
+  } catch (err) {
+    return { ...info, ok: false, error: err?.name === "TimeoutError" ? "TMDB không phản hồi (6s)" : "Không kết nối được TMDB" };
+  }
 }

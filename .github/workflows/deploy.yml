@@ -140,6 +140,37 @@ jobs:
           esac
           rm -f turso.json
 
+      # Chan doan TMDB (KHONG chan deploy, KHONG in key): dinh dang key (v3 32 hex / v4 JWT) + goi thu
+      # /configuration va /search/movie?query=Harry Potter tu runner GitHub
+      - name: TMDB check
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$TMDB_API_KEY" ]; then
+            echo "::notice title=TMDB::Chua co TMDB_API_KEY trong GitHub Secrets -> Rap phim khong tim duoc phim"
+            exit 0
+          fi
+          key="$(printf '%s' "$TMDB_API_KEY" | tr -d "[:space:]\"'")"; key="${key#Bearer}"; key="${key#api_key=}"
+          notes=(); [ "$key" != "$TMDB_API_KEY" ] && notes+=("key co khoang trang / dau nhay / tien to thua (code tu bo)")
+          if [[ "$key" =~ ^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]]; then kind="v4 (Read Access Token)"; auth=(-H "Authorization: Bearer $key"); qs=""
+          elif [[ "$key" =~ ^[A-Fa-f0-9]{32}$ ]]; then kind="v3 (API Key)"; auth=(); qs="api_key=$key&"
+          else kind="KHONG RO dinh dang"; auth=(); qs="api_key=$key&"; fi
+          code=$(curl -s -m 15 -o tmdb.json -w '%{http_code}' "${auth[@]}" "https://api.themoviedb.org/3/configuration?${qs%&}" || true)
+          msg="$(python3 -c 'import json;print(json.load(open("tmdb.json")).get("status_message",""))' 2>/dev/null || true)"
+          n=0
+          if [ "$code" = 200 ]; then
+            curl -s -m 15 -o search.json "${auth[@]}" "https://api.themoviedb.org/3/search/movie?${qs}query=Harry%20Potter&language=vi-VN" || true
+            n=$(python3 -c 'import json;print(len(json.load(open("search.json")).get("results",[])))' 2>/dev/null || echo 0)
+          fi
+          info="key: $kind, ${#key} ky tu · /configuration HTTP $code · tim 'Harry Potter': $n phim${notes:+ · ${notes[*]}}"
+          case "$code" in
+            200) if [ "$n" -gt 0 ]; then echo "::notice title=TMDB OK::$info"; else echo "::warning title=TMDB tim khong ra ket qua::$info"; fi ;;
+            401) echo "::warning title=TMDB tu choi key::$info · ${msg:-Invalid API key} · Kiem tra lai tai themoviedb.org/settings/api (dan API Key v3 HOAC Read Access Token v4)" ;;
+            000) echo "::warning title=TMDB khong ket noi duoc::$info" ;;
+            *) echo "::warning title=TMDB loi::$info · $msg" ;;
+          esac
+          rm -f tmdb.json search.json
+
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
@@ -215,6 +246,8 @@ jobs:
       # Kiem tra bao mat tren ban production vua deploy
       - name: Security smoke test
         env:
+          # Co secret TMDB -> tim phim tren production BAT BUOC thanh cong (khong chi canh bao)
+          TMDB_SET: ${{ secrets.TMDB_API_KEY != '' }}
           BROWSER_UA: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
         run: |
           annotate() {
@@ -298,8 +331,13 @@ jobs:
           if grep -qE '^HTTP/[0-9.]+ 200' cinema.txt && grep -qiE "^content-security-policy: .*'nonce-" cinema.txt; then ok+=("/cinema (200 + CSP nonce)"); else bad+=("/cinema"); fi
           curl -s -o movies.json -D movies.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                -H "Sec-Fetch-Site: same-origin" "$site/api/movies?q=harry%20potter"
-          if grep -qE '^HTTP/[0-9.]+ 200' movies.txt && grep -q '"results"' movies.json; then
-            ok+=("/api/movies TMDB ($(grep -o '"id":"movie-' movies.json | wc -l) phim)")
+          found=$(grep -o '"id":"movie-' movies.json | wc -l)
+          if grep -qE '^HTTP/[0-9.]+ 200' movies.txt && [ "$found" -gt 0 ]; then
+            ok+=("/api/movies tim 'harry potter': $found phim")
+            annotate notice "Tim phim OK" "$(jq -r '[.results[:6][] | "\(.title) (\(.year // "?"))"] | join(" | ")' movies.json 2>/dev/null)"
+          elif [ "$TMDB_SET" = true ]; then
+            bad+=("/api/movies (da co TMDB_API_KEY nhung tim that bai)")
+            annotate error "Tim phim that bai" "$(head -n 1 movies.txt) $(head -c 300 movies.json)"
           elif grep -qE '^HTTP/[0-9.]+ 503' movies.txt && grep -q '"configured":false' movies.json; then
             ok+=("/api/movies tra 503 (chua co / sai TMDB_API_KEY)")
             annotate warning "TMDB chua san sang" "$(head -c 200 movies.json)"
