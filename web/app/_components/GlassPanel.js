@@ -1,0 +1,27 @@
+// Kinh toi cao cap: nen trong suot sam, backdrop-blur muot, vien mong sac net, bat sang mep tren.
+// Component thuan (khong state, khong motion) -> dung duoc o ca server lan client.
+
+export const GLASS_SURFACE = [
+  "relative isolate overflow-hidden",
+  "bg-gradient-to-b from-[#16121a]/70 to-[#0a080c]/70 backdrop-blur-2xl backdrop-saturate-[1.4]",
+  "shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9),0_2px_0_-1px_rgba(255,255,255,0.03),inset_0_1px_0_rgba(255,255,255,0.07)]",
+].join(" ");
+
+/** Cac lop trang tri: vien kinh + bat sang mep tren. Dat ngay trong phan tu co GLASS_SURFACE. */
+export function GlassLayers({ rim = true }) {
+  return (
+    <>
+      {rim && <div aria-hidden="true" className="glass-rim" />}
+      <div aria-hidden="true" className="glass-edge" />
+    </>
+  );
+}
+
+export default function GlassPanel({ as: Tag = "div", className = "", children, ...props }) {
+  return (
+    <Tag className={`${GLASS_SURFACE} ${className}`} {...props}>
+      <GlassLayers />
+      <div className="relative z-10">{children}</div>
+    </Tag>
+  );
+}
