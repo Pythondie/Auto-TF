@@ -5,6 +5,7 @@ import "@fontsource-variable/cormorant-garamond";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import GothicBackground from "./_components/GothicBackground";
+import ThemeBoot from "./_components/ThemeBoot";
 
 export const metadata = {
   title: "Tộc vinhuni · Auto-TF",
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }) {
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
         <GothicBackground />
+        <ThemeBoot />
         {children}
       </body>
     </html>

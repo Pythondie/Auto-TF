@@ -1,15 +1,16 @@
 // Nen Dark Gothic: den sau + mang anh sang tram (do ruou vang, tim khoi, bac lanh) troi rat cham,
 // tia sang "nha tho" mo nhat tu tren, vignette va nhieu hat. Server component thuan CSS.
+// Mau mang sang lay tu bien CSS --glow-* (globals.css) -> theme VIP "Hoang kim" doi mau chi bang 1 class tren <html>.
 
 const GLOWS = [
   // Do ruou vang toi — goc tren trai
-  "left-[-14vw] top-[-20vh] size-[max(56vw,460px)] bg-[#5b0f1f]/55 motion-safe:animate-drift-a",
+  "left-[-14vw] top-[-20vh] size-[max(56vw,460px)] bg-[var(--glow-a)] motion-safe:animate-drift-a",
   // Tim khoi — phai giua
-  "right-[-18vw] top-[22vh] size-[max(52vw,420px)] bg-[#2a1b3d]/80 motion-safe:animate-drift-b",
+  "right-[-18vw] top-[22vh] size-[max(52vw,420px)] bg-[var(--glow-b)] motion-safe:animate-drift-b",
   // Bac lanh — anh trang mo phia tren giua
-  "left-[28vw] top-[-34vh] size-[max(44vw,380px)] bg-[#cbd5e1]/[0.07] motion-safe:animate-drift-c",
+  "left-[28vw] top-[-34vh] size-[max(44vw,380px)] bg-[var(--glow-c)] motion-safe:animate-drift-c",
   // Do ruou vang sau — day trang
-  "left-[18vw] bottom-[-38vh] size-[max(50vw,420px)] bg-[#3f0a16]/60 motion-safe:animate-drift-b",
+  "left-[18vw] bottom-[-38vh] size-[max(50vw,420px)] bg-[var(--glow-d)] motion-safe:animate-drift-b",
 ];
 
 export default function GothicBackground() {

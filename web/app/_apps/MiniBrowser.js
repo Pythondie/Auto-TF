@@ -276,6 +276,7 @@ export default function MiniBrowser({ payload }) {
   const [tabs, setTabs] = useState(() => [newTab()]);
   const [activeId, setActiveId] = useState(null);
   const [readers, setReaders] = useState({}); // tabId -> { data | error }
+  const [bookmarkNote, setBookmarkNote] = useState(""); // canh bao vuot gioi han bookmark (goi mien phi)
   const restored = useRef(false);
   const tab = tabs.find((t) => t.id === activeId) || tabs[0];
 
@@ -392,7 +393,11 @@ export default function MiniBrowser({ payload }) {
     if (bookmark) return removeItem("browser_bookmarks", bookmark.id);
     try {
       putItem("browser_bookmarks", { title: (tab.title || new URL(tab.url).hostname).slice(0, 200), url: tab.url });
-    } catch { /* URL khong hop le -> bo qua */ }
+      setBookmarkNote("");
+    } catch (err) {
+      // Vuot gioi han goi mien phi -> bao cho nguoi dung; URL khong hop le -> bo qua
+      if (String(err?.message || "").includes("/pricing")) setBookmarkNote(err.message);
+    }
   }
 
   return (
@@ -482,6 +487,12 @@ export default function MiniBrowser({ payload }) {
           </>
         )}
       </form>
+      {bookmarkNote && (
+        <p role="status" className="flex items-center justify-between gap-2 border-b border-[#d4a64a]/20 bg-[#d4a64a]/[0.07] px-3 py-1.5 text-[11px] text-[#e2bd6b]">
+          <span className="min-w-0">{bookmarkNote} <a href="/pricing" className="underline underline-offset-2 hover:text-amber-100">Xem gói VIP</a></span>
+          <button type="button" onClick={() => setBookmarkNote("")} className="shrink-0 text-stone-400 hover:text-white" aria-label="Đóng thông báo">✕</button>
+        </p>
+      )}
 
       {/* Noi dung */}
       <div className="relative min-h-0 flex-1 bg-black/30">

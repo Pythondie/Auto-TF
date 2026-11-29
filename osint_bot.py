@@ -17,8 +17,14 @@ Bien moi truong:
   BOT_MODE              "drain"  : xu ly cac lenh dang cho roi thoat (hop chay theo lich)
                         "poll"   : chay lien tuc trong BOT_RUNTIME_MINUTES phut (mac dinh)
   BOT_RUNTIME_MINUTES   Thoi gian chay o che do poll (mac dinh 340)
+  TELEGRAM_WEBHOOK_SECRET  Tuy chon - secret webhook cua web (mac dinh suy ra tu token, giong web/lib/telegram.js)
+
+Bot dung chung token voi web (webhook /api/telegram/webhook: duyet thanh toan VIP, dang nhap thanh vien):
+getUpdates khong chay duoc khi dang co webhook -> bot tam go webhook luc khoi dong va DAT LAI khi dung.
 """
 import asyncio
+import hashlib
+import hmac
 import html
 import ipaddress
 import logging
@@ -459,6 +465,48 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
     log.error("Handler error: %s", context.error)
 
 
+# ----------------------------------------------------------------------------
+# WEBHOOK CUA WEB (dung chung bot)
+# ----------------------------------------------------------------------------
+TG_API = "https://api.telegram.org"
+WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
+
+def _webhook_secret():
+    # Cung cong thuc voi web/lib/telegram.js va buoc "Telegram webhook" trong deploy.yml
+    return WEBHOOK_SECRET or hmac.new(BOT_TOKEN.encode(), b"tocvinhuni-telegram-webhook", hashlib.sha256).hexdigest()
+
+
+def suspend_webhook():
+    """Go webhook (neu co) de getUpdates hoat dong. Tra URL webhook cu ("" neu khong co / loi)."""
+    try:
+        info = requests.get(f"{TG_API}/bot{BOT_TOKEN}/getWebhookInfo", timeout=TIMEOUT).json()
+        url = (info.get("result") or {}).get("url") or ""
+        if url:
+            requests.post(f"{TG_API}/bot{BOT_TOKEN}/deleteWebhook", json={"drop_pending_updates": False},
+                          timeout=TIMEOUT).raise_for_status()
+            log.info("Tam go webhook cua web trong luc bot OSINT chay (se dat lai khi dung).")
+        return url
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("Khong kiem tra duoc webhook: %s", type(exc).__name__)
+        return ""
+
+
+def restore_webhook(url):
+    """Dat lai webhook cua web (nut Duyet VIP / dang nhap thanh vien hoat dong tro lai)."""
+    if not url:
+        return
+    try:
+        resp = requests.post(f"{TG_API}/bot{BOT_TOKEN}/setWebhook", timeout=TIMEOUT, json={
+            "url": url, "secret_token": _webhook_secret(), "allowed_updates": ["message", "callback_query"],
+            "drop_pending_updates": False, "max_connections": 10,
+        })
+        ok = resp.ok and resp.json().get("ok")
+        log.info("Dat lai webhook cua web: %s", "OK" if ok else f"LOI HTTP {resp.status_code}")
+    except (requests.RequestException, ValueError) as exc:
+        log.error("Khong dat lai duoc webhook (%s) - chay lai workflow Deploy to Vercel de khoi phuc.", type(exc).__name__)
+
+
 def build_app():
     if not BOT_TOKEN:
         raise SystemExit("Thieu OSINT_BOT_TOKEN / TELEGRAM_BOT_TOKEN.")
@@ -520,10 +568,14 @@ def main():
         log.info("Pham vi uy quyen: %s", ALLOWED_TARGETS)
     else:
         log.warning("Chua dat ALLOWED_TARGETS - bot quet bat ky muc tieu cong khai nao admin yeu cau.")
-    if BOT_MODE == "drain":
-        asyncio.run(run_drain(app))
-    else:
-        asyncio.run(run_poll(app, BOT_RUNTIME_MINUTES))
+    webhook = suspend_webhook()
+    try:
+        if BOT_MODE == "drain":
+            asyncio.run(run_drain(app))
+        else:
+            asyncio.run(run_poll(app, BOT_RUNTIME_MINUTES))
+    finally:
+        restore_webhook(webhook)
 
 
 if __name__ == "__main__":

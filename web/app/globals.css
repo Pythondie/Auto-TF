@@ -74,6 +74,21 @@
   html {
     color-scheme: dark;
     background-color: var(--color-ink);
+    /* Mang sang nen (GothicBackground): do ruou vang / tim khoi / bac lanh */
+    --glow-a: rgb(91 15 31 / 0.55);
+    --glow-b: rgb(42 27 61 / 0.8);
+    --glow-c: rgb(203 213 225 / 0.07);
+    --glow-d: rgb(63 10 22 / 0.6);
+  }
+  /* Theme VIP "Hoang kim": hoang kim / dong thau thay cho do ruou vang (bat bang class tren <html>) */
+  html.theme-gold {
+    --glow-a: rgb(122 84 22 / 0.5);
+    --glow-b: rgb(58 40 14 / 0.75);
+    --glow-c: rgb(253 230 138 / 0.08);
+    --glow-d: rgb(92 58 10 / 0.55);
+  }
+  html.theme-gold ::selection {
+    background: rgb(161 117 32 / 0.85);
   }
   body {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -118,6 +133,22 @@
     color: transparent;
     /* text-shadow ve DE LEN chu gradient -> dung drop-shadow */
     filter: drop-shadow(0 2px 22px rgb(255 255 255 / 0.10)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.8));
+  }
+
+  /* Theme VIP: chu tieu de bac -> vang kim */
+  html.theme-gold .text-silver {
+    background-image:
+      linear-gradient(100deg, transparent 25%, rgb(255 251 235 / 0.9) 50%, transparent 75%),
+      linear-gradient(180deg, #fff7d6 0%, #f0d290 40%, #a57a2c 100%);
+  }
+
+  /* Chu vang kim cho gia / nhan VIP */
+  .text-gold {
+    background-image: linear-gradient(180deg, #fff3c4 0%, #f0d290 38%, #b8892f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 18px rgb(212 166 74 / 0.25));
   }
 
   /* ---- Kinh toi cao cap ------------------------------------------------- */

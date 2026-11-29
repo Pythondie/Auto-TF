@@ -52,6 +52,8 @@ jobs:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           ALLOWED_TARGETS: ${{ vars.ALLOWED_TARGETS }}
+          # Bot dung chung voi web: go webhook luc chay, dat lai khi dung (cung secret voi web)
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           BOT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'drain' }}
           BOT_RUNTIME_MINUTES: ${{ inputs.minutes && (inputs.minutes > 340 && 340 || inputs.minutes) || 60 }}
         run: python osint_bot.py

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Library, Link2, Loader2, Play, Search, Sparkles, X } from "lucide-react";
 import UniversalPlayer from "../../_components/UniversalPlayer";
+import VipPromo from "../../_components/VipPromo";
 import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
 import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
@@ -140,6 +141,7 @@ export default function CinemaHome() {
   const searching = Boolean(debounced);
   return (
     <>
+      <VipPromo className="mb-4" />
       {/* Thanh tim kiem kinh */}
       <Glass className="p-2 sm:p-2.5">
         <form onSubmit={(e) => { e.preventDefault(); setDebounced(query.trim().length >= 2 ? query.trim() : ""); }} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">

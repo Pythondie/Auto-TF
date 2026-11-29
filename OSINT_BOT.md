@@ -56,3 +56,17 @@ export OSINT_BOT_TOKEN=... ADMIN_CHAT_ID=... ALLOWED_TARGETS=example.com
 python osint_bot.py                # poll 340 phút
 BOT_MODE=drain python osint_bot.py # xử lý lệnh đang chờ rồi thoát
 ```
+
+### Dùng chung bot với web (webhook thanh toán VIP)
+
+Web đặt **webhook** cho bot (`/api/telegram/webhook`) để nhận nút **Duyệt / Từ chối** nâng cấp VIP và xác nhận đăng nhập thành viên. Khi webhook đang bật, Telegram không cho dùng `getUpdates`. Vì vậy `osint_bot.py` sẽ:
+
+1. Gỡ webhook tạm thời khi khởi động.
+2. Chạy `/scan` như bình thường.
+3. **Đặt lại webhook khi dừng.** Secret là `TELEGRAM_WEBHOOK_SECRET`; nếu không đặt, secret được suy ra từ token bằng HMAC, giống phía web.
+
+Hệ quả:
+- Trong lúc bot OSINT đang chạy, nút Duyệt VIP tạm thời không phản hồi.
+- Khi webhook đang bật, lệnh `/scan` gửi tới bot chỉ nhận được câu hướng dẫn.
+
+Muốn tách hẳn hai việc này thì đặt secret `OSINT_BOT_TOKEN` là một bot riêng.

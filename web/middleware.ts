@@ -109,6 +109,8 @@ function rateLimitHeaders(r: LimitResult): Record<string, string> {
 const BOT_UA =
   /(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|libwww-perl|lwp::|scrapy|httpclient|node-fetch|undici|axios|postman|insomnia|nikto|sqlmap|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|ffuf|wpscan|acunetix|nessus|openvas|burp|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|ccbot|claudebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|facebookexternalhit|spider|crawler)/i;
 
+const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
+
 function denyApi(status: number, error: string, extra: Record<string, string> = {}) {
   return NextResponse.json(
     { error },
@@ -194,8 +196,10 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // 3. API: chan bot / request chéo trang
   if (isApi) {
-    // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server
-    const denied = checkApiRequest(request);
+    // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server.
+    // Webhook Telegram: request tu server Telegram (khong UA trinh duyet / Origin / custom header) ->
+    // bo qua kiem tra trinh duyet; route tu xac thuc header X-Telegram-Bot-Api-Secret-Token.
+    const denied = pathname === TELEGRAM_WEBHOOK ? null : checkApiRequest(request);
     if (denied) {
       for (const [k, v] of Object.entries(rlHeaders)) denied.headers.set(k, v);
       return denied;

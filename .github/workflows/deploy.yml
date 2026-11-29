@@ -79,9 +79,11 @@ jobs:
           TURSO_DATABASE_URL: libsql://leak-canary-turso.invalid
           TURSO_AUTH_TOKEN: leak-canary-turso-token-7d3e
           TMDB_API_KEY: leak-canary-tmdb-2c8f
+          TELEGRAM_WEBHOOK_SECRET: leak-canary-webhook-3a1f
+          BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
-          if grep -rlE 'leak-canary|api\.github\.com/repos|sendMessage|v2/pipeline|CREATE TABLE' .next/static; then
+          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE' .next/static; then
             echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
             exit 1
           fi
@@ -193,6 +195,14 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           # Rap phim: metadata TMDB (API Key v3 hoac Read Access Token v4) - chi dung phia server
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          # Nang cap VIP (chuyen khoan VietQR, admin duyet qua Telegram). So tai khoan / ten chu TK: Secret hoac Variable
+          BANK_ACCOUNT_NO: ${{ secrets.BANK_ACCOUNT_NO || vars.BANK_ACCOUNT_NO }}
+          BANK_ACCOUNT_NAME: ${{ secrets.BANK_ACCOUNT_NAME || vars.BANK_ACCOUNT_NAME }}
+          BANK_ID: ${{ vars.BANK_ID }}
+          VIP_PRICE_VND: ${{ vars.VIP_PRICE_VND }}
+          VIP_DAYS: ${{ vars.VIP_DAYS }}
+          # Tuy chon: secret rieng cho webhook Telegram (khong dat -> suy ra tu bot token bang HMAC)
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -201,7 +211,9 @@ jobs:
           }
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
           runtime_env=(); missing=(); optional_missing=()
-          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY; do
+          vip_missing=()
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
+                      BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -210,6 +222,10 @@ jobs:
               :  # Turso thuong dat thang trong Vercel Environment Variables -> khong canh bao
             elif [[ "$name" == UPSTASH_* ]]; then
               optional_missing+=("$name")
+            elif [[ "$name" == BANK_ACCOUNT_* ]]; then
+              vip_missing+=("$name")
+            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET ]]; then
+              :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
             elif [[ "$name" == TMDB_* ]]; then
               annotate notice "Rap phim chua co TMDB" "Chua co secret TMDB_API_KEY -> /cinema van chay (thu vien + phat nhanh) nhung khong tim / hien metadata phim. Lay key tai themoviedb.org/settings/api"
             else
@@ -219,6 +235,9 @@ jobs:
           [ -z "$ADMIN_TELEGRAM_ID$ADMIN_CHAT_ID" ] && missing+=("ADMIN_TELEGRAM_ID")
           if [ ${#missing[@]} -gt 0 ]; then
             annotate warning "Thieu secret cho nut Chay Ngay" "Chua co: ${missing[*]} (dat trong GitHub Secrets hoac Vercel Environment Variables)"
+          fi
+          if [ ${#vip_missing[@]} -gt 0 ]; then
+            annotate notice "VIP chua nhan thanh toan" "Chua co ${vip_missing[*]} (GitHub Secrets hoac Variables) -> /pricing hien 'Tam ngung nhan thanh toan'. Dat so tai khoan BIDV + ten chu tai khoan roi chay lai workflow."
           fi
           if [ ${#optional_missing[@]} -gt 0 ]; then
             annotate notice "Rate limit dung bo nho tam" "Chua co ${optional_missing[*]} -> rate limit theo tung instance. Them Upstash Redis de dung chung."
@@ -242,6 +261,35 @@ jobs:
             echo "- Deployment: $url"
             echo "- Aliases: ${aliases:-?}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Dang ky webhook bot Telegram (nut Duyet / Tu choi thanh toan VIP + dang nhap thanh vien) kem secret_token.
+      # Telegram gui lai secret trong header X-Telegram-Bot-Api-Secret-Token -> route tu choi request gia mao.
+      # KHONG chan deploy, KHONG in token / secret.
+      - name: Telegram webhook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        run: |
+          token="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            echo "::notice title=Telegram webhook::Chua co TELEGRAM_BOT_TOKEN -> bo qua"
+            exit 0
+          fi
+          secret="$(printf '%s' "$TELEGRAM_WEBHOOK_SECRET" | tr -d '[:space:]')"
+          # Cung cong thuc voi web/lib/telegram.js: HMAC-SHA256(key = bot token, "tocvinhuni-telegram-webhook")
+          [ -z "$secret" ] && secret="$(printf '%s' 'tocvinhuni-telegram-webhook' | openssl dgst -sha256 -hmac "$token" -r | cut -d' ' -f1)"
+          echo "::add-mask::$secret"
+          hook="${SITE_URL%/}/api/telegram/webhook"
+          body="$(jq -nc --arg url "$hook" --arg s "$secret" '{url: $url, secret_token: $s, allowed_updates: ["message", "callback_query"], drop_pending_updates: false, max_connections: 10}')"
+          set_res="$(curl -s -m 15 -X POST "https://api.telegram.org/bot$token/setWebhook" -H 'Content-Type: application/json' -d "$body" || true)"
+          info="$(curl -s -m 15 "https://api.telegram.org/bot$token/getWebhookInfo" || true)"
+          desc="$(jq -r '.description // empty' <<< "$set_res" 2>/dev/null)"
+          summary="$(jq -r '.result | "url=\(.url) · pending=\(.pending_update_count) · loi gan nhat: \(.last_error_message // "khong")"' <<< "$info" 2>/dev/null)"
+          if [ "$(jq -r '.ok' <<< "$set_res" 2>/dev/null)" = true ]; then
+            echo "::notice title=Telegram webhook OK::$desc · $summary"
+          else
+            echo "::warning title=Telegram webhook loi::${desc:-khong goi duoc Telegram} · $summary"
+          fi
 
       # Kiem tra bao mat tren ban production vua deploy
       - name: Security smoke test
@@ -345,6 +393,22 @@ jobs:
             bad+=("/api/movies")
             annotate warning "TMDB API" "$(head -n 12 movies.txt) $(head -c 200 movies.json)"
           fi
+
+          # 4b) Nang cap VIP: trang /pricing, /api/me (khach), tao QR bat buoc CSRF, webhook Telegram bat buoc secret
+          curl -sS -D pricing.txt -o pricing.html -A "$BROWSER_UA" "$site/pricing"
+          if grep -qE '^HTTP/[0-9.]+ 200' pricing.txt && grep -qiE "^content-security-policy: .*'nonce-" pricing.txt && grep -q 'Nâng cấp VIP' pricing.html; then ok+=("/pricing (200 + CSP nonce)"); else bad+=("/pricing"); fi
+          curl -s -o me.json -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" -H "Sec-Fetch-Site: same-origin" "$site/api/me"
+          if [ "$(jq -r '.role' me.json 2>/dev/null)" = guest ]; then
+            ok+=("/api/me khach (gia $(jq -r '.plan.amount' me.json)d, nhan thanh toan: $(jq -r '.plan.configured' me.json))")
+          else
+            bad+=("/api/me"); annotate warning "/api/me" "$(head -c 300 me.json)"
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Origin: $site" -X POST "$site/api/payment/create-vietqr")
+          [ "$code" = 403 ] && ok+=("Tao QR thieu CSRF bi chan ($code)") || bad+=("Tao QR thieu CSRF bi chan ($code)")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+                   -H 'X-Telegram-Bot-Api-Secret-Token: fake-secret' -d '{"update_id":1}' "$site/api/telegram/webhook")
+          [ "$code" = 401 ] && ok+=("Webhook Telegram gia mao bi chan ($code)") || bad+=("Webhook Telegram gia mao bi chan ($code)")
 
           # 5) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
           codes=""

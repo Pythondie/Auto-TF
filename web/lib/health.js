@@ -4,6 +4,10 @@ import "server-only";
 import { db, dbConfigured, ensureAuthSchema, ensureSchema, tursoToken, tursoUrl } from "./db";
 import { GH_PAT, GH_REPO, etagStats, github, telegramStatus } from "./server";
 import { checkTmdb } from "./tmdb";
+import { ensureMemberSchema } from "./members";
+import { paymentConfig } from "./payments";
+import { siteOrigin } from "./site";
+import { webhookStatus } from "./telegram";
 
 const TIMEOUT_MS = 6000;
 
@@ -20,7 +24,7 @@ function withTimeout(promise, label) {
 /** Xoa moi chuoi bi mat khoi thong bao loi. */
 export function scrub(text) {
   let out = String(text || "");
-  for (const secret of [tursoUrl(), tursoToken(), GH_PAT, process.env.TELEGRAM_BOT_TOKEN, process.env.TMDB_API_KEY]) {
+  for (const secret of [tursoUrl(), tursoToken(), GH_PAT, process.env.TELEGRAM_BOT_TOKEN, process.env.TMDB_API_KEY, process.env.TELEGRAM_WEBHOOK_SECRET]) {
     if (secret && secret.length > 6) out = out.split(secret).join("***");
   }
   return out
@@ -111,7 +115,42 @@ export function runtimeInfo() {
   };
 }
 
+/** VIP / thanh toan: tai khoan nhan tien, webhook Telegram, so thanh vien / VIP / yeu cau dang cho. */
+export async function checkPayments() {
+  const c = paymentConfig();
+  const [webhook, stats] = await Promise.all([
+    withTimeout(webhookStatus(`${siteOrigin()}/api/telegram/webhook`), "Telegram").catch((err) => ({ configured: true, ok: false, error: scrub(err?.message) })),
+    dbConfigured()
+      ? withTimeout((async () => {
+        await ensureMemberSchema();
+        const now = Date.now();
+        const r = await db().execute({
+          sql: `SELECT (SELECT COUNT(*) FROM users) AS users,
+                       (SELECT COUNT(*) FROM users WHERE is_vip = 1 AND vip_expires_at > ?) AS vip,
+                       (SELECT COUNT(*) FROM payment_requests WHERE status = 'pending') AS pending,
+                       (SELECT COUNT(*) FROM payment_requests WHERE status = 'completed') AS completed`,
+          args: [now],
+        });
+        const row = r.rows[0] || {};
+        return { users: Number(row.users || 0), vip: Number(row.vip || 0), pending: Number(row.pending || 0), completed: Number(row.completed || 0) };
+      })(), "Turso").catch(() => null)
+      : null,
+  ]);
+  return {
+    configured: c.configured,
+    ok: c.configured && webhook.ok,
+    bank: c.bankName,
+    account: c.accountNo ? `…${c.accountNo.slice(-4)}` : "",
+    accountName: c.accountName,
+    amount: c.amount,
+    days: c.days,
+    webhook: { ok: Boolean(webhook.ok), pending: webhook.pending ?? null, error: webhook.error ? scrub(webhook.error) : "" },
+    stats,
+    error: c.configured ? "" : "Chưa đặt BANK_ACCOUNT_NO / BANK_ACCOUNT_NAME (GitHub Secrets) – nút “Tạo mã thanh toán” trả 503.",
+  };
+}
+
 export async function healthReport() {
-  const [turso, gh, telegram, tmdb] = await Promise.all([checkTurso(), checkGithub(), telegramStatus(), checkTmdb()]);
-  return { checkedAt: Date.now(), runtime: runtimeInfo(), turso, github: gh, telegram, tmdb };
+  const [turso, gh, telegram, tmdb, payments] = await Promise.all([checkTurso(), checkGithub(), telegramStatus(), checkTmdb(), checkPayments()]);
+  return { checkedAt: Date.now(), runtime: runtimeInfo(), turso, github: gh, telegram, tmdb, payments };
 }
