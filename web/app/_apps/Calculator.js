@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Delete, History, Trash2 } from "lucide-react";
 import { BASES, CalcError, evaluate, formatIn, toInput } from "../_lib/calc";
 import { useStoredState } from "../_lib/storage";
+import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
 
 const MODES = Object.keys(BASES);
@@ -61,7 +62,12 @@ function Key({ k, kind, span, disabled, onPress, label }) {
 export default function Calculator({ payload }) {
   const [mode, setMode] = useStoredState("calc.mode", "DEC");
   const [angle, setAngle] = useStoredState("calc.angle", "deg");
-  const [history, setHistory] = useStoredState("calc.history", []);
+  // Lich su phep tinh: kho tool_history (Turso + cache localStorage), ghi khi bam "="
+  const historyRows = useTable("tool_history");
+  const history = useMemo(() => historyRows
+    .filter((r) => r.tool === "calc")
+    .slice(0, 50)
+    .map((r) => ({ id: r.id, expr: r.input, out: r.output, mode: r.meta?.mode || "DEC", at: r.created_at })), [historyRows]);
   const [expr, setExpr] = useState("");
   const [ans, setAns] = useState(undefined);
   const [error, setError] = useState("");
@@ -122,7 +128,9 @@ export default function Calculator({ payload }) {
     try {
       const v = evaluate(expr, { mode, angle, ans });
       const out = formatIn(v, mode);
-      setHistory((h) => [{ expr: expr.trim(), out, mode, at: Date.now() }, ...h.filter((x) => x.expr !== expr.trim() || x.mode !== mode)].slice(0, 50));
+      const input = expr.trim().slice(0, 500);
+      for (const old of history) if (old.expr === input && old.mode === mode) removeItem("tool_history", old.id);
+      putItem("tool_history", { tool: "calc", input, output: String(out).slice(0, 2000), meta: { mode, angle } });
       setAns(v);
       setExpr(toInput(v, mode) ?? out);
       setError("");
@@ -265,7 +273,7 @@ export default function Calculator({ payload }) {
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs text-stone-500">{history.length} phép tính gần nhất</p>
                 {history.length > 0 && (
-                  <button type="button" onClick={() => setHistory([])} className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-red-400">
+                  <button type="button" onClick={() => clearTable("tool_history", (r) => r.tool === "calc")} className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-red-400">
                     <Trash2 className="size-3" aria-hidden="true" /> Xóa
                   </button>
                 )}
@@ -273,7 +281,7 @@ export default function Calculator({ payload }) {
               <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
                 {history.length === 0 && <li className="py-8 text-center text-sm text-stone-600">Chưa có phép tính nào</li>}
                 {history.map((h) => (
-                  <li key={`${h.at}-${h.expr}`}>
+                  <li key={h.id}>
                     <button
                       type="button"
                       onClick={() => { if (h.mode !== mode) setMode(h.mode); setExpr(h.expr); setShowHistory(false); focusInput(h.expr.length); }}

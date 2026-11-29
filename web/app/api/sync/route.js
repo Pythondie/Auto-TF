@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { applyOps, dbConfigured, readAll } from "@/lib/db";
+import { guardMutation, guardRead, isAuthenticated } from "@/lib/server";
+import { VaultError, cleanOps } from "@/lib/vault-schema";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 15;
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function fail(err, label) {
+  if (err instanceof VaultError) return NextResponse.json({ error: err.message }, { status: 400, headers: NO_STORE });
+  const cause = err?.cause ? ` (${err.cause.code || err.cause.message || err.cause})` : "";
+  console.error(`[sync] ${label}: ${err?.message || err}${cause}`);
+  return NextResponse.json({ error: "Không kết nối được Turso – dữ liệu vẫn được giữ cục bộ" }, { status: 503, headers: NO_STORE });
+}
+
+/** Doc gop toan bo du lieu ban dau trong 1 request (client cache xuong localStorage). */
+export async function GET(request) {
+  const denied = guardRead(request);
+  if (denied) return denied;
+  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401, headers: NO_STORE });
+  if (!dbConfigured()) return NextResponse.json({ configured: false }, { headers: NO_STORE });
+
+  try {
+    const tables = await readAll();
+    return NextResponse.json({ configured: true, tables, syncedAt: Date.now() }, { headers: NO_STORE });
+  } catch (err) {
+    return fail(err, "read");
+  }
+}
+
+/** Ghi khi nguoi dung chu dong them / xoa / luu: { ops: [{op:"put",table,item} | {op:"del",table,id}] } */
+export async function POST(request) {
+  const denied = guardMutation(request);
+  if (denied) return denied;
+  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401, headers: NO_STORE });
+  if (!dbConfigured()) return NextResponse.json({ configured: false, error: "Chưa cấu hình Turso" }, { status: 503, headers: NO_STORE });
+
+  const raw = await request.text();
+  if (raw.length > 512 * 1024) return NextResponse.json({ error: "Dữ liệu quá lớn (tối đa 512 KB)" }, { status: 413, headers: NO_STORE });
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: "JSON không hợp lệ" }, { status: 400, headers: NO_STORE });
+  }
+  try {
+    const applied = await applyOps(cleanOps(body?.ops));
+    return NextResponse.json({ ok: true, applied, syncedAt: Date.now() }, { headers: NO_STORE });
+  } catch (err) {
+    return fail(err, "write");
+  }
+}

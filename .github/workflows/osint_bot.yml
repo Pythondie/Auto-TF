@@ -48,6 +48,9 @@ jobs:
           OSINT_BOT_TOKEN: ${{ secrets.OSINT_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           SHODAN_API_KEY: ${{ secrets.SHODAN_API_KEY }}
+          # Tuy chon: luu lich su /scan vao Turso (bang tool_history, hien o "Kho du lieu" tren web)
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           ALLOWED_TARGETS: ${{ vars.ALLOWED_TARGETS }}
           BOT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'drain' }}
           BOT_RUNTIME_MINUTES: ${{ inputs.minutes && (inputs.minutes > 340 && 340 || inputs.minutes) || 60 }}

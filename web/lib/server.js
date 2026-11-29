@@ -24,6 +24,7 @@ export function configStatus() {
   return {
     github: Boolean(GH_PAT),
     telegram: Boolean(TELEGRAM_BOT_TOKEN && ADMIN_CHAT_ID),
+    turso: Boolean(process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN),
   };
 }
 
@@ -164,7 +165,15 @@ export async function sendTelegram(text) {
   if (!res.ok) throw new Error(`Telegram HTTP ${res.status}`);
 }
 
+// Cache ETag cho GET: gui If-None-Match -> GitHub tra 304 Not Modified (KHONG tru rate limit)
+// va dung lai body da luu. Bo nho theo instance, gioi han so muc (LRU don gian).
+const ETAG_MAX = 300;
+const etagCache = new Map(); // path -> { etag, body, contentType }
+export const etagStats = { hits: 0, misses: 0 };
+
 export async function github(path, init = {}) {
+  const method = (init.method || "GET").toUpperCase();
+  const cachedEntry = method === "GET" ? etagCache.get(path) : undefined;
   const res = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, {
     ...init,
     headers: {
@@ -173,9 +182,30 @@ export async function github(path, init = {}) {
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "auto-tf-dashboard",
       ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(cachedEntry ? { "If-None-Match": cachedEntry.etag } : {}),
     },
     cache: "no-store",
   });
+
+  if (method !== "GET") return res;
+  if (res.status === 304 && cachedEntry) {
+    etagStats.hits += 1;
+    etagCache.delete(path); // dua len cuoi (moi dung gan day)
+    etagCache.set(path, cachedEntry);
+    return new Response(cachedEntry.body, {
+      status: 200,
+      headers: { "content-type": cachedEntry.contentType, "x-etag-cache": "hit" },
+    });
+  }
+  etagStats.misses += 1;
+  const etag = res.headers.get("etag");
+  if (res.ok && etag) {
+    const body = await res.text();
+    etagCache.delete(path);
+    etagCache.set(path, { etag, body, contentType: res.headers.get("content-type") || "application/json" });
+    if (etagCache.size > ETAG_MAX) etagCache.delete(etagCache.keys().next().value);
+    return new Response(body, { status: res.status, headers: { "content-type": etagCache.get(path).contentType } });
+  }
   return res;
 }
 

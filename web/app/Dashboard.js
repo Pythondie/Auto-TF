@@ -108,23 +108,30 @@ export default function Dashboard() {
   useEffect(() => { if (authed) loadRuns(); }, [authed, loadRuns]);
 
   // ---------------------------------------------------------------- smart polling
+  // Chi poll khi: da dang nhap + co run queued/in_progress + tab DANG HIEN (Page Visibility API).
+  // An tab -> huy interval ngay (0 request); hien lai -> lam moi 1 lan roi poll tiep neu can.
+  const [tabVisible, setTabVisible] = useState(true);
   const polling = authed && Object.values(runs).some(isActive);
 
   useEffect(() => {
-    if (!polling) return undefined;
-    const t = setInterval(() => { if (!document.hidden) loadRuns(); }, POLL_MS);
+    const update = () => setTabVisible(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  useEffect(() => {
+    if (!polling || !tabVisible) return undefined;
+    const t = setInterval(loadRuns, POLL_MS);
     return () => clearInterval(t);
-  }, [polling, loadRuns]);
+  }, [polling, tabVisible, loadRuns]);
 
   // Quay lai tab: lam moi ngay neu dang co run chay hoac du lieu da cu
+  const wasVisible = useRef(true);
   useEffect(() => {
-    if (!authed) return undefined;
-    function onVisible() {
-      if (!document.hidden && (polling || Date.now() - lastFetch.current > STALE_MS)) loadRuns();
-    }
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [authed, polling, loadRuns]);
+    if (authed && tabVisible && !wasVisible.current && (polling || Date.now() - lastFetch.current > STALE_MS)) loadRuns();
+    wasVisible.current = tabVisible;
+  }, [authed, tabVisible, polling, loadRuns]);
 
   // Dong ho cho "x phut truoc" / thoi luong run dang chay
   useEffect(() => {
@@ -378,7 +385,7 @@ export default function Dashboard() {
           rate={rate}
           fetchedAt={fetchedAt}
           loading={loading}
-          polling={polling}
+          polling={polling && tabVisible}
           authed={authed}
           onRefresh={loadRuns}
         />

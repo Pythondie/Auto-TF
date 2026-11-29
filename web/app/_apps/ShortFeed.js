@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronUp, ExternalLink, ListPlus, Loader2, Shuffle, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "../_lib/api";
 import { parseMedia, tiktokEmbed, tiktokId, youtubeEmbed, youtubeThumb } from "../_lib/media";
 import { useStoredState } from "../_lib/storage";
+import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { useDesktop } from "../_desktop/DesktopContext";
 import { fadeVariants } from "../_components/motion";
 
@@ -37,7 +38,24 @@ function Clip({ item }) {
  */
 export default function ShortFeed({ payload, active }) {
   const { authed } = useDesktop();
-  const [items, setItems] = useStoredState("feed.items", []);
+  // Video ngan luu trong kho (Turso media_items kind "short" + cache localStorage)
+  const media = useTable("media_items");
+  // Thu tu tron chi luu CUC BO (khong ghi DB) – Turso chi ghi khi them / xoa
+  const [order, setOrder] = useStoredState("feed.order", []);
+  const items = useMemo(() => {
+    const list = [];
+    for (const row of media) {
+      if (row.kind !== "short") continue;
+      const m = parseMedia(row.url);
+      if (m?.kind !== "youtube" && m?.kind !== "tiktok") continue;
+      list.push({ key: `${m.kind}:${m.id}`, kind: m.kind, id: m.id, label: row.title || m.label, url: row.url, dbId: row.id });
+    }
+    if (order.length) {
+      const pos = new Map(order.map((id, i) => [id, i]));
+      list.sort((a, b) => (pos.get(a.dbId) ?? 1e9) - (pos.get(b.dbId) ?? 1e9));
+    }
+    return list;
+  }, [media, order]);
   const [index, setIndex] = useStoredState("feed.index", 0);
   const [dir, setDir] = useState(1);
   const [editing, setEditing] = useState(false);
@@ -76,7 +94,7 @@ export default function ShortFeed({ payload, active }) {
           if (!m) throw new Error("không tìm thấy video");
         }
         if (!m || (m.kind !== "tiktok" && m.kind !== "youtube")) throw new Error("không phải TikTok / YouTube");
-        added.push({ key: `${m.kind}:${m.id}`, kind: m.kind, id: m.id, label: m.label, url: token });
+        added.push({ key: `${m.kind}:${m.id}`, kind: m.kind, id: m.id, label: m.label, url: m.url });
       } catch (err) {
         skipped.push(`${token.slice(0, 48)} — ${err.message}`);
       }
@@ -84,11 +102,16 @@ export default function ShortFeed({ payload, active }) {
     setBusy(false);
     const seen = new Set(items.map((x) => x.key));
     const unique = added.filter((a) => !seen.has(a.key) && seen.add(a.key));
-    const next = [...items, ...unique].slice(-200);
-    setItems(next);
+    for (const a of unique) {
+      try {
+        putItem("media_items", { kind: "short", title: a.label.slice(0, 200), url: a.url, meta: { platform: a.kind, vid: a.id } });
+      } catch (err) {
+        skipped.push(`${a.url.slice(0, 48)} — ${err.message}`);
+      }
+    }
     setReport({ added: unique.length, skipped, duplicate: added.length - unique.length });
-    return { fresh: unique.length, firstNew: next.length - unique.length };
-  }, [authed, items, setItems]);
+    return { fresh: unique.length, firstNew: items.length };
+  }, [authed, items]);
 
   // Mo tu Command Palette
   useEffect(() => {
@@ -125,14 +148,12 @@ export default function ShortFeed({ payload, active }) {
   }, [editing, go]);
 
   function shuffle() {
-    setItems((list) => {
-      const a = [...list];
-      for (let i = a.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    });
+    const a = items.map((x) => x.dbId);
+    for (let i = a.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    setOrder(a);
     setIndex(0);
   }
 
@@ -245,7 +266,7 @@ export default function ShortFeed({ payload, active }) {
             </a>
             <button
               type="button"
-              onClick={() => { setItems((list) => list.filter((x) => x.key !== cur.key)); setIndex((i) => Math.max(0, Math.min(i, count - 2))); }}
+              onClick={() => { removeItem("media_items", cur.dbId); setIndex((i) => Math.max(0, Math.min(i, count - 2))); }}
               aria-label="Bỏ video này khỏi feed"
               className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/50 text-stone-300 backdrop-blur-md hover:bg-[#dc2626]/70"
             >
@@ -312,7 +333,7 @@ export default function ShortFeed({ payload, active }) {
                   {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />} Thêm vào feed
                 </button>
                 {count > 0 && (
-                  <button type="button" onClick={() => { setItems([]); setIndex(0); }} className="text-xs text-stone-500 hover:text-red-400">
+                  <button type="button" onClick={() => { clearTable("media_items", (x) => x.kind === "short"); setOrder([]); setIndex(0); }} className="text-xs text-stone-500 hover:text-red-400">
                     Xóa toàn bộ ({count})
                   </button>
                 )}
