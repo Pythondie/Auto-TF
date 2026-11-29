@@ -17,7 +17,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#050406",
+  themeColor: "#000000",
   colorScheme: "dark",
 };
 
@@ -25,7 +25,7 @@ export default async function RootLayout({ children }) {
   // Render dong moi request: bat buoc de Next.js gan nonce CSP (tu middleware) vao <script>
   await connection();
   return (
-    <html lang="vi" className="bg-[#050406]">
+    <html lang="vi" className="bg-black">
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
         <GothicBackground />

@@ -1,14 +1,19 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   DARK GOTHIC × LUXURY LIQUID GLASS — design tokens
+   MINIMALIST GOTHIC CYBERPUNK × LIQUID GLASS — design tokens
+   Nen Deep Black #000, diem xuyet Neon Tim (cyberpunk) + Vang Gold (gothic luxury)
    ========================================================================== */
 @theme {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-serif: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-ink: #050406;
+  --color-ink: #000000;
+  --color-neon: #b026ff;
+  --color-neon-soft: #c084fc;
+  --color-gold: #d4af37;
+  --color-gold-soft: #f0d290;
   --color-wine: #5b0f1f;
   --color-smoke: #2a1b3d;
   --color-crimson: #dc2626;
@@ -80,15 +85,16 @@
   html {
     color-scheme: dark;
     background-color: var(--color-ink);
-    /* Mang sang nen (GothicBackground): do ruou vang / tim khoi / bac lanh */
-    --glow-a: rgb(91 15 31 / 0.55);
-    --glow-b: rgb(42 27 61 / 0.8);
-    --glow-c: rgb(203 213 225 / 0.07);
-    --glow-d: rgb(63 10 22 / 0.6);
+    /* Quang sang nen (GothicBackground): neon tim / tim sau / vang gold - rat nhat tren nen den tuyet doi */
+    --glow-a: rgb(176 38 255 / 0.16);
+    --glow-b: rgb(76 29 149 / 0.22);
+    --glow-c: rgb(212 175 55 / 0.07);
+    --glow-d: rgb(88 28 135 / 0.14);
     /* Bien kinh / anh sang toan cuc - VIP tu chinh o /settings/theme (ghi qua CSSOM: html.style.setProperty) */
-    --glass-bg: rgb(22 18 26 / 0.7);
-    --glass-border: rgb(255 255 255 / 0.16);
-    --glow-color: rgb(236 220 186 / 0.75);
+    --glass-bg: rgb(8 6 14 / 0.45);
+    --glass-border: rgb(196 181 253 / 0.22);
+    --glow-color: rgb(176 38 255 / 0.65);
+    --gold: #e9c46a;
   }
   /* Theme VIP "Hoang kim": hoang kim / dong thau thay cho do ruou vang (bat bang class tren <html>) */
   html.theme-gold {
@@ -107,17 +113,33 @@
     text-rendering: optimizeLegibility;
   }
   ::selection {
-    background: rgb(91 15 31 / 0.85);
+    background: rgb(126 34 206 / 0.85);
     color: #fff;
   }
   :focus-visible {
-    outline: 1px solid rgb(226 232 240 / 0.7);
+    outline: 1px solid rgb(192 132 252 / 0.8);
     outline-offset: 3px;
   }
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "zero" 0, "calt" 1;
   }
+}
+
+/* Vien phat sang mong (thay bong do): 1px theo --glass-border + quang neon rat nhe theo --glow-color.
+   @utility (khong phai @layer components) -> dung duoc voi bien the hover: / group-hover: / focus-visible: */
+@utility neon-frame {
+  box-shadow:
+    0 0 0 1px var(--glass-border),
+    0 0 24px -12px var(--glow-color),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+@utility neon-frame-active {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--glow-color) 55%, var(--glass-border)),
+    0 0 34px -10px var(--glow-color),
+    0 0 2px 0 color-mix(in srgb, var(--glow-color) 40%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 /* ==========================================================================
@@ -177,19 +199,33 @@
   }
 
   /* Bat sang mep tren: vach sang mong + quang mo ngay duoi */
-  /* Nen kinh dung bien --glass-bg (mac dinh = #16121a/70 -> #0a080c/70 nhu truoc) */
+  /* Nen kinh dung bien --glass-bg (mac dinh rat trong tren nen den: blur lam phan con lai) */
   .glass-fill {
-    background: linear-gradient(180deg, var(--glass-bg), rgb(10 8 12 / 0.7));
+    background: linear-gradient(180deg, var(--glass-bg), rgb(0 0 0 / 0.55));
   }
   /* Cua so ung dung: dac hon de chu luon doc ro */
   .glass-fill-strong {
     background:
-      linear-gradient(180deg, var(--glass-bg), rgb(10 8 12 / 0.9)),
-      linear-gradient(rgb(10 8 12 / 0.4), rgb(10 8 12 / 0.4));
+      linear-gradient(180deg, var(--glass-bg), rgb(0 0 0 / 0.82)),
+      linear-gradient(rgb(4 3 8 / 0.5), rgb(4 3 8 / 0.5));
+  }
+
+  /* Vach sang vang gold mong o mep tren khoi kinh (gothic luxury) */
+  .gold-hairline {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 8%, rgb(233 196 106 / 0.55) 50%, transparent 92%);
+    pointer-events: none;
+  }
+  /* Chu neon tim (dong ho, nhan nhan manh) */
+  .text-neon {
+    color: #f5ecff;
+    text-shadow: 0 0 18px rgb(176 38 255 / 0.55), 0 0 2px rgb(216 180 254 / 0.7);
   }
 
   /* O mau cua bang theme dung san (/settings/theme) - CSS tinh, khong style inline */
-  .theme-swatch-gothic { background: radial-gradient(circle at 35% 30%, #ecdcba, #16121a 75%); }
+  .theme-swatch-gothic { background: radial-gradient(circle at 35% 30%, #b026ff, #08060e 75%); }
   .theme-swatch-gold { background: radial-gradient(circle at 35% 30%, #f0d290, #1c150b 75%); }
   .theme-swatch-blood { background: radial-gradient(circle at 35% 30%, #e11d48, #22090f 75%); }
   .theme-swatch-frost { background: radial-gradient(circle at 35% 30%, #7dd3fc, #0b1220 75%); }
