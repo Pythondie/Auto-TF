@@ -147,10 +147,14 @@ function buildCsp(nonce: string): string {
     // 'strict-dynamic': chi script co nonce (va script do chung nap) duoc chay -> chan XSS inline
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data: blob:",
+    // Anh / video / iframe ben ngoai cho cac ung dung tren Dock (Rap phim, Short Feed, Trinh duyet ao).
+    // Chi noi long nguon TAI NGUYEN; script van chi chay khi co nonce (khong the chen script tu cac nguon nay).
+    "img-src 'self' data: blob: https:",
     "font-src 'self'",
-    "connect-src 'self'",
-    "media-src 'self'",
+    // https: cho hls.js tai playlist / segment .m3u8 tu CDN bat ky
+    "connect-src 'self' https:",
+    "media-src 'self' blob: https:",
+    "frame-src https:",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

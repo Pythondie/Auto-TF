@@ -1,0 +1,403 @@
+"use client";
+
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft, ArrowRight, BookOpen, ExternalLink, Globe, Loader2, Lock, MonitorPlay, Plus, RotateCw, ShieldAlert, X,
+} from "lucide-react";
+import { api } from "../_lib/api";
+import { looksLikeUrl, normalizeUrl } from "../_lib/media";
+import { readStore, writeStore } from "../_lib/storage";
+import { useDesktop } from "../_desktop/DesktopContext";
+import { fadeVariants } from "../_components/motion";
+
+const QUICK = [
+  { title: "Wikipedia", url: "https://vi.wikipedia.org/wiki/Trang_Ch%C3%ADnh", note: "Bách khoa toàn thư" },
+  { title: "OpenStreetMap", url: "https://www.openstreetmap.org/export/embed.html?bbox=105.3,18.9,105.9,19.6&layer=mapnik", note: "Bản đồ Nghệ An" },
+  { title: "VnExpress", url: "https://vnexpress.net", note: "Tin tức (chế độ đọc)" },
+  { title: "Hacker News", url: "https://news.ycombinator.com", note: "Tin công nghệ" },
+  { title: "MDN Web Docs", url: "https://developer.mozilla.org/vi/", note: "Tài liệu web" },
+  { title: "Auto-TF", url: "https://github.com/Pythondie/Auto-TF", note: "Repo GitHub" },
+];
+
+const SEARCH = (q) => `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`;
+let tabSeq = 0;
+const newTab = (url = "") => ({
+  id: `t${Date.now().toString(36)}${tabSeq++}`, url, input: url, title: url ? new URL(url).hostname : "Tab mới",
+  mode: url ? "loading" : "home", history: url ? [url] : [], idx: url ? 0 : -1, frameKey: 0,
+});
+
+// ---------------------------------------------------------------------------
+// Che do doc: render cac khoi JSON tu server bang React (khong chen HTML)
+// ---------------------------------------------------------------------------
+function Segments({ segs, onLink }) {
+  return segs.map((s, i) => {
+    let node = s.text;
+    if (s.code) node = <code className="rounded bg-white/[0.07] px-1 font-mono text-[0.9em] text-stone-200">{node}</code>;
+    if (s.b) node = <strong className="font-semibold text-stone-100">{node}</strong>;
+    if (s.i) node = <em>{node}</em>;
+    if (s.href) {
+      node = (
+        <a
+          href={s.href}
+          onClick={(e) => { e.preventDefault(); onLink(s.href); }}
+          className="text-[#e2bd6b] underline decoration-[#e2bd6b]/30 underline-offset-2 hover:decoration-[#e2bd6b]"
+        >
+          {node}
+        </a>
+      );
+    }
+    return <Fragment key={i}>{node}</Fragment>;
+  });
+}
+
+function Reader({ data, onLink }) {
+  return (
+    <article className="mx-auto max-w-[720px] px-5 py-8 sm:px-8">
+      <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">{data.siteName}</p>
+      <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight text-stone-100">{data.title}</h1>
+      {data.byline && <p className="mt-2 text-sm text-stone-500">{data.byline}</p>}
+      <div className="hairline my-6" />
+      <div className="space-y-4 text-[15px] leading-relaxed text-stone-300">
+        {data.blocks.map((b, i) => {
+          switch (b.t) {
+            case "h": {
+              const size = b.level <= 2 ? "text-2xl" : b.level === 3 ? "text-xl" : "text-lg";
+              return <h2 key={i} className={`pt-3 font-serif font-semibold text-stone-100 ${size}`}>{b.text}</h2>;
+            }
+            case "p":
+              return <p key={i} className="whitespace-pre-line"><Segments segs={b.segs} onLink={onLink} /></p>;
+            case "quote":
+              return (
+                <blockquote key={i} className="border-l-2 border-[#7f1d2d] pl-4 italic text-stone-400">
+                  <Segments segs={b.segs} onLink={onLink} />
+                </blockquote>
+              );
+            case "list": {
+              const Tag = b.ordered ? "ol" : "ul";
+              return (
+                <Tag key={i} className={`space-y-1.5 pl-5 ${b.ordered ? "list-decimal" : "list-disc"} marker:text-stone-600`}>
+                  {b.items.map((segs, j) => <li key={j}><Segments segs={segs} onLink={onLink} /></li>)}
+                </Tag>
+              );
+            }
+            case "pre":
+              return (
+                <pre key={i} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-[13px] leading-relaxed text-stone-300">
+                  {b.text}
+                </pre>
+              );
+            case "img":
+              return (
+                <figure key={i} className="my-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={b.src} alt={b.alt || ""} loading="lazy" referrerPolicy="no-referrer" className="mx-auto max-h-[480px] rounded-xl border border-white/[0.06] object-contain" />
+                  {(b.caption || b.alt) && <figcaption className="mt-1.5 text-center text-xs text-stone-500">{b.caption || b.alt}</figcaption>}
+                </figure>
+              );
+            case "table":
+              return (
+                <div key={i} className="overflow-x-auto rounded-xl border border-white/[0.06]">
+                  <table className="w-full text-left text-sm">
+                    <tbody>
+                      {b.rows.map((row, r) => (
+                        <tr key={r} className="border-b border-white/[0.04] last:border-0">
+                          {row.map((cell, c) => <td key={c} className="px-3 py-1.5 align-top">{cell}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            case "hr":
+              return <div key={i} className="hairline my-4" />;
+            default:
+              return null;
+          }
+        })}
+      </div>
+    </article>
+  );
+}
+
+function Home({ onOpen, authed }) {
+  return (
+    <div className="mx-auto flex h-full max-w-2xl flex-col justify-center px-6 py-10">
+      <p className="text-center font-serif text-4xl font-semibold text-stone-200">Tộc vinhuni</p>
+      <p className="mt-1 text-center text-sm text-stone-500">Nhập địa chỉ hoặc từ khóa ở thanh trên</p>
+      <div className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {QUICK.map((q) => (
+          <button
+            key={q.url}
+            type="button"
+            onClick={() => onOpen(q.url)}
+            className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3 text-left transition-colors hover:border-white/15 hover:bg-white/[0.06]"
+          >
+            <span className="block text-sm text-stone-100">{q.title}</span>
+            <span className="block truncate text-xs text-stone-500">{q.note}</span>
+          </button>
+        ))}
+      </div>
+      {!authed && (
+        <p className="mt-6 flex items-start gap-2 rounded-xl border border-[#d4a64a]/20 bg-[#d4a64a]/[0.06] p-3 text-xs text-[#e2bd6b]/90">
+          <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          Chưa đăng nhập: chỉ mở được trang cho phép nhúng iframe. Đăng nhập (bảng điều khiển) để dùng chế độ đọc / proxy cho trang tin tức, tài liệu.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export default function MiniBrowser({ payload }) {
+  const { authed } = useDesktop();
+  const [tabs, setTabs] = useState(() => [newTab()]);
+  const [activeId, setActiveId] = useState(null);
+  const [readers, setReaders] = useState({}); // tabId -> { data | error }
+  const restored = useRef(false);
+  const tab = tabs.find((t) => t.id === activeId) || tabs[0];
+
+  // Khoi phuc tab da luu
+  useEffect(() => {
+    const saved = readStore("browser.tabs", null);
+    if (Array.isArray(saved) && saved.length) {
+      const list = saved.slice(0, 8).map((t) => ({ ...newTab(), ...t, mode: t.url ? "idle" : "home", frameKey: 0 }));
+      setTabs(list);
+      setActiveId(list[0].id);
+    }
+    restored.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!restored.current) return;
+    writeStore("browser.tabs", tabs.map(({ id, url, title, history, idx }) => ({ id, url, input: url, title, history: history.slice(-20), idx: Math.min(idx, 19) })));
+  }, [tabs]);
+
+  const patchTab = useCallback((id, fn) => setTabs((list) => list.map((t) => (t.id === id ? { ...t, ...fn(t) } : t))), []);
+
+  /** Tai trang vao tab: auto = do iframe truoc, khong nhung duoc -> che do doc. */
+  const load = useCallback(async (id, url, preferred = "auto") => {
+    patchTab(id, () => ({ mode: "loading", url, input: url, title: new URL(url).hostname }));
+
+    let mode = preferred;
+    if (preferred === "auto") {
+      if (!authed) mode = "frame";
+      else {
+        // 1 request: server tu kiem tra iframe; neu bi chan tra luon noi dung che do doc
+        try {
+          const res = await api(`/api/browse?mode=auto&url=${encodeURIComponent(url)}`);
+          if (res.frameable) mode = "frame";
+          else {
+            setReaders((r) => ({ ...r, [id]: { data: res } }));
+            patchTab(id, () => ({ mode: "reader", title: res.title || new URL(url).hostname }));
+            return;
+          }
+        } catch (err) {
+          setReaders((r) => ({ ...r, [id]: { error: err.message } }));
+          patchTab(id, () => ({ mode: "reader" }));
+          return;
+        }
+      }
+    }
+
+    if (mode === "frame") {
+      patchTab(id, (t) => ({ mode: "frame", frameKey: t.frameKey + 1 }));
+      return;
+    }
+    if (!authed) {
+      setReaders((r) => ({ ...r, [id]: { error: "Đăng nhập ở bảng điều khiển để dùng chế độ đọc / proxy." } }));
+      patchTab(id, () => ({ mode: "reader" }));
+      return;
+    }
+    try {
+      const data = await api(`/api/browse?mode=read&url=${encodeURIComponent(url)}`);
+      setReaders((r) => ({ ...r, [id]: { data } }));
+      patchTab(id, () => ({ mode: "reader", title: data.title || new URL(url).hostname }));
+    } catch (err) {
+      setReaders((r) => ({ ...r, [id]: { error: err.message } }));
+      patchTab(id, () => ({ mode: "reader" }));
+    }
+  }, [authed, patchTab]);
+
+  const navigate = useCallback((id, raw, preferred = "auto") => {
+    const text = String(raw || "").trim();
+    if (!text) return;
+    const url = looksLikeUrl(text) ? normalizeUrl(text) : SEARCH(text);
+    const mode = looksLikeUrl(text) ? preferred : "reader";
+    patchTab(id, (t) => {
+      const history = [...t.history.slice(0, t.idx + 1), url];
+      return { history, idx: history.length - 1 };
+    });
+    load(id, url, mode);
+  }, [load, patchTab]);
+
+  // Tab khoi phuc tu lan truoc: chi tai khi duoc chon (tiet kiem request)
+  useEffect(() => {
+    if (tab?.mode === "idle" && tab.url) load(tab.id, tab.url);
+  }, [tab?.id, tab?.mode, tab?.url, load]);
+
+  // Mo tu Command Palette / app khac
+  useEffect(() => {
+    if (!payload?.url && !payload?.search) return;
+    const t = newTab();
+    setTabs((list) => [...list.filter((x) => x.mode !== "home" || x.url), t].slice(-8));
+    setActiveId(t.id);
+    navigate(t.id, payload.url || payload.search, payload.search ? "reader" : "auto");
+  }, [payload?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function go(delta) {
+    const idx = tab.idx + delta;
+    if (idx < 0 || idx >= tab.history.length) return;
+    patchTab(tab.id, () => ({ idx }));
+    load(tab.id, tab.history[idx]);
+  }
+
+  function addTab() {
+    const t = newTab();
+    setTabs((list) => [...list, t].slice(-8));
+    setActiveId(t.id);
+  }
+
+  function closeTab(id) {
+    const pos = tabs.findIndex((t) => t.id === id);
+    const next = tabs.filter((t) => t.id !== id);
+    if (next.length === 0) next.push(newTab());
+    setTabs(next);
+    if (id === tab.id) setActiveId(next[Math.max(0, pos - 1)]?.id || next[0].id);
+    setReaders(({ [id]: _removed, ...rest }) => rest);
+  }
+
+  const reader = readers[tab.id];
+  const secure = tab.url.startsWith("https://");
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Tabs */}
+      <div className="flex items-end gap-1 overflow-x-auto border-b border-white/[0.06] bg-black/20 px-2 pt-1.5 [scrollbar-width:thin]">
+        {tabs.map((t) => (
+          <div
+            key={t.id}
+            className={[
+              "group/tab flex min-w-0 max-w-[200px] shrink-0 items-center gap-1.5 rounded-t-xl border border-b-0 px-3 py-1.5 text-xs transition-colors",
+              t.id === tab.id ? "border-white/[0.09] bg-white/[0.06] text-stone-100" : "border-transparent text-stone-500 hover:bg-white/[0.03] hover:text-stone-300",
+            ].join(" ")}
+          >
+            <button type="button" onClick={() => setActiveId(t.id)} className="flex min-w-0 items-center gap-1.5">
+              {t.mode === "loading"
+                ? <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />
+                : t.mode === "reader" ? <BookOpen className="size-3 shrink-0" aria-hidden="true" /> : <Globe className="size-3 shrink-0" aria-hidden="true" />}
+              <span className="truncate">{t.title}</span>
+            </button>
+            <button type="button" onClick={() => closeTab(t.id)} aria-label={`Đóng tab ${t.title}`} className="grid size-4 place-items-center rounded text-stone-600 hover:bg-white/10 hover:text-stone-200">
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={addTab} aria-label="Tab mới" className="mb-1 grid size-6 shrink-0 place-items-center rounded-lg text-stone-500 hover:bg-white/10 hover:text-stone-200">
+          <Plus className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Thanh dia chi */}
+      <form
+        onSubmit={(e) => { e.preventDefault(); navigate(tab.id, tab.input); }}
+        className="flex items-center gap-1.5 border-b border-white/[0.06] px-2 py-1.5"
+      >
+        <button type="button" onClick={() => go(-1)} disabled={tab.idx <= 0} aria-label="Quay lại" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => go(1)} disabled={tab.idx >= tab.history.length - 1} aria-label="Tiến tới" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => tab.url && load(tab.id, tab.url, tab.mode === "reader" ? "reader" : "frame")} disabled={!tab.url} aria-label="Tải lại" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
+          <RotateCw className="size-3.5" aria-hidden="true" />
+        </button>
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <span className="sr-only">Địa chỉ</span>
+          {tab.url && (secure
+            ? <Lock className="pointer-events-none absolute left-3 z-10 size-3 text-emerald-500/80" aria-hidden="true" />
+            : <ShieldAlert className="pointer-events-none absolute left-3 z-10 size-3 text-[#e2bd6b]" aria-hidden="true" />)}
+          <input
+            value={tab.input}
+            onChange={(e) => patchTab(tab.id, () => ({ input: e.target.value }))}
+            onFocus={(e) => e.target.select()}
+            placeholder="Nhập URL hoặc từ khóa tìm kiếm"
+            spellCheck={false}
+            autoComplete="off"
+            className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none transition-colors placeholder:font-sans placeholder:text-stone-600 focus:border-white/20"
+          />
+        </label>
+        {tab.url && (
+          <>
+            <button
+              type="button"
+              onClick={() => load(tab.id, tab.url, tab.mode === "reader" ? "frame" : "reader")}
+              aria-label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc"}
+              title={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc / proxy"}
+              className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-[#e2bd6b]" : "text-stone-400"}`}
+            >
+              {tab.mode === "reader" ? <MonitorPlay className="size-3.5" aria-hidden="true" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
+            </button>
+            <a href={tab.url} target="_blank" rel="noopener noreferrer" aria-label="Mở trong tab thật" title="Mở trong tab thật" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          </>
+        )}
+      </form>
+
+      {/* Noi dung */}
+      <div className="relative min-h-0 flex-1 bg-black/30">
+        <AnimatePresence mode="wait" initial={false}>
+          {tab.mode === "home" && (
+            <motion.div key={`home-${tab.id}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
+              <Home authed={authed} onOpen={(u) => navigate(tab.id, u)} />
+            </motion.div>
+          )}
+          {(tab.mode === "loading" || tab.mode === "idle") && (
+            <motion.div key={`loading-${tab.id}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="grid h-full place-items-center">
+              <p className="flex items-center gap-2 text-sm text-stone-500">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Đang mở {tab.title}…
+              </p>
+            </motion.div>
+          )}
+          {tab.mode === "frame" && (
+            <motion.div key={`frame-${tab.id}-${tab.frameKey}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="flex h-full flex-col">
+              <iframe
+                src={tab.url}
+                title={tab.title}
+                className="min-h-0 w-full flex-1 bg-white"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write"
+                loading="eager"
+              />
+              <p className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-1.5 text-[11px] text-stone-500">
+                <span className="truncate">Trang trắng / “từ chối kết nối”? Trang này chặn nhúng iframe.</span>
+                <button type="button" onClick={() => load(tab.id, tab.url, "reader")} className="shrink-0 text-[#e2bd6b] hover:underline">
+                  Chuyển sang chế độ đọc
+                </button>
+              </p>
+            </motion.div>
+          )}
+          {tab.mode === "reader" && (
+            <motion.div key={`reader-${tab.id}-${tab.url}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
+              {reader?.error ? (
+                <div className="grid h-full place-items-center p-6 text-center">
+                  <div>
+                    <ShieldAlert className="mx-auto size-8 text-[#dc2626]" strokeWidth={1.5} aria-hidden="true" />
+                    <p className="mt-3 text-sm text-red-300">{reader.error}</p>
+                    <button type="button" onClick={() => load(tab.id, tab.url, "frame")} className="mt-3 text-xs text-stone-400 hover:text-stone-100 hover:underline">
+                      Thử mở trang gốc (iframe)
+                    </button>
+                  </div>
+                </div>
+              ) : reader?.data ? (
+                <Reader data={reader.data} onLink={(href) => navigate(tab.id, href, "reader")} />
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

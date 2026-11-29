@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { AUTOMATIONS } from "@/lib/automations";
-import { githubError, summarizeRun } from "@/lib/github";
+import { githubError, successStats, summarizeRun, workflowPath, workflowStates } from "@/lib/github";
 import { github, guardRead, isAuthenticated } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
-// Lan chay gan nhat cua tung workflow (cho the + thanh tong quan)
+// Lan chay gan nhat + trang thai bat/tat cua tung workflow, kem ty le thanh cong gan day
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
   if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
 
-  const entries = await Promise.all(AUTOMATIONS.map(async (a) => {
+  const latest = Promise.all(AUTOMATIONS.map(async (a) => {
     try {
       const res = await github(`/actions/workflows/${a.file}/runs?per_page=1`);
       if (!res.ok) return [a.id, { error: await githubError(res) }];
@@ -21,5 +21,14 @@ export async function GET(request) {
       return [a.id, { error: err.message }];
     }
   }));
-  return NextResponse.json({ runs: Object.fromEntries(entries), fetchedAt: new Date().toISOString() });
+  const states = workflowStates().catch(() => ({}));
+  const stats = successStats(AUTOMATIONS.map((a) => a.file)).catch(() => null);
+
+  const [entries, statesByPath, summary] = await Promise.all([latest, states, stats]);
+  return NextResponse.json({
+    runs: Object.fromEntries(entries),
+    states: Object.fromEntries(AUTOMATIONS.map((a) => [a.id, statesByPath[workflowPath(a.file)] || null])),
+    stats: summary,
+    fetchedAt: new Date().toISOString(),
+  });
 }

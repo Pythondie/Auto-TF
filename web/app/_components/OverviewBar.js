@@ -1,16 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, CircleCheck, CircleX, Layers, RefreshCw } from "lucide-react";
+import { Activity, CircleCheck, CircleX, Gauge, Layers, RefreshCw } from "lucide-react";
 import { TZ_LABEL, formatTime } from "@/lib/schedule";
 import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
 import { GlassButton } from "./LiquidButton";
 import { PulseDot } from "./StatusBadge";
 import { fadeVariants } from "./motion";
 
-function Stat({ icon: Icon, label, value, tone }) {
+function Stat({ icon: Icon, label, value, tone, title, className = "" }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 px-4 py-3">
+    <div title={title} className={`flex min-w-0 items-center gap-3 px-4 py-3 ${className}`}>
       <span className={`grid size-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] ${tone}`}>
         <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </span>
@@ -22,18 +22,33 @@ function Stat({ icon: Icon, label, value, tone }) {
   );
 }
 
+/** Ty le thanh cong: mau theo nguong (ngoc luc bao toi / dong / do). */
+function rateTone(rate) {
+  if (rate == null) return "text-stone-400";
+  if (rate >= 0.9) return "text-emerald-400";
+  if (rate >= 0.6) return "text-[#d4a64a]";
+  return "text-[#dc2626]";
+}
+
 /**
- * Thanh tong quan: tong workflow, so job thanh cong / that bai (lan chay gan nhat),
+ * Thanh tong quan: tong workflow, ty le thanh cong (100 run gan nhat), so job thanh cong / that bai (lan chay gan nhat),
  * thoi diem cap nhat (GMT+7), nut lam moi + chi bao tu lam moi.
  */
-export default function OverviewBar({ total, stats, fetchedAt, loading, polling, authed, onRefresh }) {
+export default function OverviewBar({ total, stats, rate, fetchedAt, loading, polling, authed, onRefresh }) {
   const dash = "—";
   return (
     <div className={`${GLASS_SURFACE} rounded-3xl border border-white/[0.07]`}>
       <GlassLayers />
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center">
-        <div className="grid flex-1 grid-cols-2 divide-white/[0.06] sm:grid-cols-4 sm:divide-x">
+        <div className="grid flex-1 grid-cols-2 divide-white/[0.06] sm:grid-cols-5 sm:divide-x">
           <Stat icon={Layers} label="Workflow" value={total} tone="text-stone-300" />
+          <Stat
+            icon={Gauge}
+            label="Tỷ lệ thành công"
+            value={authed && rate?.rate != null ? `${Math.round(rate.rate * 100)}%` : dash}
+            tone={rateTone(authed ? rate?.rate : null)}
+            title={rate?.total ? `${rate.success}/${rate.total} run hoàn tất gần đây (bỏ qua run bị hủy / bỏ qua)` : "Chưa có dữ liệu"}
+          />
           <Stat icon={CircleCheck} label="Thành công" value={authed && stats ? stats.success : dash} tone="text-emerald-400" />
           <Stat icon={CircleX} label="Thất bại" value={authed && stats ? stats.failure : dash} tone="text-[#dc2626]" />
           <Stat icon={Activity} label="Đang chạy" value={authed && stats ? stats.active : dash} tone="text-[#d4a64a]" />

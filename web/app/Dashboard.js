@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { LogOut, SearchX } from "lucide-react";
+import { CalendarClock, CalendarOff, Command, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
 import { isActive, isFailed, isSuccess } from "@/lib/runs";
 import { api } from "./_lib/api";
+import { useDesktop } from "./_desktop/DesktopContext";
 import LoginPanel from "./_components/LoginPanel";
 import OverviewBar from "./_components/OverviewBar";
 import RunDrawer from "./_components/RunDrawer";
@@ -31,6 +32,9 @@ export default function Dashboard() {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(null);
   const [now, setNow] = useState(null); // null tren server -> tranh lech hydrate
+  const [states, setStates] = useState({}); // {id: "active" | "disabled_manually" | ...}
+  const [rate, setRate] = useState(null); // {success, failure, total, rate}
+  const desktop = useDesktop();
 
   const pending = useRef({}); // {id: {run, at}} run vua dispatch, GitHub co the chua liet ke
   const cancelling = useRef({}); // {id: runId}
@@ -85,6 +89,8 @@ export default function Dashboard() {
       }
 
       setRuns(merged);
+      setStates((prev) => ({ ...prev, ...(data.states || {}) }));
+      if (data.stats) setRate(data.stats);
       setFetchedAt(data.fetchedAt || new Date().toISOString());
       lastFetch.current = t;
     } catch (err) {
@@ -96,6 +102,9 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => { loadSession(); }, [loadSession]);
+  // Bao cho cac ung dung tren desktop (trinh duyet proxy, short feed) biet da dang nhap chua
+  const { setAuthed } = desktop;
+  useEffect(() => { setAuthed(authed); }, [authed, setAuthed]);
   useEffect(() => { if (authed) loadRuns(); }, [authed, loadRuns]);
 
   // ---------------------------------------------------------------- smart polling
@@ -143,6 +152,8 @@ export default function Dashboard() {
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     setRuns({});
+    setStates({});
+    setRate(null);
     setFetchedAt(null);
     setUi({});
     pending.current = {};
@@ -168,9 +179,14 @@ export default function Dashboard() {
     return true;
   }
 
-  async function runNow(a) {
+  async function runNow(a, confirmed = false) {
     if (ui[a.id]?.run === "sending" || isActive(runs[a.id])) return;
-    if (arm(a.id, "run")) return;
+    if (states[a.id] && states[a.id] !== "active") {
+      notify(a.id, false, "Workflow đang bị tắt trên GitHub – bật lại “Lịch tự động” để chạy.");
+      return;
+    }
+    if (!confirmed && arm(a.id, "run")) return;
+    disarm(a.id, "run");
 
     patchUi(a.id, { run: "sending", notice: null });
     try {
@@ -197,9 +213,10 @@ export default function Dashboard() {
     }
   }
 
-  async function cancelRun(a, run) {
+  async function cancelRun(a, run, confirmed = false) {
     if (!run?.id || ui[a.id]?.cancel === "sending") return;
-    if (arm(a.id, "cancel")) return;
+    if (!confirmed && arm(a.id, "cancel")) return;
+    disarm(a.id, "cancel");
 
     patchUi(a.id, { cancel: "sending", notice: null });
     try {
@@ -216,6 +233,85 @@ export default function Dashboard() {
       patchUi(a.id, { cancel: "idle" });
     }
   }
+
+  /** Bat / tat lich tu dong. Tat can xac nhan (bam 2 lan) vi GitHub chan ca chay tay. */
+  async function toggleSchedule(a, enabled, confirmed = false) {
+    if (a.trigger !== "cron" || ui[a.id]?.toggle === "sending") return;
+    if (!enabled && !confirmed && arm(a.id, "toggle")) return;
+    disarm(a.id, "toggle");
+
+    const prev = states[a.id];
+    patchUi(a.id, { toggle: "sending", notice: null });
+    setStates((st) => ({ ...st, [a.id]: enabled ? "active" : "disabled_manually" })); // lac quan
+    try {
+      const data = await api(`/api/workflows/${a.id}/toggle`, { method: "POST", body: JSON.stringify({ enabled }) });
+      setStates((st) => ({ ...st, [a.id]: data.state }));
+      notify(a.id, true, enabled ? "Đã bật lại lịch tự động" : "Đã tắt lịch tự động · workflow tạm vô hiệu hóa");
+    } catch (err) {
+      setStates((st) => ({ ...st, [a.id]: prev }));
+      notify(a.id, false, err.message);
+    } finally {
+      patchUi(a.id, { toggle: "idle" });
+    }
+  }
+
+  // ---------------------------------------------------------------- command palette
+  // Ham hanh dong doi moi lan render -> giu trong ref; danh sach lenh chi tao lai khi du lieu doi
+  const actions = useRef({});
+  actions.current = { runNow, cancelRun, toggleSchedule, loadRuns, logout, setOpenId, setFilter };
+  const { registerCommands } = desktop;
+
+  const commands = useMemo(() => {
+    const list = [];
+    for (const a of AUTOMATIONS) {
+      const run = runs[a.id];
+      const active = isActive(run);
+      const disabled = states[a.id] && states[a.id] !== "active";
+      const kw = `${a.source} ${a.file} workflow`;
+      if (authed) {
+        list.push({
+          id: `run:${a.id}`, group: "Workflow", icon: Play, tone: "text-rose-300", confirm: true,
+          title: `Chạy ngay · ${a.name}`, keywords: `chay run dispatch ${kw}`,
+          subtitle: active ? "Đang có run hoạt động" : disabled ? "Workflow đang bị tắt" : a.file,
+          disabled: active || disabled,
+          run: () => actions.current.runNow(a, true),
+        });
+        if (active && run?.id && !run.cancelling) {
+          list.push({
+            id: `cancel:${a.id}`, group: "Workflow", icon: Square, tone: "text-[#dc2626]", confirm: true,
+            title: `Hủy run · ${a.name}`, subtitle: `Run #${run.number ?? run.id}`, keywords: `huy cancel stop ${kw}`,
+            run: () => actions.current.cancelRun(a, run, true),
+          });
+        }
+        if (a.trigger === "cron" && states[a.id]) {
+          list.push({
+            id: `toggle:${a.id}`, group: "Workflow",
+            icon: disabled ? CalendarClock : CalendarOff, tone: disabled ? "text-emerald-400" : "text-[#e2bd6b]",
+            confirm: !disabled,
+            title: `${disabled ? "Bật" : "Tắt"} lịch tự động · ${a.name}`,
+            subtitle: disabled ? "Kích hoạt lại workflow" : "Chặn cả lịch lẫn chạy tay",
+            keywords: `lich schedule cron bat tat enable disable ${kw}`,
+            run: () => actions.current.toggleSchedule(a, Boolean(disabled), true),
+          });
+        }
+      }
+      list.push({
+        id: `open:${a.id}`, group: "Workflow", icon: History, title: `Lịch sử run · ${a.name}`,
+        subtitle: "5 lần chạy gần nhất", keywords: `lich su history drawer chi tiet ${kw}`,
+        run: () => actions.current.setOpenId(a.id),
+      });
+    }
+    if (authed) {
+      list.push(
+        { id: "refresh", group: "Bảng điều khiển", icon: RefreshCw, title: "Làm mới trạng thái", keywords: "refresh lam moi reload", run: () => actions.current.loadRuns() },
+        { id: "failed", group: "Bảng điều khiển", icon: SearchX, title: "Lọc workflow thất bại", keywords: "loc filter that bai failed", run: () => actions.current.setFilter("failed") },
+        { id: "logout", group: "Bảng điều khiển", icon: LogOut, title: "Đăng xuất", keywords: "dang xuat logout", run: () => actions.current.logout() },
+      );
+    }
+    return list;
+  }, [authed, runs, states]);
+
+  useEffect(() => { registerCommands("dashboard", commands); }, [commands, registerCommands]);
 
   // ---------------------------------------------------------------- derived
   const stats = useMemo(() => {
@@ -255,13 +351,19 @@ export default function Dashboard() {
               Sảnh automation
             </h2>
           </div>
-          <AnimatePresence>
-            {authed && (
-              <motion.div key="logout" variants={popVariants} initial="hidden" animate="show" exit="exit">
-                <GlassButton icon={LogOut} onClick={logout}>Đăng xuất</GlassButton>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="flex items-center gap-2">
+            <GlassButton icon={Command} onClick={desktop.openPalette} aria-label="Bảng lệnh nhanh (Ctrl + K)" className="px-3 sm:px-4">
+              <span className="hidden sm:inline">Tìm nhanh</span>
+              <kbd className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-[10px] text-stone-400 md:inline">Ctrl K</kbd>
+            </GlassButton>
+            <AnimatePresence>
+              {authed && (
+                <motion.div key="logout" variants={popVariants} initial="hidden" animate="show" exit="exit">
+                  <GlassButton icon={LogOut} onClick={logout}>Đăng xuất</GlassButton>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         <AnimatePresence mode="wait">
@@ -273,6 +375,7 @@ export default function Dashboard() {
         <OverviewBar
           total={AUTOMATIONS.length}
           stats={authed && fetchedAt ? stats : null}
+          rate={rate}
           fetchedAt={fetchedAt}
           loading={loading}
           polling={polling}
@@ -291,12 +394,14 @@ export default function Dashboard() {
                 index={i}
                 session={session}
                 run={runs[a.id]}
+                state={states[a.id]}
                 ui={ui[a.id]}
                 now={now}
                 onOpen={setOpenId}
                 onRun={runNow}
                 onCancel={cancelRun}
                 onDisarm={disarm}
+                onToggle={toggleSchedule}
               />
             ))}
           </ul>

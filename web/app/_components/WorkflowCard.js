@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useSpring } from "framer-motion";
-import { ChevronRight, Lock } from "lucide-react";
+import { CalendarClock, ChevronRight, Loader2, Lock, TriangleAlert } from "lucide-react";
 import { describeSchedule, formatDateTime, formatDuration, runDuration } from "@/lib/schedule";
 import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
 import RunActions from "./RunActions";
@@ -29,11 +29,68 @@ export function ScheduleChip({ automation }) {
 }
 
 /**
+ * Cong tac bat / tat lich tu dong (chi workflow cron). Tat = GitHub vo hieu hoa CA workflow
+ * (ke ca chay tay) -> can bam 2 lan de xac nhan; bat lai chi can 1 lan.
+ */
+export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm }) {
+  if (automation.trigger !== "cron" || !state) return null;
+  const enabled = state === "active";
+  const phase = ui.toggle || "idle";
+  const busy = phase === "sending";
+  const armed = phase === "armed";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+        <CalendarClock className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+        Lịch tự động
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label={`Lịch tự động ${automation.name}: ${enabled ? "đang bật" : "đang tắt"}`}
+        disabled={busy}
+        onClick={() => onToggle(automation, !enabled)}
+        onBlur={() => armed && onDisarm(automation.id, "toggle")}
+        className={[
+          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-300 disabled:opacity-60",
+          enabled
+            ? armed ? "border-[#dc2626]/60 bg-[#dc2626]/25" : "border-emerald-400/30 bg-emerald-500/25"
+            : "border-white/10 bg-white/[0.06]",
+        ].join(" ")}
+      >
+        <span
+          className={[
+            "grid size-[18px] place-items-center rounded-full bg-gradient-to-b shadow-[0_2px_6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.6)]",
+            "transition-transform duration-300 ease-liquid",
+            enabled ? "translate-x-[21px] from-emerald-100 to-emerald-300" : "translate-x-[3px] from-stone-300 to-stone-500",
+          ].join(" ")}
+        >
+          {busy && <Loader2 className="size-3 animate-spin text-stone-800" aria-hidden="true" />}
+        </span>
+      </button>
+      <span className={`text-xs ${armed ? "text-[#f87171]" : enabled ? "text-emerald-300/90" : "text-stone-500"}`}>
+        {armed ? "Bấm lần nữa để tắt" : busy ? "Đang cập nhật…" : enabled ? "Đang bật" : "Đã tắt"}
+      </span>
+      {(armed || !enabled) && !busy && (
+        <span className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-[#e2bd6b]/80">
+          <TriangleAlert className="mt-px size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+          {armed
+            ? "Tắt sẽ vô hiệu hóa workflow trên GitHub — chặn cả “Chạy Ngay” cho tới khi bật lại."
+            : "Workflow đang bị vô hiệu hóa: không chạy theo lịch và cũng không chạy tay được."}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * The workflow (kinh toi). Ca the bam duoc de mo drawer chi tiet: mot nut phu toan the (z-0)
  * nam duoi noi dung (pointer-events-none), cac nut hanh dong bat lai pointer-events.
  * Render tu server: chi dung gesture (whileHover) -> khong sinh style="..." (CSP).
  */
-export default function WorkflowCard({ automation, index, session, run, ui, now, onOpen, onRun, onCancel, onDisarm }) {
+export default function WorkflowCard({ automation, index, session, run, state, ui, now, onOpen, onRun, onCancel, onDisarm, onToggle }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
   const px = useSpring(0, pointerSpring);
@@ -57,6 +114,7 @@ export default function WorkflowCard({ automation, index, session, run, ui, now,
   return (
     <li className={`list-none motion-safe:animate-rise ${RISE_DELAY[index % RISE_DELAY.length]}`}>
       <motion.article
+        ref={ref}
         variants={cardVariants}
         whileHover="hover"
         onPointerMove={onPointerMove}
@@ -70,7 +128,8 @@ export default function WorkflowCard({ automation, index, session, run, ui, now,
         ].join(" ")}
       >
         {/* Lop kinh */}
-        <div ref={ref} aria-hidden="true" className="glass-specular opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+        <div aria-hidden="true" className="glass-specular opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
         <div aria-hidden="true" className={`pointer-events-none absolute -right-16 -top-16 size-48 rounded-full blur-3xl opacity-40 transition-opacity duration-700 group-hover:opacity-80 ${v.halo}`} />
         <GlassLayers />
 
@@ -126,6 +185,11 @@ export default function WorkflowCard({ automation, index, session, run, ui, now,
                     <RunActions automation={automation} run={run} ui={ui} onRun={onRun} onCancel={onCancel} onDisarm={onDisarm} />
                   </div>
                 </div>
+                {automation.trigger === "cron" && state && (
+                  <div className="pointer-events-auto">
+                    <ScheduleToggle automation={automation} state={state} ui={ui} onToggle={onToggle} onDisarm={onDisarm} />
+                  </div>
+                )}
                 {ui?.notice && (
                   <p role="status" className={`text-xs ${ui.notice.ok ? "text-emerald-300/90" : "text-red-400"}`}>
                     {ui.notice.text}

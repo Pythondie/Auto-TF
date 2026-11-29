@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig } from "framer-motion";
+import { APPS, findApp } from "../_apps/registry";
+import { readStore, writeStore } from "../_lib/storage";
+import CommandPalette from "./CommandPalette";
+import { DesktopContext } from "./DesktopContext";
+import Dock from "./Dock";
+import Window from "./Window";
+
+let seq = 0;
+
+/**
+ * "He dieu hanh mini": noi dung trang (children, render tu server) + lop cua so noi + Dock
+ * + Command Palette. Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP).
+ */
+export default function Desktop({ children }) {
+  const [mounted, setMounted] = useState(false);
+  const [windows, setWindows] = useState([]); // [{ app, z, x, y, minimized, maximized, mini, payload }]
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [commandSets, setCommandSets] = useState({});
+  const [authed, setAuthed] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const constraintsRef = useRef(null);
+
+  // Khoi phuc bo cuc cua so lan truoc (khong luu payload)
+  useEffect(() => {
+    const saved = readStore("desktop.windows", []);
+    if (Array.isArray(saved)) {
+      setWindows(saved.filter((w) => w && findApp(w.app)).map((w) => ({
+        app: w.app, z: Number(w.z) || 1, x: Number(w.x) || 40, y: Number(w.y) || 56,
+        minimized: Boolean(w.minimized), maximized: Boolean(w.maximized), mini: Boolean(w.mini), payload: null,
+      })));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mounted) writeStore("desktop.windows", windows.map(({ payload: _payload, ...w }) => w));
+  }, [mounted, windows]);
+
+  useEffect(() => {
+    setMounted(true);
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const topZ = windows.reduce((m, w) => Math.max(m, w.z), 0);
+  const top = windows.filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0] || null;
+
+  const patch = useCallback((app, fn) => {
+    setWindows((list) => list.map((w) => (w.app === app ? { ...w, ...fn(w) } : w)));
+  }, []);
+
+  const focusApp = useCallback((app) => {
+    setWindows((list) => {
+      const max = list.reduce((m, w) => Math.max(m, w.z), 0);
+      const target = list.find((w) => w.app === app);
+      if (!target || (target.z === max && !target.minimized)) return list;
+      return list.map((w) => (w.app === app ? { ...w, z: max + 1, minimized: false } : w));
+    });
+  }, []);
+
+  const openApp = useCallback((app, data) => {
+    if (!findApp(app)) return;
+    setWindows((list) => {
+      const max = list.reduce((m, w) => Math.max(m, w.z), 0);
+      const payload = data ? { seq: ++seq, ...data } : null;
+      if (list.some((w) => w.app === app)) {
+        return list.map((w) => (w.app === app
+          ? { ...w, z: max + 1, minimized: false, payload: payload || w.payload }
+          : w));
+      }
+      // Vi tri xep tang, can giua theo chieu ngang khi man hinh rong
+      const n = list.length;
+      const vw = window.innerWidth;
+      const x = Math.max(8, Math.min(vw - 420, Math.round(vw * 0.12) + n * 36));
+      const y = Math.max(8, 56 + n * 30);
+      return [...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload }];
+    });
+  }, []);
+
+  const closeApp = useCallback((app) => setWindows((list) => list.filter((w) => w.app !== app)), []);
+  const minimizeApp = useCallback((app) => patch(app, () => ({ minimized: true })), [patch]);
+  const toggleMaximize = useCallback((app) => patch(app, (w) => ({ maximized: !w.maximized, mini: false })), [patch]);
+  const toggleMini = useCallback((app) => patch(app, (w) => ({ mini: !w.mini, maximized: false })), [patch]);
+
+  /** Bam icon tren Dock: mo -> dua len tren -> thu gon (giong macOS). */
+  const dockApp = useCallback((app) => {
+    const w = windows.find((x) => x.app === app);
+    if (!w) openApp(app);
+    else if (w.minimized || w.z !== topZ) focusApp(app);
+    else minimizeApp(app);
+  }, [windows, topZ, openApp, focusApp, minimizeApp]);
+
+  const registerCommands = useCallback((source, list) => {
+    setCommandSets((s) => (s[source] === list ? s : { ...s, [source]: list }));
+  }, []);
+
+  const commands = useMemo(() => Object.values(commandSets).flat(), [commandSets]);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  // Phim tat toan cuc: Ctrl/⌘ + K
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const ctx = useMemo(() => ({
+    windows, authed, setAuthed, openApp, openPalette, registerCommands,
+  }), [windows, authed, openApp, openPalette, registerCommands]);
+
+  return (
+    <DesktopContext.Provider value={ctx}>
+      <MotionConfig reducedMotion="user">
+        {children}
+
+        {mounted && (
+          <>
+            {/* Vung gioi han keo tha cua so (chua Dock) */}
+            <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[88px]" />
+            <AnimatePresence>
+              {windows.map((w) => {
+                const app = findApp(w.app);
+                const App = app.component;
+                return (
+                  <Window
+                    key={w.app}
+                    win={w}
+                    app={app}
+                    active={top?.app === w.app}
+                    compact={compact}
+                    constraintsRef={constraintsRef}
+                    onFocus={() => focusApp(w.app)}
+                    onClose={() => closeApp(w.app)}
+                    onMinimize={() => minimizeApp(w.app)}
+                    onMaximize={() => toggleMaximize(w.app)}
+                    onMini={() => toggleMini(w.app)}
+                    onMove={(pos) => patch(w.app, () => pos)}
+                  >
+                    <App
+                      payload={w.payload}
+                      active={top?.app === w.app}
+                      mini={w.mini && !compact}
+                      onMini={() => toggleMini(w.app)}
+                    />
+                  </Window>
+                );
+              })}
+            </AnimatePresence>
+            <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} />
+            <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />
+          </>
+        )}
+      </MotionConfig>
+    </DesktopContext.Provider>
+  );
+}
+
+export { APPS };
