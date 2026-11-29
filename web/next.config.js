@@ -47,12 +47,11 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
+      // Moi API mac dinh no-store; RIENG reader/search tu dat Cache-Control (CDN cache trang cong khai)
       {
-        source: "/api/:path*",
-        headers: [
-          { key: "Content-Security-Policy", value: apiCsp },
-          { key: "Cache-Control", value: "no-store, max-age=0" },
-        ],
+        source: "/api/:path((?!reader$|search$).*)",
+        headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
     ];
   },

@@ -3,11 +3,13 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, BookOpen, ExternalLink, Globe, Loader2, Lock, MonitorPlay, Plus, RotateCw, ShieldAlert, X,
+  ArrowLeft, ArrowRight, BookOpen, ExternalLink, Globe, Loader2, Lock, MonitorPlay, Plus, RotateCw, Search, ShieldAlert,
+  Star, Trash2, X,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { looksLikeUrl, normalizeUrl } from "../_lib/media";
 import { readStore, writeStore } from "../_lib/storage";
+import { putItem, removeItem, useTable } from "../_lib/vault";
 import { useDesktop } from "../_desktop/DesktopContext";
 import { fadeVariants } from "../_components/motion";
 
@@ -20,7 +22,43 @@ const QUICK = [
   { title: "Auto-TF", url: "https://github.com/Pythondie/Auto-TF", note: "Repo GitHub" },
 ];
 
-const SEARCH = (q) => `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`;
+// Tim kiem: URL DuckDuckGo lam "dia chi" cua trang ket qua (mo tab that duoc), noi dung do app tu ve
+const SEARCH = (q) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
+function searchQuery(url) {
+  try {
+    const u = new URL(url);
+    return u.hostname === "duckduckgo.com" && u.pathname === "/" && u.searchParams.get("q") ? u.searchParams.get("q") : null;
+  } catch {
+    return null;
+  }
+}
+
+const WIKI_TIMEOUT = 5000;
+/** Wikipedia goi THANG tu trinh duyet (CORS origin=*), khong ton function Vercel. */
+async function wikiSearch(q, lang = "vi") {
+  const params = new URLSearchParams({
+    action: "query", list: "search", srsearch: q, srlimit: "8", format: "json", origin: "*", utf8: "1",
+    srprop: "snippet|timestamp",
+  });
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), WIKI_TIMEOUT);
+  try {
+    const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params}`, { signal: ctrl.signal, credentials: "omit" });
+    if (!res.ok) throw new Error(`Wikipedia HTTP ${res.status}`);
+    const data = await res.json();
+    // snippet co the chua the <span class="searchmatch"> -> bo the, chi giu chu (khong chen HTML)
+    const strip = (h) => String(h || "").replace(/<[^>]*>/g, "").replace(/&quot;/g, "\"").replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    return (data?.query?.search || []).map((r) => ({
+      title: r.title,
+      snippet: strip(r.snippet),
+      url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g, "_"))}`,
+    }));
+  } catch (err) {
+    throw new Error(err.name === "AbortError" ? "Wikipedia không phản hồi sau 5 giây" : err.message);
+  } finally {
+    clearTimeout(t);
+  }
+}
 let tabSeq = 0;
 const newTab = (url = "") => ({
   id: `t${Date.now().toString(36)}${tabSeq++}`, url, input: url, title: url ? new URL(url).hostname : "Tab mới",
@@ -120,7 +158,72 @@ function Reader({ data, onLink }) {
   );
 }
 
+function SearchResults({ data, query, authed, onOpen }) {
+  const wiki = data?.wiki;
+  const ddg = data?.ddg;
+  const instant = ddg?.data && (ddg.data.answer || ddg.data.abstract || ddg.data.definition);
+  return (
+    <div className="mx-auto max-w-[760px] space-y-6 px-5 py-6 sm:px-8">
+      <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">Kết quả cho “{query}”</p>
+
+      {instant && (
+        <section className="rounded-2xl border border-[#d4a64a]/20 bg-[#d4a64a]/[0.05] p-4">
+          {ddg.data.heading && <h2 className="font-serif text-2xl font-semibold text-stone-100">{ddg.data.heading}</h2>}
+          {ddg.data.answer && <p className="mt-1 font-mono text-lg text-[#e2bd6b]">{ddg.data.answer}</p>}
+          {ddg.data.abstract && <p className="mt-2 text-sm leading-relaxed text-stone-300">{ddg.data.abstract}</p>}
+          {ddg.data.definition && <p className="mt-2 text-sm italic text-stone-400">{ddg.data.definition}</p>}
+          {(ddg.data.abstractUrl || ddg.data.definitionUrl) && (
+            <button type="button" onClick={() => onOpen(ddg.data.abstractUrl || ddg.data.definitionUrl)} className="mt-2 text-xs text-[#e2bd6b] hover:underline">
+              {ddg.data.source || "Nguồn"} →
+            </button>
+          )}
+        </section>
+      )}
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+          Wikipedia tiếng Việt {wiki?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
+        </h3>
+        {wiki?.error && <p className="text-xs text-red-400">{wiki.error}</p>}
+        {wiki?.items?.length === 0 && <p className="text-xs text-stone-600">Không có bài viết phù hợp.</p>}
+        <ul className="space-y-1">
+          {(wiki?.items || []).map((r) => (
+            <li key={r.url}>
+              <button type="button" onClick={() => onOpen(r.url)} className="w-full rounded-xl border border-transparent p-2.5 text-left transition-colors hover:border-white/[0.07] hover:bg-white/[0.03]">
+                <span className="block text-sm text-[#e2bd6b]">{r.title}</span>
+                <span className="line-clamp-2 block text-xs leading-relaxed text-stone-400">{r.snippet}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+          DuckDuckGo {ddg?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
+        </h3>
+        {!authed && <p className="text-xs text-stone-600">Đăng nhập để có thêm câu trả lời nhanh từ DuckDuckGo.</p>}
+        {ddg?.error && <p className="text-xs text-red-400">{ddg.error}</p>}
+        {ddg?.data && !instant && ddg.data.related.length === 0 && <p className="text-xs text-stone-600">Không có câu trả lời nhanh.</p>}
+        <ul className="space-y-1">
+          {(ddg?.data?.related || []).map((r) => (
+            <li key={r.url}>
+              <button type="button" onClick={() => onOpen(r.url)} className="w-full truncate rounded-lg px-2.5 py-1.5 text-left text-xs text-stone-300 hover:bg-white/[0.04]">
+                {r.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <a href={SEARCH(query)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-stone-500 hover:text-stone-200">
+          Mở tìm kiếm đầy đủ trên DuckDuckGo <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      </section>
+    </div>
+  );
+}
+
 function Home({ onOpen, authed }) {
+  const bookmarks = useTable("browser_bookmarks");
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col justify-center px-6 py-10">
       <p className="text-center font-serif text-4xl font-semibold text-stone-200">Tộc vinhuni</p>
@@ -138,10 +241,30 @@ function Home({ onOpen, authed }) {
           </button>
         ))}
       </div>
+      {bookmarks.length > 0 && (
+        <section className="mt-6">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <Star className="size-3" aria-hidden="true" /> Dấu trang ({bookmarks.length})
+          </p>
+          <ul className="grid gap-1 sm:grid-cols-2">
+            {bookmarks.map((b) => (
+              <li key={b.id} className="group/bm flex items-center gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] pr-1 hover:bg-white/[0.05]">
+                <button type="button" onClick={() => onOpen(b.url)} className="min-w-0 flex-1 px-3 py-2 text-left">
+                  <span className="block truncate text-sm text-stone-200">{b.title}</span>
+                  <span className="block truncate font-mono text-[10px] text-stone-600">{b.url.replace(/^https?:\/\//, "")}</span>
+                </button>
+                <button type="button" onClick={() => removeItem("browser_bookmarks", b.id)} aria-label={`Xóa dấu trang ${b.title}`} className="grid size-6 place-items-center rounded text-stone-600 opacity-0 hover:text-red-400 group-hover/bm:opacity-100 focus:opacity-100">
+                  <Trash2 className="size-3" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!authed && (
         <p className="mt-6 flex items-start gap-2 rounded-xl border border-[#d4a64a]/20 bg-[#d4a64a]/[0.06] p-3 text-xs text-[#e2bd6b]/90">
           <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          Chưa đăng nhập: chỉ mở được trang cho phép nhúng iframe. Đăng nhập (bảng điều khiển) để dùng chế độ đọc / proxy cho trang tin tức, tài liệu.
+          Chưa đăng nhập: chỉ mở được trang cho phép nhúng iframe + tìm Wikipedia. Đăng nhập (bảng điều khiển) để dùng chế độ đọc cho trang chặn nhúng và DuckDuckGo.
         </p>
       )}
     </div>
@@ -175,27 +298,31 @@ export default function MiniBrowser({ payload }) {
 
   const patchTab = useCallback((id, fn) => setTabs((list) => list.map((t) => (t.id === id ? { ...t, ...fn(t) } : t))), []);
 
-  /** Tai trang vao tab: auto = do iframe truoc, khong nhung duoc -> che do doc. */
+  const runSearch = useCallback((id, url, q) => {
+    patchTab(id, () => ({ mode: "search", url, input: q, title: q.slice(0, 40) }));
+    const set = (key, value) => setReaders((r) => (r[id]?.query === q ? { ...r, [id]: { ...r[id], [key]: value } } : r));
+    setReaders((r) => ({ ...r, [id]: { query: q, wiki: { loading: true }, ddg: authed ? { loading: true } : null } }));
+    wikiSearch(q).then((items) => set("wiki", { items }), (err) => set("wiki", { error: err.message }));
+    if (authed) {
+      api(`/api/search?q=${encodeURIComponent(q)}`).then((data) => set("ddg", { data }), (err) => set("ddg", { error: err.message }));
+    }
+  }, [authed, patchTab]);
+
+  /** Tai trang vao tab: auto = do iframe truoc (HEAD nhe), khong nhung duoc -> che do doc /api/reader. */
   const load = useCallback(async (id, url, preferred = "auto") => {
+    const q = searchQuery(url);
+    if (q) return runSearch(id, url, q);
     patchTab(id, () => ({ mode: "loading", url, input: url, title: new URL(url).hostname }));
 
     let mode = preferred;
     if (preferred === "auto") {
       if (!authed) mode = "frame";
       else {
-        // 1 request: server tu kiem tra iframe; neu bi chan tra luon noi dung che do doc
         try {
-          const res = await api(`/api/browse?mode=auto&url=${encodeURIComponent(url)}`);
-          if (res.frameable) mode = "frame";
-          else {
-            setReaders((r) => ({ ...r, [id]: { data: res } }));
-            patchTab(id, () => ({ mode: "reader", title: res.title || new URL(url).hostname }));
-            return;
-          }
-        } catch (err) {
-          setReaders((r) => ({ ...r, [id]: { error: err.message } }));
-          patchTab(id, () => ({ mode: "reader" }));
-          return;
+          const res = await api(`/api/browse?mode=probe&url=${encodeURIComponent(url)}`);
+          mode = res.frameable ? "frame" : "reader";
+        } catch {
+          mode = "reader"; // do that bai -> van thu che do doc (co thong bao loi rieng)
         }
       }
     }
@@ -210,20 +337,20 @@ export default function MiniBrowser({ payload }) {
       return;
     }
     try {
-      const data = await api(`/api/browse?mode=read&url=${encodeURIComponent(url)}`);
+      const data = await api(`/api/reader?url=${encodeURIComponent(url)}`);
       setReaders((r) => ({ ...r, [id]: { data } }));
       patchTab(id, () => ({ mode: "reader", title: data.title || new URL(url).hostname }));
     } catch (err) {
       setReaders((r) => ({ ...r, [id]: { error: err.message } }));
       patchTab(id, () => ({ mode: "reader" }));
     }
-  }, [authed, patchTab]);
+  }, [authed, patchTab, runSearch]);
 
   const navigate = useCallback((id, raw, preferred = "auto") => {
     const text = String(raw || "").trim();
     if (!text) return;
     const url = looksLikeUrl(text) ? normalizeUrl(text) : SEARCH(text);
-    const mode = looksLikeUrl(text) ? preferred : "reader";
+    const mode = looksLikeUrl(text) ? preferred : "search";
     patchTab(id, (t) => {
       const history = [...t.history.slice(0, t.idx + 1), url];
       return { history, idx: history.length - 1 };
@@ -242,7 +369,7 @@ export default function MiniBrowser({ payload }) {
     const t = newTab();
     setTabs((list) => [...list.filter((x) => x.mode !== "home" || x.url), t].slice(-8));
     setActiveId(t.id);
-    navigate(t.id, payload.url || payload.search, payload.search ? "reader" : "auto");
+    navigate(t.id, payload.url || payload.search, payload.search ? "search" : "auto");
   }, [payload?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function go(delta) {
@@ -269,6 +396,15 @@ export default function MiniBrowser({ payload }) {
 
   const reader = readers[tab.id];
   const secure = tab.url.startsWith("https://");
+  const bookmarks = useTable("browser_bookmarks");
+  const bookmark = tab.url && tab.mode !== "search" ? bookmarks.find((b) => b.url === tab.url) : null;
+
+  function toggleBookmark() {
+    if (bookmark) return removeItem("browser_bookmarks", bookmark.id);
+    try {
+      putItem("browser_bookmarks", { title: (tab.title || new URL(tab.url).hostname).slice(0, 200), url: tab.url });
+    } catch { /* URL khong hop le -> bo qua */ }
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -285,7 +421,9 @@ export default function MiniBrowser({ payload }) {
             <button type="button" onClick={() => setActiveId(t.id)} className="flex min-w-0 items-center gap-1.5">
               {t.mode === "loading"
                 ? <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />
-                : t.mode === "reader" ? <BookOpen className="size-3 shrink-0" aria-hidden="true" /> : <Globe className="size-3 shrink-0" aria-hidden="true" />}
+                : t.mode === "reader" ? <BookOpen className="size-3 shrink-0" aria-hidden="true" />
+                  : t.mode === "search" ? <Search className="size-3 shrink-0" aria-hidden="true" />
+                    : <Globe className="size-3 shrink-0" aria-hidden="true" />}
               <span className="truncate">{t.title}</span>
             </button>
             <button type="button" onClick={() => closeTab(t.id)} aria-label={`Đóng tab ${t.title}`} className="grid size-4 place-items-center rounded text-stone-600 hover:bg-white/10 hover:text-stone-200">
@@ -327,9 +465,20 @@ export default function MiniBrowser({ payload }) {
             className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none transition-colors placeholder:font-sans placeholder:text-stone-600 focus:border-white/20"
           />
         </label>
+        {tab.url && tab.mode !== "search" && (
+          <button
+            type="button"
+            onClick={toggleBookmark}
+            aria-label={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang"}
+            title={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang (đồng bộ)"}
+            className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${bookmark ? "text-[#e2bd6b]" : "text-stone-400"}`}
+          >
+            <Star className="size-3.5" fill={bookmark ? "currentColor" : "none"} aria-hidden="true" />
+          </button>
+        )}
         {tab.url && (
           <>
-            <button
+            {tab.mode !== "search" && <button
               type="button"
               onClick={() => load(tab.id, tab.url, tab.mode === "reader" ? "frame" : "reader")}
               aria-label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc"}
@@ -337,7 +486,7 @@ export default function MiniBrowser({ payload }) {
               className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-[#e2bd6b]" : "text-stone-400"}`}
             >
               {tab.mode === "reader" ? <MonitorPlay className="size-3.5" aria-hidden="true" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
-            </button>
+            </button>}
             <a href={tab.url} target="_blank" rel="noopener noreferrer" aria-label="Mở trong tab thật" title="Mở trong tab thật" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
@@ -377,6 +526,11 @@ export default function MiniBrowser({ payload }) {
                   Chuyển sang chế độ đọc
                 </button>
               </p>
+            </motion.div>
+          )}
+          {tab.mode === "search" && (
+            <motion.div key={`search-${tab.id}-${tab.url}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
+              <SearchResults data={reader} query={reader?.query || tab.input} authed={authed} onOpen={(u) => navigate(tab.id, u)} />
             </motion.div>
           )}
           {tab.mode === "reader" && (

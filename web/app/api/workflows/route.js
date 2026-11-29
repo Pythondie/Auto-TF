@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { AUTOMATIONS } from "@/lib/automations";
 import { githubError, successStats, summarizeRun, workflowPath, workflowStates } from "@/lib/github";
-import { github, guardRead, isAuthenticated } from "@/lib/server";
+import { etagStats, github, guardRead, isAuthenticated } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,8 @@ export async function GET(request) {
     runs: Object.fromEntries(entries),
     states: Object.fromEntries(AUTOMATIONS.map((a) => [a.id, statesByPath[workflowPath(a.file)] || null])),
     stats: summary,
+    // So lan GitHub tra 304 (khong tru rate limit) tren instance nay
+    etag: { ...etagStats },
     fetchedAt: new Date().toISOString(),
   });
 }

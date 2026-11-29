@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import { APPS, findApp } from "../_apps/registry";
 import { readStore, writeStore } from "../_lib/storage";
+import { loadVault, setVaultAuth } from "../_lib/vault";
 import CommandPalette from "./CommandPalette";
 import { DesktopContext } from "./DesktopContext";
 import Dock from "./Dock";
@@ -38,6 +39,13 @@ export default function Desktop({ children }) {
   useEffect(() => {
     if (mounted) writeStore("desktop.windows", windows.map(({ payload: _payload, ...w }) => w));
   }, [mounted, windows]);
+
+  // Kho du lieu local-first: doc localStorage ngay; dang nhap -> 1 lan GET /api/sync
+  useEffect(() => {
+    if (!mounted) return;
+    loadVault();
+    setVaultAuth(authed);
+  }, [mounted, authed]);
 
   useEffect(() => {
     setMounted(true);

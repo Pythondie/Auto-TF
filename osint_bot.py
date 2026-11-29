@@ -42,6 +42,9 @@ BOT_TOKEN = (os.environ.get("OSINT_BOT_TOKEN") or os.environ.get("TELEGRAM_BOT_T
 ADMIN_IDS = [int(x) for x in re.split(r"[,\s]+", os.environ.get("ADMIN_CHAT_ID", "").strip())
              if re.fullmatch(r"-?\d+", x)]
 SHODAN_API_KEY = os.environ.get("SHODAN_API_KEY", "").strip()
+# Turso (tuy chon): ghi lich su quet vao bang tool_history -> hien trong "Kho du lieu" tren web
+TURSO_URL = re.sub(r"^libsql://", "https://", os.environ.get("TURSO_DATABASE_URL", "").strip()).rstrip("/")
+TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
 ALLOWED_TARGETS = [t.strip().lower().rstrip(".") for t in
                    os.environ.get("ALLOWED_TARGETS", "").split(",") if t.strip()]
 BOT_MODE = os.environ.get("BOT_MODE", "poll").strip().lower()
@@ -359,6 +362,65 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(HELP_TEXT + e(scope), parse_mode=ParseMode.HTML)
 
 
+# ----------------------------------------------------------------------------
+# LUU LICH SU VAO TURSO (Hrana over HTTP, khong can them thu vien)
+# ----------------------------------------------------------------------------
+def _hrana(value):
+    if value is None:
+        return {"type": "null"}
+    if isinstance(value, int):
+        return {"type": "integer", "value": str(value)}
+    return {"type": "text", "value": str(value)}
+
+
+def scan_summary(result):
+    """Tom tat ngan (<= 2000 ky tu) cho cot output."""
+    parts = []
+    ips = (result.get("dns") or {}).get("ips") or []
+    if ips:
+        parts.append("IP: " + ", ".join(ips[:4]))
+    http = result.get("http") or {}
+    if http.get("status"):
+        parts.append(f"HTTP {http['status']}")
+    server = (http.get("interesting") or {}).get("Server")
+    if server:
+        parts.append(f"Server: {server}")
+    ssl_info = result.get("ssl") or {}
+    if ssl_info.get("days_left") is not None:
+        parts.append(f"SSL còn {ssl_info['days_left']} ngày")
+    return " · ".join(parts)[:2000] or "Đã quét"
+
+
+def save_history(target, output, ok):
+    """Ghi 1 dong tool_history (tool='osint'). Loi -> chi ghi log, khong anh huong bot."""
+    if not (TURSO_URL and TURSO_TOKEN):
+        return
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    row_id = f"osint_{now_ms}_{os.urandom(4).hex()}"
+    stmts = [
+        """CREATE TABLE IF NOT EXISTS tool_history (
+            id TEXT PRIMARY KEY, tool TEXT NOT NULL, input TEXT NOT NULL,
+            output TEXT NOT NULL DEFAULT '', meta TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL)""",
+        ("INSERT INTO tool_history (id, tool, input, output, meta, created_at) VALUES (?, 'osint', ?, ?, ?, ?) "
+         "ON CONFLICT(id) DO NOTHING",
+         [row_id, target[:500], output[:2000], '{"ok": %s, "source": "telegram"}' % ("true" if ok else "false"), now_ms]),
+    ]
+    requests_body = []
+    for st in stmts:
+        sql, args = (st, []) if isinstance(st, str) else st
+        requests_body.append({"type": "execute", "stmt": {"sql": sql, "args": [_hrana(a) for a in args]}})
+    requests_body.append({"type": "close"})
+    try:
+        resp = requests.post(f"{TURSO_URL}/v2/pipeline", json={"requests": requests_body},
+                             headers={"Authorization": f"Bearer {TURSO_TOKEN}"}, timeout=TIMEOUT)
+        resp.raise_for_status()
+        errors = [r for r in resp.json().get("results", []) if r.get("type") == "error"]
+        if errors:
+            log.warning("Turso tu choi ghi lich su: %s", errors[0].get("error", {}).get("message", "")[:200])
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("Khong ghi duoc lich su Turso: %s", type(exc).__name__)
+
+
 async def cmd_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.effective_message
     if not context.args:
@@ -371,16 +433,22 @@ async def cmd_scan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     async with _scan_lock:
         log.info("Scan requested: %s", target)
         status = await msg.reply_text(f"🔎 Đang quét {target} ...")
+        summary, ok = "", False
         try:
             result = await asyncio.wait_for(asyncio.to_thread(perform_osint, target), timeout=90)
             text = format_report(result)
+            summary, ok = scan_summary(result), True
         except TargetError as exc:
             text = f"❌ {e(exc)}"
+            summary = f"Từ chối: {exc}"
         except asyncio.TimeoutError:
             text = "❌ Quét quá 90 giây - đã hủy."
+            summary = "Quá 90 giây"
         except Exception as exc:  # noqa: BLE001
             log.exception("Scan failed")
             text = f"❌ Lỗi: {e(type(exc).__name__)}: {e(str(exc)[:200])}"
+            summary = f"Lỗi: {type(exc).__name__}"
+        await asyncio.to_thread(save_history, target, summary, ok)
         chunks = split_message(text)
         await status.edit_text(chunks[0], parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         for chunk in chunks[1:]:

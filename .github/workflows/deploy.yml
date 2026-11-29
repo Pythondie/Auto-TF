@@ -75,9 +75,11 @@ jobs:
           ADMIN_CHAT_ID: leak-canary-chat-4e2a
           UPSTASH_REDIS_REST_URL: https://leak-canary-redis.invalid
           UPSTASH_REDIS_REST_TOKEN: leak-canary-redis-token-91aa
+          TURSO_DATABASE_URL: libsql://leak-canary-turso.invalid
+          TURSO_AUTH_TOKEN: leak-canary-turso-token-7d3e
         run: |
           npm run build
-          if grep -rlE 'leak-canary|api\.github\.com/repos|sendMessage' .next/static; then
+          if grep -rlE 'leak-canary|api\.github\.com/repos|sendMessage|v2/pipeline|CREATE TABLE' .next/static; then
             echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
             exit 1
           fi
@@ -99,6 +101,8 @@ jobs:
           # Rate limit dung chung moi instance (tuy chon - khong co thi dung bo nho tam)
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -107,9 +111,11 @@ jobs:
           }
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
           runtime_env=(); missing=(); optional_missing=()
-          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN; do
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
+            elif [[ "$name" == TURSO_* ]]; then
+              :  # Turso thuong dat thang trong Vercel Environment Variables -> khong canh bao
             elif [[ "$name" == UPSTASH_* ]]; then
               optional_missing+=("$name")
             else
@@ -184,6 +190,12 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                    -H "Origin: $site" -X POST "$site/api/auth/request")
           [ "$code" = 403 ] && ok+=("POST thieu CSRF bi chan ($code)") || bad+=("POST thieu CSRF bi chan ($code)")
+          # Route co cache CDN (reader / search) + kho du lieu: chua dang nhap phai 401, khong lo ban cache
+          for path in "/api/reader?url=https%3A%2F%2Fexample.com" "/api/search?q=hanoi" "/api/sync"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                     -H "Sec-Fetch-Site: same-origin" "$site$path")
+            [ "$code" = 401 ] && ok+=("${path%%\?*} can dang nhap ($code)") || bad+=("${path%%\?*} can dang nhap ($code)")
+          done
 
           # 3) Trinh duyet that (Chrome headless): trang phai chay JS duoi CSP va goi duoc API
           if command -v google-chrome > /dev/null; then

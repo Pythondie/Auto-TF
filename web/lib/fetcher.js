@@ -107,14 +107,23 @@ function header(headers, name) {
   return Array.isArray(v) ? v.join(", ") : v || "";
 }
 
+/**
+ * Huy body chua doc. undici phat su kien "error" (RequestAbortedError) khi destroy() body dang mo;
+ * khong co listener -> uncaughtException lam sap instance -> luon gan listener rong truoc.
+ */
+function discard(stream) {
+  stream.on("error", () => {});
+  stream.destroy();
+}
+
 async function readLimited(body, limit) {
   const chunks = [];
   let size = 0;
   for await (const chunk of body) {
     size += chunk.length;
     if (size > limit) {
-      body.destroy();
-      throw new FetchError("Trang quá lớn (giới hạn 3 MB)", 413);
+      discard(body);
+      throw new FetchError(`Trang quá lớn (giới hạn ${Math.round(limit / 1024 / 1024)} MB)`, 413);
     }
     chunks.push(chunk);
   }
@@ -137,12 +146,27 @@ function decode(buf, contentType) {
 /**
  * Tai URL (theo redirect an toan).
  * @param {string} input
- * @param {{ body?: boolean }} opts body=false: chi lay header (kiem tra iframe / phan giai link rut gon)
+ * @param {{ body?: boolean, timeoutMs?: number, maxBytes?: number, json?: boolean }} opts
+ *   body=false: chi lay header (kiem tra iframe / phan giai link rut gon)
+ *   timeoutMs: tong thoi gian toi da (ca redirect + doc body) - AbortController huy ket noi khi qua han
+ *   maxBytes: gioi han kich thuoc body (doc dang stream, cat ngay khi vuot)
+ *   json: chap nhan application/json (API tim kiem)
  */
-export async function safeFetch(input, { body = true } = {}) {
+export async function safeFetch(input, { body = true, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, json = false } = {}) {
   let url = checkUrl(input);
-  const signal = AbortSignal.timeout(TIMEOUT_MS * 2);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException("timeout", "TimeoutError")), timeoutMs);
+  try {
+    return await fetchHops(url, { body, maxBytes, json, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted && !(err instanceof FetchError)) throw new FetchError("Hết thời gian chờ trang phản hồi", 504);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
+async function fetchHops(url, { body, maxBytes, json, signal }) {
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let res;
     try {
@@ -152,7 +176,7 @@ export async function safeFetch(input, { body = true } = {}) {
         signal,
         headers: {
           "user-agent": UA,
-          accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
+          accept: json ? "application/json,text/javascript;q=0.9,*/*;q=0.5" : "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
           "accept-language": "vi,en;q=0.8",
         },
       });
@@ -165,7 +189,7 @@ export async function safeFetch(input, { body = true } = {}) {
 
     const { statusCode, headers } = res;
     if (statusCode >= 300 && statusCode < 400 && headers.location) {
-      res.body.destroy();
+      discard(res.body);
       if (hop === MAX_REDIRECTS) throw new FetchError("Quá nhiều lần chuyển hướng", 508);
       url = checkUrl(new URL(header(headers, "location"), url).href);
       continue;
@@ -180,14 +204,22 @@ export async function safeFetch(input, { body = true } = {}) {
       csp: header(headers, "content-security-policy"),
     };
     if (!body) {
-      res.body.destroy();
+      discard(res.body);
       return meta;
     }
-    if (!/text\/html|application\/xhtml\+xml|text\/plain/i.test(contentType)) {
-      res.body.destroy();
+    const allowed = json
+      ? /application\/(x-)?(json|javascript)|text\/javascript|text\/plain/i
+      : /text\/html|application\/xhtml\+xml|text\/plain/i;
+    if (!allowed.test(contentType)) {
+      discard(res.body);
       throw new FetchError(`Không hỗ trợ loại nội dung: ${contentType.split(";")[0] || "không rõ"}`, 415);
     }
-    const buf = await readLimited(res.body, MAX_BYTES);
+    const declared = Number(header(headers, "content-length"));
+    if (declared > maxBytes) {
+      discard(res.body);
+      throw new FetchError(`Trang quá lớn (giới hạn ${Math.round(maxBytes / 1024 / 1024)} MB)`, 413);
+    }
+    const buf = await readLimited(res.body, maxBytes);
     return { ...meta, text: decode(buf, contentType) };
   }
   throw new FetchError("Quá nhiều lần chuyển hướng", 508);

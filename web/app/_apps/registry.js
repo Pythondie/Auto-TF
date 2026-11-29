@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Calculator, Clapperboard, Globe, Smartphone } from "lucide-react";
+import { Calculator, Clapperboard, Database, Globe, Smartphone } from "lucide-react";
 
 const Loading = () => (
   <div className="grid h-full place-items-center text-xs text-stone-500">Đang mở…</div>
@@ -32,9 +32,9 @@ export const APPS = [
     title: "Rạp phim",
     icon: Clapperboard,
     tint: "text-rose-300",
-    size: "w-[880px] h-[600px]",
+    size: "w-[960px] h-[620px]",
     mini: true,
-    keywords: "rap phim cinema video youtube mp4 m3u8 hls",
+    keywords: "rap phim cinema video youtube mp4 m3u8 hls iptv kenh tv truyen hinh",
     component: dynamic(() => import("./Cinema"), { ssr: false, loading: Loading }),
   },
   {
@@ -45,6 +45,15 @@ export const APPS = [
     size: "w-[440px] h-[780px]",
     keywords: "short feed tiktok shorts video ngan luot",
     component: dynamic(() => import("./ShortFeed"), { ssr: false, loading: Loading }),
+  },
+  {
+    id: "vault",
+    title: "Kho dữ liệu",
+    icon: Database,
+    tint: "text-emerald-300",
+    size: "w-[560px] h-[520px]",
+    keywords: "kho du lieu dong bo turso sao luu backup export import json",
+    component: dynamic(() => import("./Vault"), { ssr: false, loading: Loading }),
   },
 ];
 
