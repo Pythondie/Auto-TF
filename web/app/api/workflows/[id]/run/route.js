@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { findAutomation } from "@/lib/automations";
-import { GH_REF, clientIp, github, isAuthenticated, sameOrigin, sendTelegram } from "@/lib/server";
+import { GH_REF, clientIp, github, guardMutation, isAuthenticated, sendTelegram } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
 // Kich hoat workflow (workflow_dispatch) - chi cho workflow trong whitelist
 export async function POST(request, { params }) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "Origin không hợp lệ" }, { status: 403 });
+  const denied = guardMutation(request);
+  if (denied) return denied;
   if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   const { id } = await params;
   const automation = findAutomation(id);

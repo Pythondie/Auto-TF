@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import {
   CODE_TTL_SECONDS, clientIp, codeDigest, configStatus, newLoginCode, randomNonce,
-  sameOrigin, sendTelegram, sign,
+  guardMutation, sendTelegram, sign,
 } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 const COOLDOWN_MS = 60_000; // chong spam ma ve Telegram (theo tung instance serverless)
 
 export async function POST(request) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "Origin không hợp lệ" }, { status: 403 });
+  const denied = guardMutation(request);
+  if (denied) return denied;
   const cfg = configStatus();
   if (!cfg.github || !cfg.telegram) {
     return NextResponse.json({ error: "Server chưa cấu hình GH_PAT / Telegram." }, { status: 503 });

@@ -1,0 +1,211 @@
+/**
+ * Middleware bao mat chay TRUOC moi request (tru file tinh):
+ *   1. Rate limiting: toi da 20 request / phut / IP -> 429 Too Many Requests.
+ *   2. Ep ten mien chinh thuc (chi trong production).
+ *   3. Bao ve /api/*: chan User-Agent bot, Origin / Sec-Fetch-Site la, thieu custom header.
+ *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline').
+ *
+ * Kho luu tru rate limit:
+ *   - Upstash Redis (dung chung moi instance) neu co UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+ *     (hoac KV_REST_API_URL + KV_REST_API_TOKEN cua tich hop Vercel/Upstash).
+ *   - Neu khong co: bo nho tam cua tung instance (van chan duoc spam tu 1 IP, nhung khong dung chung).
+ */
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, siteOrigin } from "./lib/site";
+
+export const config = {
+  runtime: "nodejs",
+  // Bo qua file tinh da hash (_next/static) va anh toi uu: khong can rate limit / CSP
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)"],
+};
+
+// ---------------------------------------------------------------------------
+// 1. Rate limiting
+// ---------------------------------------------------------------------------
+const LIMIT = 20;
+const WINDOW_MS = 60_000;
+const MAX_TRACKED_IPS = 10_000;
+
+type LimitResult = { success: boolean; limit: number; remaining: number; reset: number };
+
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+
+const upstash =
+  redisUrl && redisToken
+    ? new Ratelimit({
+        redis: new Redis({ url: redisUrl, token: redisToken }),
+        limiter: Ratelimit.slidingWindow(LIMIT, "1 m"),
+        prefix: "atf:ratelimit",
+        ephemeralCache: new Map(), // IP da bi chan -> tu choi ngay, khong ton request Redis
+        timeout: 1000,
+        analytics: false,
+      })
+    : null;
+
+// Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
+const memoryHits = new Map<string, number[]>();
+
+function memoryLimit(key: string): LimitResult {
+  const now = Date.now();
+  const recent = (memoryHits.get(key) || []).filter((t) => now - t < WINDOW_MS);
+  const success = recent.length < LIMIT;
+  if (success) recent.push(now);
+  memoryHits.delete(key);
+  memoryHits.set(key, recent);
+  if (memoryHits.size > MAX_TRACKED_IPS) {
+    const oldest = memoryHits.keys().next().value;
+    if (oldest !== undefined) memoryHits.delete(oldest);
+  }
+  return { success, limit: LIMIT, remaining: Math.max(0, LIMIT - recent.length), reset: (recent[0] ?? now) + WINDOW_MS };
+}
+
+// Circuit breaker: Upstash loi / cham -> tam ngung goi Upstash 30s, dung bo nho tam.
+// (Khi timeout, @upstash/ratelimit tra ve success=true = CHO QUA tat ca -> khong duoc tin ket qua do.)
+const UPSTASH_COOLDOWN_MS = 30_000;
+let upstashDownUntil = 0;
+
+async function rateLimit(ip: string, event: NextFetchEvent): Promise<LimitResult> {
+  if (upstash && Date.now() >= upstashDownUntil) {
+    try {
+      const r = await upstash.limit(ip);
+      event.waitUntil(r.pending);
+      if (r.reason !== "timeout") {
+        return { success: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
+      }
+      console.warn("[ratelimit] Upstash timeout -> dung bo nho tam");
+    } catch (err) {
+      console.error("[ratelimit] Upstash loi -> dung bo nho tam:", err);
+    }
+    upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
+  }
+  return memoryLimit(ip);
+}
+
+function clientIp(request: NextRequest): string {
+  // Tren Vercel, x-real-ip / x-forwarded-for do edge network cua Vercel dat (client khong gia mao duoc)
+  return (
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
+function rateLimitHeaders(r: LimitResult): Record<string, string> {
+  return {
+    "X-RateLimit-Limit": String(r.limit),
+    "X-RateLimit-Remaining": String(r.remaining),
+    "X-RateLimit-Reset": String(Math.ceil(r.reset / 1000)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. Bao ve API
+// ---------------------------------------------------------------------------
+// Cong cu script / scanner pho bien. Trinh duyet that khong bao gio gui cac UA nay.
+const BOT_UA =
+  /(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|libwww-perl|lwp::|scrapy|httpclient|node-fetch|undici|axios|postman|insomnia|nikto|sqlmap|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|ffuf|wpscan|acunetix|nessus|openvas|burp|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|ccbot|claudebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|facebookexternalhit|spider|crawler)/i;
+
+function denyApi(status: number, error: string, extra: Record<string, string> = {}) {
+  return NextResponse.json(
+    { error },
+    { status, headers: { "Cache-Control": "no-store", ...extra } },
+  );
+}
+
+function checkApiRequest(request: NextRequest): NextResponse | null {
+  const ua = request.headers.get("user-agent") || "";
+  if (ua.length < 10 || BOT_UA.test(ua)) return denyApi(403, "Client không được phép");
+
+  // Trinh duyet hien dai luon gui Sec-Fetch-Site: chi chap nhan request cung origin
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin") return denyApi(403, "Request chéo trang bị chặn");
+
+  // Origin (neu co) phai la ten mien chinh thuc; request thay doi du lieu BAT BUOC co Origin
+  const origin = request.headers.get("origin");
+  const safeMethod = request.method === "GET" || request.method === "HEAD";
+  if (origin ? !isAllowedOrigin(origin) : !safeMethod) return denyApi(403, "Origin không hợp lệ");
+
+  // Custom header: form HTML / the <img> / bot don gian khong gui duoc; cross-origin can preflight
+  if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {
+    return denyApi(403, "Thiếu header bảo mật");
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Content-Security-Policy (nonce)
+// ---------------------------------------------------------------------------
+function buildCsp(nonce: string): string {
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    // 'strict-dynamic': chi script co nonce (va script do chung nap) duoc chay -> chan XSS inline
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "media-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
+// ---------------------------------------------------------------------------
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
+  const { pathname, search } = request.nextUrl;
+  const isApi = pathname === "/api" || pathname.startsWith("/api/");
+
+  // 1. Rate limit theo IP
+  const limit = await rateLimit(clientIp(request), event);
+  const rlHeaders = rateLimitHeaders(limit);
+  if (!limit.success) {
+    const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));
+    const headers = { ...rlHeaders, "Retry-After": retryAfter, "Cache-Control": "no-store" };
+    if (isApi) return denyApi(429, "Too Many Requests – thử lại sau ít phút.", headers);
+    return new NextResponse("429 Too Many Requests", {
+      status: 429,
+      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  // 2. Chi phuc vu trang tren ten mien chinh thuc (production)
+  if (!isApi && process.env.VERCEL_ENV === "production") {
+    const official = new URL(siteOrigin());
+    if (request.nextUrl.host !== official.host) {
+      return NextResponse.redirect(new URL(`${pathname}${search}`, official), 308);
+    }
+  }
+
+  // 3. API: chan bot / request chéo trang
+  if (isApi) {
+    const denied = checkApiRequest(request);
+    if (denied) {
+      for (const [k, v] of Object.entries(rlHeaders)) denied.headers.set(k, v);
+      return denied;
+    }
+    const res = NextResponse.next();
+    for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
+    return res;
+  }
+
+  // 4. Trang HTML: CSP nonce. Next.js doc nonce tu request header va gan vao script cua no.
+  const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+  const csp = buildCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+
+  const res = NextResponse.next({ request: { headers: requestHeaders } });
+  res.headers.set("Content-Security-Policy", csp);
+  for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
+  return res;
+}

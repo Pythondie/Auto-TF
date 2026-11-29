@@ -16,6 +16,11 @@ concurrency:
   group: vercel-production
   cancel-in-progress: true
 
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # Ten mien chinh thuc (dat Repository variable SITE_URL de doi, khong can sua file nay)
+  SITE_URL: ${{ vars.SITE_URL || 'https://tndie34.vercel.app' }}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -40,11 +45,43 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Build thu truoc khi deploy: loi code se dung o day, khong day ban hong len Vercel
-      - name: Build check
-        run: npm run build
+      # Lo hong trong thu vien production -> canh bao (khong chan deploy)
+      - name: Dependency audit
+        run: |
+          if ! npm audit --omit=dev --audit-level=high > audit.txt 2>&1; then
+            cat audit.txt
+            echo "::warning title=npm audit::Co lo hong muc high/critical trong dependencies - xem log buoc 'Dependency audit'"
+          else
+            tail -n 3 audit.txt
+          fi
+
+      # Bien bi mat KHONG duoc dung tien to NEXT_PUBLIC_ (se bi nhung vao JS gui ve trinh duyet)
+      - name: Check secrets are server-only
+        run: |
+          pattern='NEXT_PUBLIC_[A-Z0-9_]*(TOKEN|SECRET|KEY|PAT|PASS|PRIVATE|CHAT_ID|REDIS)'
+          if grep -rnE "$pattern" . --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' \
+               --include='*.mjs' --include='*.cjs' --exclude-dir=node_modules --exclude-dir=.next; then
+            echo "::error title=Secret leak::Bien bi mat dung tien to NEXT_PUBLIC_ - se bi lo ra client"
+            exit 1
+          fi
+          echo "OK: khong co bien bi mat nao dung NEXT_PUBLIC_"
+
+      # Build thu truoc khi deploy (loi code se dung o day). Dung gia tri "canary" cho cac secret
+      # roi quet bundle trinh duyet: neu canary xuat hien -> secret bi lo ra client -> chan deploy.
+      - name: Build check + client bundle leak scan
         env:
-          NEXT_TELEMETRY_DISABLED: "1"
+          GH_PAT: leak-canary-gh-pat-0b9f
+          TELEGRAM_BOT_TOKEN: leak-canary-telegram-6c1d
+          ADMIN_CHAT_ID: leak-canary-chat-4e2a
+          UPSTASH_REDIS_REST_URL: https://leak-canary-redis.invalid
+          UPSTASH_REDIS_REST_TOKEN: leak-canary-redis-token-91aa
+        run: |
+          npm run build
+          if grep -rlE 'leak-canary|api\.github\.com/repos|sendMessage' .next/static; then
+            echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
+            exit 1
+          fi
+          echo "OK: bundle client (.next/static) khong chua secret"
 
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
@@ -54,11 +91,14 @@ jobs:
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # Bien moi truong RUNTIME cho API "Chay Ngay" (chi ton tai phia server Vercel)
+          # Bien moi truong RUNTIME (chi ton tai phia server Vercel, khong vao bundle client)
           GH_PAT: ${{ secrets.GH_PAT }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           GH_REPO: ${{ github.repository }}
+          # Rate limit dung chung moi instance (tuy chon - khong co thi dung bo nho tam)
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -66,12 +106,21 @@ jobs:
             echo "::$1 title=$2::$msg"
           }
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
-          runtime_env=(); missing=()
-          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_CHAT_ID GH_REPO; do
-            if [ -n "${!name}" ]; then runtime_env+=(--env "$name=${!name}"); else missing+=("$name"); fi
+          runtime_env=(); missing=(); optional_missing=()
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN; do
+            if [ -n "${!name}" ]; then
+              runtime_env+=(--env "$name=${!name}")
+            elif [[ "$name" == UPSTASH_* ]]; then
+              optional_missing+=("$name")
+            else
+              missing+=("$name")
+            fi
           done
           if [ ${#missing[@]} -gt 0 ]; then
             annotate warning "Thieu secret cho nut Chay Ngay" "Chua co: ${missing[*]} (dat trong GitHub Secrets hoac Vercel Environment Variables)"
+          fi
+          if [ ${#optional_missing[@]} -gt 0 ]; then
+            annotate notice "Rate limit dung bo nho tam" "Chua co ${optional_missing[*]} -> rate limit theo tung instance. Them Upstash Redis de dung chung."
           fi
 
           if ! vercel deploy --prod --yes "${runtime_env[@]}" --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
@@ -92,3 +141,76 @@ jobs:
             echo "- Deployment: $url"
             echo "- Aliases: ${aliases:-?}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Kiem tra bao mat tren ban production vua deploy
+      - name: Security smoke test
+        env:
+          BROWSER_UA: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+        run: |
+          annotate() {
+            local msg="$3"
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/'%0D'}"; msg="${msg//$'\n'/'%0A'}"
+            echo "::$1 title=$2::$msg"
+          }
+          site="${SITE_URL%/}"
+          ok=(); bad=()
+          sleep 5
+
+          # 1) Security headers cua trang chu
+          curl -sS -D headers.txt -o home.html -A "$BROWSER_UA" "$site/"
+          cat headers.txt
+          check() { if grep -qiE "$1" headers.txt; then ok+=("$2"); else bad+=("$2"); fi; }
+          check '^strict-transport-security: max-age=63072000; includeSubDomains; preload' "HSTS"
+          check '^x-frame-options: DENY' "X-Frame-Options"
+          check '^x-content-type-options: nosniff' "X-Content-Type-Options"
+          check '^referrer-policy: strict-origin-when-cross-origin' "Referrer-Policy"
+          check '^permissions-policy: camera=\(\), microphone=\(\), geolocation=\(\)' "Permissions-Policy"
+          check "^content-security-policy: .*script-src 'self' 'nonce-[^']+' 'strict-dynamic'" "CSP nonce"
+          check '^x-ratelimit-limit: 20' "Rate-limit headers"
+          if grep -qiE '^content-security-policy:.*unsafe-inline' headers.txt; then bad+=("CSP co unsafe-inline"); fi
+          nonce="$(grep -ioE "nonce-[A-Za-z0-9+/=]+" headers.txt | head -n 1 | cut -c7-)"
+          total=$(grep -o '<script' home.html | wc -l)
+          with_nonce=$(grep -o "<script[^>]*nonce=\"$nonce\"" home.html | wc -l)
+          if [ -n "$nonce" ] && [ "$total" -gt 0 ] && [ "$total" = "$with_nonce" ]; then ok+=("Script nonce ($with_nonce/$total)"); else bad+=("Script nonce ($with_nonce/$total)"); fi
+
+          # 2) Bao ve API
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$site/api/session")
+          [ "$code" = 403 ] && ok+=("API chan curl ($code)") || bad+=("API chan curl ($code)")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" "$site/api/session")
+          [ "$code" = 403 ] && ok+=("API chan thieu header ($code)") || bad+=("API chan thieu header ($code)")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Origin: https://evil.example" "$site/api/session")
+          [ "$code" = 403 ] && ok+=("API chan Origin la ($code)") || bad+=("API chan Origin la ($code)")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Origin: $site" -X POST "$site/api/auth/request")
+          [ "$code" = 403 ] && ok+=("POST thieu CSRF bi chan ($code)") || bad+=("POST thieu CSRF bi chan ($code)")
+
+          # 3) Trinh duyet that (Chrome headless): trang phai chay JS duoi CSP va goi duoc API
+          if command -v google-chrome > /dev/null; then
+            timeout 90 google-chrome --headless=new --no-sandbox --disable-gpu --enable-logging=stderr --v=0 \
+              --user-agent="$BROWSER_UA" --virtual-time-budget=15000 --dump-dom "$site/" > dom.html 2> chrome.log || true
+            if grep -qE 'Gửi mã qua Telegram|Đăng nhập để chạy' dom.html; then ok+=("Chrome: trang chay JS + API OK"); else bad+=("Chrome: UI dang nhap khong hien"); fi
+            if grep -qi 'Content Security Policy' chrome.log; then
+              bad+=("Chrome bao vi pham CSP")
+              annotate warning "CSP violation" "$(grep -i 'Content Security Policy' chrome.log | head -n 5)"
+            fi
+          fi
+
+          # 4) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
+          codes=""
+          for i in $(seq 1 30); do codes+="$(curl -s -o /dev/null -w '%{http_code}' "$site/api/session") "; done
+          n429=$(grep -o 429 <<< "$codes" | wc -l)
+          if [ "$n429" -gt 0 ]; then ok+=("Rate limit: $n429/30 request bi 429"); else bad+=("Rate limit: 0/30 request bi 429"); fi
+
+          report="OK: ${ok[*]/#/$'\n'  ✓ }"$'\n'"FAIL: ${bad[*]/#/$'\n'  ✗ }"
+          echo "$report"
+          {
+            echo "### 🔒 Security smoke test ($site)"
+            for x in "${ok[@]}"; do echo "- ✅ $x"; done
+            for x in "${bad[@]}"; do echo "- ❌ $x"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ ${#bad[@]} -gt 0 ]; then
+            annotate error "Security smoke test" "$report"
+            exit 1
+          fi
+          annotate notice "Security smoke test" "$report"

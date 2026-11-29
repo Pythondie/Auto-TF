@@ -1,8 +1,10 @@
 import Dashboard from "./Dashboard";
 
 export default function Home() {
-  const commit = process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || "";
-  const builtAt = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  // Server component: chi doc bien KHONG bi mat. Khong dung tien to NEXT_PUBLIC_ cho bat ky bien nao.
+  const commit = process.env.VERCEL_GIT_COMMIT_SHA || "";
+  const builtAt = new Date(process.env.BUILD_TIME || Date.now())
+    .toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
   return (
     <main className="container">

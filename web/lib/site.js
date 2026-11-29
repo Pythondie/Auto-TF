@@ -1,0 +1,45 @@
+// Cau hinh ten mien chinh thuc + ten header bao mat.
+// Dung chung cho middleware.ts va API routes. File nay KHONG chua bi mat nao.
+
+const DEFAULT_SITE_URL = "https://tndie34.vercel.app";
+
+export const CLIENT_HEADER = "x-requested-with";
+export const CLIENT_HEADER_VALUE = "AutoTF-Dashboard";
+export const CSRF_HEADER = "x-csrf-token";
+export const CSRF_COOKIE = "atf_csrf";
+
+function toOrigin(value) {
+  if (!value) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+// Ten mien chinh thuc: SITE_URL > VERCEL_PROJECT_PRODUCTION_URL (bien he thong Vercel) > mac dinh
+export function siteOrigin() {
+  return (
+    toOrigin(process.env.SITE_URL) ||
+    toOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
+    DEFAULT_SITE_URL
+  );
+}
+
+export function allowedOrigins() {
+  const list = [siteOrigin(), ...(process.env.ALLOWED_ORIGINS || "").split(",").map(toOrigin)];
+  // Ban preview cua Vercel duoc goi API cua chinh no
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") {
+    list.push(toOrigin(process.env.VERCEL_URL), toOrigin(process.env.VERCEL_BRANCH_URL));
+  }
+  if (process.env.NODE_ENV === "development") {
+    list.push("http://localhost:3000", "http://127.0.0.1:3000");
+  }
+  return new Set(list.filter(Boolean));
+}
+
+export function isAllowedOrigin(origin) {
+  return Boolean(origin) && allowedOrigins().has(origin);
+}
