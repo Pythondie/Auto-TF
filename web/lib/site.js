@@ -43,3 +43,16 @@ export function allowedOrigins() {
 export function isAllowedOrigin(origin) {
   return Boolean(origin) && allowedOrigins().has(origin);
 }
+
+/**
+ * Request co den tu chinh trang web khong?
+ *  - Co header Origin  -> phai nam trong danh sach ten mien chinh thuc.
+ *  - Khong co Origin   -> bat buoc Sec-Fetch-Site: same-origin (Fetch Metadata).
+ *    Trinh duyet moi (vd. Chrome 158) KHONG gui Origin cho request cung origin, ke ca POST;
+ *    Sec-Fetch-Site do trinh duyet tu dat, JavaScript cua trang khong gia mao duoc.
+ */
+export function isTrustedSource(headers) {
+  const origin = headers.get("origin");
+  if (origin) return isAllowedOrigin(origin);
+  return headers.get("sec-fetch-site") === "same-origin";
+}
