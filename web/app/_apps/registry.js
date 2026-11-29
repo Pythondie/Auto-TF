@@ -32,7 +32,7 @@ export const APPS = [
     title: "Rạp phim",
     icon: Clapperboard,
     tint: "text-rose-300",
-    size: "w-[960px] h-[620px]",
+    size: "w-[1040px] h-[660px]",
     mini: true,
     keywords: "rap phim cinema video youtube mp4 m3u8 hls iptv kenh tv truyen hinh",
     component: dynamic(() => import("./Cinema"), { ssr: false, loading: Loading }),
