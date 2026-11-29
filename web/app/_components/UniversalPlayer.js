@@ -3,9 +3,10 @@
 import { Component, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, Captions, Check, ExternalLink, FileUp, FileWarning, Gauge, Loader2, Maximize, Minimize,
-  Pause, Play, RotateCcw, RotateCw, Volume1, Volume2, VolumeX,
+  AlertTriangle, Captions, Check, ExternalLink, FileUp, FileWarning, Gauge, Loader2, Lock, Maximize, Minimize,
+  Pause, PictureInPicture2, Play, RotateCcw, RotateCw, Users, Volume1, Volume2, VolumeX,
 } from "lucide-react";
+import { api } from "../_lib/api";
 import { analyzeUrl, formatTime, resolutionLabel } from "../_lib/universal";
 import { fetchSubtitle, readSubtitleFile, vttBlobUrl } from "../_lib/subtitles";
 import { fadeVariants, popVariants } from "./motion";
@@ -13,6 +14,21 @@ import { fadeVariants, popVariants } from "./motion";
 const noopSubscribe = () => () => {};
 const START_TIMEOUT = 15_000; // 15s khong co hinh -> bao loi (khong de man hinh den vo han)
 const IDLE_MS = 2800; // dang phat + khong dong chuot 2.8s -> an thanh dieu khien
+const FREE_MAX_HEIGHT = 720; // goi mien phi: toi da 720p
+const FREE_MAX_BITRATE = 3_000_000; // luong khong khai bao do phan giai: coi <= 3 Mbps la ~720p
+const PARTY_TICK_MS = 5000; // phong xem chung: host day / nguoi xem hoi moi 5 giay
+const PARTY_DRIFT_S = 2; // lech qua 2 giay so voi host -> tua lai
+
+/** VIP / admin mo khoa do phan giai cao + PiP. */
+export const isPremiumRole = (role) => role === "vip" || role === "admin";
+
+/** Muc HLS goi mien phi duoc xem (<= 720p). Khong co muc nao -> cho muc thap nhat. */
+function allowedLevels(list) {
+  const ok = list.filter((l) => (l.height ? l.height <= FREE_MAX_HEIGHT : l.bitrate ? l.bitrate <= FREE_MAX_BITRATE : true));
+  if (ok.length) return ok;
+  const low = list.reduce((m, l) => ((l.height || l.bitrate) < (m.height || m.bitrate) ? l : m), list[0]);
+  return low ? [low] : [];
+}
 
 const FRAME = "relative isolate aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95),0_0_0_1px_rgba(212,166,74,0.06)]";
 
@@ -153,14 +169,14 @@ function useRangeFill(ref, value, max, buffered = 0) {
 }
 
 // ============================================================================ iframe (YouTube / Drive)
-function EmbedPlayer({ info, title, className }) {
+function EmbedPlayer({ info, title, className, premium }) {
   return (
     <div className={`${FRAME} ${className}`}>
       <iframe
         key={info.embed}
         src={info.embed}
         title={title || info.label}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allow={premium ? "autoplay; encrypted-media; picture-in-picture; fullscreen" : "autoplay; encrypted-media; fullscreen"}
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         className="absolute inset-0 size-full"
@@ -173,9 +189,12 @@ function EmbedPlayer({ info, title, className }) {
 }
 
 // ============================================================================ <video> + hls.js + dieu khien rieng
-function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, className }) {
+function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, className, premium, party, onPartyLink, onPartyEnd }) {
   const src = info.src;
   const isHls = info.type === "hls";
+  const premiumRef = useRef(premium);
+  premiumRef.current = premium;
+  const capRef = useRef(-1); // chi so muc HLS cao nhat goi mien phi duoc xem (-1 = khong gioi han)
   const boxRef = useRef(null);
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
@@ -210,6 +229,9 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
   const [activeSub, setActiveSub] = useState(null);
   const lastSub = useRef(null);
   const [subNote, setSubNote] = useState(null); // { ok, text }
+  const [cap, setCap] = useState(-1); // muc HLS toi da (goi mien phi), -1 = khong gioi han
+  const [pip, setPip] = useState(false);
+  const [partyInfo, setPartyInfo] = useState(null); // { text, tone, needTap }
 
   // ------------------------------------------------------------------ nap nguon
   useEffect(() => {
@@ -223,6 +245,8 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
     setLevels([]);
     setLevel(-1);
     setActiveLevel(-1);
+    setCap(-1);
+    capRef.current = -1;
     setFrameRes("");
     setTime(0);
     setDuration(0);
@@ -299,14 +323,26 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
             label: l.height ? resolutionLabel(l.width || l.height * (16 / 9), l.height) : l.bitrate ? `${Math.round(l.bitrate / 1000)} kbps` : `Mức ${index + 1}`,
           }));
           setLevels(list);
-          // Bat dau o muc CAO NHAT, van de ABR tu ha xuong neu mang yeu
+          // Goi mien phi: chan cac muc > 720p (ABR khong bao gio nang len, menu khoa cac muc do)
+          const allowed = allowedLevels(list);
+          const capIndex = allowed.length < list.length ? Math.max(...allowed.map((l) => l.index)) : -1;
+          capRef.current = capIndex;
+          setCap(capIndex);
+          if (!premiumRef.current && capIndex >= 0) hls.autoLevelCapping = capIndex;
+          // Bat dau o muc CAO NHAT duoc phep, van de ABR tu ha xuong neu mang yeu
           if (list.length > 1) {
-            const top = list.reduce((best, l) => ((l.height || l.bitrate) > (best.height || best.bitrate) ? l : best), list[0]);
+            const pool = premiumRef.current ? list : allowed;
+            const top = pool.reduce((best, l) => ((l.height || l.bitrate) > (best.height || best.bitrate) ? l : best), pool[0]);
             hls.startLevel = top.index;
           }
           play();
         });
-        hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => setActiveLevel(data.level));
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
+          setActiveLevel(data.level);
+          // Phong ho: muc vuot gioi han (vd. doi goi giua chung) -> ha ve muc cho phep
+          const capIndex = capRef.current;
+          if (!premiumRef.current && capIndex >= 0 && data.level > capIndex) hls.currentLevel = capIndex;
+        });
         hls.loadSource(src);
         hls.attachMedia(video);
       }).catch(() => fail("Không tải được bộ phát HLS – kiểm tra kết nối rồi thử lại."));
@@ -352,6 +388,160 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
     const onFs = () => setFullscreen(document.fullscreenElement === boxRef.current);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  // ------------------------------------------------------------------ goi VIP <-> mien phi (doi giua chung, khong tai lai video)
+  useEffect(() => {
+    const v = videoRef.current;
+    const hls = hlsRef.current;
+    if (hls) {
+      hls.autoLevelCapping = premium ? -1 : capRef.current;
+      if (!premium && capRef.current >= 0 && hls.currentLevel > capRef.current) {
+        hls.currentLevel = capRef.current;
+        setLevel(-1);
+      }
+    }
+    if (v) {
+      v.disablePictureInPicture = !premium; // an nut PiP goc cua trinh duyet voi goi mien phi
+      if (!premium && document.pictureInPictureElement === v) document.exitPictureInPicture?.().catch(() => {});
+    }
+  }, [premium]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return undefined;
+    const on = () => setPip(true);
+    const off = () => setPip(false);
+    v.addEventListener("enterpictureinpicture", on);
+    v.addEventListener("leavepictureinpicture", off);
+    return () => {
+      v.removeEventListener("enterpictureinpicture", on);
+      v.removeEventListener("leavepictureinpicture", off);
+    };
+  }, []);
+
+  // ------------------------------------------------------------------ phong xem chung (Watch Party)
+  // Host: 5 giay / lan (va ngay khi play / pause / tua / doi nguon) day vi tri phat len /api/watch-party.
+  // Nguoi xem: 5 giay / lan hoi trang thai, tu tua (lech > 2 giay) va play / pause theo host.
+  const partyRoom = party?.room || null;
+  const partyHost = Boolean(party?.host);
+  const partyLinkRef = useRef(party?.linkId);
+  partyLinkRef.current = party?.linkId;
+  const partyCb = useRef({ onPartyLink, onPartyEnd });
+  partyCb.current = { onPartyLink, onPartyEnd };
+  const readyRef = useRef(false);
+  readyRef.current = status === "ready";
+
+  useEffect(() => {
+    if (!partyRoom) {
+      setPartyInfo(null);
+      return undefined;
+    }
+    const v = videoRef.current;
+    if (!v) return undefined;
+    let alive = true;
+    let timer = null;
+    let debounce = null;
+    let busy = false;
+
+    const end = (message) => {
+      if (!alive) return;
+      alive = false;
+      clearInterval(timer);
+      clearTimeout(debounce);
+      setPartyInfo(null);
+      partyCb.current.onPartyEnd?.(message);
+    };
+
+    const push = async () => {
+      if (!alive || busy || !readyRef.current) return;
+      busy = true;
+      try {
+        await api("/api/watch-party", {
+          method: "POST",
+          body: JSON.stringify({ action: "update", room: partyRoom, currentTime: v.currentTime, isPlaying: !v.paused && !v.ended, linkId: partyLinkRef.current }),
+        });
+        if (alive) setPartyInfo({ tone: "host", text: `Đang phát cho phòng · ${formatTime(v.currentTime)}` });
+      } catch (err) {
+        if (err.status === 404 || err.status === 403) end(err.message);
+        else if (alive) setPartyInfo({ tone: "warn", text: "Mất kết nối phòng – đang thử lại…" });
+      } finally {
+        busy = false;
+      }
+    };
+
+    const pull = async () => {
+      if (!alive || busy) return;
+      busy = true;
+      try {
+        const sentAt = Date.now();
+        const { room } = await api(`/api/watch-party?room=${encodeURIComponent(partyRoom)}`);
+        if (!alive || !room) return;
+        if (room.linkId && room.linkId !== partyLinkRef.current) {
+          partyCb.current.onPartyLink?.(room.linkId); // host doi tap -> doi nguon, lan hoi sau se tua
+          return;
+        }
+        if (!readyRef.current) return;
+        const latency = (Date.now() - sentAt) / 2000;
+        const target = room.currentTime + (room.isPlaying ? Math.max(0, (room.serverNow - room.updatedAt) / 1000) + latency : 0);
+        const max = Number.isFinite(v.duration) ? v.duration : target;
+        const drift = v.currentTime - target;
+        if (Math.abs(drift) > PARTY_DRIFT_S) v.currentTime = Math.max(0, Math.min(max, target));
+        let needTap = false;
+        if (room.isPlaying && v.paused) {
+          await v.play().catch((err) => { needTap = err?.name === "NotAllowedError"; });
+        } else if (!room.isPlaying && !v.paused) v.pause();
+        if (alive) {
+          setPartyInfo({
+            tone: needTap ? "warn" : "guest",
+            needTap,
+            text: needTap ? "Bấm để bắt đầu xem cùng phòng" : room.isPlaying ? `Đồng bộ với chủ phòng · lệch ${Math.abs(drift).toFixed(1)}s` : "Chủ phòng đang tạm dừng",
+          });
+        }
+      } catch (err) {
+        if (err.status === 404 || err.status === 401) end(err.message);
+        else if (alive) setPartyInfo({ tone: "warn", text: "Mất kết nối phòng – đang thử lại…" });
+      } finally {
+        busy = false;
+      }
+    };
+
+    const tick = partyHost ? push : pull;
+    setPartyInfo({ tone: partyHost ? "host" : "guest", text: partyHost ? "Phòng xem chung đã mở" : "Đang vào phòng xem chung…" });
+    timer = setInterval(tick, PARTY_TICK_MS);
+    const first = setTimeout(tick, 600);
+
+    // Host: bao ngay khi play / pause / tua (gom 400ms)
+    const instant = () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(push, 400);
+    };
+    const hostEvents = ["play", "pause", "seeked"];
+    if (partyHost) hostEvents.forEach((e) => v.addEventListener(e, instant));
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      clearTimeout(first);
+      clearTimeout(debounce);
+      if (partyHost) hostEvents.forEach((e) => v.removeEventListener(e, instant));
+    };
+  }, [partyRoom, partyHost]);
+
+  // Host doi nguon (tap khac) -> bao phong ngay khi nguon moi san sang
+  useEffect(() => {
+    if (!partyRoom || !partyHost || status !== "ready") return;
+    const v = videoRef.current;
+    api("/api/watch-party", {
+      method: "POST",
+      body: JSON.stringify({ action: "update", room: partyRoom, currentTime: v?.currentTime || 0, isPlaying: Boolean(v && !v.paused), linkId: party?.linkId }),
+    }).catch(() => {});
+  }, [partyRoom, partyHost, party?.linkId, status]);
+
+  const partyTap = useCallback(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = false;
+    v.play().then(() => setPartyInfo((p) => (p ? { ...p, needTap: false, tone: "guest", text: "Đang đồng bộ với chủ phòng…" } : p))).catch(() => {});
   }, []);
 
   const live = !Number.isFinite(duration) && duration > 0; // luong truc tiep (duration = Infinity)
@@ -481,6 +671,21 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
     else v?.webkitEnterFullscreen?.(); // iOS Safari: chi video moi vao toan man hinh duoc
   }, []);
 
+  const togglePip = useCallback(async () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (!premiumRef.current) {
+      setSubNote({ ok: false, text: "Picture-in-Picture dành cho VIP – nâng cấp tại /pricing" });
+      return;
+    }
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await v.requestPictureInPicture();
+    } catch {
+      setSubNote({ ok: false, text: "Trình duyệt không hỗ trợ Picture-in-Picture cho video này" });
+    }
+  }, []);
+
   const toggleSubs = useCallback(() => {
     if (activeSub) return setActiveSub(null);
     const next = tracks.find((t) => t.id === lastSub.current) || tracks[0];
@@ -490,6 +695,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
 
   const chooseLevel = useCallback((index) => {
     const hls = hlsRef.current;
+    if (!premiumRef.current && capRef.current >= 0 && index > capRef.current) return; // muc VIP
     setLevel(index);
     setMenu(null);
     if (hls) hls.currentLevel = index; // -1 = tu dong theo mang
@@ -509,7 +715,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
     const map = {
       " ": togglePlay, k: togglePlay, ArrowLeft: () => seekBy(-5), ArrowRight: () => seekBy(5),
       ArrowUp: () => setVol(volume + 0.1), ArrowDown: () => setVol(volume - 0.1),
-      m: toggleMute, f: toggleFullscreen, c: toggleSubs, Escape: () => setMenu(null),
+      m: toggleMute, f: toggleFullscreen, c: toggleSubs, p: togglePip, Escape: () => setMenu(null),
     };
     const fn = map[e.key] || map[e.key.toLowerCase?.()];
     if (!fn) return;
@@ -521,7 +727,9 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
   // ------------------------------------------------------------------ nhan do phan giai (goc duoi phai)
   const playingLevel = levels.find((l) => l.index === (level >= 0 ? level : activeLevel));
   const resLabel = playingLevel?.label || frameRes;
-  const badge = resLabel ? (isHls && levels.length > 1 && level < 0 ? `Auto · ${resLabel}` : resLabel) : "";
+  const capped = !premium && cap >= 0;
+  const badge = resLabel ? `${isHls && levels.length > 1 && level < 0 ? `Auto · ${resLabel}` : resLabel}${capped ? " · Free" : ""}` : "";
+  const pipSupported = typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled);
   const hd = /^(720p|1080p|1440p|4K|8K)$/.test(resLabel);
   const VolIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
@@ -577,7 +785,29 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
         )}
       </AnimatePresence>
 
-      {blockedSound && status === "ready" && (
+      {/* Phong xem chung: trang thai dong bo (goc tren trai) */}
+      {partyInfo && status !== "error" && (
+        partyInfo.needTap ? (
+          <button type="button" onClick={partyTap} data-testid="party-tap"
+            className="absolute inset-0 z-30 grid place-items-center bg-black/55 backdrop-blur-sm"
+          >
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-amber-300/15 px-5 py-2.5 text-sm text-amber-50 shadow-[0_0_30px_-6px_rgba(212,166,74,0.8)]">
+              <Users className="size-4" /> {partyInfo.text}
+            </span>
+          </button>
+        ) : (
+          <span data-testid="party-status"
+            className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate rounded-full border px-3 py-1 text-[11px] backdrop-blur-md ${partyInfo.tone === "warn"
+              ? "border-rose-300/30 bg-rose-950/60 text-rose-100"
+              : "border-amber-200/30 bg-black/60 text-amber-100 shadow-[0_0_16px_-6px_rgba(212,166,74,0.8)]"}`}
+          >
+            <Users className="size-3.5 shrink-0" />
+            <span className="truncate">{partyHost ? "Chủ phòng · " : ""}{partyInfo.text}</span>
+          </span>
+        )
+      )}
+
+      {blockedSound && status === "ready" && !partyInfo && (
         <button type="button" onClick={toggleMute}
           className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-black/60 px-3 py-1.5 text-xs text-amber-100 backdrop-blur-md hover:bg-black/80"
         >
@@ -695,14 +925,37 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                           Tự động{level < 0 && playingLevel ? ` (${playingLevel.label})` : ""}
                         </MenuItem>
                         {[...levels].sort((a, b) => (b.height || b.bitrate) - (a.height || a.bitrate)).map((l) => (
-                          <MenuItem key={l.index} checked={level === l.index} onClick={() => chooseLevel(l.index)}>
-                            {l.label}{l.bitrate ? <span className="ml-2 text-xs text-stone-500">{(l.bitrate / 1e6).toFixed(1)} Mbps</span> : null}
-                          </MenuItem>
+                          capped && l.index > cap ? (
+                            <a key={l.index} href="/pricing" role="menuitem" data-testid="locked-level"
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-amber-300/[0.06] hover:text-amber-100"
+                            >
+                              <span className="truncate">{l.label}</span>
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200/30 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.15em] text-amber-200">
+                                <Lock className="size-2.5" /> VIP
+                              </span>
+                            </a>
+                          ) : (
+                            <MenuItem key={l.index} checked={level === l.index} onClick={() => chooseLevel(l.index)}>
+                              {l.label}{l.bitrate ? <span className="ml-2 text-xs text-stone-500">{(l.bitrate / 1e6).toFixed(1)} Mbps</span> : null}
+                            </MenuItem>
+                          )
                         ))}
+                        {capped && <p className="px-3 pb-1 pt-1.5 text-[11px] leading-snug text-stone-500">Gói miễn phí tối đa 720p · VIP mở khoá 1080p / 4K.</p>}
                       </Menu>
                     )}
                   </AnimatePresence>
                 </div>
+              )}
+
+              {pipSupported && (
+                <CtrlButton label={premium ? "Picture-in-Picture (p)" : "Picture-in-Picture – dành cho VIP"} onClick={togglePip} active={pip}
+                  aria-disabled={!premium} data-testid="pip-button"
+                >
+                  <span className="relative">
+                    <PictureInPicture2 className={`size-5 ${premium ? "" : "opacity-45"}`} />
+                    {!premium && <Lock className="absolute -bottom-1 -right-1.5 size-3 text-amber-200" />}
+                  </span>
+                </CtrlButton>
               )}
 
               <CtrlButton label={fullscreen ? "Thoát toàn màn hình (f)" : "Toàn màn hình (f)"} onClick={toggleFullscreen}>
@@ -737,11 +990,22 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
  *   YouTube -> iframe nhung · Google Drive -> iframe /preview · .m3u8 -> hls.js (chon do phan giai)
  *   .mp4 / .webm / .mkv -> <video> goc · link khac -> "Dinh dang khong ho tro".
  * Trinh duyet tai THANG tu nguon (khong qua Vercel). Doi `url` (chuyen tap) -> khong tai lai trang.
+ *
+ * Phan quyen (`userRole`: guest | user | vip | admin):
+ *   - guest / user: HLS toi da 720p (cac muc cao hon bi khoa), tat Picture-in-Picture.
+ *   - vip / admin : mo khoa moi do phan giai (1080p / 4K) + PiP.
+ * Phong xem chung (`party`: { room, host, linkId }): host day vi tri phat, nguoi xem tu dong bo (chi <video>).
  * @param {{ url: string, title?: string, poster?: string, subtitles?: {url:string,label?:string,lang?:string}[],
- *           autoPlay?: boolean, onEnded?: () => void, className?: string }} props
+ *           autoPlay?: boolean, onEnded?: () => void, className?: string, userRole?: string,
+ *           party?: { room: string, host: boolean, linkId?: string } | null,
+ *           onPartyLink?: (linkId: string) => void, onPartyEnd?: (message?: string) => void }} props
  */
-export default function UniversalPlayer({ url, title = "", poster, subtitles = [], autoPlay = true, onEnded, className = "" }) {
+export default function UniversalPlayer({
+  url, title = "", poster, subtitles = [], autoPlay = true, onEnded, className = "",
+  userRole = "guest", party = null, onPartyLink, onPartyEnd,
+}) {
   const info = useMemo(() => analyzeUrl(url), [url]);
+  const premium = isPremiumRole(userRole);
   const [resetKey, setResetKey] = useState(0);
   // Chi dung trinh phat sau khi mount: HTML tu server khong co style inline cua framer-motion (CSP nonce)
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
@@ -767,9 +1031,13 @@ export default function UniversalPlayer({ url, title = "", poster, subtitles = [
       </div>
     );
   } else if (info.type === "youtube" || info.type === "drive") {
-    body = <EmbedPlayer info={info} title={title} className={className} />;
+    body = <EmbedPlayer info={info} title={title} className={className} premium={premium} />;
   } else {
-    body = <NativePlayer key={resetKey} info={info} title={title} poster={poster} subtitles={subtitles} autoPlay={autoPlay} onEnded={onEnded} className={className} />;
+    body = (
+      <NativePlayer key={resetKey} info={info} title={title} poster={poster} subtitles={subtitles} autoPlay={autoPlay} onEnded={onEnded}
+        className={className} premium={premium} party={party} onPartyLink={onPartyLink} onPartyEnd={onPartyEnd}
+      />
+    );
   }
 
   return (

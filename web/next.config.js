@@ -58,6 +58,8 @@ const nextConfig = {
           { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'; connect-src 'self'" },
         ],
       },
+      // Iframe Tram Game (sandbox): chi trang cung ten mien duoc nhung (CSP rieng do route dat: frame-ancestors 'self')
+      { source: "/arcade/play", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
       // Moi API mac dinh no-store; RIENG reader/search, metadata phim (movies/*) va /api/sync?scope=public
       // tu dat Cache-Control (CDN cache noi dung cong khai)

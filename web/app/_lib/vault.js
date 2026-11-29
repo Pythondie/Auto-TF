@@ -6,16 +6,23 @@
 //    (Edge Cache s-maxage=30) - chi doc, khong sua / xoa duoc.
 //  - ADMIN (cookie phien sau OTP Telegram): ban sao Turso. Thao tac ghi ap dung ngay + xep hang doi,
 //    day len POST /api/sync (gom lo <= 200, debounce); dang nhap -> doc gop 1 lan GET /api/sync.
+//  - VIP (thanh vien Telegram con han): van lam viec tren ban localStorage (nhanh, chay offline) NHUNG moi thao tac
+//    duoc xep hang doi rieng va day len kho Cloud rieng cua tai khoan (POST /api/sync, server ghi user_vault).
+//    Mo trang / vua len VIP -> doc ban Cloud (GET /api/sync) va gop: dung lai du lieu tren moi thiet bi.
+//    Het VIP -> server tra 403, du lieu van con tren may (che do khach).
+//  - THANH VIEN THUONG / KHACH: chi localStorage (/api/sync tra 403).
 import { useSyncExternalStore } from "react";
 import { MAX_OPS, TABLES, TABLE_NAMES, VaultError, cleanItem, parseBackup } from "@/lib/vault-schema";
 import { api } from "./api";
-import { localLimit } from "./plan";
+import { currentPlan, localLimit, onPlanChange } from "./plan";
 import { readStore, writeStore } from "./storage";
 
 const DATA_KEY = "vault.data.v1"; // ban sao Turso (admin)
 const QUEUE_KEY = "vault.queue.v1"; // thao tac admin chua day len
 const LOCAL_KEY = "vault.local.v1"; // du lieu rieng cua khach (chi tren may nay)
 const SHARED_KEY = "vault.shared.v1"; // danh sach dung chung (cache ban cong khai)
+const VIP_QUEUE_KEY = "vault.vipqueue.v1"; // thao tac VIP chua day len kho Cloud rieng
+const VIP_SEEDED_KEY = "vault.vipseeded.v1"; // da gop du lieu cuc bo len Cloud lan dau tren may nay
 const FLUSH_DELAY = 600;
 const SHARED_TTL = 30_000; // trung voi s-maxage=30 cua Edge Cache
 
@@ -23,6 +30,7 @@ const EMPTY_TABLES = Object.freeze({ media_items: [], browser_bookmarks: [], too
 const SERVER_STATUS = Object.freeze({
   loaded: false, authed: false, role: "guest", configured: null, syncing: false, lastSync: null,
   pending: 0, error: "", online: true, localCount: 0, sharedCount: 0,
+  vipSync: false, vipSyncing: false, vipLastSync: null, vipPending: 0, vipError: "",
 });
 
 let cloud = EMPTY_TABLES;
@@ -32,6 +40,10 @@ let sharedAt = 0;
 let view = EMPTY_TABLES;
 let status = SERVER_STATUS;
 let queue = [];
+let vipQueue = [];
+let vipFlushTimer = null;
+let vipFlushing = null;
+let vipSyncingPromise = null;
 let loaded = false;
 let flushTimer = null;
 let flushing = null;
@@ -73,7 +85,7 @@ function rebuildView() {
 }
 
 function update(patch = {}) {
-  status = { ...status, ...patch, pending: queue.length, localCount: countAll(local), sharedCount: shared.length };
+  status = { ...status, ...patch, pending: queue.length, vipPending: vipQueue.length, localCount: countAll(local), sharedCount: shared.length };
   rebuildView();
   emit();
 }
@@ -82,6 +94,7 @@ function persist() {
   writeStore(DATA_KEY, { tables: cloud, lastSync: status.lastSync, configured: status.configured });
   writeStore(QUEUE_KEY, queue);
   writeStore(LOCAL_KEY, { tables: local });
+  writeStore(VIP_QUEUE_KEY, vipQueue);
 }
 
 export function newId() {
@@ -142,6 +155,7 @@ export function loadVault() {
   const savedLocal = readStore(LOCAL_KEY, null);
   const savedShared = readStore(SHARED_KEY, null);
   queue = Array.isArray(readStore(QUEUE_KEY, [])) ? readStore(QUEUE_KEY, []) : [];
+  vipQueue = Array.isArray(readStore(VIP_QUEUE_KEY, [])) ? readStore(VIP_QUEUE_KEY, []) : [];
   cloud = readTables(saved);
   if (savedLocal) local = readTables(savedLocal);
   else if (!saved?.lastSync) {
@@ -157,8 +171,108 @@ export function loadVault() {
   };
   persist();
   update();
-  window.addEventListener("online", () => { update({ online: true }); if (status.authed) syncVault(); else refreshShared(); });
+  window.addEventListener("online", () => {
+    update({ online: true });
+    if (status.authed) syncVault();
+    else {
+      refreshShared();
+      if (status.vipSync) syncVip();
+    }
+  });
   window.addEventListener("offline", () => update({ online: false }));
+  onPlanChange(applyPlan);
+  applyPlan();
+}
+
+// ---------------------------------------------------------------------------- dong bo Cloud rieng (VIP)
+const vipActive = () => !status.authed && currentPlan().role === "vip" && currentPlan().vip;
+
+/** Goi thay doi (vua len VIP / het han / dang xuat) -> bat / tat dong bo Cloud rieng. */
+function applyPlan() {
+  const on = vipActive();
+  if (on === status.vipSync) return;
+  update({ vipSync: on, vipError: "" });
+  if (on) syncVip();
+  else {
+    clearTimeout(vipFlushTimer);
+    writeStore(VIP_SEEDED_KEY, false); // lan len VIP sau: gop lai du lieu cuc bo
+  }
+}
+
+async function flushVipQueue() {
+  if (!status.vipSync || vipQueue.length === 0) return true;
+  while (vipQueue.length) {
+    const batch = vipQueue.slice(0, MAX_OPS);
+    try {
+      await api("/api/sync", { method: "POST", body: JSON.stringify({ ops: batch }) });
+    } catch (err) {
+      if (err.status === 400) {
+        vipQueue = vipQueue.slice(batch.length);
+        persist();
+        update({ vipError: `Bỏ ${batch.length} thao tác không hợp lệ: ${err.message}` });
+        continue;
+      }
+      if (err.status === 401 || err.status === 403) update({ vipSync: false }); // het VIP / het phien -> giu tren may
+      update({ vipError: err.message || "Mất kết nối – sẽ thử lại" });
+      return false;
+    }
+    vipQueue = vipQueue.slice(batch.length);
+    update({ vipError: "", vipLastSync: Date.now() });
+    persist();
+  }
+  return true;
+}
+
+function scheduleVipFlush() {
+  clearTimeout(vipFlushTimer);
+  vipFlushTimer = setTimeout(() => {
+    vipFlushing ??= flushVipQueue().finally(() => { vipFlushing = null; });
+  }, FLUSH_DELAY);
+}
+
+const putOps = (tables) => TABLE_NAMES.flatMap((table) => tables[table].map((item) => ({ op: "put", table, item })));
+
+/**
+ * VIP: day hang doi, doc kho Cloud rieng roi gop vao ban tren may.
+ * Lan dau tren may nay: ban ghi chi co tren may (tao luc chua VIP) duoc day len Cloud.
+ * Cac lan sau: Cloud la ban chuan (xoa o thiet bi khac -> cung bien mat o day).
+ */
+export function syncVip() {
+  if (!status.vipSync) return Promise.resolve();
+  vipSyncingPromise ??= (async () => {
+    update({ vipSyncing: true });
+    try {
+      if (!(await (vipFlushing ?? flushVipQueue()))) return;
+      const res = await api("/api/sync");
+      if (res.scope !== "vip" || !status.vipSync) return;
+      const cloudTables = { ...EMPTY_TABLES, ...res.tables };
+      if (!readStore(VIP_SEEDED_KEY, false)) {
+        const known = new Set(TABLE_NAMES.flatMap((t) => cloudTables[t].map((x) => `${t}:${x.id}`)));
+        const extra = putOps(local).filter((op) => !known.has(`${op.table}:${op.item.id}`));
+        let merged = cloudTables;
+        for (const op of extra) merged = applyOp(merged, op);
+        local = merged;
+        vipQueue.push(...extra);
+        writeStore(VIP_SEEDED_KEY, true);
+        persist();
+        update({ vipError: "" });
+        if (extra.length) await flushVipQueue();
+      } else {
+        let merged = cloudTables;
+        for (const op of vipQueue) merged = applyOp(merged, op); // thao tac chua gui kip -> giu ban tren may
+        local = merged;
+        persist();
+      }
+      update({ vipLastSync: Date.now(), vipError: "" });
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) update({ vipSync: false });
+      update({ vipError: err.message || "Không đồng bộ được Cloud" });
+    } finally {
+      update({ vipSyncing: false });
+      vipSyncingPromise = null;
+    }
+  })();
+  return vipSyncingPromise;
 }
 
 // ---------------------------------------------------------------------------- dong bo (admin)
@@ -248,12 +362,14 @@ export function setVaultAuth(authed) {
   update({ authed, role: authed ? "admin" : "guest", error: "" });
   if (authed) syncVault();
   else refreshShared();
+  applyPlan(); // admin <-> VIP: chi 1 che do dong bo Cloud tai 1 thoi diem
 }
 
 /** Dang xuat: xoa ban sao Turso tren may (rieng tu), giu thao tac chua gui cho lan dang nhap sau. */
 export function forgetCloud() {
   loadVault();
   cloud = { ...EMPTY_TABLES };
+  writeStore(VIP_SEEDED_KEY, false);
   update({ authed: false, role: "guest", lastSync: null, error: "" });
   persist();
   refreshShared({ force: true });
@@ -285,7 +401,11 @@ function writeOp(op) {
     scheduleFlush();
   } else {
     if (overLocalLimit(op)) throw limitError(op.table);
-    local = applyOp(local, op); // khach: chi tren trinh duyet nay
+    local = applyOp(local, op); // khach / thanh vien: chi tren trinh duyet nay
+    if (status.vipSync) {
+      vipQueue.push(op); // VIP: kem day len kho Cloud rieng
+      scheduleVipFlush();
+    }
     update();
     persist();
   }

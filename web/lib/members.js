@@ -1,26 +1,33 @@
 // Thanh vien (dang nhap bang Telegram) + quyen truy cap: guest / user / vip / admin.
 // CHI chay phia server. Du lieu nam tren Turso:
-//   users      (id, telegram_id, username, role, is_vip, vip_expires_at, ...)
+//   users      (id, telegram_id, username, role: guest|user|vip|admin, is_vip, vip_expires_at, theme_config JSON)
 //   tg_login   lien ket "trinh duyet <-> tai khoan Telegram" qua deep link t.me/<bot>?start=<token>
 //   user_vault ban sao luu Cloud cua thanh vien VIP (du lieu localStorage: phim / bookmark / lich su)
 import "server-only";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { db, dbConfigured } from "./db";
+import { parseThemeConfig, sanitizeThemeConfig } from "./theme";
+import { TABLES, TABLE_NAMES, cleanOps } from "./vault-schema";
 import { ROLE_ADMIN, ROLE_USER, SESSION_COOKIE, SESSION_DAYS, cookieOptions, randomNonce, readSession, sign, verify } from "./server";
 
 export const LOGIN_TTL_SECONDS = 600;
 const DAY_MS = 86_400_000;
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/** Cac quyen hop le (cot users.role). Admin dang nhap bang OTP Telegram (cookie phien), khach khong co ban ghi. */
+export const ROLES = Object.freeze(["guest", "user", "vip", "admin"]);
+export const normalizeRole = (r) => (ROLES.includes(String(r)) ? String(r) : ROLE_USER);
+
 const MEMBER_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     telegram_id TEXT UNIQUE,
     username TEXT NOT NULL DEFAULT '',
-    role TEXT NOT NULL DEFAULT 'user',
+    role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('guest', 'user', 'vip', 'admin')),
     is_vip INTEGER NOT NULL DEFAULT 0,
     vip_expires_at INTEGER,
+    theme_config TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -54,12 +61,44 @@ const MEMBER_SCHEMA = [
     size INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  // Phong xem phim chung: host (VIP / admin) day vi tri phat, nguoi xem (da dang nhap) hoi 5 giay / lan
+  `CREATE TABLE IF NOT EXISTS watch_party (
+    room_id TEXT PRIMARY KEY,
+    host TEXT NOT NULL,
+    media_id TEXT NOT NULL,
+    link_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    "current_time" REAL NOT NULL DEFAULT 0,
+    is_playing INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_watch_party_host ON watch_party (host, created_at)",
 ];
+
+// Nang cap bang users da ton tai tu ban truoc (CREATE TABLE IF NOT EXISTS khong them cot moi).
+// Moi buoc doc lap: cot da co -> loi "duplicate column" -> bo qua.
+const MEMBER_MIGRATIONS = [
+  "ALTER TABLE users ADD COLUMN theme_config TEXT",
+  // Ban truoc chi bat is_vip -> dong bo sang cot role
+  "UPDATE users SET role = 'vip' WHERE is_vip = 1 AND role = 'user'",
+];
+
+async function migrateMembers() {
+  for (const sql of MEMBER_MIGRATIONS) {
+    try {
+      await db().execute(sql);
+    } catch (err) {
+      if (!/duplicate column/i.test(String(err?.message || err?.cause?.message || err))) throw err;
+    }
+  }
+}
 
 let memberSchemaReady = null;
 
 export function ensureMemberSchema() {
-  memberSchemaReady ??= db().batch(MEMBER_SCHEMA, "write").catch((err) => {
+  memberSchemaReady ??= db().batch(MEMBER_SCHEMA, "write").then(migrateMembers).catch((err) => {
     memberSchemaReady = null;
     throw err;
   });
@@ -85,29 +124,45 @@ export function shortId(len = 8) {
 export const SHORT_ID_RE = /^[A-Z2-9]{8}$/;
 
 // ---------------------------------------------------------------------------- users
+/** VIP con han: role = 'vip' (hoac is_vip cua ban cu) VA vip_expires_at > bay gio. Het han -> tu tinh la 'user'. */
 export function isVipActive(user, now = Date.now()) {
-  return Boolean(user && Number(user.is_vip) === 1 && Number(user.vip_expires_at || 0) > now);
+  if (!user) return false;
+  const flagged = user.role === "vip" || Number(user.is_vip) === 1;
+  return flagged && Number(user.vip_expires_at || 0) > now;
+}
+
+/** Quyen hieu luc cua thanh vien (khong tin cot role mot minh: VIP het han -> user). */
+export function effectiveRole(user, now = Date.now()) {
+  if (!user) return "guest";
+  if (isVipActive(user, now)) return "vip";
+  return "user";
 }
 
 const rowToUser = (r) => r && ({
   id: String(r.id),
   telegram_id: r.telegram_id == null ? null : String(r.telegram_id),
   username: String(r.username || ""),
-  role: String(r.role || ROLE_USER),
+  role: normalizeRole(r.role || ROLE_USER),
   is_vip: Number(r.is_vip || 0),
   vip_expires_at: r.vip_expires_at == null ? null : Number(r.vip_expires_at),
+  theme_config: parseThemeConfig(r.theme_config),
   created_at: Number(r.created_at || 0),
 });
+
+const USER_COLUMNS = "id, telegram_id, username, role, is_vip, vip_expires_at, theme_config, created_at";
 
 /** Ban gui ve trinh duyet (khong co telegram_id day du). */
 export function publicUser(user) {
   if (!user) return null;
+  const vip = isVipActive(user);
   return {
     id: user.id,
     username: user.username,
     telegram: user.telegram_id ? `…${user.telegram_id.slice(-4)}` : null,
-    vip: isVipActive(user),
+    role: effectiveRole(user),
+    vip,
     vipExpiresAt: user.vip_expires_at,
+    themeConfig: vip ? user.theme_config : null, // theme tuy bien chi ap dung khi VIP con han
   };
 }
 
@@ -115,7 +170,7 @@ export async function getUser(id) {
   if (!SHORT_ID_RE.test(String(id || ""))) return null;
   await ensureMemberSchema();
   const r = await db().execute({
-    sql: "SELECT id, telegram_id, username, role, is_vip, vip_expires_at, created_at FROM users WHERE id = ?",
+    sql: `SELECT ${USER_COLUMNS} FROM users WHERE id = ?`,
     args: [id],
   });
   return rowToUser(r.rows[0]);
@@ -124,7 +179,7 @@ export async function getUser(id) {
 export async function getUserByTelegram(telegramId) {
   await ensureMemberSchema();
   const r = await db().execute({
-    sql: "SELECT id, telegram_id, username, role, is_vip, vip_expires_at, created_at FROM users WHERE telegram_id = ?",
+    sql: `SELECT ${USER_COLUMNS} FROM users WHERE telegram_id = ?`,
     args: [String(telegramId)],
   });
   return rowToUser(r.rows[0]);
@@ -140,7 +195,7 @@ export async function upsertTelegramUser(telegramId, username) {
         sql: `INSERT INTO users (id, telegram_id, username, role, is_vip, vip_expires_at, created_at, updated_at)
               VALUES (?, ?, ?, 'user', 0, NULL, ?, ?)
               ON CONFLICT(telegram_id) DO UPDATE SET username = excluded.username, updated_at = excluded.updated_at
-              RETURNING id, telegram_id, username, role, is_vip, vip_expires_at, created_at`,
+              RETURNING ${USER_COLUMNS}`,
         args: [shortId(), String(telegramId), String(username || "").slice(0, 64), now, now],
       });
       if (r.rows[0]) return rowToUser(r.rows[0]);
@@ -177,7 +232,7 @@ export async function accessOf(request) {
     const user = await getUser(s.uid);
     if (user) {
       const vip = isVipActive(user);
-      return { role: vip ? "vip" : "user", vip, user };
+      return { role: effectiveRole(user), vip, user };
     }
   }
   return { role: "guest", vip: false, user: null };
@@ -198,6 +253,42 @@ export async function requireVip(request) {
   if (denied) return { access, denied };
   if (!access.vip) return { access, denied: deny(402, "Tính năng dành cho VIP – nâng cấp tại /pricing.", { role: access.role }) };
   return { access };
+}
+
+/** Server Component (khong co Request): doc quyen tu cookie cua request hien tai. */
+export async function accessFromCookies() {
+  const { cookies } = await import("next/headers");
+  const store = await cookies();
+  try {
+    return await accessOf({ cookies: store });
+  } catch (err) {
+    console.error(`[members] access: ${err?.message || err}`);
+    return { role: "guest", vip: false, user: null, error: true };
+  }
+}
+
+/**
+ * Du lieu Cloud (Turso) qua /api/sync: CHI 'vip' va 'admin'. Khach / thanh vien thuong -> 403
+ * (du lieu cua ho chi nam trong localStorage).
+ */
+export async function requireCloud(request) {
+  const access = await accessOf(request);
+  if (access.role === "admin" || access.role === "vip") return { access };
+  const msg = access.role === "user"
+    ? "Đồng bộ Cloud dành cho VIP – dữ liệu của bạn đang lưu trên trình duyệt này. Nâng cấp tại /pricing."
+    : "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.";
+  return { access, denied: deny(403, msg, { role: access.role }) };
+}
+
+// ---------------------------------------------------------------------------- theme tuy bien (VIP)
+export async function saveThemeConfig(userId, input) {
+  const config = input === null ? null : sanitizeThemeConfig(input); // nem ThemeError neu sai
+  await ensureMemberSchema();
+  await db().execute({
+    sql: "UPDATE users SET theme_config = ?, updated_at = ? WHERE id = ?",
+    args: [config ? JSON.stringify(config) : null, Date.now(), userId],
+  });
+  return config;
 }
 
 // ---------------------------------------------------------------------------- dang nhap Telegram (deep link)
@@ -281,6 +372,64 @@ export async function readUserVault(userId) {
     tables = JSON.parse(String(row.data));
   } catch { /* ban ghi hong -> coi nhu rong */ }
   return { tables, size: Number(row.size), updatedAt: Number(row.updated_at) };
+}
+
+const EMPTY_VAULT = () => Object.fromEntries(TABLE_NAMES.map((n) => [n, []]));
+
+// Thu tu giong client (app/_lib/vault.js): media cu -> moi, bookmark / lich su moi nhat truoc
+const VAULT_SORTERS = {
+  media_items: (a, b) => a.created_at - b.created_at,
+  browser_bookmarks: (a, b) => b.created_at - a.created_at,
+  tool_history: (a, b) => b.created_at - a.created_at,
+};
+
+function applyVaultOp(tables, op) {
+  const list = Array.isArray(tables[op.table]) ? tables[op.table] : [];
+  let next;
+  if (op.op === "del") next = list.filter((x) => x.id !== op.id);
+  else {
+    const i = list.findIndex((x) => x.id === op.item.id);
+    next = i >= 0 ? list.map((x, j) => (j === i ? op.item : x)) : [...list, op.item];
+    next.sort(VAULT_SORTERS[op.table]);
+    const { limit } = TABLES[op.table];
+    if (next.length > limit) next = op.table === "media_items" ? next.slice(-limit) : next.slice(0, limit);
+  }
+  return { ...tables, [op.table]: next };
+}
+
+/**
+ * VIP: ap dung lo thao tac (put / del, da kiem tra bang cleanOps) vao kho Cloud rieng.
+ * Doc -> sua -> ghi co dieu kien (updated_at khong doi) de 2 tab cung luc khong ghi de nhau; thu lai 3 lan.
+ */
+export async function applyUserVaultOps(userId, rawOps) {
+  const ops = cleanOps(rawOps); // nem VaultError neu sai
+  await ensureMemberSchema();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const r = await db().execute({ sql: "SELECT data, updated_at FROM user_vault WHERE user_id = ?", args: [userId] });
+    const row = r.rows[0];
+    let tables = EMPTY_VAULT();
+    if (row) {
+      try {
+        tables = { ...tables, ...JSON.parse(String(row.data)) };
+      } catch { /* ban ghi hong -> lam lai tu dau */ }
+    }
+    for (const op of ops) tables = applyVaultOp(tables, op);
+    const data = JSON.stringify(tables);
+    const size = Buffer.byteLength(data);
+    if (size > VAULT_MAX_BYTES) throw new MemberError(413, `Kho Cloud đầy (tối đa ${VAULT_MAX_BYTES / 1024} KB) – xoá bớt mục cũ.`);
+    const now = Math.max(Date.now(), Number(row?.updated_at || 0) + 1);
+    const w = row
+      ? await db().execute({
+        sql: "UPDATE user_vault SET data = ?, size = ?, updated_at = ? WHERE user_id = ? AND updated_at = ?",
+        args: [data, size, now, userId, Number(row.updated_at)],
+      })
+      : await db().execute({
+        sql: "INSERT INTO user_vault (user_id, data, size, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO NOTHING",
+        args: [userId, data, size, now],
+      });
+    if (w.rowsAffected > 0) return { applied: ops.length, size, updatedAt: now };
+  }
+  throw new MemberError(409, "Kho Cloud đang được cập nhật ở nơi khác – thử lại.");
 }
 
 export async function writeUserVault(userId, tables) {

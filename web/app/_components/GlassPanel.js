@@ -3,7 +3,7 @@
 
 export const GLASS_SURFACE = [
   "relative isolate overflow-hidden",
-  "bg-gradient-to-b from-[#16121a]/70 to-[#0a080c]/70 backdrop-blur-2xl backdrop-saturate-[1.4]",
+  "glass-fill backdrop-blur-2xl backdrop-saturate-[1.4]", // nen theo bien --glass-bg (VIP tu chinh duoc)
   "shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9),0_2px_0_-1px_rgba(255,255,255,0.03),inset_0_1px_0_rgba(255,255,255,0.07)]",
 ].join(" ");
 

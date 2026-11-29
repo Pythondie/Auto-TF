@@ -6,14 +6,16 @@
 //  - Tinh nang tra phi that su (sao luu Cloud /api/me/vault) luon do server kiem tra VIP.
 import { useSyncExternalStore } from "react";
 import { FREE_LIMITS, VIP_LIMITS } from "@/lib/plans";
+import { CUSTOM_THEME_VARS, parseThemeConfig, themeVars } from "@/lib/theme";
 import { api } from "./api";
 import { readStore, writeStore } from "./storage";
 
 const KEY = "plan.v1";
 const THEME_KEY = "theme.pref"; // "gold" | "classic"
-const REFRESH_MS = 6 * 3_600_000; // thanh vien: kiem tra lai han VIP moi 6 gio
+const REFRESH_MS = 6 * 3_600_000; // kiem tra lai quyen / han VIP moi 6 gio
+const MEMBER_REFRESH_MS = 30 * 60_000; // thanh vien: 30 phut (VIP vua duoc duyet -> mo khoa nhanh)
 
-const GUEST = Object.freeze({ role: "guest", vip: false, until: null, at: 0, theme: "gold" });
+const GUEST = Object.freeze({ role: "guest", vip: false, until: null, at: 0, theme: "gold", name: "", themeConfig: null });
 let state = null;
 const listeners = new Set();
 
@@ -26,7 +28,15 @@ function sanitize(raw, theme) {
   const role = ["guest", "user", "vip", "admin"].includes(raw.role) ? raw.role : "guest";
   const until = Number(raw.until) || null;
   const vip = role === "admin" || (Boolean(raw.vip) && Boolean(until) && until > Date.now());
-  return { role: vip || role !== "vip" ? role : "user", vip, until, at: Number(raw.at) || 0, theme };
+  return {
+    role: vip || role !== "vip" ? role : "user",
+    vip,
+    until,
+    at: Number(raw.at) || 0,
+    theme,
+    name: typeof raw.name === "string" ? raw.name.slice(0, 64) : "",
+    themeConfig: vip ? parseThemeConfig(raw.themeConfig) : null, // het VIP -> bo theme tuy bien
+  };
 }
 
 function current() {
@@ -38,18 +48,46 @@ function current() {
   return state;
 }
 
-/** Bat / tat class theme tren <html> (CSSOM, khong inline style -> hop CSP nonce). */
-export function applyTheme() {
+/**
+ * Ap theme len <html>: class "theme-gold" + bien CSS tuy bien cua VIP (--glass-bg, --glass-border, --glow-color).
+ * Ghi qua CSSOM (classList / style.setProperty) - KHONG phai thuoc tinh style inline trong HTML -> hop CSP nonce.
+ * `preview` (trang /settings/theme): ap tam cau hinh dang chinh, chua luu.
+ */
+export function applyTheme(preview) {
   if (typeof document === "undefined") return;
   const p = current();
-  document.documentElement.classList.toggle("theme-gold", p.vip && p.theme === "gold");
+  const root = document.documentElement;
+  root.classList.toggle("theme-gold", p.vip && p.theme === "gold");
+  const config = preview !== undefined ? preview : p.vip ? p.themeConfig : null;
+  root.classList.toggle("theme-custom", Boolean(config));
+  if (config) {
+    for (const [k, v] of Object.entries(themeVars(config))) root.style.setProperty(k, v);
+  } else {
+    for (const k of CUSTOM_THEME_VARS) root.style.removeProperty(k);
+  }
+}
+
+/** Luu ban sao theme tuy bien (sau khi POST /api/me/theme thanh cong) + ap ngay. */
+export function setThemeConfig(config) {
+  const p = current();
+  state = { ...p, themeConfig: p.vip ? parseThemeConfig(config) : null };
+  writeStore(KEY, { role: state.role, vip: state.vip, until: state.until, at: state.at, name: state.name, themeConfig: state.themeConfig });
+  applyTheme();
+  emit();
 }
 
 /** Cap nhat ban sao tu phan hoi /api/me. */
 export function setPlan(me) {
   const prev = current();
-  state = sanitize({ role: me?.role, vip: me?.vip, until: me?.role === "admin" ? null : me?.user?.vipExpiresAt, at: Date.now() }, prev.theme);
-  writeStore(KEY, { role: state.role, vip: state.vip, until: state.until, at: state.at });
+  state = sanitize({
+    role: me?.role,
+    vip: me?.vip,
+    until: me?.role === "admin" ? null : me?.user?.vipExpiresAt,
+    at: Date.now(),
+    name: me?.role === "admin" ? "Admin" : me?.user?.username || "",
+    themeConfig: me?.user?.themeConfig || null,
+  }, prev.theme);
+  writeStore(KEY, { role: state.role, vip: state.vip, until: state.until, at: state.at, name: state.name, themeConfig: state.themeConfig });
   applyTheme();
   emit();
 }
@@ -69,14 +107,27 @@ export async function refreshPlan() {
   return me;
 }
 
-/** Khi tai trang: ap theme tu ban sao; thanh vien da lau chua kiem tra -> hoi lai server (nen). */
+/** Khi tai trang: ap theme tu ban sao; ban sao cu -> hoi lai server (nen, 1 request). */
+let booted = false;
 export function bootPlan() {
   applyTheme();
+  if (booted) return;
+  booted = true;
   const p = current();
-  if ((p.role === "user" || p.role === "vip") && Date.now() - p.at > REFRESH_MS) refreshPlan().catch(() => {});
+  const maxAge = p.role === "user" || p.role === "vip" ? MEMBER_REFRESH_MS : REFRESH_MS;
+  if (Date.now() - p.at > maxAge) refreshPlan().catch(() => {});
 }
 
 export const isVipCached = () => current().vip;
+
+/** Ban sao goi hien tai (khong phai React) - dung cho kho du lieu. */
+export const currentPlan = () => current();
+
+/** Theo doi doi goi (vd. kho du lieu bat / tat dong bo Cloud cua VIP). Tra ham huy. */
+export function onPlanChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 
 /** Gioi han luu cuc bo cua bang (null = khong gioi han them). */
 export function localLimit(table) {

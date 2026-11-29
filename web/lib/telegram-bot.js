@@ -68,11 +68,18 @@ async function onCallback(cb) {
   if (user?.telegram_id) {
     if (request.status === "completed") {
       await trySend(user.telegram_id, [
-        "🎉 <b>VIP đã được kích hoạt!</b>",
+        "🎉 <b>Chúc mừng! Bạn đã trở thành VIP của Tộc vinhuni.</b>",
         "",
-        `Cảm ơn bạn đã ủng hộ Tộc vinhuni (${html(fmtVnd(request.amount))}).`,
-        `VIP có hiệu lực tới <b>${html(until)}</b>.`,
-        `Mở ${html(pricingUrl())} để bật theme Hoàng kim và sao lưu dữ liệu lên Cloud.`,
+        `Cảm ơn bạn đã ủng hộ (${html(fmtVnd(request.amount))}). VIP có hiệu lực tới <b>${html(until)}</b>.`,
+        "",
+        "Quyền lợi đã mở khoá:",
+        "• Đồng bộ dữ liệu Cloud trên mọi thiết bị",
+        "• Xem phim 1080p / 4K + Picture-in-Picture",
+        "• Phòng xem phim chung (Watch Party)",
+        "• Trạm Game cổ điển /arcade",
+        "• Tự chỉnh màu giao diện /settings/theme",
+        "",
+        `Mở ${html(pricingUrl())} để bắt đầu.`,
       ].join("\n"));
     } else if (request.status === "rejected") {
       await trySend(user.telegram_id, [

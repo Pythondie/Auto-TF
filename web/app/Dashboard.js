@@ -8,6 +8,7 @@ import { isActive, isFailed, isSuccess } from "@/lib/runs";
 import { api } from "./_lib/api";
 import { useDesktop } from "./_desktop/DesktopContext";
 import LoginPanel from "./_components/LoginPanel";
+import { refreshPlan } from "./_lib/plan";
 import { forgetCloud } from "./_lib/vault";
 import OverviewBar from "./_components/OverviewBar";
 import RunDrawer from "./_components/RunDrawer";
@@ -155,11 +156,13 @@ export default function Dashboard() {
   async function verifyCode(challenge, code) {
     await api("/api/auth/verify", { method: "POST", body: JSON.stringify({ challenge, code }) });
     await loadSession();
+    refreshPlan().catch(() => {}); // quyen admin -> mo khoa trinh phat / Dock ngay
   }
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     forgetCloud(); // xoa ban sao Turso tren may, quay ve che do khach
+    refreshPlan().catch(() => {});
     setRuns({});
     setStates({});
     setRate(null);

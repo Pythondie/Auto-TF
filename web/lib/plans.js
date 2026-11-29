@@ -10,14 +10,17 @@ export const VIP_LIMITS = { media_items: TABLES.media_items.limit, browser_bookm
 
 export const FREE_PERKS = [
   "Dùng mọi ứng dụng: Rạp phim, Short Feed, Trình duyệt ảo, Máy tính…",
-  `Lưu tối đa ${FREE_LIMITS.media_items} phim / kênh và ${FREE_LIMITS.browser_bookmarks} bookmark trên trình duyệt này`,
-  "Dữ liệu chỉ nằm trong localStorage (mất khi xoá dữ liệu trình duyệt)",
+  "Xem phim tối đa 720p",
+  `Lưu tối đa ${FREE_LIMITS.media_items} phim / kênh và ${FREE_LIMITS.browser_bookmarks} bookmark – chỉ trên trình duyệt này (localStorage)`,
+  "Vào phòng xem chung khi được mời (cần đăng nhập Telegram)",
   "Có banner giới thiệu VIP",
 ];
 
 export const VIP_PERKS = [
-  "Sao lưu & khôi phục dữ liệu lên Cloud (Turso) – dùng lại trên mọi thiết bị",
-  `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark`,
-  "Theme độc quyền “Hoàng kim” cho toàn bộ giao diện",
-  "Không quảng cáo / banner giới thiệu",
+  "Đồng bộ dữ liệu Cloud (Turso) tự động – dùng lại trên mọi thiết bị",
+  "Mở khoá 1080p / 4K và Picture-in-Picture",
+  "Tạo phòng xem phim chung (Watch Party) cho bạn bè",
+  "Trạm Game cổ điển: NES, SNES, GBA, Mega Drive…",
+  "Tự chỉnh màu kính & ánh sáng giao diện + theme “Hoàng kim”",
+  `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark, không banner`,
 ];
