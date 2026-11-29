@@ -1,152 +1,173 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Clapperboard, Film, ListPlus, Loader2, PictureInPicture2, Play, RefreshCw, Search, SkipBack, SkipForward,
-  Star, Trash2, TriangleAlert, Tv, Activity,
+  Activity, Archive, Clapperboard, Layers, ListPlus, Loader2, PictureInPicture2, Play, RefreshCw, Search, SkipBack,
+  SkipForward, Star, TriangleAlert, Tv,
 } from "lucide-react";
 import { api } from "../_lib/api";
-import { checkSources, healthVersion, pool, sourcesHealth, subscribeHealth } from "../_lib/health";
-import { OPEN_MOVIES, loadChannels } from "../_lib/iptv";
+import { COLLECTIONS, SORTS, detailsOf, formatLength, resolveArchive, thumbOf } from "../_lib/archive";
+import { checkSources, pool, sourcesHealth } from "../_lib/health";
+import { OPEN_MOVIES, fold } from "../_lib/iptv";
 import { parseMedia, tiktokId } from "../_lib/media";
 import { useStoredState } from "../_lib/storage";
 import { putItem, removeItem, useTable } from "../_lib/vault";
 import { useDesktop } from "../_desktop/DesktopContext";
 import { fadeVariants } from "../_components/motion";
 import Player from "./cinema/Player";
+import SourcePicker from "./cinema/SourcePicker";
+import BulkImport from "./cinema/BulkImport";
+import { useChannels } from "./cinema/useChannels";
+import { useArchive } from "./cinema/useArchive";
+import { Chip, Row, VirtualList, inputCls, selectCls, useHealthVersion } from "./cinema/ui";
 
-const fold = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
-const AUTO_CHECK = 40; // so kenh dau danh sach duoc tu kiem tra
 const MAX_SKIP = 5; // tu chuyen toi da 5 kenh lien tiep khi ngoai tuyen
-
-function useHealthVersion() {
-  return useSyncExternalStore(subscribeHealth, healthVersion, () => 0);
-}
-
-function HealthDot({ sources }) {
-  useHealthVersion();
-  const h = sourcesHealth(sources);
-  const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" : h === "dead" ? "bg-[#dc2626]" : "bg-stone-600";
-  return <span title={h === "ok" ? "Đang phát được" : h === "dead" ? "Ngoại tuyến / không phát được" : "Chưa kiểm tra"} className={`size-2 shrink-0 rounded-full ${cls}`} />;
-}
-
-function Logo({ src, label }) {
-  const [bad, setBad] = useState(false);
-  if (!src || bad) {
-    return <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.05] font-mono text-[10px] text-stone-500">{label.slice(0, 2).toUpperCase()}</span>;
-  }
-  // Anh logo tai THANG tu CDN nguon (khong qua server)
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="size-8 shrink-0 rounded-lg bg-white/[0.04] object-contain p-0.5" />;
-}
-
-function Row({ active, title, subtitle, logo, sources, tags = [], onPlay, starred, onStar, onDelete }) {
-  return (
-    <li className={`group/row flex items-center gap-2 rounded-xl border p-1.5 transition-colors ${active ? "border-[#d4a64a]/30 bg-[#d4a64a]/[0.06]" : "border-transparent hover:bg-white/[0.04]"}`}>
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <Logo src={logo} label={title} />
-        <span className="min-w-0 flex-1">
-          <span className={`flex items-center gap-1.5 truncate text-xs ${active ? "text-[#e2bd6b]" : "text-stone-200"}`}>
-            <HealthDot sources={sources} />
-            <span className="truncate">{title}</span>
-          </span>
-          <span className="block truncate font-mono text-[10px] text-stone-500">
-            {[subtitle, sources.length > 1 ? `${sources.length} nguồn` : "", ...tags].filter(Boolean).join(" · ")}
-          </span>
-        </span>
-      </button>
-      {onStar && (
-        <button type="button" onClick={onStar} aria-label={starred ? `Bỏ lưu ${title}` : `Lưu ${title}`} className={`grid size-6 shrink-0 place-items-center rounded-md transition-colors ${starred ? "text-[#e2bd6b]" : "text-stone-600 opacity-0 hover:text-stone-200 group-hover/row:opacity-100 focus:opacity-100"}`}>
-          <Star className="size-3.5" fill={starred ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
-      )}
-      {onDelete && (
-        <button type="button" onClick={onDelete} aria-label={`Xóa ${title}`} className="grid size-6 shrink-0 place-items-center rounded-md text-stone-600 opacity-0 transition-opacity hover:text-red-400 group-hover/row:opacity-100 focus:opacity-100">
-          <Trash2 className="size-3" aria-hidden="true" />
-        </button>
-      )}
-    </li>
-  );
-}
+const PROBE_LIMIT = 4; // so luong kiem tra dong thoi
 
 const TABS = [
   { id: "tv", label: "Kênh TV", icon: Tv },
-  { id: "movies", label: "Phim mở", icon: Film },
+  { id: "open", label: "Kho mở", icon: Archive },
   { id: "saved", label: "Đã lưu", icon: Star },
 ];
+
+const tokens = (q) => fold(q.trim()).split(/\s+/).filter(Boolean);
+const matches = (hay, toks) => toks.every((t) => hay.includes(t));
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+
+function countBy(list, pick) {
+  const m = new Map();
+  for (const x of list) for (const k of pick(x)) if (k) m.set(k, (m.get(k) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
 
 export default function Cinema({ payload, mini, onMini }) {
   const { authed } = useDesktop();
   const media = useTable("media_items");
   const saved = useMemo(() => media.filter((m) => m.kind === "movie" || m.kind === "channel"), [media]);
 
-  const [tab, setTab] = useStoredState("cinema.tab", "tv");
+  const [storedTab, setTab] = useStoredState("cinema.tab", "tv");
+  const tab = TABS.some((t) => t.id === storedTab) ? storedTab : storedTab === "movies" ? "open" : "tv";
   const [autoSkip, setAutoSkip] = useStoredState("cinema.autoskip", true);
   const [hideDead, setHideDead] = useStoredState("cinema.hidedead", false);
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("");
-  const [tv, setTv] = useState({ channels: [], report: [], at: 0, loading: false, error: "" });
+  const [autoCheck, setAutoCheck] = useStoredState("cinema.autocheck", true);
+  const [queries, setQueries] = useState({ tv: "", open: "", saved: "" });
+  const query = queries[tab];
+  const setQuery = (v) => setQueries((q) => ({ ...q, [tab]: v }));
+  const [filters, setFilters] = useState({ group: "", origin: "", country: "" });
+  const [panel, setPanel] = useState(""); // "sources" | "bulk"
   const [checking, setChecking] = useState(false);
-  const [current, setCurrent] = useState(null); // { key, title, sources, list, ref }
+  const [current, setCurrent] = useState(null); // { key, title, sources, list, ref, parts?, partIndex? }
+  const [tempList, setTempList] = useState([]);
+  const [iaSources, setIaSources] = useState({}); // id Internet Archive -> nguon da phan giai
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const videoRef = useRef(null);
   const skips = useRef(0);
-  useHealthVersion(); // ve lai khi co ket qua kiem tra moi (an kenh chet)
+  const playToken = useRef(0);
 
-  // ------------------------------------------------------------ danh sach kenh (client tai thang tu CDN)
-  const refreshChannels = useCallback(async (force = false) => {
-    setTv((t) => ({ ...t, loading: true, error: "" }));
-    try {
-      const data = await loadChannels({ force });
-      setTv({ ...data, loading: false, error: data.channels.length ? "" : "Mọi nguồn danh sách kênh đều lỗi – thử lại sau" });
-    } catch (err) {
-      setTv((t) => ({ ...t, loading: false, error: err.message }));
-    }
-  }, []);
+  const healthTick = useHealthVersion(hideDead); // chi ve lai theo suc khoe khi dang an kenh chet
 
-  useEffect(() => { if (tab === "tv" && !tv.at && !tv.loading) refreshChannels(); }, [tab, tv.at, tv.loading, refreshChannels]);
+  // ------------------------------------------------------------ Kenh TV (bo gom nhieu playlist, client tai thang)
+  const ch = useChannels(tab === "tv" && !mini);
+  const tvQuery = useDeferredValue(queries.tv);
+  const facets = useMemo(() => ({
+    groups: countBy(ch.channels, (c) => c.groups),
+    origins: countBy(ch.channels, (c) => c.origins),
+    countries: countBy(ch.channels, (c) => [c.country]),
+  }), [ch.channels]);
+  const sourceLabel = useMemo(() => Object.fromEntries(ch.sources.map((s) => [s.id, s.label])), [ch.sources]);
 
-  const groups = useMemo(() => [...new Set(tv.channels.map((c) => c.group).filter(Boolean))].sort(), [tv.channels]);
-  const q = fold(query.trim());
-  const channels = tv.channels.filter((c) => (!group || c.group === group)
-    && (!q || fold(`${c.name} ${c.group}`).includes(q))
-    && (!hideDead || sourcesHealth(c.sources) !== "dead"));
-  const movies = OPEN_MOVIES.filter((m) => !q || fold(`${m.title} ${m.note}`).includes(q));
-  const savedList = saved.filter((m) => !q || fold(m.title).includes(q));
+  const tvChannels = useMemo(() => {
+    const toks = tokens(tvQuery);
+    const { group, origin, country } = filters;
+    return ch.channels.filter((c) => (!group || c.groups.includes(group))
+      && (!origin || c.origins.includes(origin))
+      && (!country || c.country === country)
+      && (!toks.length || matches(c.search, toks))
+      && (!hideDead || sourcesHealth(c.sources) !== "dead"));
+  }, [ch.channels, tvQuery, filters, hideDead, healthTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tu kiem tra suc khoe cac kenh dang hien (gioi han dong thoi 4, timeout 4s / nguon)
-  const visibleKey = tab === "tv" ? channels.slice(0, AUTO_CHECK).map((c) => c.id).join(",") : "";
+  const tvEntries = useMemo(() => tvChannels.map((c) => ({
+    key: `tv:${c.id}`, ref: c.id, title: c.name, sources: c.sources, logo: c.logo, list: "tv",
+    subtitle: [c.groups.slice(0, 2).join("/"), c.country, c.quality, c.sources.length > 1 ? `${c.sources.length} nguồn` : "", ...c.tags.slice(0, 2), sourceLabel[c.origins[0]]].filter(Boolean).join(" · "),
+  })), [tvChannels, sourceLabel]);
+
+  // Kiem tra suc khoe CHI cac kenh dang hien tren man hinh (bat / tat duoc), toi da 4 cung luc, 4s / nguon
+  const [range, setRange] = useState([0, 0]);
+  const onRange = useCallback((a, b) => setRange((r) => (r[0] === a && r[1] === b ? r : [a, b])), []);
+
+  // ------------------------------------------------------------ Kho mo: phim chon loc + Internet Archive
+  const ia = useArchive(tab === "open" && !mini, queries.open);
+  const openEntries = useMemo(() => {
+    const toks = tokens(queries.open);
+    const curated = OPEN_MOVIES.filter((m) => !toks.length || matches(fold(`${m.title} ${m.note}`), toks)).map((m) => ({
+      key: `mv:${m.id}`, ref: m.id, title: m.title, sources: m.sources, list: "open", subtitle: `${m.year} · ${m.note}`,
+    }));
+    const archive = ia.items.map((it) => ({
+      key: `ia:${it.id}`, ref: `ia:${it.id}`, ia: it.id, title: it.title, sources: iaSources[it.id] || [], logo: thumbOf(it.id), wideLogo: true, list: "open",
+      subtitle: ["Internet Archive", it.year, it.creator, it.downloads ? `${compact(it.downloads)} lượt` : ""].filter(Boolean).join(" · "),
+    }));
+    return [...curated, ...archive];
+  }, [queries.open, ia.items, iaSources]);
+
+  // ------------------------------------------------------------ Da luu (media_items) + danh sach phat thu
+  const savedEntries = useMemo(() => {
+    const toks = tokens(queries.saved);
+    return saved.filter((m) => !toks.length || matches(fold(m.title), toks)).map((m) => ({
+      key: `sv:${m.id}`, ref: m.meta?.ref || m.id, title: m.title, savedId: m.id, list: "saved",
+      sources: m.meta?.sources?.length ? m.meta.sources : [m.url], logo: m.meta?.logo, wideLogo: Boolean(m.meta?.ia),
+      subtitle: m.kind === "channel" ? "Kênh" : m.meta?.ia ? "Internet Archive" : m.meta?.from === "bulk" ? `Nhập hàng loạt · ${m.meta.type || "link"}` : "Link cá nhân",
+    }));
+  }, [saved, queries.saved]);
+
+  const lists = { tv: tvEntries, open: openEntries, saved: savedEntries, temp: tempList };
+  const shown = tab === "saved" && tempList.length && panel === "bulk" ? tempList : lists[tab];
+
   useEffect(() => {
-    if (!visibleKey) return undefined;
+    if (!autoCheck || mini || (tab !== "tv" && tab !== "saved" && tab !== "open")) return undefined;
     const ctrl = new AbortController();
-    const todo = channels.slice(0, AUTO_CHECK).filter((c) => sourcesHealth(c.sources) === "unknown");
-    if (!todo.length) return undefined;
-    setChecking(true);
-    pool(todo, 4, (c) => checkSources(c.sources), ctrl.signal).finally(() => { if (!ctrl.signal.aborted) setChecking(false); });
-    return () => { ctrl.abort(); setChecking(false); };
-  }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    const timer = setTimeout(() => {
+      const todo = shown.slice(range[0], range[1]).filter((e) => e.sources.length && sourcesHealth(e.sources) === "unknown");
+      if (!todo.length) return;
+      setChecking(true);
+      pool(todo, PROBE_LIMIT, (e) => checkSources(e.sources), ctrl.signal).finally(() => { if (!ctrl.signal.aborted) setChecking(false); });
+    }, 250);
+    return () => { clearTimeout(timer); ctrl.abort(); setChecking(false); };
+  }, [autoCheck, mini, tab, range, shown]);
 
-  async function recheck() {
+  async function recheckVisible() {
     setChecking(true);
-    await pool(channels.slice(0, 80), 4, (c) => checkSources(c.sources, { force: true }));
+    await pool(shown.slice(range[0], range[1]).filter((e) => e.sources.length), PROBE_LIMIT, (e) => checkSources(e.sources, { force: true }));
     setChecking(false);
   }
 
   // ------------------------------------------------------------ phat
-  const lists = {
-    tv: channels.map((c) => ({ key: `tv:${c.id}`, ref: c.id, title: c.name, sources: c.sources, logo: c.logo, list: "tv" })),
-    movies: movies.map((m) => ({ key: `mv:${m.id}`, ref: m.id, title: m.title, sources: m.sources, list: "movies" })),
-    saved: savedList.map((m) => ({ key: `sv:${m.id}`, ref: m.id, title: m.title, sources: m.meta?.sources?.length ? m.meta.sources : [m.url], logo: m.meta?.logo, list: "saved" })),
-  };
-
-  function playEntry(entry, manual = true) {
+  const playEntry = useCallback(async (entry, manual = true) => {
     if (manual) skips.current = 0;
     setError("");
+    const token = ++playToken.current;
+    if (entry.ia && !entry.parts) {
+      setBusy(true);
+      try {
+        const r = await resolveArchive(entry.ia);
+        if (token !== playToken.current) return false;
+        setIaSources((m) => ({ ...m, [entry.ia]: r.parts[0].sources }));
+        setCurrent({ ...entry, sources: r.parts[0].sources, parts: r.parts, partIndex: 0 });
+        return true;
+      } catch (err) {
+        if (token !== playToken.current) return false;
+        setError(`“${entry.title}”: ${err.name === "AbortError" ? "Internet Archive không phản hồi" : err.message}`);
+        return false;
+      } finally {
+        if (token === playToken.current) setBusy(false);
+      }
+    }
+    setBusy(false);
     setCurrent(entry);
-  }
+    return true;
+  }, []);
 
   const resolveLink = useCallback(async (raw) => {
     const m = parseMedia(raw);
@@ -174,10 +195,9 @@ export default function Cinema({ payload, mini, onMini }) {
       playEntry({ key: `link:${url}`, title: label, sources: [url], list: null });
     } catch (err) {
       setError(err.message);
-    } finally {
       setBusy(false);
     }
-  }, [resolveLink]);
+  }, [resolveLink, playEntry]);
 
   async function saveLink(raw) {
     setError("");
@@ -191,15 +211,23 @@ export default function Cinema({ payload, mini, onMini }) {
     }
   }
 
-  function toggleSaveChannel(entry) {
-    const existing = saved.find((s) => s.meta?.ref === entry.ref);
+  // Luu / bo luu: CHI khi nguoi dung bam (ghi media_items -> dong bo Turso)
+  const savedByRef = useMemo(() => new Map(saved.filter((s) => s.meta?.ref).map((s) => [s.meta.ref, s])), [saved]);
+  async function toggleSave(entry) {
+    const existing = savedByRef.get(entry.ref);
     if (existing) return removeItem("media_items", existing.id);
     try {
+      let { sources } = entry;
+      if (entry.ia && !sources.length) {
+        const r = await resolveArchive(entry.ia);
+        sources = r.parts[0].sources;
+        setIaSources((m) => ({ ...m, [entry.ia]: sources }));
+      }
       putItem("media_items", {
         kind: entry.list === "tv" ? "channel" : "movie",
         title: entry.title.slice(0, 200),
-        url: entry.sources[0],
-        meta: { ref: entry.ref, sources: entry.sources.slice(0, 8), ...(entry.logo ? { logo: entry.logo } : {}) },
+        url: sources[0],
+        meta: { ref: entry.ref, sources: sources.slice(0, 8), ...(entry.logo ? { logo: entry.logo } : {}), ...(entry.ia ? { ia: entry.ia } : {}) },
       });
     } catch (err) {
       setError(err.message);
@@ -210,41 +238,71 @@ export default function Cinema({ payload, mini, onMini }) {
     if (payload?.url) { setInput(payload.url); playLink(payload.url); }
   }, [payload?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = current?.list ? lists[current.list] : [];
+  const list = current?.list ? lists[current.list] || [] : [];
   const index = current ? list.findIndex((e) => e.key === current.key) : -1;
 
-  function step(delta, manual = true) {
+  async function step(delta, manual = true) {
     if (!list.length) return;
-    for (let k = 1; k <= list.length; k += 1) {
-      const e = list[(Math.max(index, 0) + delta * k + list.length * k) % list.length];
-      if (!manual && sourcesHealth(e.sources) === "dead") continue; // tu chuyen: bo qua kenh da biet chet
-      return playEntry(e, manual);
+    for (let k = 1; k <= Math.min(list.length, 50); k += 1) {
+      const e = list[(((Math.max(index, 0) + delta * k) % list.length) + list.length) % list.length];
+      if (!manual && e.sources.length && sourcesHealth(e.sources) === "dead") continue; // tu chuyen: bo qua kenh da biet chet
+      if (await playEntry(e, manual)) return;
+      if (manual) return;
     }
+  }
+
+  function playPart(i) {
+    if (!current?.parts?.[i]) return;
+    setError("");
+    setCurrent((c) => ({ ...c, partIndex: i, sources: c.parts[i].sources }));
   }
 
   const onDead = useCallback((reason) => {
     const title = current?.title || "Nguồn";
     if (autoSkip && current?.list && skips.current < MAX_SKIP) {
       skips.current += 1;
-      setError(`“${title}” ngoại tuyến (${reason}) → tự chuyển kênh tiếp (${skips.current}/${MAX_SKIP})`);
+      setError(`“${title}” ngoại tuyến (${reason}) → tự chuyển tiếp (${skips.current}/${MAX_SKIP})`);
       setTimeout(() => step(1, false), 900);
     } else {
-      setError(`“${title}” ngoại tuyến: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 kênh lỗi" : ""}`);
+      setError(`“${title}” ngoại tuyến: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 lần lỗi" : ""}`);
     }
   }, [current, autoSkip]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onEnded = useCallback(() => { if (current?.list === "movies" || current?.list === "saved") step(1); }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onEnded = useCallback(() => {
+    if (current?.parts && current.partIndex < current.parts.length - 1) return playPart(current.partIndex + 1);
+    if (current?.list && current.list !== "tv") step(1);
+    return undefined;
+  }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const playerItem = useMemo(() => (current ? { ...current, key: current.parts ? `${current.key}#${current.partIndex}` : current.key } : null), [current]);
   const isVideo = current && /hls|file/.test(current.sources.map((s) => (parseMedia(s)?.kind || "hls")).join());
-  const savedRefs = new Set(saved.map((s) => s.meta?.ref).filter(Boolean));
 
   // ------------------------------------------------------------ giao dien
+  const renderRow = (e) => (
+    <Row
+      key={e.key}
+      active={current?.key === e.key}
+      title={e.title}
+      logo={e.logo}
+      wideLogo={e.wideLogo}
+      sources={e.sources}
+      subtitle={e.subtitle}
+      onPlay={() => playEntry(e)}
+      starred={e.list !== "saved" && e.list !== "temp" && savedByRef.has(e.ref)}
+      onStar={e.list !== "saved" && e.list !== "temp" ? () => toggleSave(e) : undefined}
+      onDelete={e.savedId ? () => removeItem("media_items", e.savedId) : undefined}
+    />
+  );
+
+  const filterActive = filters.group || filters.origin || filters.country;
+  const emptyMsg = (text) => <p className="px-2 py-8 text-center text-xs text-stone-600">{text}</p>;
+
   return (
     <div className={mini ? "flex flex-col" : "flex h-full flex-col md:flex-row"}>
       <div className={mini ? "flex flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
         <div className={mini ? "relative aspect-video w-full bg-black" : "relative min-h-[200px] flex-1 bg-black"}>
-          {current ? (
-            <Player item={current} videoRef={videoRef} onDead={onDead} onEnded={onEnded} />
+          {playerItem ? (
+            <Player item={playerItem} videoRef={videoRef} onDead={onDead} onEnded={onEnded} />
           ) : mini ? (
             <button type="button" onClick={onMini} className="grid h-full w-full place-items-center text-xs text-stone-500">Chưa phát gì · bấm để mở</button>
           ) : (
@@ -252,7 +310,7 @@ export default function Cinema({ payload, mini, onMini }) {
               <div>
                 <Clapperboard className="mx-auto size-8 text-rose-300/70" strokeWidth={1.25} aria-hidden="true" />
                 <p className="mt-2 font-serif text-3xl font-semibold text-stone-300">Rạp phim</p>
-                <p className="mt-1 text-sm text-stone-500">Chọn kênh / phim bên cạnh, hoặc dán link YouTube · .m3u8 · .mp4</p>
+                <p className="mt-1 text-sm text-stone-500">Hàng nghìn kênh từ iptv-org & Free-TV, kho phim mở Internet Archive, hoặc dán link YouTube · .m3u8 · .mp4</p>
               </div>
             </div>
           )}
@@ -265,11 +323,22 @@ export default function Cinema({ payload, mini, onMini }) {
 
         <div className={mini ? "hidden" : "shrink-0 space-y-2 border-t border-white/[0.06] p-3"}>
           {current && (
-            <p className="truncate text-xs text-stone-400">
-              <span className="text-stone-600">Đang phát · </span>
-              <span className="text-stone-200">{current.title}</span>
-              {current.sources.length > 1 && <span className="font-mono text-stone-600"> · {current.sources.length} nguồn dự phòng</span>}
-            </p>
+            <div className="flex items-center gap-2 text-xs text-stone-400">
+              <p className="min-w-0 flex-1 truncate">
+                <span className="text-stone-600">Đang phát · </span>
+                <span className="text-stone-200">{current.title}</span>
+                {current.sources.length > 1 && <span className="font-mono text-stone-600"> · {current.sources.length} nguồn dự phòng</span>}
+              </p>
+              {current.parts?.length > 1 && (
+                <>
+                  <label className="sr-only" htmlFor="cinema-part">Chọn phần</label>
+                  <select id="cinema-part" value={current.partIndex} onChange={(e) => playPart(Number(e.target.value))} className="max-w-[180px] rounded-lg border border-white/[0.07] bg-[#0d0a10] py-1 pl-2 text-[11px] text-stone-300 outline-none">
+                    {current.parts.map((p, i) => <option key={p.title + i} value={i}>{`${i + 1}. ${p.title}${p.length ? ` (${formatLength(p.length)})` : ""}`}</option>)}
+                  </select>
+                </>
+              )}
+              {current.ia && <a href={detailsOf(current.ia)} target="_blank" rel="noopener noreferrer" className="shrink-0 font-mono text-[10px] text-stone-500 underline-offset-2 hover:text-stone-200 hover:underline">archive.org</a>}
+            </div>
           )}
           <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) playLink(input); }} className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="cinema-url">Link phim / stream</label>
@@ -298,7 +367,7 @@ export default function Cinema({ payload, mini, onMini }) {
             </button>
             <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-stone-500">
               <input type="checkbox" checked={autoSkip} onChange={(e) => setAutoSkip(e.target.checked)} className="accent-[#a3223a]" />
-              Tự chuyển kênh khi ngoại tuyến
+              Tự chuyển khi ngoại tuyến
             </label>
             <span className="flex-1" />
             {isVideo && typeof document !== "undefined" && document.pictureInPictureEnabled && (
@@ -331,7 +400,7 @@ export default function Cinema({ payload, mini, onMini }) {
 
       {/* Bang nguon */}
       {!mini && (
-        <aside className="flex max-h-[45%] shrink-0 flex-col border-t border-white/[0.06] md:max-h-none md:w-[300px] md:border-l md:border-t-0">
+        <aside className="flex max-h-[50%] shrink-0 flex-col border-t border-white/[0.06] md:max-h-none md:w-[340px] md:border-l md:border-t-0">
           <div role="tablist" aria-label="Nguồn phát" className="flex gap-1 p-2 pb-1">
             {TABS.map((t) => (
               <button
@@ -339,7 +408,7 @@ export default function Cinema({ payload, mini, onMini }) {
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => { setTab(t.id); setPanel(""); setRange([0, 0]); }}
                 className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${tab === t.id ? "bg-white/[0.08] text-stone-100" : "text-stone-500 hover:text-stone-200"}`}
               >
                 <t.icon className="size-3.5" aria-hidden="true" /> {t.label}
@@ -347,81 +416,137 @@ export default function Cinema({ payload, mini, onMini }) {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1.5 px-2 pb-2">
+
+          <div className="flex items-center gap-1.5 px-2 pb-1.5">
             <label className="relative flex-1">
               <span className="sr-only">Tìm</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-stone-600" aria-hidden="true" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm…" className="w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none placeholder:text-stone-600 focus:border-white/20" />
+              <input
+                id="cinema-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tab === "tv" ? `Tìm trong ${ch.channels.length.toLocaleString("vi-VN")} kênh…` : tab === "open" ? "Tìm phim, tư liệu (Internet Archive)…" : "Tìm trong đã lưu…"}
+                className={inputCls}
+              />
             </label>
             {tab === "tv" && (
-              <>
-                <label className="sr-only" htmlFor="cinema-group">Nhóm kênh</label>
-                <select id="cinema-group" value={group} onChange={(e) => setGroup(e.target.value)} className="max-w-[96px] rounded-lg border border-white/[0.07] bg-[#0d0a10] py-1.5 pl-2 text-xs text-stone-300 outline-none">
-                  <option value="">Mọi nhóm</option>
-                  {groups.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </>
+              <button type="button" onClick={() => setPanel((p) => (p === "sources" ? "" : "sources"))} aria-pressed={panel === "sources"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "sources" ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
+                <Layers className="size-3.5" aria-hidden="true" /> Nguồn <span className="font-mono text-[10px] text-stone-500">{ch.enabled.size}</span>
+              </button>
+            )}
+            {tab === "saved" && (
+              <button type="button" onClick={() => setPanel((p) => (p === "bulk" ? "" : "bulk"))} aria-pressed={panel === "bulk"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "bulk" ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
+                <ListPlus className="size-3.5" aria-hidden="true" /> Dán nhiều link
+              </button>
             )}
           </div>
 
-          {tab === "tv" && (
-            <div className="flex items-center gap-2 px-3 pb-1.5 text-[11px] text-stone-500">
-              <span className="font-mono">{channels.length} kênh</span>
-              {checking && <span className="inline-flex items-center gap-1 text-[#e2bd6b]/80"><Activity className="size-3 animate-pulse" aria-hidden="true" />đang kiểm tra</span>}
-              <span className="flex-1" />
-              <label className="inline-flex cursor-pointer items-center gap-1">
-                <input type="checkbox" checked={hideDead} onChange={(e) => setHideDead(e.target.checked)} className="accent-[#a3223a]" /> Ẩn kênh chết
-              </label>
-              <button type="button" onClick={recheck} disabled={checking || !channels.length} title="Kiểm tra lại 80 kênh đầu" className="hover:text-stone-200 disabled:opacity-40">
-                <Activity className="size-3.5" aria-hidden="true" /><span className="sr-only">Kiểm tra lại</span>
-              </button>
-              <button type="button" onClick={() => refreshChannels(true)} disabled={tv.loading} title="Tải lại danh sách kênh" className="hover:text-stone-200 disabled:opacity-40">
-                <RefreshCw className={`size-3.5 ${tv.loading ? "animate-spin" : ""}`} aria-hidden="true" /><span className="sr-only">Tải lại danh sách</span>
-              </button>
-            </div>
+          {tab === "tv" && panel === "sources" && <SourcePicker ch={ch} onClose={() => setPanel("")} />}
+
+          {tab === "tv" && panel !== "sources" && (
+            <>
+              <div className="flex gap-1 px-2 pb-1.5">
+                <label className="sr-only" htmlFor="cinema-group">Thể loại</label>
+                <select id="cinema-group" value={filters.group} onChange={(e) => setFilters((f) => ({ ...f, group: e.target.value }))} className={selectCls}>
+                  <option value="">Mọi thể loại</option>
+                  {facets.groups.map(([g, n]) => <option key={g} value={g}>{`${g} (${n})`}</option>)}
+                </select>
+                <label className="sr-only" htmlFor="cinema-origin">Nguồn playlist</label>
+                <select id="cinema-origin" value={filters.origin} onChange={(e) => setFilters((f) => ({ ...f, origin: e.target.value }))} className={selectCls}>
+                  <option value="">Mọi nguồn</option>
+                  {facets.origins.map(([o, n]) => <option key={o} value={o}>{`${sourceLabel[o] || o} (${n})`}</option>)}
+                </select>
+                <label className="sr-only" htmlFor="cinema-country">Quốc gia</label>
+                <select id="cinema-country" value={filters.country} onChange={(e) => setFilters((f) => ({ ...f, country: e.target.value }))} className={`${selectCls} max-w-[72px]`}>
+                  <option value="">Nước</option>
+                  {facets.countries.map(([c, n]) => <option key={c} value={c}>{`${c} (${n})`}</option>)}
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-stone-500">
+                <span className="font-mono" data-testid="tv-count">{tvChannels.length.toLocaleString("vi-VN")} kênh</span>
+                {filterActive && <button type="button" onClick={() => setFilters({ group: "", origin: "", country: "" })} className="text-stone-600 hover:text-stone-200">bỏ lọc</button>}
+                {ch.loading && <span className="inline-flex items-center gap-1 font-mono text-[10px]"><Loader2 className="size-3 animate-spin" aria-hidden="true" />{ch.progress.done}/{ch.progress.total}</span>}
+                {checking && <Activity className="size-3 animate-pulse text-[#e2bd6b]/80" aria-label="đang kiểm tra" />}
+                <span className="flex-1" />
+                <Chip active={autoCheck} onClick={() => setAutoCheck(!autoCheck)} title="Tự kiểm tra kênh đang hiện trên màn hình (4 giây / nguồn)">
+                  <Activity className="size-3" aria-hidden="true" /> Kiểm tra
+                </Chip>
+                <Chip active={hideDead} onClick={() => setHideDead(!hideDead)} title="Ẩn kênh đã biết là ngoại tuyến">Ẩn chết</Chip>
+                <button type="button" onClick={recheckVisible} disabled={checking || !tvChannels.length} title="Kiểm tra lại các kênh đang hiện" className="hover:text-stone-200 disabled:opacity-40">
+                  <RefreshCw className="size-3.5" aria-hidden="true" /><span className="sr-only">Kiểm tra lại kênh đang hiện</span>
+                </button>
+                <button type="button" onClick={ch.reload} disabled={ch.loading} title="Tải lại mọi playlist (bỏ qua bộ nhớ đệm)" className="hover:text-stone-200 disabled:opacity-40">
+                  <Layers className={`size-3.5 ${ch.loading ? "animate-pulse" : ""}`} aria-hidden="true" /><span className="sr-only">Tải lại danh sách</span>
+                </button>
+              </div>
+              <VirtualList
+                label="Danh sách kênh"
+                items={tvEntries}
+                renderRow={renderRow}
+                onRange={onRange}
+                resetKey={`${tvQuery}|${filters.group}|${filters.origin}|${filters.country}`}
+                empty={ch.loading || !ch.ready
+                  ? <p className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Đang tải playlist {ch.progress.done}/{ch.progress.total}…</p>
+                  : emptyMsg(ch.channels.length ? "Không có kênh khớp bộ lọc" : ch.enabled.size ? "Mọi nguồn playlist đều lỗi – thử tải lại" : "Chưa bật nguồn nào – bấm “Nguồn”")}
+              />
+            </>
           )}
 
-          <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
-            {tab === "tv" && tv.loading && !tv.channels.length && (
-              <li className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Đang tải danh sách kênh…</li>
-            )}
-            {tab === "tv" && tv.error && <li className="px-2 py-4 text-center text-xs text-red-400">{tv.error}</li>}
-            {lists[tab].map((e) => {
-              const src = tab === "tv" ? channels.find((c) => `tv:${c.id}` === e.key) : null;
-              const mv = tab === "movies" ? OPEN_MOVIES.find((m) => `mv:${m.id}` === e.key) : null;
-              const sv = tab === "saved" ? saved.find((m) => `sv:${m.id}` === e.key) : null;
-              return (
-                <Row
-                  key={e.key}
-                  active={current?.key === e.key}
-                  title={e.title}
-                  logo={e.logo}
-                  sources={e.sources}
-                  subtitle={src ? [src.group, src.quality].filter(Boolean).join(" · ") : mv ? `${mv.year} · ${mv.note}` : sv ? (sv.kind === "channel" ? "Kênh" : "Link cá nhân") : ""}
-                  tags={src?.tags || []}
-                  onPlay={() => playEntry(e)}
-                  starred={tab !== "saved" && savedRefs.has(e.ref)}
-                  onStar={tab !== "saved" ? () => toggleSaveChannel(e) : undefined}
-                  onDelete={sv ? () => removeItem("media_items", sv.id) : undefined}
-                />
-              );
-            })}
-            {tab === "saved" && savedList.length === 0 && (
-              <li className="px-2 py-8 text-center text-xs text-stone-600">Chưa lưu gì. Bấm ★ ở kênh / phim hoặc dán link rồi bấm “Lưu”.</li>
-            )}
-          </ol>
-
-          {tab === "tv" && tv.report?.length > 0 && (
-            <div className="space-y-0.5 border-t border-white/[0.05] px-3 py-2 font-mono text-[10px] text-stone-600">
-              {tv.report.map((r) => (
-                <p key={r.id} className="truncate" title={r.tried?.join("\n")}>
-                  <span className={r.ok ? "text-emerald-500/80" : "text-[#dc2626]"}>{r.ok ? "✓" : "✗"}</span> {r.label}
-                  {r.ok ? ` · ${r.mirror} · ${r.count}` : " · mọi mirror lỗi"}
-                  {r.tried?.length > 0 && r.ok ? ` · dự phòng #${r.tried.length + 1}` : ""}
+          {tab === "open" && (
+            <>
+              <div className="flex items-center gap-1 overflow-x-auto px-2 pb-1.5">
+                {COLLECTIONS.map((c) => <Chip key={c.id} active={ia.collection === c.id} onClick={() => ia.setCollection(c.id)}>{c.label}</Chip>)}
+              </div>
+              <div className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-stone-500">
+                <span className="font-mono" data-testid="ia-count">{ia.loading && !ia.items.length ? "đang tìm…" : `${ia.total.toLocaleString("vi-VN")} mục IA`}</span>
+                {ia.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
+                {checking && <Activity className="size-3 animate-pulse text-[#e2bd6b]/80" aria-label="đang kiểm tra" />}
+                <span className="flex-1" />
+                <label className="sr-only" htmlFor="cinema-sort">Sắp xếp</label>
+                <select id="cinema-sort" value={ia.sort} onChange={(e) => ia.setSort(e.target.value)} className={`${selectCls} max-w-[100px] flex-none`}>
+                  {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              </div>
+              {ia.error && (
+                <p role="alert" className="mx-3 mb-1.5 flex items-center gap-1.5 text-[11px] text-red-400">
+                  <TriangleAlert className="size-3 shrink-0" aria-hidden="true" /> <span className="flex-1">{ia.error}</span>
+                  <button type="button" onClick={ia.retry} className="text-stone-400 underline-offset-2 hover:underline">thử lại</button>
                 </p>
-              ))}
-              <p>{tv.fromCache ? "Bộ nhớ đệm" : "Cập nhật"} {new Date(tv.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}{tv.stale ? " · nguồn lỗi, dùng bản cũ" : ""}</p>
-            </div>
+              )}
+              <VirtualList label="Kho phim mở" items={openEntries} renderRow={renderRow} onRange={onRange} resetKey={`${ia.key}`} empty={emptyMsg("Không tìm thấy phim phù hợp")} />
+              {ia.hasMore && (
+                <button type="button" onClick={ia.loadMore} disabled={ia.loading} className="mx-2 mb-2 rounded-lg border border-white/[0.07] py-1.5 text-[11px] text-stone-400 hover:bg-white/[0.04] hover:text-stone-100 disabled:opacity-40">
+                  {ia.loading ? "Đang tải…" : `Tải thêm (${ia.items.length}/${ia.total.toLocaleString("vi-VN")})`}
+                </button>
+              )}
+            </>
+          )}
+
+          {tab === "saved" && (
+            <>
+              {panel === "bulk" && (
+                <BulkImport
+                  saved={saved}
+                  authed={authed}
+                  onClose={() => { setPanel(""); setTempList([]); }}
+                  onPlayList={(items) => {
+                    const entries = items.slice(0, 500).map((it, i) => ({ key: `tmp:${i}:${it.url}`, ref: it.url, title: it.title, sources: [it.url], list: "temp", subtitle: `Phát thử · ${it.kindLabel}${it.upgraded ? " · http→https" : ""}` }));
+                    setTempList(entries);
+                    if (entries[0]) playEntry(entries[0]);
+                  }}
+                />
+              )}
+              {panel === "bulk" && tempList.length > 0 && <p className="px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-stone-500">Phát thử · {tempList.length} link (chưa lưu)</p>}
+              <VirtualList
+                label={panel === "bulk" && tempList.length ? "Danh sách phát thử" : "Đã lưu"}
+                items={shown}
+                renderRow={renderRow}
+                onRange={onRange}
+                resetKey={`${queries.saved}|${panel}|${tempList.length}`}
+                empty={emptyMsg("Chưa lưu gì. Bấm ★ ở kênh / phim, dán link rồi bấm “Lưu”, hoặc “Dán nhiều link”.")}
+              />
+              <p className="px-3 pb-2 text-[10px] text-stone-600">{authed ? "Chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Lưu trên máy này · đăng nhập để đồng bộ Turso"}</p>
+            </>
           )}
         </aside>
       )}

@@ -6,8 +6,36 @@ import { parseMedia } from "./media";
 import { fetchWithTimeout } from "./iptv";
 
 export const HEALTH_TIMEOUT = 4000;
-const TTL = 10 * 60 * 1000;
+const TTL = 30 * 60 * 1000;
+const PERSIST_KEY = "tocvinhuni:health.v1";
+const PERSIST_MAX = 4000;
 const cache = new Map(); // url -> { state: "ok" | "dead", reason, at }
+let restored = false;
+let saveTimer = null;
+
+// Nho ket qua 30 phut qua localStorage: mo lai trang khong phai kiem tra lai hang nghin luong
+function restore() {
+  if (restored || typeof window === "undefined") return;
+  restored = true;
+  try {
+    const now = Date.now();
+    for (const [url, state, at] of JSON.parse(window.localStorage.getItem(PERSIST_KEY) || "[]")) {
+      if (now - at < TTL && !cache.has(url)) cache.set(url, { state: state ? "ok" : "dead", reason: state ? "" : "đã lỗi gần đây", at });
+    }
+  } catch { /* du lieu hong -> bo qua */ }
+}
+function persistSoon() {
+  if (typeof window === "undefined") return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const now = Date.now();
+      const rows = [...cache.entries()].filter(([, h]) => now - h.at < TTL).slice(-PERSIST_MAX)
+        .map(([url, h]) => [url, h.state === "ok" ? 1 : 0, h.at]);
+      window.localStorage.setItem(PERSIST_KEY, JSON.stringify(rows));
+    } catch { /* het dung luong */ }
+  }, 1500);
+}
 const listeners = new Set();
 let version = 0;
 
@@ -23,13 +51,16 @@ function emit() {
 }
 
 export function healthOf(url) {
+  restore();
   const h = cache.get(url);
   return h && Date.now() - h.at < TTL ? h : null;
 }
 
 /** Trinh phat bao ket qua thuc te (phat duoc / loi) -> cap nhat ngay cham trang thai. */
 export function markHealth(url, state, reason = "") {
+  cache.delete(url); // dua xuong cuoi (moi nhat) de cat bot dung thu tu
   cache.set(url, { state, reason, at: Date.now() });
+  persistSoon();
   emit();
 }
 
@@ -73,7 +104,7 @@ function probeFile(url) {
   });
 }
 
-/** Kiem tra 1 nguon. Dung cache 10 phut. */
+/** Kiem tra 1 nguon. Dung cache 30 phut. */
 export async function checkSource(url, { force = false } = {}) {
   const hit = !force && healthOf(url);
   if (hit) return hit;
