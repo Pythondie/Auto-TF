@@ -15,7 +15,9 @@ function fail(err, label) {
   if (err instanceof VaultError) return NextResponse.json({ error: err.message }, { status: 400, headers: NO_STORE });
   const cause = err?.cause ? ` (${err.cause.code || err.cause.message || err.cause})` : "";
   console.error(`[sync] ${label}: ${err?.message || err}${cause}`);
-  return NextResponse.json({ error: "Không kết nối được Turso – dữ liệu vẫn được giữ cục bộ" }, { status: 503, headers: NO_STORE });
+  // `code` = ma loi libSQL ngan (vd. SERVER_ERROR, URL_INVALID) - khong chua secret, giup chan doan cau hinh
+  const code = String(err?.code || err?.cause?.code || "UNKNOWN").replace(/[^\w.-]/g, "").slice(0, 40);
+  return NextResponse.json({ error: "Không kết nối được Turso – dữ liệu vẫn được giữ cục bộ", code }, { status: 503, headers: NO_STORE });
 }
 
 /**

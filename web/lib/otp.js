@@ -1,8 +1,8 @@
 // Ma OTP dang nhap admin (6 chu so, het han 5 phut) - CHI chay phia server.
 //  - Turso da cau hinh: luu HASH ma vao bang admin_otp -> khong mat trang thai khi cold start,
 //    gioi han 1 ma / 60 giay dung chung MOI instance, toi da 5 lan nhap sai / ma, ma dung 1 lan.
-//  - Chua cau hinh Turso: du phong "challenge" ky HMAC (khong trang thai) + gioi han theo instance,
-//    de dang nhap khong bao gio bi khoa vi thieu DB.
+//  - Chua cau hinh Turso HOAC Turso dang loi (sai token, DB bi xoa, mat mang): du phong "challenge" ky HMAC
+//    (khong trang thai) + gioi han theo instance, de dang nhap admin khong bao gio bi khoa vi DB.
 import "server-only";
 import crypto from "node:crypto";
 import { db, dbConfigured, ensureAuthSchema } from "./db";
@@ -49,13 +49,51 @@ export async function issueOtp(ip = "") {
   const code = newOtp();
   const id = randomNonce();
 
-  if (!dbConfigured()) {
-    const last = globalThis.__atfLastCodeAt || 0;
-    if (now - last < OTP_COOLDOWN_SECONDS * 1000) throw cooldownError(OTP_COOLDOWN_SECONDS * 1000 - (now - last));
-    globalThis.__atfLastCodeAt = now;
-    return { id, code, store: "stateless", challenge: sign({ t: "challenge", n: id, d: digest(id, code), exp }) };
+  if (!dbConfigured()) return issueStateless(id, code, now, exp);
+  try {
+    return await issueTurso(id, code, now, exp, ip);
+  } catch (err) {
+    if (err instanceof OtpError) throw err;
+    // Turso loi -> van cho admin dang nhap (ma ky HMAC), chi ghi log server
+    console.error(`[otp] Turso loi, dung ma khong trang thai: ${dbErrorCode(err)}`);
+    return issueStateless(id, code, now, exp);
   }
+}
 
+/** Ma loi ngan gon (khong chua secret) de ghi log / hien thi chan doan. */
+export function dbErrorCode(err) {
+  const code = err?.code || err?.cause?.code || "";
+  const msg = String(err?.cause?.message || err?.message || err || "").replace(/(token|Bearer)\S*\s*\S+/gi, "$1 ***");
+  return [code, msg.slice(0, 160)].filter(Boolean).join(": ");
+}
+
+function issueStateless(id, code, now, exp) {
+  const last = globalThis.__atfLastCodeAt || 0;
+  if (now - last < OTP_COOLDOWN_SECONDS * 1000) throw cooldownError(OTP_COOLDOWN_SECONDS * 1000 - (now - last));
+  globalThis.__atfLastCodeAt = now;
+  return { id, code, store: "stateless", challenge: sign({ t: "challenge", n: id, d: digest(id, code), exp }) };
+}
+
+// Che do khong trang thai: dem lan thu + ma da dung theo instance (Map nho, tu don khi het han)
+const statelessTries = (globalThis.__atfOtpTries ??= new Map());
+
+function consumeStateless(ch, code) {
+  const now = Date.now();
+  for (const [k, v] of statelessTries) if (v.exp * 1000 < now) statelessTries.delete(k);
+  const entry = statelessTries.get(ch.n) || { tries: 0, used: false, exp: ch.exp };
+  if (entry.used) throw new OtpError(401, "Mã đã được dùng.");
+  if (entry.tries >= OTP_MAX_ATTEMPTS) throw new OtpError(429, `Nhập sai quá ${OTP_MAX_ATTEMPTS} lần – hãy yêu cầu mã mới.`);
+  entry.tries += 1;
+  statelessTries.set(ch.n, entry);
+  if (!sameDigest(digest(ch.n, code), ch.d)) {
+    const left = OTP_MAX_ATTEMPTS - entry.tries;
+    throw new OtpError(401, left ? `Mã không đúng (còn ${left} lần thử).` : `Mã không đúng – đã hết ${OTP_MAX_ATTEMPTS} lần thử, hãy yêu cầu mã mới.`);
+  }
+  entry.used = true;
+  return true;
+}
+
+async function issueTurso(id, code, now, exp, ip) {
   await ensureAuthSchema();
   // Chen CO DIEU KIEN trong 1 cau lenh (nguyen tu): 2 request dong thoi khong the cung qua gioi han 60 giay
   const inserted = await db().execute({
@@ -91,10 +129,7 @@ export async function consumeOtp(challengeToken, code) {
   if (!ch || (ch.t !== "otp" && ch.t !== "challenge")) throw new OtpError(401, "Mã đã hết hạn, hãy yêu cầu mã mới.");
   if (normalize(code).length !== OTP_DIGITS) throw new OtpError(400, `Mã gồm ${OTP_DIGITS} chữ số.`);
 
-  if (ch.t === "challenge") {
-    if (!sameDigest(digest(ch.n, code), ch.d)) throw new OtpError(401, "Mã không đúng.");
-    return true;
-  }
+  if (ch.t === "challenge") return consumeStateless(ch, code);
 
   if (!dbConfigured()) throw new OtpError(503, "Server mất cấu hình Turso – hãy yêu cầu mã mới.");
   await ensureAuthSchema();

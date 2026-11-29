@@ -203,10 +203,15 @@ jobs:
             [ "$code" = 401 ] && ok+=("$path chi admin ($code)") || bad+=("$path chi admin ($code)")
           done
           # Ban dung chung cho khach: 200 + Edge Cache s-maxage=30, khong set cookie
-          curl -s -o /dev/null -D public.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+          curl -s -o public.json -D public.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                -H "Sec-Fetch-Site: same-origin" "$site/api/sync?scope=public"
           if grep -qE '^HTTP/[0-9.]+ 200' public.txt && grep -qiE '^cache-control: public, s-maxage=30' public.txt && ! grep -qi '^set-cookie' public.txt; then
             ok+=("/api/sync?scope=public cong khai (s-maxage=30)")
+          elif grep -qE '^HTTP/[0-9.]+ 503' public.txt && grep -q '"code"' public.json; then
+            # Code dung nhung Turso tu choi ket noi (secret sai / DB bi xoa): web van chay (khach dung localStorage,
+            # OTP tu chuyen sang che do khong trang thai) -> chi canh bao, khong chan deploy
+            ok+=("/api/sync?scope=public tra 503 (Turso loi cau hinh)")
+            annotate warning "Turso khong ket noi duoc" "Kiem tra TURSO_DATABASE_URL / TURSO_AUTH_TOKEN tren Vercel. Phan hoi: $(head -c 300 public.json)"
           else
             bad+=("/api/sync?scope=public cong khai")
             annotate warning "Public sync" "$(head -n 20 public.txt)"
