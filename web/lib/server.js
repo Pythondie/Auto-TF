@@ -182,6 +182,20 @@ export async function sendTelegram(text) {
   if (!res.ok) throw new Error(`Telegram HTTP ${res.status}`);
 }
 
+/** Kiem tra bot Telegram bang getMe (KHONG gui tin nhan). Tra { configured, ok, username?, error? }. */
+export async function telegramStatus() {
+  if (!TELEGRAM_BOT_TOKEN) return { configured: false, ok: false, error: "Thiếu TELEGRAM_BOT_TOKEN" };
+  if (!ADMIN_CHAT_ID) return { configured: false, ok: false, error: "Thiếu ADMIN_TELEGRAM_ID / ADMIN_CHAT_ID" };
+  try {
+    const res = await fetch(`${TELEGRAM_API}/bot${TELEGRAM_BOT_TOKEN}/getMe`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return { configured: true, ok: false, error: `Telegram HTTP ${res.status}${data.description ? ` – ${String(data.description).slice(0, 120)}` : ""}` };
+    return { configured: true, ok: true, username: data.result?.username || "", adminId: `…${ADMIN_CHAT_ID.slice(-3)}` };
+  } catch (err) {
+    return { configured: true, ok: false, error: err?.name === "TimeoutError" ? "Telegram không phản hồi (5s)" : "Không kết nối được Telegram" };
+  }
+}
+
 // Cache ETag cho GET: gui If-None-Match -> GitHub tra 304 Not Modified (KHONG tru rate limit)
 // va dung lai body da luu. Bo nho theo instance, gioi han so muc (LRU don gian).
 const ETAG_MAX = 300;

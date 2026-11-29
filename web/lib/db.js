@@ -38,12 +38,14 @@ export function dbConfigured() {
   return Boolean(process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN);
 }
 
+// Don loi dan secret thuong gap: khoang trang / xuong dong, dau nhay, tien to "Bearer ", "/" cuoi URL
+const cleanSecret = (v) => String(v || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+export const tursoUrl = () => cleanSecret(process.env.TURSO_DATABASE_URL).replace(/\/+$/, "");
+export const tursoToken = () => cleanSecret(process.env.TURSO_AUTH_TOKEN).replace(/^Bearer/i, "");
+
 export function db() {
   if (!dbConfigured()) throw new VaultError("Chưa cấu hình Turso (TURSO_DATABASE_URL / TURSO_AUTH_TOKEN)");
-  client ??= createClient({
-    url: process.env.TURSO_DATABASE_URL.trim(),
-    authToken: process.env.TURSO_AUTH_TOKEN.trim(),
-  });
+  client ??= createClient({ url: tursoUrl(), authToken: tursoToken() });
   return client;
 }
 

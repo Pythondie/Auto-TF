@@ -9,6 +9,10 @@ import GothicBackground from "./_components/GothicBackground";
 export const metadata = {
   title: "Tộc vinhuni · Auto-TF",
   description: "Sảnh điều khiển automation — Next.js trên Vercel, chạy bằng GitHub Actions",
+  applicationName: "Tộc vinhuni",
+  // PWA: icon / manifest tu app/icon.svg, app/apple-icon.png, app/manifest.js
+  appleWebApp: { capable: true, title: "Tộc vinhuni", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport = {

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#2a1b3d"/>
+      <stop offset="0.55" stop-color="#1a0d18"/>
+      <stop offset="1" stop-color="#050406"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5dc9a"/>
+      <stop offset="0.5" stop-color="#d4a64a"/>
+      <stop offset="1" stop-color="#8a6420"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- vom cua so gothic -->
+  <path d="M136 408V236c0-74 54-130 120-152 66 22 120 78 120 152v172" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M176 408V246c0-50 34-90 80-110 46 20 80 60 80 110v162" fill="none" stroke="#5b0f1f" stroke-width="10" stroke-linejoin="round" opacity="0.9"/>
+  <!-- chu T -->
+  <path d="M196 208h120v26h-46v150h-28V234h-46z" fill="url(#gold)"/>
+  <!-- ngoi sao nho -->
+  <path d="M256 120l9 21 21 9-21 9-9 21-9-21-21-9 21-9z" fill="#f5dc9a"/>
+  <rect x="112" y="404" width="288" height="16" rx="8" fill="url(#gold)"/>
+</svg>

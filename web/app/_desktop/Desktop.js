@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig } from "framer-motion";
 import { APPS, findApp } from "../_apps/registry";
 import { readStore, writeStore } from "../_lib/storage";
 import { loadVault, setVaultAuth } from "../_lib/vault";
+import { initPwa } from "../_lib/pwa";
 import CommandPalette from "./CommandPalette";
 import { DesktopContext } from "./DesktopContext";
 import Dock from "./Dock";
@@ -49,6 +50,7 @@ export default function Desktop({ children }) {
 
   useEffect(() => {
     setMounted(true);
+    initPwa();
     const mq = window.matchMedia("(max-width: 639px)");
     const update = () => setCompact(mq.matches);
     update();
@@ -90,6 +92,17 @@ export default function Desktop({ children }) {
       return [...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload }];
     });
   }, []);
+
+  // Loi tat tu bieu tuong ung dung da cai (manifest shortcuts): /?app=cinema -> mo Rap phim
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const app = url.searchParams.get("app");
+    if (!url.searchParams.has("app") && !url.searchParams.has("source")) return;
+    if (app && findApp(app)) openApp(app);
+    url.searchParams.delete("app");
+    url.searchParams.delete("source");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [openApp]);
 
   const closeApp = useCallback((app) => setWindows((list) => list.filter((w) => w.app !== app)), []);
   const minimizeApp = useCallback((app) => patch(app, () => ({ minimized: true })), [patch]);
