@@ -265,11 +265,12 @@ jobs:
           if [ "$m" = 200 ] && grep -q '"display":"standalone"' manifest.json; then ok+=("PWA manifest"); else bad+=("PWA manifest ($m)"); fi
           curl -s -o sw.js -D sw.txt -A "$BROWSER_UA" "$site/sw.js"
           if grep -qE '^HTTP/[0-9.]+ 200' sw.txt && grep -qi '^cache-control: no-cache' sw.txt && grep -q 'addEventListener("fetch"' sw.js; then ok+=("Service worker"); else bad+=("Service worker"); fi
-          # Ban dung chung cho khach: 200 + Edge Cache s-maxage=30, khong set cookie
+          # Ban dung chung cho khach: 200 + Cache-Control public (Edge Cache s-maxage=30), khong set cookie.
+          # Luu y: CDN Vercel tu "an" s-maxage / stale-while-revalidate khoi phan hoi gui ra ngoai -> chi con "public"
           curl -s -o public.json -D public.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                -H "Sec-Fetch-Site: same-origin" "$site/api/sync?scope=public"
-          if grep -qE '^HTTP/[0-9.]+ 200' public.txt && grep -qiE '^cache-control: public, s-maxage=30' public.txt && ! grep -qi '^set-cookie' public.txt; then
-            ok+=("/api/sync?scope=public cong khai (s-maxage=30)")
+          if grep -qE '^HTTP/[0-9.]+ 200' public.txt && grep -qiE '^cache-control: public' public.txt && ! grep -qiE '^cache-control:.*(private|no-store)' public.txt && ! grep -qi '^set-cookie' public.txt; then
+            ok+=("/api/sync?scope=public cong khai (cache CDN, $(grep -o '"id"' public.json | wc -l) muc)")
           elif grep -qE '^HTTP/[0-9.]+ 503' public.txt && grep -q '"code"' public.json; then
             # Code dung nhung Turso tu choi ket noi (secret sai / DB bi xoa): web van chay (khach dung localStorage,
             # OTP tu chuyen sang che do khong trang thai) -> chi canh bao, khong chan deploy
