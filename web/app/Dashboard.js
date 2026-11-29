@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { CalendarClock, CalendarOff, Command, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
+import { CalendarClock, CalendarOff, Command, Gem, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
 import { isActive, isFailed, isSuccess } from "@/lib/runs";
 import { api } from "./_lib/api";
@@ -361,6 +361,11 @@ export default function Dashboard() {
             </h2>
           </div>
           <div className="flex items-center gap-2">
+            <a href="/pricing" aria-label="Nâng cấp VIP"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#d4a64a]/35 bg-[#d4a64a]/[0.08] px-3 py-2 text-sm font-medium text-[#f0d290] backdrop-blur-md transition hover:border-[#d4a64a]/60 hover:shadow-[0_0_24px_-8px_rgba(212,166,74,0.8)] sm:px-4">
+              <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden sm:inline">VIP</span>
+            </a>
             <GlassButton icon={Command} onClick={desktop.openPalette} aria-label="Bảng lệnh nhanh (Ctrl + K)" className="px-3 sm:px-4">
               <span className="hidden sm:inline">Tìm nhanh</span>
               <kbd className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-[10px] text-stone-400 md:inline">Ctrl K</kbd>

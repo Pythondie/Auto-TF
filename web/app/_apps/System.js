@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity, CheckCircle2, Clapperboard, Cloud, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
+  Activity, CheckCircle2, Clapperboard, Cloud, Gem, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { clearOfflineCache, promptInstall, requestPersist, storageEstimate, usePwa } from "../_lib/pwa";
@@ -216,6 +216,16 @@ export default function System({ active }) {
                   {health.tmdb.configured && <Row label="Loại key">{{ v3: "API Key v3", v4: "Read Access Token v4", unknown: "Không rõ định dạng" }[health.tmdb.kind]} · {health.tmdb.length} ký tự</Row>}
                   {health.tmdb.cleaned && <Row label="Ghi chú">Đã bỏ khoảng trắng / dấu nháy / tiền tố thừa</Row>}
                   <Problem error={health.tmdb.ok ? "" : health.tmdb.error} />
+                </Card>
+              )}
+
+              {health.payments && (
+                <Card icon={Gem} title="VIP · Chuyển khoản VietQR" badge={!health.payments.configured ? <Badge warn>Chưa cấu hình</Badge> : health.payments.ok ? <Badge ok>Sẵn sàng</Badge> : <Badge warn>Webhook lỗi</Badge>}>
+                  {health.payments.configured && <Row label="Nhận tiền">{health.payments.bank} {health.payments.account} · {health.payments.accountName}</Row>}
+                  <Row label="Giá">{Number(health.payments.amount).toLocaleString("vi-VN")}đ / {health.payments.days} ngày</Row>
+                  <Row label="Webhook Telegram">{health.payments.webhook.ok ? "OK" : "Chưa hoạt động"}{health.payments.webhook.pending ? ` · ${health.payments.webhook.pending} update tồn` : ""}</Row>
+                  {health.payments.stats && <Row label="Thành viên / VIP">{health.payments.stats.users} / {health.payments.stats.vip} · chờ duyệt {health.payments.stats.pending}</Row>}
+                  <Problem error={health.payments.error || health.payments.webhook.error} />
                 </Card>
               )}
 

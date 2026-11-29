@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import { MAX_OPS, TABLES, TABLE_NAMES, VaultError, cleanItem, parseBackup } from "@/lib/vault-schema";
 import { api } from "./api";
+import { localLimit } from "./plan";
 import { readStore, writeStore } from "./storage";
 
 const DATA_KEY = "vault.data.v1"; // ban sao Turso (admin)
@@ -259,6 +260,22 @@ export function forgetCloud() {
 }
 
 // ---------------------------------------------------------------------------- ghi
+const LIMIT_LABELS = { media_items: "phim / kênh", browser_bookmarks: "bookmark" };
+
+/** Khach / thanh vien chua VIP: chan THEM MOI khi da cham gioi han goi mien phi (sua / xoa van duoc). */
+function overLocalLimit(op) {
+  if (op.op !== "put" || !LIMIT_LABELS[op.table]) return false;
+  const cap = localLimit(op.table);
+  const list = local[op.table];
+  return cap !== null && list.length >= cap && !list.some((x) => x.id === op.item.id);
+}
+
+function limitError(table) {
+  return new VaultError(
+    `Đã đạt giới hạn ${localLimit(table)} ${LIMIT_LABELS[table]} của gói hiện tại – nâng cấp VIP tại /pricing để lưu nhiều hơn.`,
+  );
+}
+
 function writeOp(op) {
   if (status.authed) {
     queue.push(op);
@@ -267,6 +284,7 @@ function writeOp(op) {
     persist();
     scheduleFlush();
   } else {
+    if (overLocalLimit(op)) throw limitError(op.table);
     local = applyOp(local, op); // khach: chi tren trinh duyet nay
     update();
     persist();
@@ -342,12 +360,16 @@ export function importVault(text) {
     throw new VaultError(err instanceof SyntaxError ? "File không phải JSON hợp lệ" : err.message);
   }
   let added = 0;
+  let limited = 0;
   for (const name of TABLE_NAMES) {
     for (const item of parsed.tables[name]) {
       const op = { op: "put", table: name, item };
       if (status.authed) {
         cloud = applyOp(cloud, op);
         queue.push(op);
+      } else if (overLocalLimit(op)) {
+        limited += 1; // vuot gioi han goi mien phi -> bo qua
+        continue;
       } else local = applyOp(local, op);
       added += 1;
     }
@@ -355,7 +377,7 @@ export function importVault(text) {
   update();
   persist();
   if (status.authed) scheduleFlush();
-  return { added, skipped: parsed.skipped };
+  return { added, skipped: parsed.skipped, limited };
 }
 
 // ---------------------------------------------------------------------------- hooks

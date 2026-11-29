@@ -58,8 +58,8 @@ export default function Vault() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) return setMsg({ ok: false, text: "File quá lớn (tối đa 2 MB)" });
     try {
-      const { added, skipped } = importVault(await file.text());
-      setMsg({ ok: true, text: `Đã nhập ${added} bản ghi${skipped ? ` · bỏ qua ${skipped} bản ghi lỗi` : ""}${status.authed && status.configured !== false ? " · đang đồng bộ lên Turso" : " · chỉ trên trình duyệt này"}` });
+      const { added, skipped, limited } = importVault(await file.text());
+      setMsg({ ok: true, text: `Đã nhập ${added} bản ghi${skipped ? ` · bỏ qua ${skipped} bản ghi lỗi` : ""}${limited ? ` · ${limited} bản ghi vượt giới hạn gói miễn phí (nâng cấp VIP tại /pricing)` : ""}${status.authed && status.configured !== false ? " · đang đồng bộ lên Turso" : " · chỉ trên trình duyệt này"}` });
     } catch (err) {
       setMsg({ ok: false, text: err.message || "Không đọc được file" });
     }

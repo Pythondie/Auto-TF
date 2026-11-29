@@ -19,6 +19,7 @@ export const SESSION_COOKIE = "atf_session";
 export const SESSION_DAYS = 7;
 export const CODE_TTL_SECONDS = 300;
 export const ROLE_ADMIN = "admin";
+export const ROLE_USER = "user";
 const CSRF_DAYS = 7;
 const IS_PROD = process.env.NODE_ENV === "production";
 
@@ -72,8 +73,17 @@ export function verify(token) {
  * hoac "guest" (khach vang lai - dung tu do cac ung dung, du lieu chi luu tren trinh duyet).
  */
 export function roleOf(request) {
+  return readSession(request)?.role === ROLE_ADMIN ? ROLE_ADMIN : "guest";
+}
+
+/**
+ * Noi dung cookie phien da xac thuc chu ky + han dung, hoac null.
+ *  - { role: "admin" }            : sau OTP Telegram cua admin
+ *  - { role: "user", uid: "..." } : thanh vien dang nhap bang Telegram (xem lib/members.js)
+ */
+export function readSession(request) {
   const s = safeVerify(request.cookies.get(SESSION_COOKIE)?.value);
-  return s?.t === "session" && s.role === ROLE_ADMIN ? ROLE_ADMIN : "guest";
+  return s?.t === "session" && (s.role === ROLE_ADMIN || s.role === ROLE_USER) ? s : null;
 }
 
 export function isAdmin(request) {
