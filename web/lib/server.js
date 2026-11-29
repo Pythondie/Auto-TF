@@ -4,7 +4,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
-  CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, CSRF_HEADER, isAllowedOrigin,
+  CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, CSRF_HEADER, isAllowedOrigin, isTrustedSource,
 } from "./site";
 
 export const GH_PAT = process.env.GH_PAT || "";
@@ -137,7 +137,7 @@ function deny(status, error) {
  * Tra ve NextResponse loi, hoac null neu hop le.
  */
 export function guardMutation(request) {
-  if (!isAllowedOrigin(request.headers.get("origin"))) return deny(403, "Origin không hợp lệ");
+  if (!isTrustedSource(request.headers)) return deny(403, "Origin không hợp lệ");
   if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) return deny(403, "Thiếu header bảo mật");
   if (!validCsrf(request)) return deny(403, "CSRF token không hợp lệ – hãy tải lại trang.");
   return null;

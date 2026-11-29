@@ -13,7 +13,7 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, siteOrigin } from "./lib/site";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, siteOrigin } from "./lib/site";
 
 export const config = {
   runtime: "nodejs",
@@ -123,10 +123,12 @@ function checkApiRequest(request: NextRequest): NextResponse | null {
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite && fetchSite !== "same-origin") return denyApi(403, "Request chéo trang bị chặn");
 
-  // Origin (neu co) phai la ten mien chinh thuc; request thay doi du lieu BAT BUOC co Origin
+  // Origin (neu co) phai la ten mien chinh thuc. Request thay doi du lieu phai chung minh
+  // nguon goc: Origin hop le, hoac (khi trinh duyet khong gui Origin) Sec-Fetch-Site: same-origin.
   const origin = request.headers.get("origin");
   const safeMethod = request.method === "GET" || request.method === "HEAD";
-  if (origin ? !isAllowedOrigin(origin) : !safeMethod) return denyApi(403, "Origin không hợp lệ");
+  if (origin && !isAllowedOrigin(origin)) return denyApi(403, "Origin không hợp lệ");
+  if (!safeMethod && !isTrustedSource(request.headers)) return denyApi(403, "Origin không hợp lệ");
 
   // Custom header: form HTML / the <img> / bot don gian khong gui duoc; cross-origin can preflight
   if (request.headers.get(CLIENT_HEADER) !== CLIENT_HEADER_VALUE) {

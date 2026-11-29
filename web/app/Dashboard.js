@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Gift, Lock, LogOut, Play, Rocket, ShieldCheck, ShoppingBag, Zap } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
+import GlassCard from "./_components/GlassCard";
+import LoginPanel from "./_components/LoginPanel";
+import StatusBadge from "./_components/StatusBadge";
+import { GlassButton, LiquidButton } from "./_components/LiquidButton";
+import { actionsVariants, itemVariants, popVariants } from "./_components/motion";
 
-// CSRF token chi giu trong bo nho (khong localStorage) - lay tu /api/session
+// ---------------------------------------------------------------------------
+// API client (custom header + CSRF token chi giu trong bo nho)
+// ---------------------------------------------------------------------------
 let csrfToken = null;
 
 async function request(path, options) {
@@ -39,114 +48,42 @@ async function api(path, options = {}) {
   return data;
 }
 
-function timeAgo(iso) {
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s} giây trước`;
-  if (s < 3600) return `${Math.round(s / 60)} phút trước`;
-  if (s < 86400) return `${Math.round(s / 3600)} giờ trước`;
-  return `${Math.round(s / 86400)} ngày trước`;
-}
+// ---------------------------------------------------------------------------
+// Giao dien tung automation: icon lucide + mau accent (Tailwind class tinh)
+// ---------------------------------------------------------------------------
+const VISUALS = {
+  rewards: {
+    icon: Gift,
+    accent: { vars: "[--accent:139_92_246] [--accent-2:59_130_246]", icon: "from-violet-400 to-indigo-600" },
+  },
+  shopee: {
+    icon: ShoppingBag,
+    accent: { vars: "[--accent:244_63_94] [--accent-2:251_146_60]", icon: "from-rose-400 to-orange-500" },
+  },
+  osint: {
+    icon: ShieldCheck,
+    accent: { vars: "[--accent:16_185_129] [--accent-2:34_211_238]", icon: "from-emerald-400 to-teal-600" },
+  },
+  deploy: {
+    icon: Rocket,
+    accent: { vars: "[--accent:56_189_248] [--accent-2:167_139_250]", icon: "from-sky-400 to-blue-600" },
+  },
+};
+const FALLBACK_VISUAL = {
+  icon: Zap,
+  accent: { vars: "[--accent:148_163_184] [--accent-2:100_116_139]", icon: "from-slate-400 to-slate-600" },
+};
 
-function RunStatus({ run }) {
-  if (run === undefined) return <span className="status muted">…</span>;
-  if (run === null) return <span className="status muted">Chưa chạy lần nào</span>;
-  if (run.error) return <span className="status bad">{run.error}</span>;
-  let label = "⏳ Đang chờ";
-  let cls = "running";
-  if (run.status === "in_progress") label = "🔄 Đang chạy";
-  if (run.status === "completed") {
-    const map = {
-      success: ["✅ Thành công", "good"],
-      failure: ["❌ Thất bại", "bad"],
-      cancelled: ["⏹️ Đã hủy", "muted"],
-      skipped: ["⏭️ Bỏ qua", "muted"],
-    };
-    [label, cls] = map[run.conclusion] || [`• ${run.conclusion}`, "muted"];
-  }
-  return (
-    <a className={`status ${cls}`} href={run.url} target="_blank" rel="noreferrer">
-      {label} · {timeAgo(run.createdAt)}
-    </a>
-  );
-}
-
-function Login({ config, onDone }) {
-  const [challenge, setChallenge] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-
-  const ready = config?.github && config?.telegram;
-
-  async function requestCode() {
-    setBusy(true);
-    setMsg("");
-    try {
-      const data = await api("/api/auth/request", { method: "POST" });
-      setChallenge(data.challenge);
-      setMsg("📨 Đã gửi mã về Telegram admin. Mã hết hạn sau 5 phút.");
-    } catch (err) {
-      setMsg(`❌ ${err.message}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verifyCode(e) {
-    e.preventDefault();
-    setBusy(true);
-    setMsg("");
-    try {
-      await api("/api/auth/verify", { method: "POST", body: JSON.stringify({ challenge, code }) });
-      onDone();
-    } catch (err) {
-      setMsg(`❌ ${err.message}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="login">
-      <div>
-        <strong>🔒 Đăng nhập để chạy automation</strong>
-        <p>Mã đăng nhập một lần sẽ được gửi về Telegram của admin.</p>
-      </div>
-      {!ready ? (
-        <p className="status bad">Server chưa cấu hình GH_PAT / TELEGRAM_BOT_TOKEN / ADMIN_CHAT_ID.</p>
-      ) : !challenge ? (
-        <button className="btn" onClick={requestCode} disabled={busy}>
-          {busy ? "Đang gửi…" : "Gửi mã qua Telegram"}
-        </button>
-      ) : (
-        <form onSubmit={verifyCode} className="code-form">
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="ABCD-EFGH"
-            autoFocus
-            autoComplete="one-time-code"
-            maxLength={12}
-          />
-          <button className="btn" disabled={busy || code.replace(/[^A-Za-z0-9]/g, "").length < 8}>
-            {busy ? "…" : "Xác nhận"}
-          </button>
-          <button type="button" className="btn ghost" onClick={requestCode} disabled={busy}>
-            Gửi lại
-          </button>
-        </form>
-      )}
-      {msg && <p className="msg">{msg}</p>}
-    </div>
-  );
-}
+const ARM_TIMEOUT_MS = 3500;
 
 export default function Dashboard() {
   const [session, setSession] = useState(null); // {authenticated, config}
   const [runs, setRuns] = useState({});
   const [busy, setBusy] = useState({});
+  const [armed, setArmed] = useState({}); // bam lan 1 = "xac nhan", lan 2 = chay
   const [notice, setNotice] = useState({});
   const timer = useRef(null);
+  const armTimers = useRef({});
 
   const loadSession = useCallback(async () => {
     try {
@@ -186,17 +123,40 @@ export default function Dashboard() {
     };
   }, [session?.authenticated, loadRuns]);
 
+  useEffect(() => () => Object.values(armTimers.current).forEach(clearTimeout), []);
+
+  async function requestCode() {
+    const data = await api("/api/auth/request", { method: "POST" });
+    return data.challenge;
+  }
+
+  async function verifyCode(challenge, code) {
+    await api("/api/auth/verify", { method: "POST", body: JSON.stringify({ challenge, code }) });
+    await loadSession();
+  }
+
+  function disarm(id) {
+    clearTimeout(armTimers.current[id]);
+    setArmed((a) => ({ ...a, [id]: false }));
+  }
+
   async function runNow(a) {
-    if (!window.confirm(`Chạy "${a.name}" ngay bây giờ?`)) return;
+    if (!armed[a.id]) {
+      setArmed((s) => ({ ...s, [a.id]: true }));
+      clearTimeout(armTimers.current[a.id]);
+      armTimers.current[a.id] = setTimeout(() => disarm(a.id), ARM_TIMEOUT_MS);
+      return;
+    }
+    disarm(a.id);
     setBusy((b) => ({ ...b, [a.id]: true }));
-    setNotice((n) => ({ ...n, [a.id]: "" }));
+    setNotice((n) => ({ ...n, [a.id]: null }));
     try {
       await api(`/api/workflows/${a.id}/run`, { method: "POST" });
-      setNotice((n) => ({ ...n, [a.id]: "🚀 Đã kích hoạt! Trạng thái sẽ cập nhật sau vài giây." }));
+      setNotice((n) => ({ ...n, [a.id]: { ok: true, text: "Đã kích hoạt · trạng thái cập nhật sau vài giây" } }));
       setTimeout(loadRuns, 4000);
       setTimeout(loadRuns, 12000);
     } catch (err) {
-      setNotice((n) => ({ ...n, [a.id]: `❌ ${err.message}` }));
+      setNotice((n) => ({ ...n, [a.id]: { ok: false, text: err.message } }));
     } finally {
       setBusy((b) => ({ ...b, [a.id]: false }));
     }
@@ -211,37 +171,97 @@ export default function Dashboard() {
   const authed = Boolean(session?.authenticated);
 
   return (
-    <section>
-      <div className="section-head">
-        <h2>Các automation trong repo</h2>
-        {authed && (
-          <button className="btn ghost small" onClick={logout}>Đăng xuất</button>
-        )}
-      </div>
+    <MotionConfig reducedMotion="user">
+      <section aria-labelledby="automations-title">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/35">GitHub Actions</p>
+            <h2 id="automations-title" className="mt-2 text-2xl font-light tracking-[-0.03em] text-white/90 sm:text-3xl">
+              Các automation trong repo
+            </h2>
+          </div>
+          <AnimatePresence>
+            {authed && (
+              <motion.div key="logout" variants={popVariants} initial="hidden" animate="show" exit="exit">
+                <GlassButton icon={LogOut} onClick={logout}>Đăng xuất</GlassButton>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-      {session && !authed && <Login config={session.config} onDone={loadSession} />}
+        <AnimatePresence mode="wait">
+          {session && !authed && (
+            <LoginPanel key="login" config={session.config} requestCode={requestCode} verifyCode={verifyCode} />
+          )}
+        </AnimatePresence>
 
-      <ul className="grid">
-        {AUTOMATIONS.map((a) => (
-          <li key={a.id} className="card">
-            <span className="icon" aria-hidden="true">{a.icon}</span>
-            <div className="card-body">
-              <h3>{a.name}</h3>
-              <p>{a.schedule}</p>
-              <code>{a.source}</code>
-              {authed && (
-                <div className="card-actions">
-                  <RunStatus run={runs[a.id]} />
-                  <button className="btn" onClick={() => runNow(a)} disabled={busy[a.id]}>
-                    {busy[a.id] ? "Đang gửi…" : "▶ Chạy Ngay"}
-                  </button>
-                  {notice[a.id] && <p className="msg">{notice[a.id]}</p>}
-                </div>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
+          {AUTOMATIONS.map((a, i) => {
+            const v = VISUALS[a.id] || FALLBACK_VISUAL;
+            return (
+              <GlassCard key={a.id} automation={a} accent={v.accent} icon={v.icon} index={i}>
+                <div className="hairline mb-5" />
+                <AnimatePresence mode="wait" initial={false}>
+                  {authed ? (
+                    <motion.div
+                      key="actions"
+                      variants={actionsVariants}
+                      initial="hidden"
+                      animate="show"
+                      exit="exit"
+                      className="flex flex-col gap-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <motion.div variants={itemVariants} className="min-w-0">
+                          <StatusBadge run={runs[a.id]} />
+                        </motion.div>
+                        <motion.div variants={itemVariants}>
+                          <LiquidButton
+                            icon={Play}
+                            tone={armed[a.id] ? "amber" : "blue"}
+                            busy={busy[a.id]}
+                            onClick={() => runNow(a)}
+                            onBlur={() => armed[a.id] && disarm(a.id)}
+                            aria-label={armed[a.id] ? `Xác nhận chạy ${a.name}` : `Chạy ngay ${a.name}`}
+                          >
+                            {busy[a.id] ? "Đang gửi…" : armed[a.id] ? "Bấm lần nữa" : "Chạy Ngay"}
+                          </LiquidButton>
+                        </motion.div>
+                      </div>
+                      <AnimatePresence>
+                        {notice[a.id] && (
+                          <motion.p
+                            key={notice[a.id].text}
+                            variants={itemVariants}
+                            initial="hidden"
+                            animate="show"
+                            exit="exit"
+                            role="status"
+                            className={`text-xs ${notice[a.id].ok ? "text-emerald-300/90" : "text-rose-300"}`}
+                          >
+                            {notice[a.id].ok ? "🚀 " : "✕ "}{notice[a.id].text}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  ) : (
+                    // Render tu server -> chi co `exit` (khong initial/animate => khong sinh style="...")
+                    <motion.p
+                      key="locked"
+                      variants={itemVariants}
+                      exit="exit"
+                      className="flex items-center gap-2 text-xs text-white/35"
+                    >
+                      <Lock className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                      {session ? "Đăng nhập để chạy ngay" : "Đang kiểm tra phiên…"}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </GlassCard>
+            );
+          })}
+        </ul>
+      </section>
+    </MotionConfig>
   );
 }
