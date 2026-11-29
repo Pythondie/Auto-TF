@@ -377,8 +377,10 @@ jobs:
           # 3) Trinh duyet that (Chrome headless): trang phai chay JS duoi CSP va goi duoc API
           if command -v google-chrome > /dev/null; then
             timeout 90 google-chrome --headless=new --no-sandbox --disable-gpu --enable-logging=stderr --v=0 \
-              --user-agent="$BROWSER_UA" --virtual-time-budget=15000 --dump-dom "$site/" > dom.html 2> chrome.log || true
-            if grep -qE 'Gửi mã qua Telegram|Đăng nhập để chạy' dom.html; then ok+=("Chrome: trang chay JS + API OK"); else bad+=("Chrome: UI dang nhap khong hien"); fi
+              --user-agent="$BROWSER_UA" --virtual-time-budget=15000 --dump-dom "$site/?app=automation" > dom.html 2> chrome.log || true
+            # Desktop WebOS: ?app=automation mo cua so Automation Control (panel dang nhap OTP nam trong do)
+            if grep -qE 'Gửi mã qua Telegram|Đăng nhập để chạy' dom.html; then ok+=("Chrome: trang chay JS + API OK (Automation Control)"); else bad+=("Chrome: UI dang nhap khong hien"); fi
+            if grep -q 'data-testid="daily-quote-text"' dom.html; then ok+=("Chrome: Desktop co Daily Quote"); else bad+=("Chrome: Desktop khong hien Daily Quote"); fi
             if grep -qi 'Content Security Policy' chrome.log; then
               bad+=("Chrome bao vi pham CSP")
               annotate warning "CSP violation" "$(grep -i 'Content Security Policy' chrome.log | head -n 5)"
