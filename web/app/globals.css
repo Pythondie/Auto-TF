@@ -220,3 +220,24 @@ html.is-dragging iframe,
 html.is-dragging video {
   pointer-events: none;
 }
+
+/* Thanh dung luong (ung dung He thong) - <meter> khong can style inline (hop CSP) */
+meter {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+}
+meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+}
+meter::-webkit-meter-optimum-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8a6420, #d4a64a);
+}
+meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8a6420, #d4a64a);
+}

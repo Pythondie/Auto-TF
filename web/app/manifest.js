@@ -1,0 +1,30 @@
+// Web App Manifest -> /manifest.webmanifest (Next tu chen <link rel="manifest">).
+// Cho phep "Cai dat" Toc vinhuni nhu ung dung tren dien thoai / may tinh.
+export default function manifest() {
+  return {
+    id: "/",
+    name: "Tộc vinhuni · Auto-TF",
+    short_name: "Tộc vinhuni",
+    description: "Sảnh automation + WebOS mini: Rạp phim, Short Feed, Trình duyệt, Máy tính",
+    lang: "vi",
+    start_url: "/?source=pwa",
+    scope: "/",
+    display: "standalone",
+    display_override: ["window-controls-overlay", "standalone"],
+    orientation: "any",
+    background_color: "#050406",
+    theme_color: "#050406",
+    categories: ["productivity", "entertainment", "utilities"],
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+    shortcuts: [
+      { name: "Rạp phim", url: "/?app=cinema", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Short Feed", url: "/?app=feed", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Trình duyệt", url: "/?app=browser", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Hệ thống", url: "/?app=system", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+    ],
+  };
+}

@@ -17,8 +17,9 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, s
 
 export const config = {
   runtime: "nodejs",
-  // Bo qua file tinh da hash (_next/static) va anh toi uu: khong can rate limit / CSP
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)"],
+  // Bo qua file tinh da hash (_next/static), anh toi uu va file PWA (service worker, manifest, icon):
+  // khong can rate limit / CSP, khong ton luot 20 request/phut cua nguoi dung
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|icons/|icon.svg|apple-icon.png).*)"],
 };
 
 // ---------------------------------------------------------------------------

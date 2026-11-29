@@ -250,11 +250,16 @@ jobs:
                    -H "Origin: $site" -X POST "$site/api/auth/request")
           [ "$code" = 403 ] && ok+=("POST thieu CSRF bi chan ($code)") || bad+=("POST thieu CSRF bi chan ($code)")
           # Chi admin (cookie phien sau OTP Telegram): doc day du Turso + dieu khien GitHub Actions -> khach phai 401
-          for path in "/api/sync" "/api/workflows" "/api/workflows/rewards/runs"; do
+          for path in "/api/sync" "/api/workflows" "/api/workflows/rewards/runs" "/api/health"; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                      -H "Sec-Fetch-Site: same-origin" "$site$path")
             [ "$code" = 401 ] && ok+=("$path chi admin ($code)") || bad+=("$path chi admin ($code)")
           done
+          # PWA: manifest + service worker phai tai duoc (cai dat ung dung / offline)
+          m=$(curl -s -o manifest.json -w '%{http_code}' -A "$BROWSER_UA" "$site/manifest.webmanifest")
+          if [ "$m" = 200 ] && grep -q '"display":"standalone"' manifest.json; then ok+=("PWA manifest"); else bad+=("PWA manifest ($m)"); fi
+          curl -s -o sw.js -D sw.txt -A "$BROWSER_UA" "$site/sw.js"
+          if grep -qE '^HTTP/[0-9.]+ 200' sw.txt && grep -qi '^cache-control: no-cache' sw.txt && grep -q 'addEventListener("fetch"' sw.js; then ok+=("Service worker"); else bad+=("Service worker"); fi
           # Ban dung chung cho khach: 200 + Edge Cache s-maxage=30, khong set cookie
           curl -s -o public.json -D public.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                -H "Sec-Fetch-Site: same-origin" "$site/api/sync?scope=public"

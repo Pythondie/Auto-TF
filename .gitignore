@@ -4,3 +4,7 @@ __pycache__/
 shopee_state*.json
 shopee_state*.b64
 shopee_state*.enc
+
+# Icon PWA cua web (ngoai le cho quy tac *.png o tren)
+!web/public/icons/*.png
+!web/app/apple-icon.png

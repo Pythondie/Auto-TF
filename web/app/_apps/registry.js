@@ -1,13 +1,48 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { Calculator, Clapperboard, Database, Globe, Smartphone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone } from "lucide-react";
 
-const Loading = () => (
-  <div className="grid h-full place-items-center text-xs text-stone-500">Đang mở…</div>
+const Loading = ({ error, onRetry }) => (
+  <div className="grid h-full place-items-center text-xs text-stone-500">
+    {error ? (
+      <button type="button" onClick={onRetry} className="rounded-full border border-white/10 px-4 py-2 text-stone-300 hover:bg-white/[0.06]">
+        Không tải được ứng dụng – bấm để thử lại
+      </button>
+    ) : "Đang mở…"}
+  </div>
 );
 
-// Moi ung dung tai rieng (code-splitting) - chi tai khi mo lan dau
+/**
+ * Tai ung dung theo yeu cau (code-splitting) bang state thuong thay cho next/dynamic (React.lazy + Suspense):
+ * sau khi tai lai trang, Suspense cua next/dynamic doi khi khong render lai khi chunk da tai xong
+ * (cua so ket o "Đang mở…" toi khi co tuong tac khac). setState sau khi import xong luon render lai.
+ * Module da tai duoc nho lai -> mo lan sau hien ngay, khong nhay "Đang mở…".
+ */
+function lazyApp(load) {
+  let mod = null;
+  let pending = null;
+  const fetchModule = () => {
+    pending ??= load().then((m) => (mod = m.default || m)).finally(() => { pending = null; });
+    return pending;
+  };
+  function LazyApp(props) {
+    const [Comp, setComp] = useState(() => mod);
+    const [error, setError] = useState(null);
+    useEffect(() => {
+      if (Comp || error) return undefined; // loi -> cho nguoi dung bam "thu lai" (khong lap vo han)
+      let alive = true;
+      fetchModule().then((c) => alive && setComp(() => c)).catch((err) => alive && setError(err));
+      return () => { alive = false; };
+    }, [Comp, error]);
+    if (Comp) return <Comp {...props} />;
+    return <Loading error={error} onRetry={() => setError(null)} />;
+  }
+  LazyApp.preload = fetchModule;
+  return LazyApp;
+}
+
+// Moi ung dung tai rieng (code-splitting) - chi tai khi mo lan dau (registry chi dung phia client)
 export const APPS = [
   {
     id: "calculator",
@@ -16,7 +51,7 @@ export const APPS = [
     tint: "text-[#e2bd6b]",
     size: "w-[380px] h-[640px]",
     keywords: "may tinh calculator hex bin dec he co so",
-    component: dynamic(() => import("./Calculator"), { ssr: false, loading: Loading }),
+    component: lazyApp(() => import("./Calculator")),
   },
   {
     id: "browser",
@@ -25,7 +60,7 @@ export const APPS = [
     tint: "text-slate-300",
     size: "w-[1000px] h-[680px]",
     keywords: "trinh duyet browser web url tab proxy doc",
-    component: dynamic(() => import("./MiniBrowser"), { ssr: false, loading: Loading }),
+    component: lazyApp(() => import("./MiniBrowser")),
   },
   {
     id: "cinema",
@@ -35,7 +70,7 @@ export const APPS = [
     size: "w-[1040px] h-[660px]",
     mini: true,
     keywords: "rap phim cinema video youtube mp4 m3u8 hls iptv kenh tv truyen hinh",
-    component: dynamic(() => import("./Cinema"), { ssr: false, loading: Loading }),
+    component: lazyApp(() => import("./Cinema")),
   },
   {
     id: "feed",
@@ -44,7 +79,7 @@ export const APPS = [
     tint: "text-violet-300",
     size: "w-[440px] h-[780px]",
     keywords: "short feed tiktok shorts video ngan luot",
-    component: dynamic(() => import("./ShortFeed"), { ssr: false, loading: Loading }),
+    component: lazyApp(() => import("./ShortFeed")),
   },
   {
     id: "vault",
@@ -53,7 +88,16 @@ export const APPS = [
     tint: "text-emerald-300",
     size: "w-[560px] h-[520px]",
     keywords: "kho du lieu dong bo turso sao luu backup export import json",
-    component: dynamic(() => import("./Vault"), { ssr: false, loading: Loading }),
+    component: lazyApp(() => import("./Vault")),
+  },
+  {
+    id: "system",
+    title: "Hệ thống",
+    icon: Activity,
+    tint: "text-sky-300",
+    size: "w-[640px] h-[620px]",
+    keywords: "he thong system trang thai status suc khoe health turso github telegram cai dat install pwa offline bo nho",
+    component: lazyApp(() => import("./System")),
   },
 ];
 
