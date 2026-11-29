@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { findAutomation } from "@/lib/automations";
 import { githubError, workflowPath } from "@/lib/github";
-import { clientIp, github, guardMutation, isAuthenticated, sendTelegram } from "@/lib/server";
+import { clientIp, github, guardMutation, requireAdmin, sendTelegram } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,9 @@ export const dynamic = "force-dynamic";
 export async function POST(request, { params }) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  // Chi admin (cookie phien sau OTP Telegram) - kiem tra o server, khong tin giao dien
+  const notAdmin = requireAdmin(request);
+  if (notAdmin) return notAdmin;
   const { id } = await params;
   const automation = findAutomation(id);
   if (!automation) return NextResponse.json({ error: "Workflow không có trong danh sách" }, { status: 404 });

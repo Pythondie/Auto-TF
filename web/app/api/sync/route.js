@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
-import { applyOps, dbConfigured, readAll } from "@/lib/db";
-import { guardMutation, guardRead, isAuthenticated } from "@/lib/server";
+import { applyOps, dbConfigured, readAll, readPublic } from "@/lib/db";
+import { guardMutation, guardRead, isAdmin, requireAdmin } from "@/lib/server";
 import { VaultError, cleanOps } from "@/lib/vault-schema";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 const NO_STORE = { "Cache-Control": "no-store" };
+// Ban cong khai cho khach: Edge Cache cua Vercel giu 30 giay (moi URL chi ~2 lan goi function / phut
+// du bao nhieu khach), phuc vu ban cu toi 5 phut trong luc lam moi nen / khi Turso cham.
+const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" };
 
 function fail(err, label) {
   if (err instanceof VaultError) return NextResponse.json({ error: err.message }, { status: 400, headers: NO_STORE });
@@ -15,11 +18,26 @@ function fail(err, label) {
   return NextResponse.json({ error: "Không kết nối được Turso – dữ liệu vẫn được giữ cục bộ" }, { status: 503, headers: NO_STORE });
 }
 
-/** Doc gop toan bo du lieu ban dau trong 1 request (client cache xuong localStorage). */
+/**
+ * Doc du lieu ban dau (client cache xuong localStorage).
+ *  - GET /api/sync?scope=public : AI CUNG DOC DUOC - danh sach kenh / phim dung chung, cache CDN s-maxage=30.
+ *    URL rieng (co query) de ban cache cong khai khong bao gio de len ban day du cua admin.
+ *  - GET /api/sync              : CHI ADMIN - toan bo media_items, browser_bookmarks, tool_history (no-store).
+ */
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401, headers: NO_STORE });
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get("scope") === "public") {
+    if (!dbConfigured()) return NextResponse.json({ configured: false, tables: { media_items: [] } }, { headers: PUBLIC_CACHE });
+    try {
+      const tables = await readPublic();
+      return NextResponse.json({ configured: true, scope: "public", tables, syncedAt: Date.now() }, { headers: PUBLIC_CACHE });
+    } catch (err) {
+      return fail(err, "read-public");
+    }
+  }
+  if (!isAdmin(request)) return NextResponse.json({ error: "Cần đăng nhập admin", scope: "guest" }, { status: 401, headers: NO_STORE });
   if (!dbConfigured()) return NextResponse.json({ configured: false }, { headers: NO_STORE });
 
   try {
@@ -34,7 +52,9 @@ export async function GET(request) {
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401, headers: NO_STORE });
+  // Ghi / xoa media_items, browser_bookmarks, tool_history: BAT BUOC phien admin hop le
+  const notAdmin = requireAdmin(request);
+  if (notAdmin) return notAdmin;
   if (!dbConfigured()) return NextResponse.json({ configured: false, error: "Chưa cấu hình Turso" }, { status: 503, headers: NO_STORE });
 
   const raw = await request.text();

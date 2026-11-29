@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { FetchError, safeFetch } from "@/lib/fetcher";
-import { guardRead, isAuthenticated } from "@/lib/server";
+import { guardRead } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
@@ -22,7 +22,6 @@ function flatten(topics, out = []) {
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!isAuthenticated(request)) return NextResponse.json({ error: "Đăng nhập để tìm qua DuckDuckGo" }, { status: 401, headers: NO_STORE });
 
   const q = (new URL(request.url).searchParams.get("q") || "").trim();
   if (!q || q.length > 200) return NextResponse.json({ error: "Từ khóa không hợp lệ" }, { status: 400, headers: NO_STORE });

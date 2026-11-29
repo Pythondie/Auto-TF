@@ -3,9 +3,9 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Bookmark, CheckCircle2, CloudOff, Database, Download, Film, History, Loader2, RefreshCw, TriangleAlert, Upload, WifiOff,
+  Bookmark, CheckCircle2, CloudOff, CloudUpload, Database, Download, Film, History, Loader2, RefreshCw, TriangleAlert, Upload, Users, WifiOff,
 } from "lucide-react";
-import { exportVault, importVault, syncVault, useTable, useVaultStatus } from "../_lib/vault";
+import { exportVault, importVault, pushLocalToCloud, refreshShared, syncVault, useTable, useVaultStatus } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
 
 function Stat({ icon: Icon, label, value }) {
@@ -59,7 +59,7 @@ export default function Vault() {
     if (file.size > 2 * 1024 * 1024) return setMsg({ ok: false, text: "File quá lớn (tối đa 2 MB)" });
     try {
       const { added, skipped } = importVault(await file.text());
-      setMsg({ ok: true, text: `Đã nhập ${added} bản ghi${skipped ? ` · bỏ qua ${skipped} bản ghi lỗi` : ""}${status.authed && status.configured !== false ? " · đang đồng bộ lên Turso" : ""}` });
+      setMsg({ ok: true, text: `Đã nhập ${added} bản ghi${skipped ? ` · bỏ qua ${skipped} bản ghi lỗi` : ""}${status.authed && status.configured !== false ? " · đang đồng bộ lên Turso" : " · chỉ trên trình duyệt này"}` });
     } catch (err) {
       setMsg({ ok: false, text: err.message || "Không đọc được file" });
     }
@@ -67,7 +67,7 @@ export default function Vault() {
 
   let mode;
   if (!status.online) mode = { icon: WifiOff, tone: "text-[#e2bd6b]", text: "Ngoại tuyến – dùng dữ liệu đã lưu trên máy, thay đổi sẽ đồng bộ khi có mạng" };
-  else if (!status.authed) mode = { icon: CloudOff, tone: "text-stone-400", text: "Chưa đăng nhập – dữ liệu chỉ lưu trên trình duyệt này" };
+  else if (!status.authed) mode = { icon: Users, tone: "text-stone-400", text: `Chế độ khách – dữ liệu bạn thêm chỉ lưu trên trình duyệt này · ${status.sharedCount} kênh / phim dùng chung (chỉ đọc)${status.error ? ` · ${status.error}` : ""}` };
   else if (status.configured === false) mode = { icon: CloudOff, tone: "text-[#e2bd6b]", text: "Server chưa cấu hình Turso – chạy chế độ chỉ lưu cục bộ" };
   else if (status.error) mode = { icon: TriangleAlert, tone: "text-red-400", text: status.error };
   else if (status.syncing) mode = { icon: Loader2, tone: "text-stone-300", text: "Đang đồng bộ…", spin: true };
@@ -81,7 +81,7 @@ export default function Vault() {
         </span>
         <div className="min-w-0">
           <p className="font-serif text-2xl font-semibold text-stone-100">Kho dữ liệu</p>
-          <p className="text-xs text-stone-500">Local-first: lưu ngay trên máy, đồng bộ Turso khi bạn thêm / xóa / lưu.</p>
+          <p className="text-xs text-stone-500">{status.authed ? "Admin · lưu ngay trên máy, đồng bộ Turso khi bạn thêm / xóa / lưu." : "Khách · dữ liệu của bạn ở lại trình duyệt này; chỉ admin (OTP Telegram) mới ghi được lên Turso."}</p>
         </div>
       </div>
 
@@ -106,13 +106,28 @@ export default function Vault() {
           <Upload className="size-3.5" aria-hidden="true" /> Nhập JSON
         </button>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={onFile} className="hidden" aria-label="Chọn file sao lưu" />
+        {status.authed && status.localCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                setMsg({ ok: true, text: `Đã đưa ${pushLocalToCloud()} mục lưu lúc là khách lên Turso` });
+              } catch (err) {
+                setMsg({ ok: false, text: err.message });
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#d4a64a]/30 px-4 py-2 text-xs text-[#e2bd6b] hover:bg-[#d4a64a]/10"
+          >
+            <CloudUpload className="size-3.5" aria-hidden="true" /> Đưa {status.localCount} mục cục bộ lên Turso
+          </button>
+        )}
         <button
           type="button"
-          onClick={syncVault}
-          disabled={!status.authed || status.syncing || !status.online}
+          onClick={() => (status.authed ? syncVault() : refreshShared({ force: true }))}
+          disabled={status.syncing || !status.online}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-stone-300 hover:bg-white/[0.06] disabled:opacity-40"
         >
-          <RefreshCw className={`size-3.5 ${status.syncing ? "animate-spin" : ""}`} aria-hidden="true" /> Đồng bộ ngay
+          <RefreshCw className={`size-3.5 ${status.syncing ? "animate-spin" : ""}`} aria-hidden="true" /> {status.authed ? "Đồng bộ ngay" : "Tải lại danh sách chung"}
         </button>
       </div>
 

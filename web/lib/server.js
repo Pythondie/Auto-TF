@@ -11,12 +11,14 @@ export const GH_PAT = process.env.GH_PAT || "";
 export const GH_REPO = process.env.GH_REPO || "Pythondie/Auto-TF";
 export const GH_REF = process.env.GH_REF || "main";
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
-const ADMIN_CHAT_ID = (process.env.ADMIN_CHAT_ID || "").split(",")[0].trim();
+// ID Telegram nhan ma OTP: ADMIN_TELEGRAM_ID (moi) hoac ADMIN_CHAT_ID (ten cu, van ho tro)
+const ADMIN_CHAT_ID = (process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_CHAT_ID || "").split(",")[0].trim();
 const TELEGRAM_API = process.env.TELEGRAM_API_URL || "https://api.telegram.org";
 
 export const SESSION_COOKIE = "atf_session";
 export const SESSION_DAYS = 7;
 export const CODE_TTL_SECONDS = 300;
+export const ROLE_ADMIN = "admin";
 const CSRF_DAYS = 7;
 const IS_PROD = process.env.NODE_ENV === "production";
 
@@ -41,6 +43,9 @@ function hmac(data) {
   return crypto.createHmac("sha256", secretKey()).update(data).digest("base64url");
 }
 
+/** HMAC voi khoa bi mat cua server (dung bam ma OTP truoc khi luu Turso). */
+export const keyedHash = hmac;
+
 export function sign(payload) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${body}.${hmac(body)}`;
@@ -62,24 +67,36 @@ export function verify(token) {
   }
 }
 
-export function isAuthenticated(request) {
-  return safeVerify(request.cookies.get(SESSION_COOKIE)?.value)?.t === "session";
+/**
+ * Quyen cua request: "admin" (cookie phien HttpOnly hop le, cap sau khi nhap dung OTP Telegram)
+ * hoac "guest" (khach vang lai - dung tu do cac ung dung, du lieu chi luu tren trinh duyet).
+ */
+export function roleOf(request) {
+  const s = safeVerify(request.cookies.get(SESSION_COOKIE)?.value);
+  return s?.t === "session" && s.role === ROLE_ADMIN ? ROLE_ADMIN : "guest";
 }
 
-// Ma dang nhap: 8 ky tu (bo ky tu de nham 0/O/1/I) ~ 32^8 to hop
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export function newLoginCode() {
-  let code = "";
-  for (let i = 0; i < 8; i++) code += ALPHABET[crypto.randomInt(ALPHABET.length)];
-  return `${code.slice(0, 4)}-${code.slice(4)}`;
+export function isAdmin(request) {
+  return roleOf(request) === ROLE_ADMIN;
 }
 
-export function normalizeCode(code) {
-  return String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** Tra 401 cho route chi danh cho admin (GitHub Actions, ghi Turso...). null = hop le. */
+export function requireAdmin(request) {
+  if (isAdmin(request)) return null;
+  return NextResponse.json(
+    { error: "Cần đăng nhập admin (mã OTP Telegram)" },
+    { status: 401, headers: { "Cache-Control": "no-store" } },
+  );
 }
 
-export function codeDigest(code, nonce) {
-  return hmac(`code|${nonce}|${normalizeCode(code)}`);
+/** Cookie phien admin (HttpOnly, SameSite=Strict, Secure tren production). */
+export function setAdminSession(response) {
+  const maxAge = SESSION_DAYS * 86400;
+  response.cookies.set(
+    SESSION_COOKIE,
+    sign({ t: "session", role: ROLE_ADMIN, sid: randomNonce(), exp: Math.floor(Date.now() / 1000) + maxAge }),
+    cookieOptions(maxAge),
+  );
 }
 
 export function randomNonce() {

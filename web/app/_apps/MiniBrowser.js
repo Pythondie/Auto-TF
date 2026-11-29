@@ -158,7 +158,7 @@ function Reader({ data, onLink }) {
   );
 }
 
-function SearchResults({ data, query, authed, onOpen }) {
+function SearchResults({ data, query, onOpen }) {
   const wiki = data?.wiki;
   const ddg = data?.ddg;
   const instant = ddg?.data && (ddg.data.answer || ddg.data.abstract || ddg.data.definition);
@@ -202,7 +202,6 @@ function SearchResults({ data, query, authed, onOpen }) {
         <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
           DuckDuckGo {ddg?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
         </h3>
-        {!authed && <p className="text-xs text-stone-600">Đăng nhập để có thêm câu trả lời nhanh từ DuckDuckGo.</p>}
         {ddg?.error && <p className="text-xs text-red-400">{ddg.error}</p>}
         {ddg?.data && !instant && ddg.data.related.length === 0 && <p className="text-xs text-stone-600">Không có câu trả lời nhanh.</p>}
         <ul className="space-y-1">
@@ -262,9 +261,9 @@ function Home({ onOpen, authed }) {
         </section>
       )}
       {!authed && (
-        <p className="mt-6 flex items-start gap-2 rounded-xl border border-[#d4a64a]/20 bg-[#d4a64a]/[0.06] p-3 text-xs text-[#e2bd6b]/90">
+        <p className="mt-6 flex items-start gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-stone-500">
           <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          Chưa đăng nhập: chỉ mở được trang cho phép nhúng iframe + tìm Wikipedia. Đăng nhập (bảng điều khiển) để dùng chế độ đọc cho trang chặn nhúng và DuckDuckGo.
+          Chế độ khách: dùng đầy đủ trình duyệt, chế độ đọc và tìm kiếm. Dấu trang chỉ lưu trên trình duyệt này.
         </p>
       )}
     </div>
@@ -301,12 +300,10 @@ export default function MiniBrowser({ payload }) {
   const runSearch = useCallback((id, url, q) => {
     patchTab(id, () => ({ mode: "search", url, input: q, title: q.slice(0, 40) }));
     const set = (key, value) => setReaders((r) => (r[id]?.query === q ? { ...r, [id]: { ...r[id], [key]: value } } : r));
-    setReaders((r) => ({ ...r, [id]: { query: q, wiki: { loading: true }, ddg: authed ? { loading: true } : null } }));
+    setReaders((r) => ({ ...r, [id]: { query: q, wiki: { loading: true }, ddg: { loading: true } } }));
     wikiSearch(q).then((items) => set("wiki", { items }), (err) => set("wiki", { error: err.message }));
-    if (authed) {
-      api(`/api/search?q=${encodeURIComponent(q)}`).then((data) => set("ddg", { data }), (err) => set("ddg", { error: err.message }));
-    }
-  }, [authed, patchTab]);
+    api(`/api/search?q=${encodeURIComponent(q)}`).then((data) => set("ddg", { data }), (err) => set("ddg", { error: err.message }));
+  }, [patchTab]);
 
   /** Tai trang vao tab: auto = do iframe truoc (HEAD nhe), khong nhung duoc -> che do doc /api/reader. */
   const load = useCallback(async (id, url, preferred = "auto") => {
@@ -316,24 +313,16 @@ export default function MiniBrowser({ payload }) {
 
     let mode = preferred;
     if (preferred === "auto") {
-      if (!authed) mode = "frame";
-      else {
-        try {
-          const res = await api(`/api/browse?mode=probe&url=${encodeURIComponent(url)}`);
-          mode = res.frameable ? "frame" : "reader";
-        } catch {
-          mode = "reader"; // do that bai -> van thu che do doc (co thong bao loi rieng)
-        }
+      try {
+        const res = await api(`/api/browse?mode=probe&url=${encodeURIComponent(url)}`);
+        mode = res.frameable ? "frame" : "reader";
+      } catch {
+        mode = "reader"; // do that bai -> van thu che do doc (co thong bao loi rieng)
       }
     }
 
     if (mode === "frame") {
       patchTab(id, (t) => ({ mode: "frame", frameKey: t.frameKey + 1 }));
-      return;
-    }
-    if (!authed) {
-      setReaders((r) => ({ ...r, [id]: { error: "Đăng nhập ở bảng điều khiển để dùng chế độ đọc / proxy." } }));
-      patchTab(id, () => ({ mode: "reader" }));
       return;
     }
     try {
@@ -344,7 +333,7 @@ export default function MiniBrowser({ payload }) {
       setReaders((r) => ({ ...r, [id]: { error: err.message } }));
       patchTab(id, () => ({ mode: "reader" }));
     }
-  }, [authed, patchTab, runSearch]);
+  }, [patchTab, runSearch]);
 
   const navigate = useCallback((id, raw, preferred = "auto") => {
     const text = String(raw || "").trim();
@@ -530,7 +519,7 @@ export default function MiniBrowser({ payload }) {
           )}
           {tab.mode === "search" && (
             <motion.div key={`search-${tab.id}-${tab.url}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
-              <SearchResults data={reader} query={reader?.query || tab.input} authed={authed} onOpen={(u) => navigate(tab.id, u)} />
+              <SearchResults data={reader} query={reader?.query || tab.input} onOpen={(u) => navigate(tab.id, u)} />
             </motion.div>
           )}
           {tab.mode === "reader" && (

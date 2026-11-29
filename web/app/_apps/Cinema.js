@@ -116,9 +116,9 @@ export default function Cinema({ payload, mini, onMini }) {
   const savedEntries = useMemo(() => {
     const toks = tokens(queries.saved);
     return saved.filter((m) => !toks.length || matches(fold(m.title), toks)).map((m) => ({
-      key: `sv:${m.id}`, ref: m.meta?.ref || m.id, title: m.title, savedId: m.id, list: "saved",
+      key: `sv:${m.id}`, ref: m.meta?.ref || m.id, title: m.title, savedId: m.shared ? null : m.id, list: "saved",
       sources: m.meta?.sources?.length ? m.meta.sources : [m.url], logo: m.meta?.logo, wideLogo: Boolean(m.meta?.ia),
-      subtitle: m.kind === "channel" ? "Kênh" : m.meta?.ia ? "Internet Archive" : m.meta?.from === "bulk" ? `Nhập hàng loạt · ${m.meta.type || "link"}` : "Link cá nhân",
+      subtitle: [m.shared ? "Dùng chung" : "", m.kind === "channel" ? "Kênh" : m.meta?.ia ? "Internet Archive" : m.meta?.from === "bulk" ? `Nhập hàng loạt · ${m.meta.type || "link"}` : "Link cá nhân"].filter(Boolean).join(" · "),
     }));
   }, [saved, queries.saved]);
 
@@ -172,7 +172,6 @@ export default function Cinema({ payload, mini, onMini }) {
   const resolveLink = useCallback(async (raw) => {
     const m = parseMedia(raw);
     if (m?.kind === "tiktok-short") {
-      if (!authed) throw new Error("Link TikTok rút gọn cần đăng nhập để phân giải – hãy dán link đầy đủ /video/…");
       const { url } = await api(`/api/browse?mode=resolve&url=${encodeURIComponent(m.url)}`);
       if (!tiktokId(new URL(url))) throw new Error("Không tìm thấy video TikTok từ link này");
       return { url, label: parseMedia(url).label };
@@ -185,7 +184,7 @@ export default function Cinema({ payload, mini, onMini }) {
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Chỉ nhận link http / https");
     return { url: u.href, label: m?.label || decodeURIComponent(u.pathname.split("/").pop() || u.hostname) };
-  }, [authed]);
+  }, []);
 
   const playLink = useCallback(async (raw) => {
     setError("");
@@ -215,8 +214,8 @@ export default function Cinema({ payload, mini, onMini }) {
   const savedByRef = useMemo(() => new Map(saved.filter((s) => s.meta?.ref).map((s) => [s.meta.ref, s])), [saved]);
   async function toggleSave(entry) {
     const existing = savedByRef.get(entry.ref);
-    if (existing) return removeItem("media_items", existing.id);
     try {
+      if (existing) return removeItem("media_items", existing.id);
       let { sources } = entry;
       if (entry.ia && !sources.length) {
         const r = await resolveArchive(entry.ia);
@@ -290,7 +289,7 @@ export default function Cinema({ payload, mini, onMini }) {
       onPlay={() => playEntry(e)}
       starred={e.list !== "saved" && e.list !== "temp" && savedByRef.has(e.ref)}
       onStar={e.list !== "saved" && e.list !== "temp" ? () => toggleSave(e) : undefined}
-      onDelete={e.savedId ? () => removeItem("media_items", e.savedId) : undefined}
+      onDelete={e.savedId ? () => { try { removeItem("media_items", e.savedId); } catch (err) { setError(err.message); } } : undefined}
     />
   );
 
@@ -545,7 +544,7 @@ export default function Cinema({ payload, mini, onMini }) {
                 resetKey={`${queries.saved}|${panel}|${tempList.length}`}
                 empty={emptyMsg("Chưa lưu gì. Bấm ★ ở kênh / phim, dán link rồi bấm “Lưu”, hoặc “Dán nhiều link”.")}
               />
-              <p className="px-3 pb-2 text-[10px] text-stone-600">{authed ? "Chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Lưu trên máy này · đăng nhập để đồng bộ Turso"}</p>
+              <p className="px-3 pb-2 text-[10px] text-stone-600">{authed ? "Admin · chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Khách · mục bạn lưu chỉ nằm trên máy này · mục “Dùng chung” do admin quản lý"}</p>
             </>
           )}
         </aside>

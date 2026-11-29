@@ -31,7 +31,7 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
     }
     const left = parsed.items.slice(batch.length);
     setText(left.map((i) => `${i.title} | ${i.url}`).join("\n"));
-    setNote(`Đã lưu ${ok} link${authed ? " · đang đồng bộ Turso" : " trên máy này · đăng nhập để đồng bộ Turso"}${left.length ? ` · còn ${left.length} link, bấm Lưu lần nữa` : ""}${firstError ? ` · lỗi: ${firstError}` : ""}`);
+    setNote(`Đã lưu ${ok} link${authed ? " · đang đồng bộ Turso" : " trên máy này (chế độ khách)"}${left.length ? ` · còn ${left.length} link, bấm Lưu lần nữa` : ""}${firstError ? ` · lỗi: ${firstError}` : ""}`);
   }
 
   return (

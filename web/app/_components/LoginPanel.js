@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, KeyRound, RotateCcw, Send, ShieldCheck } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
@@ -8,25 +8,44 @@ import { GlassButton, LiquidButton } from "./LiquidButton";
 import { fadeVariants, panelVariants } from "./motion";
 
 /**
- * Panel kinh dang nhap bang ma Telegram. Chi render phia client (sau khi tai session),
+ * Panel kinh dang nhap admin bang ma OTP 6 so gui qua Telegram. Chi render phia client (sau khi tai session),
  * nen duoc dung variants day du cua Framer Motion ma khong vi pham CSP.
+ * Nut "Gui lai" khoa 60 giay (server cung chan 1 ma / 60 giay - day chi la phan anh tren giao dien).
  */
 export default function LoginPanel({ config, requestCode, verifyCode }) {
   const [challenge, setChallenge] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: "", ok: true });
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [, setTick] = useState(0);
 
   const ready = config?.github && config?.telegram;
-  const codeReady = code.replace(/[^A-Za-z0-9]/g, "").length >= 8;
+  const codeReady = code.length === 6;
+  const wait = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+
+  useEffect(() => {
+    if (!cooldownUntil) return undefined;
+    const t = setInterval(() => {
+      setTick((n) => n + 1);
+      if (Date.now() >= cooldownUntil) setCooldownUntil(0);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [cooldownUntil]);
 
   async function onRequest() {
+    if (wait) return;
     setBusy(true);
     setMsg({ text: "", ok: true });
     try {
-      setChallenge(await requestCode());
-      setMsg({ text: "Đã gửi mã về Telegram admin · hết hạn sau 5 phút", ok: true });
+      const data = await requestCode();
+      setChallenge(data.challenge);
+      setCode("");
+      setCooldownUntil(Date.now() + (data.cooldown || 60) * 1000);
+      setMsg({ text: `Đã gửi mã 6 số về Telegram admin · hết hạn sau ${Math.round((data.expiresIn || 300) / 60)} phút`, ok: true });
     } catch (err) {
+      const m = /sau (\d+) giây/.exec(err.message || "");
+      if (m) setCooldownUntil(Date.now() + Number(m[1]) * 1000);
       setMsg({ text: err.message, ok: false });
     } finally {
       setBusy(false);
@@ -66,7 +85,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
           </div>
           <div>
             <h3 className="font-serif text-2xl font-semibold tracking-[-0.01em] text-stone-100">Đăng nhập để chạy automation</h3>
-            <p className="mt-0.5 text-sm text-stone-400">Mã đăng nhập một lần sẽ được gửi về Telegram của admin.</p>
+            <p className="mt-0.5 text-sm text-stone-400">Mã OTP 6 số (hết hạn sau 5 phút) sẽ được gửi về Telegram của admin. Khách vẫn dùng tự do mọi ứng dụng trên Dock.</p>
           </div>
         </motion.div>
 
@@ -81,14 +100,14 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
               className="inline-flex items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-sm text-red-300"
             >
               <CircleAlert className="size-4" strokeWidth={2} aria-hidden="true" />
-              Server chưa cấu hình GH_PAT / TELEGRAM_BOT_TOKEN / ADMIN_CHAT_ID
+              Server chưa cấu hình GH_PAT / TELEGRAM_BOT_TOKEN / ADMIN_TELEGRAM_ID
             </motion.p>
           )}
 
           {step === "request" && (
             <motion.div key="request" variants={fadeVariants} initial="hidden" animate="show" exit="exit">
-              <LiquidButton icon={Send} busy={busy} onClick={onRequest}>
-                {busy ? "Đang gửi…" : "Gửi mã qua Telegram"}
+              <LiquidButton icon={Send} busy={busy} onClick={onRequest} disabled={wait > 0}>
+                {busy ? "Đang gửi…" : wait ? `Gửi lại sau ${wait}s` : "Gửi mã qua Telegram"}
               </LiquidButton>
             </motion.div>
           )}
@@ -103,16 +122,18 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
               onSubmit={onVerify}
               className="flex flex-wrap items-center gap-3"
             >
-              <label className="sr-only" htmlFor="login-code">Mã đăng nhập</label>
+              <label className="sr-only" htmlFor="login-code">Mã OTP 6 số</label>
               <input
                 id="login-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="ABCD-EFGH"
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
                 autoFocus
+                inputMode="numeric"
+                pattern="[0-9]{6}"
                 autoComplete="one-time-code"
                 spellCheck={false}
-                maxLength={12}
+                maxLength={6}
                 className={[
                   "w-44 rounded-full border border-white/10 bg-black/40 px-5 py-2.5 text-center font-mono text-sm uppercase",
                   "tracking-[0.3em] text-stone-100 placeholder:text-stone-700 outline-none backdrop-blur-md",
@@ -124,8 +145,8 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
               <LiquidButton type="submit" icon={ShieldCheck} busy={busy} disabled={!codeReady}>
                 Xác nhận
               </LiquidButton>
-              <GlassButton icon={RotateCcw} onClick={onRequest} disabled={busy}>
-                Gửi lại
+              <GlassButton icon={RotateCcw} onClick={onRequest} disabled={busy || wait > 0}>
+                {wait ? `Gửi lại (${wait}s)` : "Gửi lại"}
               </GlassButton>
             </motion.form>
           )}
