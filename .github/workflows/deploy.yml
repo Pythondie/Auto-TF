@@ -86,6 +86,59 @@ jobs:
           fi
           echo "OK: bundle client (.next/static) khong chua secret"
 
+      # Chan doan Turso (KHONG chan deploy, KHONG in secret): kiem tra dinh dang URL / token, han token (JWT exp)
+      # va goi thu "SELECT 1" -> neu loi, annotation chi ro nguyen nhan (401 token sai/het han, 404 DB khong ton tai...)
+      - name: Turso check
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          if [ -z "$TURSO_DATABASE_URL" ] || [ -z "$TURSO_AUTH_TOKEN" ]; then
+            echo "::notice title=Turso::Chua co TURSO_DATABASE_URL / TURSO_AUTH_TOKEN trong GitHub Secrets -> web chay che do cuc bo"
+            exit 0
+          fi
+          clean() { printf '%s' "$1" | tr -d "[:space:]\"'"; }
+          url="$(clean "$TURSO_DATABASE_URL")"; tok="$(clean "$TURSO_AUTH_TOKEN")"; tok="${tok#Bearer}"
+          notes=()
+          [ "$url" != "$TURSO_DATABASE_URL" ] && notes+=("URL co khoang trang / dau nhay thua")
+          [ "$tok" != "$TURSO_AUTH_TOKEN" ] && notes+=("token co khoang trang / dau nhay / tien to Bearer thua")
+          scheme="${url%%://*}"; rest="${url#*://}"; host="${rest%%[/?]*}"
+          [ "$scheme" = "$url" ] && { scheme="(khong co)"; host="${url%%[/?]*}"; }
+          [ "$rest" != "$host" ] && notes+=("URL co path/query thua sau ten mien")
+          suffix="${host#*.}"
+          parts=$(awk -F. '{print NF}' <<< "$tok")
+          claims="khong phai JWT"
+          if [ "$parts" = 3 ]; then
+            payload="$(cut -d. -f2 <<< "$tok" | tr '_-' '/+')"
+            while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload+="="; done
+            claims="$(base64 -d <<< "$payload" 2>/dev/null | python3 -c '
+          import json, sys, time
+          try:
+              c = json.load(sys.stdin)
+          except Exception:
+              print("payload JWT khong doc duoc"); sys.exit()
+          exp = c.get("exp")
+          out = ["quyen=" + str(c.get("a", "rw"))]
+          if exp:
+              out.append("het han " + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(exp)) + (" (DA HET HAN)" if exp < time.time() else ""))
+          else:
+              out.append("khong het han")
+          print(", ".join(out))' || echo "payload JWT khong doc duoc")"
+          fi
+          code=$(curl -s -m 15 -o turso.json -w '%{http_code}' -X POST "https://$host/v2/pipeline" \
+                   -H "Authorization: Bearer $tok" -H "Content-Type: application/json" \
+                   -d '{"requests":[{"type":"execute","stmt":{"sql":"SELECT 1"}},{"type":"close"}]}' || true)
+          body="$(head -c 240 turso.json 2>/dev/null | tr -d '\r\n')"
+          info="scheme=$scheme · host=*.$suffix · token: $parts phan, ${#tok} ky tu, $claims · HTTP $code${notes:+ · ${notes[*]}}"
+          case "$code" in
+            200) if grep -q '"type":"error"' turso.json; then echo "::warning title=Turso loi truy van::$info · $body"; else echo "::notice title=Turso OK::$info"; fi ;;
+            401|403) echo "::warning title=Turso tu choi token::$info · Token sai / het han / thuoc DB khac. Tao lai: turso db tokens create <db> · $body" ;;
+            404) echo "::warning title=Turso khong tim thay DB::$info · Kiem tra ten DB trong URL (turso db show <db> --url) · $body" ;;
+            000) echo "::warning title=Turso khong ket noi duoc::$info · Ten mien khong phan giai / sai URL" ;;
+            *) echo "::warning title=Turso loi::$info · $body" ;;
+          esac
+          rm -f turso.json
+
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
