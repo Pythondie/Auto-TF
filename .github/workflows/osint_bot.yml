@@ -1,10 +1,10 @@
 name: OSINT Telegram Bot
 
 on:
-  # Theo lich: moi gio xu ly cac lenh /scan dang cho roi thoat (~1 phut/lan, tiet kiem phut Actions).
-  schedule:
-    - cron: "17 * * * *"
-  # Chay tay: chon "poll" de bot tra loi ngay lap tuc trong mot khoang thoi gian.
+  # Chi chay tay (Actions -> Run workflow). Muon chay theo lich moi gio (che do drain, ~720 phut/thang),
+  # bo comment 2 dong duoi:
+  # schedule:
+  #   - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       mode:

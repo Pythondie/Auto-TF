@@ -44,10 +44,10 @@ GitHub Actions không chạy được một tiến trình 24/7 (mỗi job tối 
 
 | Chế độ | Khi nào | Phản hồi | Chi phí phút Actions |
 |---|---|---|---|
-| **drain** (mặc định, theo lịch) | Phút 17 mỗi giờ | Lệnh `/scan` được trả lời ở lần chạy kế tiếp (chậm nhất khoảng 1 giờ) | Khoảng 1 phút/lần, tức khoảng 720 phút/tháng |
+| **drain** (chạy tay; lịch mỗi giờ **đang tắt**) | Khi chạy tay, hoặc phút 17 mỗi giờ nếu bật lại `schedule` trong workflow | Xử lý các lệnh `/scan` đang chờ rồi thoát | Khoảng 1 phút/lần, tức khoảng 720 phút/tháng nếu bật lịch |
 | **poll** (chạy tay: Actions → Run workflow) | Khi bạn đang kiểm thử | Trả lời ngay | Bằng số phút bạn chọn (tối đa 340) |
 
-⚠️ Repo này **private**. Gói miễn phí có 2.000 phút/tháng, dùng chung với Rewards checker và Shopee check-in. Chạy `poll` liên tục 24/7 sẽ tốn khoảng 44.000 phút/tháng, hết quota và làm **dừng luôn các workflow khác**. Vì vậy mặc định là `drain`.
+⚠️ Repo này **private**. Gói miễn phí có 2.000 phút/tháng, dùng chung với Rewards checker và Shopee check-in. Chạy `poll` liên tục 24/7 sẽ tốn khoảng 44.000 phút/tháng, hết quota và làm **dừng luôn các workflow khác**. Vì vậy bot **chỉ chạy khi bạn bấm Run workflow**. Lịch `drain` mỗi giờ để sẵn trong workflow nhưng đang tắt (comment).
 
 Chạy thử trên máy:
 ```bash
