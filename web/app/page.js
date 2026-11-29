@@ -1,7 +1,7 @@
 const automations = [
   { icon: "🎁", name: "Microsoft Rewards Checker", schedule: "22:07 hằng ngày", file: "check_points.py" },
   { icon: "🛍️", name: "Shopee Xu Check-in", schedule: "08:23 hằng ngày", file: "shopee/checkin.py" },
-  { icon: "🛡️", name: "OSINT Telegram Bot", schedule: "Mỗi giờ / chạy tay", file: "osint_bot.py" },
+  { icon: "🛡️", name: "OSINT Telegram Bot", schedule: "Chạy tay (Run workflow)", file: "osint_bot.py" },
   { icon: "▲", name: "Website (trang này)", schedule: "Mỗi lần push lên main", file: "web/" },
 ];
 
