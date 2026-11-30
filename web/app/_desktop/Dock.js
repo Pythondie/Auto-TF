@@ -2,30 +2,74 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { Command, Crown, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import usePointerGlow from "./usePointerGlow";
+import useReducedMotion from "../_lib/useReducedMotion";
 
 // Hieu ung Magnification kieu macOS: icon gan con tro phong to + nhay len (spring), xa dan thi nho lai.
 const MAGNIFY = 1.38; // ti le phong to toi da ("phong to nhe")
 const LIFT = 12; //      do nhay len (px) cua icon ngay duoi con tro
 const RANGE = 140; //    ban kinh anh huong (px)
-const SPRING = { mass: 0.12, stiffness: 200, damping: 15 };
+const EASE = 0.3; //     he so tien toi dich moi khung (~ spring tat dan, khong vot)
 
-function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, base, locked = false, testId }) {
-  const ref = useRef(null);
-  const [bounce, setBounce] = useState(0);
-  const distance = useTransform(mouseX, (v) => {
-    const r = ref.current?.getBoundingClientRect();
-    return r ? v - r.left - r.width / 2 : Infinity;
-  });
-  const size = useSpring(useTransform(distance, [-RANGE, 0, RANGE], [base, reduce ? base : Math.round(base * MAGNIFY), base]), SPRING);
-  const lift = useSpring(useTransform(distance, [-RANGE, 0, RANGE], [0, reduce ? 0 : -LIFT, 0]), SPRING);
+/**
+ * Magnification thuan JS (khong framer-motion): 1 vong rAF cho ca Dock, ghi kich thuoc / do nang qua CSSOM
+ * (style.width / transform - hop CSP nonce). Dung han khi moi icon da toi dich.
+ */
+function useMagnify(containerRef, base, reduce) {
+  const st = useRef({ x: Infinity, raf: 0, cur: new WeakMap() });
+  useEffect(() => {
+    const s = st.current;
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const step = () => {
+      s.raf = 0;
+      let moving = false;
+      for (const btn of el.querySelectorAll("[data-dock-btn]")) {
+        const r = btn.getBoundingClientRect();
+        const d = s.x - (r.left + r.width / 2);
+        const k = reduce || !Number.isFinite(d) ? 0 : Math.max(0, 1 - Math.abs(d) / RANGE);
+        const target = { size: base + (Math.round(base * MAGNIFY) - base) * k, lift: -LIFT * k };
+        const c = s.cur.get(btn) || { size: base, lift: 0 };
+        const next = { size: c.size + (target.size - c.size) * EASE, lift: c.lift + (target.lift - c.lift) * EASE };
+        if (Math.abs(next.size - target.size) < 0.25 && Math.abs(next.lift - target.lift) < 0.25) Object.assign(next, target);
+        else moving = true;
+        s.cur.set(btn, next);
+        btn.style.width = btn.style.height = `${next.size.toFixed(2)}px`;
+        btn.parentElement.style.transform = next.lift ? `translateY(${next.lift.toFixed(2)}px)` : "";
+      }
+      if (moving) s.raf = requestAnimationFrame(step);
+    };
+    const kick = () => { if (!s.raf) s.raf = requestAnimationFrame(step); };
+    const onMove = (e) => { if (e.pointerType === "mouse") { s.x = e.clientX; kick(); } };
+    const onLeave = () => { s.x = Infinity; kick(); };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerleave", onLeave);
+    // doi base (xoay man hinh / resize): ve lai ngay
+    s.cur = new WeakMap();
+    kick();
+    return () => {
+      cancelAnimationFrame(s.raf);
+      s.raf = 0;
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, [containerRef, base, reduce]);
+}
+
+const BOUNCE = [
+  { transform: "translateY(0)" }, { transform: "translateY(-18px)", offset: 0.3 }, { transform: "translateY(0)", offset: 0.55 },
+  { transform: "translateY(-8px)", offset: 0.78 }, { transform: "translateY(0)" },
+];
+
+function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce, base, locked = false, testId }) {
+  const bounceRef = useRef(null);
 
   const press = () => {
-    if (state === "closed" && !reduce) setBounce((n) => n + 1); // mo ung dung: nay 2 nhip nhu macOS
+    // mo ung dung: nay 2 nhip nhu macOS (Web Animations API - khong remount, giu focus)
+    if (state === "closed" && !reduce) bounceRef.current?.animate?.(BOUNCE, { duration: 750, easing: "ease-out" });
     onClick();
   };
 
@@ -34,24 +78,21 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
       <span aria-hidden="true" className="pointer-events-none absolute -top-12 translate-y-1 whitespace-nowrap rounded-lg border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-ink-950)_94%,transparent)] px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_color-mix(in_srgb,var(--glow-color)_80%,transparent)] backdrop-blur-xl transition duration-150 ease-[var(--ease-standard)] group-hover/item:translate-y-0 group-hover/item:opacity-100 group-has-[:focus-visible]/item:translate-y-0 group-has-[:focus-visible]/item:opacity-100">
         {label}
       </span>
-      <motion.div style={{ y: lift }}>
-        <motion.div
-          key={bounce}
-          animate={bounce ? { y: [0, -18, 0, -8, 0] } : undefined}
-          transition={{ duration: 0.75, times: [0, 0.3, 0.55, 0.78, 1], ease: "easeOut" }}
-        >
-          <motion.button
-            ref={ref}
+      <div className="will-change-transform">
+        <div ref={bounceRef}>
+          <button
             type="button"
+            data-dock-btn=""
             onClick={press}
+            onPointerEnter={onPrefetch}
+            onFocus={onPrefetch}
             aria-label={label}
             data-testid={testId}
-            whileTap={{ scale: 0.9 }}
-            style={{ width: size, height: size }}
+            style={{ width: base, height: base }}
             className={[
               "relative grid place-items-center rounded-[30%] border",
               "bg-gradient-to-b from-white/[0.09] to-white/[0.01] backdrop-blur-xl",
-              "transition-[border-color,box-shadow] duration-300",
+              "transition-[border-color,box-shadow,scale] duration-200 ease-[var(--ease-standard)] motion-safe:active:scale-90",
               state === "active"
                 ? "border-violet-300/45 shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--glow-color)_85%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_18%,transparent)]"
                 : "border-white/[0.09] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)] hover:border-violet-300/35 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--glow-color)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_16%,transparent)]",
@@ -64,9 +105,9 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
                 <Lock className="size-2.5" />
               </span>
             )}
-          </motion.button>
-        </motion.div>
-      </motion.div>
+          </button>
+        </div>
+      </div>
       <span
         aria-hidden="true"
         className={[
@@ -117,13 +158,13 @@ function ProfileChip({ plan, compact, floating = false }) {
 }
 
 /** Dock kinh neon: Automation Control + ung dung, command palette, Tram Game, ho so. Chi render phia client. */
-export default function Dock({ windows, topId, onApp, onPalette }) {
+export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const router = useRouter();
   const plan = usePlan();
-  const mouseX = useMotionValue(Infinity);
   const reduce = useReducedMotion();
   const { ref, onPointerMove } = usePointerGlow();
   const [base, setBase] = useState(46);
+  useMagnify(ref, base, reduce);
 
   // Man hinh hep: icon nho hon de Dock vua mot hang (khong cuon -> tooltip khong bi cat)
   useEffect(() => {
@@ -140,17 +181,12 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
   };
 
   return (
-    <motion.nav
+    <nav
       aria-label="Dock ứng dụng"
-      initial={{ y: 40, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.2 }}
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-[60] flex justify-center px-3"
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-[60] flex justify-center px-3 motion-safe:animate-dock-in"
     >
       <div
         ref={ref}
-        onMouseMove={(e) => mouseX.set(e.clientX)}
-        onMouseLeave={() => mouseX.set(Infinity)}
         onPointerMove={onPointerMove}
         data-testid="dock"
         className={[
@@ -163,7 +199,6 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
         {APPS.map((a, i) => (
           <Fragment key={a.id}>
             <DockItem
-              mouseX={mouseX}
               reduce={reduce}
               base={base}
               label={a.title}
@@ -172,6 +207,7 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
               state={stateOf(a.id)}
               testId={`dock-${a.id}`}
               onClick={() => onApp(a.id)}
+              onPrefetch={() => onPrefetch?.(a.id)}
             />
             {/* Automation Control dung rieng dau Dock, ngan voi cac ung dung khac */}
             {i === 0 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
@@ -180,7 +216,6 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
         <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />
         {base >= 40 && (
           <DockItem
-            mouseX={mouseX}
             reduce={reduce}
             base={base}
             label="Tìm nhanh (Ctrl + K)"
@@ -191,7 +226,6 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
           />
         )}
         <DockItem
-          mouseX={mouseX}
           reduce={reduce}
           base={base}
           label={plan.vip ? "Trạm Game cổ điển" : "Trạm Game cổ điển · VIP"}
@@ -205,6 +239,6 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
         {base >= 40 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
         <ProfileChip plan={plan} compact={base < 46} floating={base < 40} />
       </div>
-    </motion.nav>
+    </nav>
   );
 }

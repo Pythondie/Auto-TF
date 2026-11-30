@@ -28,7 +28,7 @@ export function Logo({ src, label, wide = false }) {
   }
   // Anh tai THANG tu CDN nguon (khong qua server)
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} className={`${size} shrink-0 rounded-lg bg-white/[0.04] ${wide ? "object-cover" : "object-contain p-0.5"}`} />;
+  return <img src={src} alt="" width={40} height={40} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} className={`${size} shrink-0 rounded-lg bg-white/[0.04] ${wide ? "object-cover" : "object-contain p-0.5"}`} />;
 }
 
 export const ROW_HEIGHT = 48;

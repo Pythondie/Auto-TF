@@ -36,7 +36,7 @@ function PlaylistRow({ active, disabled, onClick, number, title, sub, thumb, chi
         <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-black/50 sm:w-28">
           {thumb
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={thumb} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+            ? <img src={thumb} alt="" width={320} height={180} loading="lazy" decoding="async" className="size-full object-cover" />
             : <div className="grid size-full place-items-center font-mono text-sm text-stone-500">{number ?? "•"}</div>}
           {active && <div className="absolute inset-0 grid place-items-center bg-black/45"><Play className="size-5 fill-accent-100 text-accent-100" /></div>}
         </div>
@@ -171,14 +171,14 @@ export default function TitleView({ id }) {
       <section className="relative -mx-4 mb-8 overflow-hidden rounded-none px-4 sm:mx-0 sm:rounded-3xl sm:border sm:border-white/[0.06] sm:px-0">
         {detail?.backdrop && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={detail.backdrop} alt="" aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover opacity-25 [mask-image:linear-gradient(180deg,#000_30%,transparent)]" />
+          <img src={detail.backdrop} alt="" aria-hidden="true" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 size-full object-cover opacity-25 [mask-image:linear-gradient(180deg,#000_30%,transparent)]" />
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
         <div className="flex flex-col gap-6 py-6 sm:flex-row sm:p-8">
           <div className="mx-auto w-40 shrink-0 overflow-hidden rounded-2xl border border-white/10 shadow-[0_30px_60px_-25px_rgb(var(--shade)/0.95),0_0_40px_-18px_color-mix(in_srgb,var(--color-accent-400)_45%,transparent)] sm:mx-0 sm:w-48">
             {poster && !posterBroken
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={poster} alt={`Poster ${title}`} onError={() => setPosterBroken(true)} className="aspect-[2/3] w-full object-cover" />
+              ? <img src={poster} alt={`Poster ${title}`} width={342} height={513} decoding="async" fetchPriority="high" onError={() => setPosterBroken(true)} className="aspect-[2/3] w-full object-cover" />
               : <div className="grid aspect-[2/3] place-items-center bg-gradient-to-br from-blood-950 to-ink-950"><Clapperboard className="size-10 text-stone-500" /></div>}
           </div>
           <div className="min-w-0 flex-1">

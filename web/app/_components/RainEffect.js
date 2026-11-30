@@ -197,19 +197,15 @@ export default function RainEffect({ className = "" }) {
       });
     };
 
-    // Bat dau khi trinh duyet ranh: khong lam cham hien thi / hydrate trang
-    let idle = 0;
-    const boot = () => { resize(); start(); };
-    if ("requestIdleCallback" in window) idle = window.requestIdleCallback(boot, { timeout: 2500 });
-    else idle = setTimeout(boot, 600);
+    // LazyRain da cho trinh duyet ranh moi tai module nay -> bat dau ngay
+    resize();
+    start();
 
     window.addEventListener("resize", onResize);
     window.addEventListener("atf:theme", onTheme);
     document.addEventListener("visibilitychange", onVisibility);
     reduce?.addEventListener?.("change", start);
     return () => {
-      if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle);
-      clearTimeout(idle);
       cancelAnimationFrame(raf);
       clearTimeout(resizeTimer);
       window.removeEventListener("resize", onResize);

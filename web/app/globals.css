@@ -61,6 +61,8 @@
   --animate-pulse-amethyst: pulse-amethyst 2.2s ease-in-out infinite;
   --animate-shine: shine 0.9s var(--ease-standard) 1;
   --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-dock-in: dock-in 420ms var(--ease-standard) 120ms both;
+  --animate-icon-in: icon-in 300ms var(--ease-standard) both;
 
   @keyframes drift-a {
     from { transform: translate3d(0, 0, 0) scale(1); }
@@ -73,6 +75,12 @@
   @keyframes drift-c {
     from { transform: translate3d(0, 0, 0) scale(0.96); }
     to   { transform: translate3d(5vw, -6vh, 0) scale(1.08); }
+  }
+  @keyframes dock-in {
+    from { opacity: 0; transform: translateY(32px); }
+  }
+  @keyframes icon-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.94); }
   }
   @keyframes rise {
     from { opacity: 0; translate: 0 12px; }

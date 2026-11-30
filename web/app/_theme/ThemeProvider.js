@@ -8,7 +8,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_THEME, THEME_COOKIE, THEME_IDS, THEME_STORE_KEY, THEMES, normalizeTheme, themeMeta } from "@/lib/themes";
 import { readStore, writeStore } from "../_lib/storage";
-import { applyTheme as applyVipTheme } from "../_lib/plan";
+// Goi VIP (plan.js + bang han muc) khong nam trong bundle trang dau: tai rieng khi can ap theme tuy bien
+const applyVipTheme = () => import("../_lib/plan").then((m) => m.applyTheme()).catch(() => {});
 
 const ThemeContext = createContext({ theme: DEFAULT_THEME, themes: THEMES, setTheme: () => {}, cycleTheme: () => {} });
 
