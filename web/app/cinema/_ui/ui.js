@@ -53,7 +53,7 @@ export function PosterCard({ item, badge }) {
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.poster} alt={`Poster ${item.title}`} loading="lazy" decoding="async" onError={() => setBroken(true)}
+          <img src={item.poster} alt={`Poster ${item.title}`} width={342} height={513} loading="lazy" decoding="async" onError={() => setBroken(true)}
             className="size-full object-cover transition duration-700 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />
         ) : (

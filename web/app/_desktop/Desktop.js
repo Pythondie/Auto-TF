@@ -1,16 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig } from "framer-motion";
 import { APPS, findApp } from "../_apps/registry";
 import { readStore, writeStore } from "../_lib/storage";
-import { loadVault, setVaultAuth } from "../_lib/vault";
 import { api } from "../_lib/api";
-import { initPwa } from "../_lib/pwa";
-import CommandPalette from "./CommandPalette";
+import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
-import Dock from "./Dock";
-import AppWindow from "./AppWindow";
+import { dockLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
 
 let seq = 0;
 
@@ -26,7 +22,12 @@ export default function Desktop({ children }) {
   const [commandSets, setCommandSets] = useState({});
   const [authed, setAuthed] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [paletteWanted, setPaletteWanted] = useState(false);
   const constraintsRef = useRef(null);
+  // Lop nang tai khi can: cua so (khi co cua so dau tien) · palette (lan dau mo Ctrl+K)
+  const WindowLayer = useLazy(windowLayer, windows.length > 0);
+  const CommandPalette = useLazy(paletteLayer, paletteWanted);
+  const Dock = useLazy(dockLayer, mounted);
 
   // Khoi phuc bo cuc cua so lan truoc (khong luu payload)
   useEffect(() => {
@@ -46,8 +47,15 @@ export default function Desktop({ children }) {
   // Kho du lieu local-first: doc localStorage ngay; dang nhap -> 1 lan GET /api/sync
   useEffect(() => {
     if (!mounted) return;
-    loadVault();
-    setVaultAuth(authed);
+    // Tai rieng (khong nam trong bundle trang chu); ung dung nao can se import truc tiep
+    let alive = true;
+    const run = () => import("../_lib/vault").then((v) => { if (!alive) return; v.loadVault(); v.setVaultAuth(authed); }).catch(() => {});
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 800);
+    return () => {
+      alive = false;
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
   }, [mounted, authed]);
 
   // Quyen admin (cookie HttpOnly sau OTP Telegram) do server quyet dinh. Truoc day bang Automation nam tren
@@ -62,7 +70,10 @@ export default function Desktop({ children }) {
 
   useEffect(() => {
     setMounted(true);
-    initPwa();
+    // Service worker / cai dat PWA: khong gap -> tai rieng khi trinh duyet ranh
+    const pwa = () => import("../_lib/pwa").then((m) => m.initPwa()).catch(() => {});
+    if (window.requestIdleCallback) window.requestIdleCallback(pwa, { timeout: 4000 });
+    else setTimeout(pwa, 1500);
     const mq = window.matchMedia("(max-width: 639px)");
     const update = () => setCompact(mq.matches);
     update();
@@ -134,7 +145,7 @@ export default function Desktop({ children }) {
   }, []);
 
   const commands = useMemo(() => Object.values(commandSets).flat(), [commandSets]);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => { setPaletteWanted(true); setPaletteOpen(true); }, []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   // Phim tat toan cuc: Ctrl/⌘ + K
@@ -142,6 +153,7 @@ export default function Desktop({ children }) {
     function onKey(e) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
+        setPaletteWanted(true);
         setPaletteOpen((o) => !o);
       }
     }
@@ -150,52 +162,35 @@ export default function Desktop({ children }) {
   }, []);
 
   const ctx = useMemo(() => ({
-    windows, authed, setAuthed, openApp, openPalette, registerCommands,
+    windows, authed, setAuthed, openApp, openPalette, registerCommands, prefetchApp,
   }), [windows, authed, openApp, openPalette, registerCommands]);
 
   return (
     <DesktopContext.Provider value={ctx}>
-      <MotionConfig reducedMotion="user">
-        {children}
+      {children}
 
-        {mounted && (
-          <>
-            {/* Vung gioi han keo tha cua so (chua Dock) */}
-            <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[88px]" />
-            <AnimatePresence>
-              {windows.map((w) => {
-                const app = findApp(w.app);
-                const App = app.component;
-                return (
-                  <AppWindow
-                    key={w.app}
-                    win={w}
-                    app={app}
-                    active={top?.app === w.app}
-                    compact={compact}
-                    constraintsRef={constraintsRef}
-                    onFocus={() => focusApp(w.app)}
-                    onClose={() => closeApp(w.app)}
-                    onMinimize={() => minimizeApp(w.app)}
-                    onMaximize={() => toggleMaximize(w.app)}
-                    onMini={() => toggleMini(w.app)}
-                    onMove={(pos) => patch(w.app, () => pos)}
-                  >
-                    <App
-                      payload={w.payload}
-                      active={top?.app === w.app}
-                      mini={w.mini && !compact}
-                      onMini={() => toggleMini(w.app)}
-                    />
-                  </AppWindow>
-                );
-              })}
-            </AnimatePresence>
-            <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} />
-            <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />
-          </>
-        )}
-      </MotionConfig>
+      {mounted && (
+        <>
+          {/* Vung gioi han keo tha cua so (chua Dock) */}
+          <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[88px]" />
+          {WindowLayer && (
+            <WindowLayer
+              windows={windows}
+              topApp={top?.app}
+              compact={compact}
+              constraintsRef={constraintsRef}
+              focusApp={focusApp}
+              closeApp={closeApp}
+              minimizeApp={minimizeApp}
+              toggleMaximize={toggleMaximize}
+              toggleMini={toggleMini}
+              patch={patch}
+            />
+          )}
+          {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} />}
+          {CommandPalette && <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />}
+        </>
+      )}
     </DesktopContext.Provider>
   );
 }

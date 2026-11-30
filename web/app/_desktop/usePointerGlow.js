@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { useReducedMotion } from "framer-motion";
+import useReducedMotion from "../_lib/useReducedMotion";
 
 /**
  * Ghi vi tri con tro (--px / --py trong khoang -0.5..0.5) len phan tu qua CSSOM (an toan CSP).

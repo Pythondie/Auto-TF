@@ -191,7 +191,7 @@ export default function ShortFeed({ payload, active }) {
         {/* Anh xem truoc video ke tiep (YouTube) - tai truoc thumbnail */}
         {next?.kind === "youtube" && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={youtubeThumb(next.id)} alt="" aria-hidden="true" className="pointer-events-none absolute size-px opacity-0" />
+          <img src={youtubeThumb(next.id)} alt="" aria-hidden="true" width={1} height={1} loading="lazy" className="pointer-events-none absolute size-px opacity-0" />
         )}
 
         <AnimatePresence initial={false} custom={dir}>

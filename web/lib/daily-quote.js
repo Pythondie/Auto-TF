@@ -197,3 +197,24 @@ export async function getDailyQuote() {
   }
   return inflight.get(date);
 }
+
+/**
+ * Quote cho render phia server (trang chu): tra ngay neu instance da co trong bo nho, neu khong doi toi da
+ * `waitMs` (doc cache Turso thuong < 100ms). Qua han -> null (client tu goi /api/daily-quote nhu truoc);
+ * request van chay tiep va lam nong bo nho cho lan sau. Khong bao gio nem loi.
+ */
+export async function peekDailyQuote(waitMs = 250) {
+  const date = todayString();
+  if (memo?.date === date) return memo.value;
+  let timer;
+  try {
+    return await Promise.race([
+      getDailyQuote(),
+      new Promise((r) => { timer = setTimeout(() => r(null), waitMs); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

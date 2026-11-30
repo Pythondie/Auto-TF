@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { bootPlan } from "../_lib/plan";
 
-/** Ap theme VIP (neu co) ngay khi tai trang tu ban sao goi trong localStorage. Khong render gi. */
+/**
+ * Ap theme VIP (neu co) tu ban sao goi trong localStorage ngay sau khi trang hydrate. Khong render gi.
+ * plan.js tai rieng (khong nam trong bundle trang dau - chi VIP moi can).
+ */
 export default function ThemeBoot() {
   useEffect(() => {
-    bootPlan();
+    import("../_lib/plan").then((m) => m.bootPlan()).catch(() => {});
   }, []);
   return null;
 }

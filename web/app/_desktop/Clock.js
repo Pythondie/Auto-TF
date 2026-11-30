@@ -1,7 +1,8 @@
 "use client";
 
 // Dong ho Desktop (gio Viet Nam): gio:phut lon kieu serif co dien + quang neon tim, ngay thang ben duoi.
-// Server khong biet gio cua nguoi xem -> chi hien sau khi mount (tranh lech hydrate), tu can theo phut.
+// Luon la gio Viet Nam (mui gio co dinh) -> server render san dung chu so (LCP ngay luc ve dau tien, khong cho JS);
+// lech phut khi hydrate (hiem) duoc bo qua bang suppressHydrationWarning roi client cap nhat theo phut.
 import { useEffect, useState } from "react";
 
 const TZ = "Asia/Ho_Chi_Minh";
@@ -9,7 +10,7 @@ const timeFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, hour: "2-digit"
 const dateFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
 
 export default function Clock() {
-  const [now, setNow] = useState(null);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     let timer = 0;
@@ -27,17 +28,17 @@ export default function Clock() {
     };
   }, []);
 
-  const [hh, mm] = now ? timeFmt.format(now).split(":") : ["--", "--"];
-  const date = now ? dateFmt.format(now) : "";
+  const [hh, mm] = timeFmt.format(now).split(":");
+  const date = dateFmt.format(now);
 
   return (
-    <div data-testid="desktop-clock" className={`select-none transition-opacity duration-700 ${now ? "opacity-100" : "opacity-0"}`}>
-      <time dateTime={now?.toISOString()} className="text-neon block font-display text-display font-light leading-none tracking-[-0.03em] lining-nums tabular-nums">
+    <div data-testid="desktop-clock" className="select-none">
+      <time suppressHydrationWarning dateTime={now.toISOString()} className="text-neon block font-display text-display font-light leading-none tracking-[-0.03em] lining-nums tabular-nums">
         {hh}
         <span className="mx-1 inline-block text-accent-300/80 motion-safe:animate-pulse">:</span>
         {mm}
       </time>
-      <p className="mt-3 text-sm font-light uppercase tracking-[0.32em] text-stone-400 first-letter:uppercase">{date}</p>
+      <p suppressHydrationWarning className="mt-3 text-sm font-light uppercase tracking-[0.32em] text-stone-400 first-letter:uppercase">{date}</p>
     </div>
   );
 }
