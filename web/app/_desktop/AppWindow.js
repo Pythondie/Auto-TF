@@ -78,13 +78,14 @@ export default function AppWindow({
   // Ban phim: mo cua so -> focus vao cua so (neu ung dung chua tu focus o nhap); dong -> tra focus ve noi da mo
   useEffect(() => {
     const opener = document.activeElement;
+    const shell = shellRef.current; // cung 1 node trong suot vong doi cua so
     const t = setTimeout(() => {
-      const el = shellRef.current;
+      const el = shell;
       if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }, 60);
     return () => {
       clearTimeout(t);
-      const el = shellRef.current;
+      const el = shell;
       const lost = !document.activeElement || document.activeElement === document.body || el?.contains(document.activeElement);
       if (!lost) return;
       const target = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector(`[data-testid="dock-${app.id}"]`);
@@ -203,16 +204,17 @@ export default function AppWindow({
           </h2>
           <div className="flex min-w-[3.25rem] justify-end">
             {app.mini && !compact && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onMini(); }}
-                onPointerDown={(e) => e.stopPropagation()}
-                aria-label={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"}
-                title={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"}
-                className="grid size-7 place-items-center rounded-full text-stone-500 transition-colors hover:bg-white/10 hover:text-stone-100"
-              >
-                <PictureInPicture2 className="size-3.5" strokeWidth={2} aria-hidden="true" />
-              </button>
+              <Tooltip label={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"} side="bottom">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMini(); }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-label={mini ? "Khôi phục cửa sổ" : "Thu nhỏ góc màn hình"}
+                  className="grid size-7 place-items-center rounded-full text-stone-500 transition-colors hover:bg-white/10 hover:text-stone-100"
+                >
+                  <PictureInPicture2 className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </Tooltip>
             )}
           </div>
         </header>

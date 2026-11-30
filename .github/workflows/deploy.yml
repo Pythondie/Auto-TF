@@ -81,6 +81,7 @@ jobs:
           TMDB_API_KEY: leak-canary-tmdb-2c8f
           OPENROUTER_API_KEY: leak-canary-openrouter-8e4b
           TELEGRAM_WEBHOOK_SECRET: leak-canary-webhook-3a1f
+          CRON_SECRET: leak-canary-cron-5d7c
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
@@ -207,6 +208,8 @@ jobs:
           VIP_DAYS: ${{ vars.VIP_DAYS }}
           # Tuy chon: secret rieng cho webhook Telegram (khong dat -> suy ra tu bot token bang HMAC)
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          # Tuy chon: token Bearer cho /api/cron/* (bao tri Zero-Touch). Khong dat -> suy ra tu GH_PAT (sha256)
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -217,7 +220,7 @@ jobs:
           runtime_env=(); missing=(); optional_missing=()
           vip_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
-                      OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET; do
+                      OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -228,7 +231,7 @@ jobs:
               optional_missing+=("$name")
             elif [[ "$name" == BANK_ACCOUNT_* ]]; then
               vip_missing+=("$name")
-            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET ]]; then
+            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET ]]; then
               :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
             elif [[ "$name" == OPENROUTER_MODEL ]]; then
               :  # tuy chon, mac dinh meta-llama/llama-3-8b-instruct:free
@@ -461,3 +464,17 @@ jobs:
             exit 1
           fi
           annotate notice "Security smoke test" "$report"
+
+  # Kiem tra HTTP that tren production (job rieng -> runner / IP rieng, khong chung rate limit voi smoke test):
+  # /cinema/abc 404 that, route chinh 200, CSP nonce day du, API chan bot, cron tu choi token sai.
+  http-check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: web/scripts
+      - name: HTTP checks (production)
+        run: bash web/scripts/http-check.sh "$SITE_URL"

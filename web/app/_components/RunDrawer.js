@@ -15,6 +15,7 @@ import { ScheduleChip } from "./WorkflowCard";
 import { drawerVariants, fadeVariants, listVariants, overlayVariants, rowVariants } from "./motion";
 import { EVENT_LABEL, TONE, describeRun } from "./status";
 import { visualFor } from "./visuals";
+import Tooltip from "../_ui/Tooltip";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -38,7 +39,9 @@ function RunRow({ run, maxDuration, now }) {
             {d.label}
             <span className="font-mono text-xs font-normal text-stone-500">#{run.number}{run.attempt > 1 ? `·${run.attempt}` : ""}</span>
           </p>
-          <p className="mt-1 truncate text-sm text-stone-300/90" title={run.title}>{run.title || "—"}</p>
+          <Tooltip label={run.title} side="bottom" className="mt-1 flex min-w-0">
+            <p className="min-w-0 flex-1 truncate text-sm text-stone-300/90">{run.title || "—"}</p>
+          </Tooltip>
         </div>
         {run.url && (
           <a
@@ -55,7 +58,9 @@ function RunRow({ run, maxDuration, now }) {
       <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
         <div>
           <dt className="text-stone-500">Bắt đầu</dt>
-          <dd className="font-mono text-stone-300" title={timeAgo(run.startedAt, now)}>{formatDateTime(run.startedAt)}</dd>
+          <Tooltip label={timeAgo(run.startedAt, now)} className="flex">
+            <dd className="font-mono text-stone-300">{formatDateTime(run.startedAt)}</dd>
+          </Tooltip>
         </div>
         <div>
           <dt className="text-stone-500">Thời lượng</dt>

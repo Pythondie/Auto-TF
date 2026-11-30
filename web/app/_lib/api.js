@@ -40,3 +40,34 @@ export async function api(path, options = {}) {
   if (path === "/api/session") csrfToken = data.csrfToken || null;
   return data;
 }
+
+// GET co dieu kien (ETag): gui If-None-Match voi ETag lan truoc -> server tra 304 rong khi du lieu khong doi.
+// Tra null khi 304 (giu du lieu cu, khong ve lai giao dien), nguoc lai tra JSON moi. Moi path 1 ETag.
+const etags = new Map();
+export async function apiFresh(path) {
+  const prev = etags.get(path);
+  const res = await fetch(path, {
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, ...(prev ? { "If-None-Match": prev } : {}) },
+  });
+  if (res.status === 304 && prev) return null;
+  let data = {};
+  try {
+    data = await res.json();
+  } catch { /* bo qua */ }
+  if (!res.ok) {
+    const err = new Error(res.status === 429 ? "Quá nhiều yêu cầu – đợi một chút rồi thử lại." : data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const tag = res.headers.get("etag");
+  if (tag) etags.set(path, tag);
+  else etags.delete(path);
+  return data;
+}
+
+/** Quen ETag (vd. sau khi dang xuat / sau thao tac ghi muon chac chan tai lai day du). */
+export function forgetEtag(path) {
+  etags.delete(path);
+}

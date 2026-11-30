@@ -7,7 +7,8 @@ import { analyzeUrl } from "../../_lib/universal";
 import { putItem, removeItem, useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass } from "./ui";
 
-const EMPTY = { id: null, url: "", label: "", season: "", episode: "", subtitles: [] };
+const EMPTY = { id: null, url: "", label: "", season: "", episode: "", subtitles: [], backups: "" };
+const SUB_RE = /^https:\/\/\S+\.(srt|vtt)(?:[?#]\S*)?$/i; // link phu de dan nham vao o video
 const inputCls = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 
 /** Trang thai dong bo Turso cua kho (admin). */
@@ -38,12 +39,26 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
       season: draft.meta?.season ?? "",
       episode: draft.meta?.episode ?? "",
       subtitles: (draft.meta?.subtitles || []).map((s) => ({ ...s })),
+      backups: (draft.meta?.sources || []).join("\n"),
     });
     setPreview(Boolean(draft.url));
     setMsg(null);
   }, [draft]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+
+  /** Dan link .srt / .vtt vao o "Link video" -> tu chuyen sang danh sach phu de (SRT tu doi sang WebVTT khi phat). */
+  function setUrl(value) {
+    const v = value.trim();
+    if (SUB_RE.test(v)) {
+      setForm((f) => (f.subtitles.some((x) => x.url === v) || f.subtitles.length >= 6 ? { ...f, url: "" } : {
+        ...f, url: "", subtitles: [...f.subtitles, { url: v, label: /\.srt/i.test(v) ? "Phụ đề (SRT → VTT)" : "Phụ đề", lang: "vi" }],
+      }));
+      setMsg({ ok: true, text: `Đã nhận ra link phụ đề .${v.match(SUB_RE)[1].toLowerCase()} – chuyển xuống mục Phụ đề${/\.srt/i.test(v) ? " (tự đổi sang WebVTT khi phát)" : ""}.` });
+      return;
+    }
+    set({ url: value });
+  }
   const setSub = (i, patch) => setForm((f) => ({ ...f, subtitles: f.subtitles.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
 
   function save(e) {
@@ -67,6 +82,8 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
           episode: ep,
           label: form.label.trim(),
           subtitles: form.subtitles.filter((x) => x.url.trim()).map((x) => ({ url: x.url.trim(), label: x.label.trim(), lang: (x.lang || "vi").trim() })),
+          // Nguon du phong: trinh phat tu chuyen khi nguon chinh loi; bao tri hang ngay tu doi nguon chinh neu chet
+          sources: [...new Set(form.backups.split(/\s+/).map((u) => u.trim()).filter((u) => /^https?:\/\//.test(u) && u !== form.url.trim()))].slice(0, 8),
           show,
           poster: detail?.poster || "",
           source: info.type,
@@ -114,7 +131,7 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
         <label className="block">
           <span className="mb-1 block text-xs text-stone-400">Link video (nguồn bạn tự quản lý)</span>
           <div className="relative">
-            <input value={form.url} onChange={(e) => set({ url: e.target.value })} inputMode="url" required placeholder="https://… YouTube · Google Drive · .m3u8 · .mp4 · .webm · .mkv"
+            <input value={form.url} onChange={(e) => setUrl(e.target.value)} inputMode="url" required placeholder="https://… YouTube · Google Drive · .m3u8 · .mp4 · .webm · .mkv"
               className={`${inputCls} pr-28`} name="video-url"
             />
             <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>
@@ -137,6 +154,13 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
             <input type="number" min={0} max={5000} value={form.episode} onChange={(e) => set({ episode: e.target.value })} className={inputCls} />
           </label>
         </div>
+
+        <label className="block">
+          <span className="mb-1 block text-xs text-stone-400">Link dự phòng (mỗi dòng 1 link, tối đa 8) – tự chuyển khi nguồn chính lỗi</span>
+          <textarea value={form.backups} onChange={(e) => set({ backups: e.target.value })} rows={2} spellCheck={false} name="backup-urls"
+            placeholder="https://… (.m3u8 / .mp4 / YouTube)" className={`${inputCls} resize-y font-mono text-xs`}
+          />
+        </label>
 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs text-stone-400">Phụ đề qua link (.vtt hoặc .srt, https, cần CORS) – tùy chọn</legend>

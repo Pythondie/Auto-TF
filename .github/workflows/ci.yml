@@ -1,0 +1,75 @@
+name: CI
+
+# Moi push / pull request co dung toi website: lint -> unit test -> build -> chay `next start` that -> kiem HTTP:
+#   /cinema/abc tra 404 THAT (khong soft-404) · cac route chinh 200 · CSP nonce day du + moi <script> co nonce ·
+#   API chan bot · /api/cron/* tu choi token sai (401) va chay duoc voi token dung.
+on:
+  push:
+    paths:
+      - "web/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (ESLint, 0 cảnh báo)
+        run: npm run lint
+
+      - name: Unit test (Zero-Touch, cron, RSS)
+        run: npm test
+
+      - name: Build (next build)
+        run: npm run build
+
+      - name: Start production server
+        env:
+          # Token cron chi dung trong CI (khong phai secret that) -> kiem duong 401 / 200 cua /api/cron/maintenance
+          CRON_SECRET: ci-only-cron-token
+          PORT: "3000"
+        run: |
+          nohup npx next start -H 0.0.0.0 -p 3000 > ../next-start.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/robots.txt && { echo "Server sẵn sàng sau ${i}s"; exit 0; }
+            sleep 1
+          done
+          echo "::error title=next start::Server không lên sau 60 giây"; tail -50 ../next-start.log; exit 1
+
+      - name: HTTP checks (404 thật, route chính 200, CSP)
+        run: bash scripts/http-check.sh http://localhost:3000 ci-only-cron-token
+
+      - name: Server log (khi lỗi)
+        if: failure()
+        run: tail -100 ../next-start.log || true

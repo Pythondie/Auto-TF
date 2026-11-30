@@ -33,6 +33,11 @@ export default function RunActions({ automation, run, ui = {}, onRun, onCancel, 
     label = "Bấm lần nữa";
     tone = "brass";
   }
+  // Workflow tu kham pha khong khai bao workflow_dispatch: GitHub tu choi chay tay -> khoa nut, noi ro ly do
+  if (automation.dispatchable === false && !active && !sending) {
+    label = "Chỉ tự kích hoạt";
+    tone = "muted";
+  }
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${compact ? "" : "justify-end"}`}>
@@ -56,7 +61,7 @@ export default function RunActions({ automation, run, ui = {}, onRun, onCancel, 
         tone={tone}
         icon={icon}
         busy={sending}
-        disabled={active}
+        disabled={active || automation.dispatchable === false}
         onClick={() => onRun(automation)}
         onBlur={() => armed && onDisarm(automation.id, "run")}
         aria-label={armed ? `Xác nhận chạy ${automation.name}` : `Chạy ngay ${automation.name}`}

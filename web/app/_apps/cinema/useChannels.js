@@ -60,7 +60,7 @@ export function useChannels(active) {
       onSource: (res) => {
         if (c.signal.aborted) return;
         if (res.ok) results.current.set(res.id, res.entries);
-        const { entries, ...meta } = res; // eslint-disable-line no-unused-vars
+        const { entries, ...meta } = res;
         setReports((r) => ({ ...r, [res.id]: { ...meta, pending: false } }));
         setVersion((v) => v + 1); // hien dan tung nguon, khong cho ca 22 nguon
       },
@@ -104,7 +104,7 @@ export function useChannels(active) {
     results.current.delete(id);
     setEnabled((prev) => prev.filter((x) => x !== id));
     setReports((r) => {
-      const { [id]: _drop, ...rest } = r; // eslint-disable-line no-unused-vars
+      const { [id]: _drop, ...rest } = r;
       return rest;
     });
   }, [playlists, setEnabled]);

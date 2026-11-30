@@ -8,6 +8,7 @@ import { useStoredState } from "../_lib/storage";
 import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
+import Tooltip from "../_ui/Tooltip";
 
 const MODES = Object.keys(BASES);
 const OPS = { "÷": "÷", "×": "×", "−": "-", "+": "+" };
@@ -251,17 +252,17 @@ export default function Calculator({ payload }) {
       {conversions.length > 1 && (
         <div className="grid gap-1 rounded-xl border border-white/[0.05] bg-white/[0.02] p-2 font-mono text-xs">
           {conversions.map(([m, v]) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => copy(v)}
-              title="Bấm để sao chép"
-              className="flex items-center gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-white/[0.05]"
-            >
-              <span className={`w-8 shrink-0 ${m === mode ? "text-accent-300" : "text-stone-500"}`}>{m}</span>
-              <span className="min-w-0 flex-1 truncate text-stone-300">{v}</span>
-              {copied === v ? <span className="text-emerald-400">đã chép</span> : <Copy className="size-3 shrink-0 text-stone-500" aria-hidden="true" />}
-            </button>
+            <Tooltip key={m} label="Bấm để sao chép" className="grid">
+              <button
+                type="button"
+                onClick={() => copy(v)}
+                className="flex items-center gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-white/[0.05]"
+              >
+                <span className={`w-8 shrink-0 ${m === mode ? "text-accent-300" : "text-stone-500"}`}>{m}</span>
+                <span className="min-w-0 flex-1 truncate text-stone-300">{v}</span>
+                {copied === v ? <span className="text-emerald-400">đã chép</span> : <Copy className="size-3 shrink-0 text-stone-500" aria-hidden="true" />}
+              </button>
+            </Tooltip>
           ))}
         </div>
       )}

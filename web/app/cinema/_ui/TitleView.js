@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Clock, Clapperboard, ExternalLink, Film, ListVideo, Pencil, Play, Plus, Star, Tv, MonitorPlay } from "lucide-react";
 import UniversalPlayer from "../../_components/UniversalPlayer";
 import { usePlan } from "../../_lib/plan";
+import { readProgress, saveProgress } from "../../_lib/progress";
 import PartyPanel, { usePartyRoom } from "./PartyPanel";
 import EpisodeForm from "./EpisodeForm";
 import { episodeLabel, useCinemaSession, useEpisodes, useTmdb } from "./hooks";
 import { Glass, TmdbNotice } from "./ui";
 import { Skeleton } from "../../_ui/Skeleton";
 import { EmptyState } from "../../_ui/States";
+import Tooltip from "../../_ui/Tooltip";
 
 /** Doc / ghi ?v=<id nguon> tren URL bang history (KHONG dieu huong -> khong tai lai trang). */
 const readParam = (k) => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(k));
@@ -58,11 +60,13 @@ function SourceChips({ links, current, onPick, type }) {
   return (
     <div className="flex flex-wrap gap-1">
       {links.map((l, i) => (
-        <button key={l.id} type="button" onClick={() => onPick(l)} title={episodeLabel(l, type)}
-          className={`rounded-full border px-2 py-0.5 text-xs ${current === l.id ? "border-accent-200/40 bg-accent-300/15 text-accent-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
-        >
-          {l.meta.label || `Nguồn ${i + 1}`}
-        </button>
+        <Tooltip key={l.id} label={episodeLabel(l, type)}>
+          <button type="button" onClick={() => onPick(l)}
+            className={`rounded-full border px-2 py-0.5 text-xs ${current === l.id ? "border-accent-200/40 bg-accent-300/15 text-accent-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
+          >
+            {l.meta.label || `Nguồn ${i + 1}`}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );
@@ -101,15 +105,25 @@ export default function TitleView({ id }) {
 
   const { data: seasonData, loading: seasonLoading } = useTmdb(type === "tv" && season != null && detail ? `/api/movies/${id}/season/${season}` : null);
 
-  // Chon nguon ban dau: ?v= tren URL, neu khong co -> nguon dau tien
+  // Chon nguon ban dau: ?v= tren URL -> tap dang xem do lan truoc (localStorage) -> nguon dau tien
+  const [lastWatched, setLastWatched] = useState(null); // { linkId, label } - nut "Xem tiep"
   useEffect(() => {
     if (current && links.some((l) => l.id === current)) return;
     const fromUrl = readParam("v");
-    const pick = links.find((l) => l.id === fromUrl) || links[0];
+    const saved = readProgress(`title:${id}`);
+    const resume = links.find((l) => l.id === saved?.linkId);
+    const pick = links.find((l) => l.id === fromUrl) || resume || links[0];
+    if (resume && pick === resume) setLastWatched(saved);
     setCurrent(pick?.id || null);
-  }, [links, current]);
+  }, [links, current, id]);
 
   const playing = links.find((l) => l.id === current) || null;
+  // Nguon du phong cho tap dang phat: meta.sources (admin khai bao) + cac link KHAC cua cung tap (cung mua / tap)
+  const fallbacks = useMemo(() => {
+    if (!playing) return [];
+    const same = links.filter((l) => l.id !== playing.id && (l.meta.season ?? null) === (playing.meta.season ?? null) && (l.meta.episode ?? null) === (playing.meta.episode ?? null));
+    return [...(Array.isArray(playing.meta.sources) ? playing.meta.sources : []), ...same.map((l) => l.url)];
+  }, [links, playing]);
   const order = links; // da sap theo mua / tap
 
   // Phong xem chung: ?party=<ma phong> tren URL -> vao phong (nguon do chu phong chon)
@@ -135,12 +149,14 @@ export default function TitleView({ id }) {
     setTrailer(false);
     setUserPicked(true);
     setCurrent(item.id);
+    setLastWatched(null);
+    saveProgress(`title:${id}`, { linkId: item.id, label: episodeLabel(item, type) }); // mo lai trang -> chon san tap nay
     writeParam("v", item.id);
     if (type === "tv" && item.meta.season != null) setSeason(item.meta.season);
     // Cuon toi trinh phat neu dang o duoi (mobile)
     const box = playerRef.current?.getBoundingClientRect();
     if (box && (box.top < 0 || box.top > window.innerHeight * 0.6)) playerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [type]);
+  }, [type, id]);
 
   const playNext = useCallback(() => {
     const i = order.findIndex((l) => l.id === current);
@@ -207,7 +223,7 @@ export default function TitleView({ id }) {
                 <button type="button" onClick={() => play(playing || links[0])}
                   className="inline-flex items-center gap-1.5 rounded-full border border-accent-100/30 bg-gradient-to-b from-accent-500 to-accent-700 px-5 py-2.5 text-sm font-medium text-accent-950 shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-accent-400)_85%,transparent)] transition hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--color-accent-400)_95%,transparent)]"
                 >
-                  <Play className="size-4 fill-current" /> Xem ngay
+                  <Play className="size-4 fill-current" /> {lastWatched ? `Xem tiếp · ${lastWatched.label}` : "Xem ngay"}
                 </button>
               )}
               {detail?.trailer && (
@@ -239,6 +255,8 @@ export default function TitleView({ id }) {
             title={nowLabel || title}
             poster={detail?.backdrop || undefined}
             subtitles={trailer ? [] : playing?.meta.subtitles || []}
+            fallbacks={trailer ? undefined : fallbacks}
+            resumeKey={trailer || !playing ? undefined : `media:${id}:${playing.id}`}
             autoPlay={userPicked}
             onEnded={trailer || (party.room && !party.room.isHost) ? undefined : playNext}
             userRole={userRole}

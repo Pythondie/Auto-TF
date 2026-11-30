@@ -41,8 +41,11 @@ export function Glass({ as: Tag = "section", className = "", children, ...props 
   );
 }
 
-/** The poster: kinh toi, hover nang nhe + quang vang mo + lo mo ta. */
-export function PosterCard({ item, badge }) {
+/**
+ * The poster: kinh toi, hover nang nhe + quang vang mo + lo mo ta.
+ * priority: poster nam trong man hinh dau (LCP) -> tai ngay + uu tien cao, khong lazy.
+ */
+export function PosterCard({ item, badge, priority = false }) {
   const TypeIcon = item.type === "tv" ? Tv : Film;
   const [broken, setBroken] = useState(false); // anh loi (mat mang / TMDB CDN) -> nen gradient + chu cai dau
   return (
@@ -54,7 +57,8 @@ export function PosterCard({ item, badge }) {
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.poster} alt={`Poster ${item.title}`} width={342} height={513} loading="lazy" decoding="async" onError={() => setBroken(true)}
+          <img src={item.poster} alt={`Poster ${item.title}`} width={342} height={513}
+            loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setBroken(true)}
             className="size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />
         ) : (

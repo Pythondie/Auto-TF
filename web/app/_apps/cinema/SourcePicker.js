@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, CircleAlert, Loader2, Plus, Trash2, X } from "lucide-react";
 import { DEFAULT_SOURCES } from "../../_lib/iptv";
+import Tooltip from "../../_ui/Tooltip";
 
 const LIGHT = ["iptv-vn", "iptv-vie", "iptv-movies", "iptv-documentary", "ftv-movies"];
 
@@ -62,11 +63,13 @@ export default function SourcePicker({ ch, onClose }) {
                 const r = ch.reports[s.id];
                 const checked = ch.enabled.has(s.id);
                 return (
-                  <label key={s.id} title={r?.tried?.length ? r.tried.join("\n") : s.mirrors[0]} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors pointer-coarse:min-h-11 ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
+                  <Tooltip key={s.id} className="flex w-full"
+                    label={r?.tried?.length ? r.tried.join("\n") : r?.mirror ? `${r.mirror}${r.stale ? " · bản cũ" : ""}` : s.mirrors[0]}>
+                  <label className={`flex w-full cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors pointer-coarse:min-h-11 ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
                     <input type="checkbox" checked={checked} onChange={() => toggle(s.id)} className="accent-blood-600" data-source={s.id} />
                     <span className="min-w-0 flex-1 truncate">{s.label}</span>
                     {r?.pending && <Loader2 className="size-3 shrink-0 animate-spin text-stone-500" aria-label="đang tải" />}
-                    {r && !r.pending && r.ok && <span className="shrink-0 font-mono text-xs text-emerald-500/80" title={`${r.mirror}${r.stale ? " · bản cũ" : ""}`}>{r.count}</span>}
+                    {r && !r.pending && r.ok && <span className="shrink-0 font-mono text-xs text-emerald-500/80">{r.count}</span>}
                     {r && !r.pending && !r.ok && <CircleAlert className="size-3 shrink-0 text-blood-500" aria-label="lỗi" />}
                     {s.custom && (
                       <button type="button" onClick={(e) => { e.preventDefault(); ch.removePlaylist(s.id); }} aria-label={`Xóa playlist ${s.label}`} className="shrink-0 text-stone-500 hover:text-red-400">
@@ -74,6 +77,7 @@ export default function SourcePicker({ ch, onClose }) {
                       </button>
                     )}
                   </label>
+                  </Tooltip>
                 );
               })}
             </div>

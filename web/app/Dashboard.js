@@ -5,7 +5,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CalendarClock, CalendarOff, Command, Gem, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
 import { isActive, isFailed, isSuccess } from "@/lib/runs";
-import { api } from "./_lib/api";
+import { api, apiFresh, forgetEtag } from "./_lib/api";
 import { useDesktop } from "./_desktop/DesktopContext";
 import LoginPanel from "./_components/LoginPanel";
 import { refreshPlan } from "./_lib/plan";
@@ -14,6 +14,7 @@ import OverviewBar from "./_components/OverviewBar";
 import RunDrawer from "./_components/RunDrawer";
 import Toolbar from "./_components/Toolbar";
 import WorkflowCard from "./_components/WorkflowCard";
+import AutopilotPanel from "./_components/AutopilotPanel";
 import { GlassButton } from "./_components/LiquidButton";
 import { popVariants } from "./_components/motion";
 import Button from "./_ui/Button";
@@ -39,6 +40,11 @@ export default function Dashboard() {
   const [now, setNow] = useState(null); // null tren server -> tranh lech hydrate
   const [states, setStates] = useState({}); // {id: "active" | "disabled_manually" | ...}
   const [rate, setRate] = useState(null); // {success, failure, total, rate}
+  // Danh sach workflow: server tu kham pha MOI file trong .github/workflows (khong hardcode).
+  // Truoc khi dang nhap / tai xong -> hien danh sach quen thuoc (lib/automations.js) lam khung.
+  const [automations, setAutomations] = useState(AUTOMATIONS);
+  const [catalog, setCatalog] = useState(null); // { fallback, error }
+  const [autopilot, setAutopilot] = useState(null); // { settings, schedules, state } | { error }
   const desktop = useDesktop();
 
   const pending = useRef({}); // {id: {run, at}} run vua dispatch, GitHub co the chua liet ke
@@ -75,7 +81,17 @@ export default function Dashboard() {
     inFlight.current = true;
     setLoading(true);
     try {
-      const data = await api("/api/workflows");
+      // ETag: du lieu khong doi -> 304 rong (khong tai JSON, khong ve lai the workflow)
+      const data = await apiFresh("/api/workflows");
+      if (!data) {
+        setFetchedAt(new Date().toISOString());
+        lastFetch.current = Date.now();
+        setRunsError(null);
+        return;
+      }
+      if (Array.isArray(data.automations) && data.automations.length) setAutomations(data.automations);
+      setCatalog(data.catalog || null);
+      setAutopilot(data.autopilot || null);
       const merged = { ...(data.runs || {}) };
       const t = Date.now();
 
@@ -134,6 +150,20 @@ export default function Dashboard() {
     return () => clearInterval(t);
   }, [polling, tabVisible, loadRuns]);
 
+  // Lich hen den han trong luc Sanh dang mo (tab hien): lam moi DUNG luc do -> server "tick" va kich hoat ngay,
+  // khong phai cho nhip GitHub Actions moi gio. Chi dat 1 timer cho lich gan nhat (trong 1 gio toi).
+  const nextDue = useMemo(() => {
+    const due = (autopilot?.schedules || []).filter((x) => x.status === "pending").map((x) => x.runAt);
+    return due.length ? Math.min(...due) : null;
+  }, [autopilot]);
+  useEffect(() => {
+    if (!authed || !tabVisible || !nextDue) return undefined;
+    const wait = nextDue - Date.now() + 65_000; // +65s: qua moc 1 phut / instance cua lazy tick
+    if (wait > 60 * 60_000) return undefined;
+    const t = setTimeout(() => { forgetEtag("/api/workflows"); loadRuns(); }, Math.max(5_000, wait));
+    return () => clearTimeout(t);
+  }, [authed, tabVisible, nextDue, loadRuns]);
+
   // Quay lai tab: lam moi ngay neu dang co run chay hoac du lieu da cu
   const wasVisible = useRef(true);
   useEffect(() => {
@@ -172,6 +202,8 @@ export default function Dashboard() {
     setStates({});
     setRate(null);
     setFetchedAt(null);
+    setAutopilot(null);
+    forgetEtag("/api/workflows");
     setUi({});
     pending.current = {};
     cancelling.current = {};
@@ -222,6 +254,7 @@ export default function Dashboard() {
       notify(a.id, true, data.run?.id
         ? "Đã gửi lệnh · run đang xếp hàng trên GitHub Actions"
         : "Đã gửi lệnh · trạng thái cập nhật sau vài giây");
+      forgetEtag("/api/workflows");
       setTimeout(loadRuns, 3000);
     } catch (err) {
       notify(a.id, false, err.message);
@@ -280,7 +313,7 @@ export default function Dashboard() {
 
   const commands = useMemo(() => {
     const list = [];
-    for (const a of AUTOMATIONS) {
+    for (const a of automations) {
       const run = runs[a.id];
       const active = isActive(run);
       const disabled = states[a.id] && states[a.id] !== "active";
@@ -326,33 +359,33 @@ export default function Dashboard() {
       );
     }
     return list;
-  }, [authed, runs, states]);
+  }, [authed, automations, runs, states]);
 
   useEffect(() => { registerCommands("dashboard", commands); }, [commands, registerCommands]);
 
   // ---------------------------------------------------------------- derived
   const stats = useMemo(() => {
-    const list = AUTOMATIONS.map((a) => runs[a.id]);
+    const list = automations.map((a) => runs[a.id]);
     return {
       success: list.filter(isSuccess).length,
       failure: list.filter(isFailed).length,
       active: list.filter(isActive).length,
     };
-  }, [runs]);
+  }, [automations, runs]);
 
-  const counts = { all: AUTOMATIONS.length, active: stats.active, failed: stats.failure };
+  const counts = { all: automations.length, active: stats.active, failed: stats.failure };
 
   const visible = useMemo(() => {
     const q = fold(query.trim());
-    return AUTOMATIONS.filter((a) => {
+    return automations.filter((a) => {
       if (filter === "active" && !isActive(runs[a.id])) return false;
       if (filter === "failed" && !isFailed(runs[a.id])) return false;
       return !q || fold(`${a.name} ${a.source} ${a.file}`).includes(q);
     });
-  }, [filter, query, runs]);
+  }, [automations, filter, query, runs]);
 
   const closeDrawer = useCallback(() => setOpenId(null), []);
-  const openAutomation = AUTOMATIONS.find((a) => a.id === openId) || null;
+  const openAutomation = automations.find((a) => a.id === openId) || null;
   const openRun = openAutomation ? runs[openAutomation.id] : undefined;
   const drawerKey = openRun
     ? `${openRun.id}|${openRun.status}|${openRun.conclusion}|${isActive(openRun) ? fetchedAt : ""}`
@@ -396,7 +429,7 @@ export default function Dashboard() {
         </AnimatePresence>
 
         <OverviewBar
-          total={AUTOMATIONS.length}
+          total={automations.length}
           stats={authed && fetchedAt ? stats : null}
           rate={rate}
           fetchedAt={fetchedAt}
@@ -405,6 +438,18 @@ export default function Dashboard() {
           authed={authed}
           onRefresh={loadRuns}
         />
+
+        {authed && fetchedAt && (
+          <AutopilotPanel
+            automations={automations}
+            runs={runs}
+            states={states}
+            autopilot={autopilot}
+            catalog={catalog}
+            onChange={setAutopilot}
+            onBatchDone={() => { forgetEtag("/api/workflows"); setTimeout(loadRuns, 3000); }}
+          />
+        )}
 
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 

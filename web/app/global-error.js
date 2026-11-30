@@ -16,6 +16,8 @@ export default function GlobalError({ error, reset }) {
             <p className="mt-5 font-display text-xl italic text-stone-200">“Đêm dài đến mấy, bình minh vẫn tìm được đường về.”</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => reset()} className="min-h-11 rounded-control bg-accent-400 px-5 font-semibold text-black">Thử lại</button>
+              {/* Tai lai TOAN TRANG co chu dich: layout goc vua hong, khong dieu huong phia client */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/" className="inline-flex min-h-11 items-center rounded-control border border-white/15 px-5 font-semibold text-stone-200">Tải lại sảnh</a>
             </div>
             {error?.digest && <p className="mt-6 font-mono text-xs text-stone-500">Mã sự cố: {error.digest}</p>}

@@ -5,6 +5,7 @@ import { CloudUpload, ListVideo, Play, X } from "lucide-react";
 import { BULK_MAX_LINES, parseBulk } from "../../_lib/bulk";
 import { putItem } from "../../_lib/vault";
 import { MAX_OPS, TABLES } from "@/lib/vault-schema";
+import Tooltip from "../../_ui/Tooltip";
 
 /**
  * Dan nhieu link -> xem truoc -> (tuy chon) phat thu ca danh sach -> bam "Luu" moi ghi vao media_items
@@ -57,7 +58,9 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         <p className="font-mono text-xs text-stone-500" data-testid="bulk-summary">
           <span className="text-emerald-500/80">{parsed.items.length} hợp lệ</span>
           {parsed.duplicates > 0 && <span> · {parsed.duplicates} trùng</span>}
-          {parsed.invalid.length > 0 && <span className="text-blood-500" title={parsed.invalid.slice(0, 10).join("\n")}> · {parsed.invalid.length} không hợp lệ</span>}
+          {parsed.invalid.length > 0 && <Tooltip label={parsed.invalid.slice(0, 10).join("\n")}>
+            <span className="text-blood-500"> · {parsed.invalid.length} không hợp lệ</span>
+          </Tooltip>}
           {parsed.truncated && <span> · chỉ đọc {BULK_MAX_LINES} dòng đầu</span>}
           {parsed.items.length > batch.length && <span> · lưu {batch.length} mỗi lần{room < MAX_OPS ? ` (còn chỗ ${room})` : ""}</span>}
         </p>

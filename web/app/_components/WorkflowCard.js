@@ -9,6 +9,7 @@ import RunActions from "./RunActions";
 import StatusBadge from "./StatusBadge";
 import { cardVariants, nudgeVariants, pointerSpring } from "./motion";
 import { SCHEDULE_ICON, visualFor } from "./visuals";
+import Tooltip from "../_ui/Tooltip";
 
 const RISE_DELAY = ["[animation-delay:60ms]", "[animation-delay:140ms]", "[animation-delay:220ms]", "[animation-delay:300ms]"];
 
@@ -17,14 +18,15 @@ export function ScheduleChip({ automation }) {
   const s = describeSchedule(automation);
   const Icon = SCHEDULE_ICON[s.kind];
   return (
-    <span
-      title={s.cron ? `cron "${s.cron}" (UTC) · hiển thị theo giờ Việt Nam` : s.hint}
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-xs text-stone-300/80 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]"
-    >
-      <Icon className="size-3 text-stone-500" strokeWidth={2} aria-hidden="true" />
-      <span className={s.kind === "cron" ? "font-mono" : ""}>{s.label}</span>
-      {s.tz && <span className="rounded bg-white/[0.06] px-1 font-mono text-xs text-stone-400">{s.tz}</span>}
-    </span>
+    <Tooltip label={s.cron ? `cron "${s.cron}" (UTC) · hiển thị theo giờ Việt Nam` : s.hint}>
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-xs text-stone-300/80 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]"
+      >
+        <Icon className="size-3 text-stone-500" strokeWidth={2} aria-hidden="true" />
+        <span className={s.kind === "cron" ? "font-mono" : ""}>{s.label}</span>
+        {s.tz && <span className="rounded bg-white/[0.06] px-1 font-mono text-xs text-stone-400">{s.tz}</span>}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -178,7 +180,9 @@ export default function WorkflowCard({ automation, index, session, run, state, u
                   <div className="flex min-w-0 items-center gap-2">
                     <StatusBadge run={run} now={now} />
                     {duration != null && (
-                      <span className="font-mono text-xs text-stone-500" title="Thời lượng">{formatDuration(duration)}</span>
+                      <Tooltip label="Thời lượng">
+                        <span className="font-mono text-xs text-stone-500">{formatDuration(duration)}</span>
+                      </Tooltip>
                     )}
                   </div>
                   <div className="pointer-events-auto">

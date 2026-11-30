@@ -10,6 +10,7 @@ import { Check, Copy, Crown, Loader2, Lock, LogOut, Users, X } from "lucide-reac
 import { api } from "../../_lib/api";
 import { analyzeUrl } from "../../_lib/universal";
 import { Glass } from "./ui";
+import Tooltip from "../../_ui/Tooltip";
 
 const ROOM_RE = /^[A-Z2-9]{8}$/;
 
@@ -167,13 +168,14 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
       {playing && (
         <div className="flex flex-wrap items-center gap-2">
           {canHost ? (
-            <button type="button" onClick={() => create(playing)} disabled={busy || !syncable} data-testid="party-create"
-              title={syncable ? "Mời bạn bè xem cùng lúc" : "Nguồn YouTube / Drive không hỗ trợ xem chung"}
-              className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-gradient-to-b from-accent-300/15 to-accent-300/[0.04] px-4 py-2 text-sm text-accent-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} Tạo phòng xem chung
-              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-xs tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
-            </button>
+            <Tooltip label={syncable ? "Mời bạn bè xem cùng lúc" : "Nguồn YouTube / Drive không hỗ trợ xem chung"}>
+              <button type="button" onClick={() => create(playing)} disabled={busy || !syncable} data-testid="party-create"
+                className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-gradient-to-b from-accent-300/15 to-accent-300/[0.04] px-4 py-2 text-sm text-accent-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} Tạo phòng xem chung
+                <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-xs tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
+              </button>
+            </Tooltip>
           ) : (
             <Link href="/pricing" prefetch={false} data-testid="party-locked"
               className="inline-flex items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-accent-200/30 hover:text-accent-100"

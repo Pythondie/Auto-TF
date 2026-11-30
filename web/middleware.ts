@@ -116,6 +116,8 @@ const BOT_UA =
   /(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|libwww-perl|lwp::|scrapy|httpclient|node-fetch|undici|axios|postman|insomnia|nikto|sqlmap|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|ffuf|wpscan|acunetix|nessus|openvas|burp|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|ccbot|claudebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|facebookexternalhit|spider|crawler)/i;
 
 const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
+// Endpoint may-goi-may (GitHub Actions theo lich): route tu xac thuc "Authorization: Bearer <CRON_SECRET>"
+const CRON_PREFIX = "/api/cron/";
 const WATCH_PARTY = "/api/watch-party";
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
@@ -211,7 +213,10 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server.
     // Webhook Telegram: request tu server Telegram (khong UA trinh duyet / Origin / custom header) ->
     // bo qua kiem tra trinh duyet; route tu xac thuc header X-Telegram-Bot-Api-Secret-Token.
-    let denied = pathname === TELEGRAM_WEBHOOK ? null : checkApiRequest(request);
+    // Cron (/api/cron/*): goi tu GitHub Actions bang curl -> cung bo qua kiem tra trinh duyet; thieu / sai
+    // token Bearer -> route tra 401 (so sanh hang thoi gian). Van chiu rate limit theo IP o buoc 1.
+    const machine = pathname === TELEGRAM_WEBHOOK || pathname.startsWith(CRON_PREFIX);
+    let denied = machine ? null : checkApiRequest(request);
     // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
     // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
     // Quyen that (VIP con han / admin) duoc route kiem tra lai tu Turso.

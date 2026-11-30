@@ -60,6 +60,8 @@ function QuickPlay() {
   );
 }
 
+const PRIORITY_POSTERS = 2;
+
 /** Thu vien: cac tua da co link do admin them (nhom theo ma TMDB), van hien khi TMDB loi. */
 function LibraryRow() {
   const episodes = useEpisodes(null);
@@ -115,13 +117,15 @@ function LibraryRow() {
         <span className="font-mono text-xs text-stone-500">{titles.length} tựa</span>
       </h2>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {titles.map((t) => <PosterCard key={t.id} item={t} badge={`${t.count} nguồn`} />)}
+        {/* 2 poster dau = hang dau tren mobile (2 cot) -> uu tien tai (LCP) */}
+        {titles.map((t, i) => <PosterCard key={t.id} item={t} badge={`${t.count} nguồn`} priority={i < PRIORITY_POSTERS} />)}
       </div>
     </section>
   );
 }
 
 export default function CinemaHome() {
+  const hasLibrary = useEpisodes(null).length > 0;
   useCinemaSession();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
@@ -225,7 +229,8 @@ export default function CinemaHome() {
         ) : state.results.length ? (
           <>
             <div className={`grid grid-cols-2 gap-4 transition-opacity sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 ${state.loading ? "opacity-50" : ""}`}>
-              {state.results.map((r) => <PosterCard key={r.id} item={r} />)}
+              {/* Thu vien rong -> luoi nay la noi dung dau tien co anh: uu tien 2 poster dau */}
+              {state.results.map((r, i) => <PosterCard key={r.id} item={r} priority={!hasLibrary && i < PRIORITY_POSTERS} />)}
             </div>
             {searching && state.page < state.totalPages && (
               <div className="mt-8 text-center">
