@@ -32,7 +32,7 @@ function useVisible() {
 
 function Panel({ className = "", children, ...props }) {
   return (
-    <section className={`${GLASS_SURFACE} rounded-[26px] ${className}`} {...props}>
+    <section className={`${GLASS_SURFACE} rounded-panel ${className}`} {...props}>
       <GlassLayers />
       <div className="relative z-10">{children}</div>
     </section>
@@ -97,7 +97,7 @@ function CopyRow({ label, value, highlight = false }) {
   return (
     <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${highlight ? "border-accent-400/40 bg-accent-400/[0.08]" : "border-white/[0.07] bg-white/[0.03]"}`}>
       <div className="min-w-0">
-        <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500">{label}</p>
+        <p className="text-xs uppercase tracking-[0.18em] text-stone-500">{label}</p>
         <p className={`truncate font-mono text-sm ${highlight ? "font-semibold text-accent-200" : "text-stone-200"}`}>{value}</p>
       </div>
       <button type="button" onClick={copy} aria-label={`Sao chép ${label}`}
@@ -114,7 +114,7 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
     <Panel className="p-5 sm:p-6 motion-safe:animate-rise" aria-live="polite">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Đăng nhập bằng Telegram</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Đăng nhập bằng Telegram</p>
           <h2 className="mt-1 font-display text-2xl text-stone-100">Xác nhận trong bot @{login.bot}</h2>
         </div>
         <button type="button" onClick={onCancel} aria-label="Huỷ đăng nhập" className="text-stone-500 hover:text-white"><X className="size-5" /></button>
@@ -125,7 +125,7 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
       </ol>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <a href={login.link} target="_blank" rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-full border-t border-sky-100/30 bg-gradient-to-b from-telegram-400 to-telegram-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-telegram-400)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_30%,transparent)] transition hover:brightness-110">
+          className="inline-flex items-center gap-2 rounded-control border-t border-sky-100/30 bg-gradient-to-b from-telegram-400 to-telegram-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-telegram-400)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_30%,transparent)] transition hover:brightness-110">
           <Send className="size-4" aria-hidden="true" /> Mở Telegram
         </a>
         <GlassButton icon={checking ? Loader2 : CheckCircle2} iconClassName={checking ? "animate-spin" : ""} onClick={onCheck} disabled={checking}>
@@ -146,7 +146,7 @@ function PaymentBox({ payment, plan, checking, onCheck }) {
     <Panel className="p-5 sm:p-7 motion-safe:animate-rise" aria-live="polite">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Mã yêu cầu {payment.id}</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Mã yêu cầu {payment.id}</p>
           <h2 className="mt-1 font-display text-3xl text-stone-100">Quét mã để chuyển khoản</h2>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-accent-400/40 bg-accent-400/10 px-3 py-1 text-xs text-accent-200">
@@ -226,7 +226,7 @@ function VipTools({ me }) {
 
   return (
     <Panel className="p-5 sm:p-6 motion-safe:animate-rise">
-      <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-400/80">Quyền lợi VIP</p>
+      <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-400/80">Quyền lợi VIP</p>
       <h2 className="mt-1 font-display text-2xl text-stone-100">Phòng VIP của bạn</h2>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
@@ -442,7 +442,7 @@ export default function PricingView() {
       <div className="grid gap-6 md:grid-cols-2">
         {/* Goi Khach */}
         <Panel className="flex flex-col p-6 sm:p-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Guest</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Guest</p>
           <h2 className="mt-2 font-display text-3xl text-stone-100">Khách</h2>
           <p className="mt-4 flex items-baseline gap-2">
             <span className="font-display text-5xl text-stone-200">0đ</span>
@@ -459,8 +459,8 @@ export default function PricingView() {
         <Panel className="flex flex-col p-6 shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_25%,transparent),0_0_80px_-30px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent),0_24px_60px_-20px_rgb(var(--shade)/0.9)] sm:p-8">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-accent-400/20 blur-3xl" />
           <div className="flex items-center justify-between gap-3">
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-400/80">Premium</p>
-            <span className="inline-flex items-center gap-1 rounded-full border border-accent-400/40 bg-accent-400/10 px-2.5 py-0.5 text-[11px] text-accent-200">
+            <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-400/80">Premium</p>
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent-400/40 bg-accent-400/10 px-2.5 py-0.5 text-xs text-accent-200">
               <Sparkles className="size-3" aria-hidden="true" /> Khuyên dùng
             </span>
           </div>
@@ -473,7 +473,7 @@ export default function PricingView() {
           <ul className="flex-1 space-y-3">{VIP_PERKS.map((p) => <Perk key={p} gold>{p}</Perk>)}</ul>
           <div className="mt-8 space-y-2">
             {cta}
-            <p className="text-center text-[11px] text-stone-500">Chuyển khoản {plan?.bankName || "BIDV"} qua VietQR · duyệt thủ công qua Telegram</p>
+            <p className="text-center text-xs text-stone-500">Chuyển khoản {plan?.bankName || "BIDV"} qua VietQR · duyệt thủ công qua Telegram</p>
           </div>
         </Panel>
       </div>

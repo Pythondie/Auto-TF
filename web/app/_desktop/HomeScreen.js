@@ -14,11 +14,11 @@ import DailyQuote from "./DailyQuote";
 function DesktopIcon({ label, icon: Icon, tint, onClick, testId, index, animate }) {
   const body = (
     <>
-      <span className="glass-fill neon-frame relative grid size-14 place-items-center rounded-[18px] backdrop-blur-2xl transition duration-300 group-hover/icon:neon-frame-active group-hover/icon:-translate-y-0.5 group-focus-visible/icon:neon-frame-active sm:size-16">
-        <span aria-hidden="true" className="absolute inset-x-2 top-0.5 h-1/2 rounded-[14px] bg-gradient-to-b from-white/[0.12] to-transparent" />
+      <span className="glass-fill neon-frame relative grid size-14 place-items-center rounded-tile backdrop-blur-2xl transition duration-300 group-hover/icon:neon-frame-active group-hover/icon:-translate-y-0.5 group-focus-visible/icon:neon-frame-active sm:size-16">
+        <span aria-hidden="true" className="absolute inset-x-2 top-0.5 h-1/2 rounded-[calc(var(--radius-tile)-4px)] bg-gradient-to-b from-white/[0.12] to-transparent" />
         <Icon className={`relative size-7 ${tint} drop-shadow-[0_0_10px_currentColor] sm:size-8`} strokeWidth={1.4} aria-hidden="true" />
       </span>
-      <span className="mt-2 line-clamp-2 max-w-[6.5rem] text-center text-[11px] font-medium leading-tight text-stone-300 [text-shadow:0_1px_6px_var(--text-halo)] group-hover/icon:text-white">
+      <span className="mt-2 line-clamp-2 max-w-[6.5rem] text-center text-xs font-medium leading-tight text-stone-300 [text-shadow:0_1px_6px_var(--text-halo)] group-hover/icon:text-white">
         {label}
       </span>
     </>

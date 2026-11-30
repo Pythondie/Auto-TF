@@ -31,7 +31,7 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
 
   return (
     <div className="group/item relative flex flex-col items-center">
-      <span className="pointer-events-none absolute -top-12 whitespace-nowrap rounded-lg border border-violet-300/20 bg-black/80 px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_color-mix(in_srgb,var(--glow-color)_80%,transparent)] backdrop-blur-xl transition-opacity duration-200 group-hover/item:opacity-100 group-focus-within/item:opacity-100">
+      <span aria-hidden="true" className="pointer-events-none absolute -top-12 translate-y-1 whitespace-nowrap rounded-lg border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-ink-950)_94%,transparent)] px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_color-mix(in_srgb,var(--glow-color)_80%,transparent)] backdrop-blur-xl transition duration-150 ease-[var(--ease-standard)] group-hover/item:translate-y-0 group-hover/item:opacity-100 group-has-[:focus-visible]/item:translate-y-0 group-has-[:focus-visible]/item:opacity-100">
         {label}
       </span>
       <motion.div style={{ y: lift }}>
@@ -98,7 +98,7 @@ function ProfileChip({ plan, compact, floating = false }) {
         {initial}
         {premium && (
           <span data-testid="vip-badge"
-            className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-[8px] font-bold leading-[12px] tracking-[0.08em] text-accent-950"
+            className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-xs font-bold leading-[12px] tracking-[0.08em] text-accent-950"
           >
             <Crown className="size-2" strokeWidth={2.5} />VIP
           </span>
@@ -107,7 +107,7 @@ function ProfileChip({ plan, compact, floating = false }) {
       {!compact && (
         <span className="hidden min-w-0 max-w-[7rem] flex-col leading-tight sm:flex">
           <span className="truncate text-xs text-stone-200">{name}</span>
-          <span className={`truncate font-mono text-[9px] uppercase tracking-[0.2em] ${premium ? "text-gold" : "text-stone-500"}`}>
+          <span className={`truncate font-mono text-xs uppercase tracking-[0.2em] ${premium ? "text-gold" : "text-stone-500"}`}>
             {plan.role === "admin" ? "Admin" : premium ? "VIP" : plan.role === "user" ? "Free" : "Khách"}
           </span>
         </span>
@@ -154,7 +154,7 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
         onPointerMove={onPointerMove}
         data-testid="dock"
         className={[
-          "group/dock pointer-events-auto relative flex max-w-full items-end gap-1.5 rounded-[26px] px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
+          "group/dock pointer-events-auto relative flex max-w-full items-end gap-1.5 rounded-panel px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
           "glass-fill neon-frame backdrop-blur-3xl backdrop-saturate-150",
         ].join(" ")}
       >

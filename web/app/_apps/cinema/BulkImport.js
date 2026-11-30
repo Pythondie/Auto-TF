@@ -38,7 +38,7 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
     <div className="space-y-2 border-b border-white/[0.05] px-3 pb-3" role="region" aria-label="Nhập nhiều link">
       <div className="flex items-center gap-1.5">
         <ListVideo className="size-3.5 text-stone-500" aria-hidden="true" />
-        <p className="flex-1 text-[11px] text-stone-400">Mỗi dòng 1 link .m3u8 / .mp4 / YouTube · có thể ghi <span className="font-mono">Tên | link</span> hoặc dán cả file M3U</p>
+        <p className="flex-1 text-xs text-stone-400">Mỗi dòng 1 link .m3u8 / .mp4 / YouTube · có thể ghi <span className="font-mono">Tên | link</span> hoặc dán cả file M3U</p>
         <button type="button" onClick={onClose} aria-label="Đóng nhập nhiều link" className="grid size-6 place-items-center rounded-full text-stone-500 hover:bg-white/10 hover:text-stone-100">
           <X className="size-3.5" aria-hidden="true" />
         </button>
@@ -51,10 +51,10 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         rows={5}
         spellCheck={false}
         placeholder={"https://example.com/live/index.m3u8\nPhim hay | https://example.com/phim.mp4\nhttps://youtu.be/aqz-KE-bpKQ"}
-        className="w-full resize-y rounded-lg border border-white/[0.07] bg-black/30 p-2 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
+        className="w-full resize-y rounded-lg border border-white/[0.07] bg-black/30 p-2 font-mono text-xs leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
       />
       {text.trim() && (
-        <p className="font-mono text-[10px] text-stone-500" data-testid="bulk-summary">
+        <p className="font-mono text-xs text-stone-500" data-testid="bulk-summary">
           <span className="text-emerald-500/80">{parsed.items.length} hợp lệ</span>
           {parsed.duplicates > 0 && <span> · {parsed.duplicates} trùng</span>}
           {parsed.invalid.length > 0 && <span className="text-blood-500" title={parsed.invalid.slice(0, 10).join("\n")}> · {parsed.invalid.length} không hợp lệ</span>}
@@ -66,11 +66,11 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         <button type="button" onClick={() => onPlayList(parsed.items)} disabled={!parsed.items.length} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-stone-300 hover:bg-white/[0.08] disabled:opacity-40">
           <Play className="size-3.5" aria-hidden="true" /> Phát thử
         </button>
-        <button type="button" onClick={save} disabled={!batch.length} className="inline-flex items-center gap-1 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-3 py-1.5 text-xs font-semibold text-rose-50 disabled:opacity-40">
+        <button type="button" onClick={save} disabled={!batch.length} className="inline-flex items-center gap-1 rounded-control border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-3 py-1.5 text-xs font-semibold text-rose-50 disabled:opacity-40">
           <CloudUpload className="size-3.5" aria-hidden="true" /> Lưu {batch.length || ""} link
         </button>
       </div>
-      {note && <p role="status" className="text-[11px] text-accent-300/90">{note}</p>}
+      {note && <p role="status" className="text-xs text-accent-300/90">{note}</p>}
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function Logo({ src, label, wide = false }) {
   const [bad, setBad] = useState(false);
   const size = wide ? "h-8 w-12" : "size-8";
   if (!src || bad) {
-    return <span className={`grid ${size} shrink-0 place-items-center rounded-lg bg-white/[0.05] font-mono text-[10px] text-stone-500`}>{label.slice(0, 2).toUpperCase()}</span>;
+    return <span className={`grid ${size} shrink-0 place-items-center rounded-lg bg-white/[0.05] font-mono text-xs text-stone-500`}>{label.slice(0, 2).toUpperCase()}</span>;
   }
   // Anh tai THANG tu CDN nguon (khong qua server)
   // eslint-disable-next-line @next/next/no-img-element
@@ -44,7 +44,7 @@ export function Row({ active, title, subtitle, logo, wideLogo, sources, onPlay, 
             {sources?.length > 0 && <HealthDot sources={sources} />}
             <span className="truncate">{title}</span>
           </span>
-          <span className="block truncate font-mono text-[10px] text-stone-500">{subtitle}</span>
+          <span className="block truncate font-mono text-xs text-stone-500">{subtitle}</span>
         </span>
       </button>
       {onStar && (
@@ -118,12 +118,12 @@ export function Chip({ active, onClick, children, title }) {
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors ${active ? "border-accent-400/40 bg-accent-400/10 text-accent-300" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-control border px-2 py-0.5 text-xs transition-colors ${active ? "border-accent-400/40 bg-accent-400/10 text-accent-300" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
     >
       {children}
     </button>
   );
 }
 
-export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-1.5 text-[11px] text-stone-300 outline-none focus:border-white/20";
+export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-1.5 text-xs text-stone-300 outline-none focus:border-white/20";
 export const inputCls = "w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20";

@@ -48,7 +48,7 @@ function Key({ k, kind, span, disabled, onPress, label }) {
       disabled={disabled}
       aria-label={label}
       className={[
-        "grid h-full min-h-10 select-none place-items-center rounded-xl border font-mono text-[15px]",
+        "grid h-full min-h-10 select-none place-items-center rounded-xl border font-mono text-base",
         "transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-25",
         span === 2 ? "col-span-2" : span === 3 ? "col-span-3" : "",
         tone,
@@ -217,7 +217,7 @@ export default function Calculator({ payload }) {
 
       {/* Man hinh */}
       <div className="rounded-2xl border border-white/[0.07] bg-black/40 p-3 shadow-[inset_0_2px_10px_rgb(var(--shade)/0.6)]">
-        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-stone-500">
+        <div className="flex items-center justify-between font-mono text-xs uppercase tracking-widest text-stone-500">
           <span>{mode}{mode === "DEC" ? ` · ${angle}` : " · số nguyên"}</span>
           {ans !== undefined && <span>ans = {formatIn(ans, mode) ?? String(ans)}</span>}
         </div>
@@ -248,7 +248,7 @@ export default function Calculator({ payload }) {
 
       {/* Doi he co so */}
       {conversions.length > 1 && (
-        <div className="grid gap-1 rounded-xl border border-white/[0.05] bg-white/[0.02] p-2 font-mono text-[11px]">
+        <div className="grid gap-1 rounded-xl border border-white/[0.05] bg-white/[0.02] p-2 font-mono text-xs">
           {conversions.map(([m, v]) => (
             <button
               key={m}
@@ -288,7 +288,7 @@ export default function Calculator({ payload }) {
                       className="w-full rounded-lg border border-transparent px-2 py-1.5 text-right font-mono transition-colors hover:border-white/[0.06] hover:bg-white/[0.03]"
                     >
                       <span className="block truncate text-xs text-stone-500">
-                        <span className="float-left text-[10px] text-stone-500">{h.mode}</span>{h.expr}
+                        <span className="float-left text-xs text-stone-500">{h.mode}</span>{h.expr}
                       </span>
                       <span className="block truncate text-sm text-stone-200">= {h.out}</span>
                     </button>

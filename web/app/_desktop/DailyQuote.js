@@ -39,11 +39,11 @@ export default function DailyQuote() {
   return (
     <figure
       data-testid="daily-quote"
-      className="glass-fill neon-frame relative isolate w-full max-w-md overflow-hidden rounded-[26px] px-6 pb-6 pt-5 backdrop-blur-3xl backdrop-saturate-150 sm:px-7"
+      className="glass-fill neon-frame relative isolate w-full max-w-md overflow-hidden rounded-panel px-6 pb-6 pt-5 backdrop-blur-3xl backdrop-saturate-150 sm:px-7"
     >
       <span aria-hidden="true" className="gold-hairline" />
       <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--glow-color)_22%,transparent),transparent_70%)]" />
-      <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.34em] text-accent-300/80">
+      <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.34em] text-accent-300/80">
         <Feather className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
         Lời sấm hôm nay
       </p>
@@ -54,7 +54,7 @@ export default function DailyQuote() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
         >
-          <blockquote data-testid="daily-quote-text" className="relative mt-4 font-display text-[1.45rem] font-light italic leading-snug text-stone-100 sm:text-[1.6rem]">
+          <blockquote data-testid="daily-quote-text" className="relative mt-4 font-display text-2xl font-light italic leading-snug text-stone-100 sm:text-2xl">
             <span aria-hidden="true" className="absolute -left-3 -top-3 font-display text-5xl not-italic leading-none text-violet-400/30">“</span>
             {data.quote}
           </blockquote>

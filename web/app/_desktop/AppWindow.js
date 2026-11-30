@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { motion, useDragControls, useMotionValue } from "framer-motion";
 import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
 import usePointerGlow from "./usePointerGlow";
+import Tooltip from "../_ui/Tooltip";
 
 export const windowSpring = { type: "spring", stiffness: 280, damping: 26, mass: 0.9 };
 
@@ -29,18 +30,19 @@ const glassVariants = {
 
 function Light({ label, onClick, color, children, testId }) {
   return (
+    <Tooltip label={label} side="bottom">
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       aria-label={label}
-      title={label}
       data-testid={testId}
-      className={`grid size-3.5 place-items-center rounded-full border border-black/30 ${color} text-black/0 transition group-hover/lights:text-black/70`}
+      className={`relative grid size-3.5 place-items-center rounded-full border border-black/30 ${color} text-black/0 transition after:absolute after:-inset-1.5 after:content-[''] group-hover/lights:text-black/70`}
     >
       {children}
     </button>
+    </Tooltip>
   );
 }
 
@@ -137,7 +139,7 @@ export default function AppWindow({
         variants={glassVariants}
         onPointerMove={onPointerMove}
         className={[
-          "group/win relative isolate flex flex-col overflow-hidden rounded-[22px]",
+          "group/win relative isolate flex flex-col overflow-hidden rounded-window",
           "glass-fill-strong backdrop-blur-3xl backdrop-saturate-150",
           active ? "neon-frame-active" : "neon-frame",
           glassFrame,
@@ -173,7 +175,7 @@ export default function AppWindow({
               </Light>
             )}
           </div>
-          <h2 className={`flex min-w-0 items-center justify-center gap-2 truncate font-display text-[15px] font-semibold tracking-wide ${active ? "text-stone-100" : "text-stone-500"}`}>
+          <h2 className={`flex min-w-0 items-center justify-center gap-2 truncate font-display text-base font-semibold tracking-wide ${active ? "text-stone-100" : "text-stone-500"}`}>
             <Icon className={`size-4 shrink-0 ${app.tint}`} strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate">{app.title}</span>
           </h2>

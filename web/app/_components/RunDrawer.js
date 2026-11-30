@@ -45,14 +45,14 @@ function RunRow({ run, maxDuration, now }) {
             href={run.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-stone-400 transition-colors hover:border-white/20 hover:text-stone-100"
+            className="inline-flex shrink-0 items-center gap-1 rounded-control border border-white/[0.08] px-2.5 py-1 text-xs text-stone-400 transition-colors hover:border-white/20 hover:text-stone-100"
           >
             GitHub <ArrowUpRight className="size-3" strokeWidth={2} aria-hidden="true" />
           </a>
         )}
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
         <div>
           <dt className="text-stone-500">Bắt đầu</dt>
           <dd className="font-mono text-stone-300" title={timeAgo(run.startedAt, now)}>{formatDateTime(run.startedAt)}</dd>
@@ -237,7 +237,7 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
             <div className="flex flex-wrap items-center gap-2">
               <ScheduleChip automation={automation} />
               {schedule.cron && (
-                <span className="font-mono text-[11px] text-stone-500">cron <span className="text-stone-400">{schedule.cron}</span> UTC</span>
+                <span className="font-mono text-xs text-stone-500">cron <span className="text-stone-400">{schedule.cron}</span> UTC</span>
               )}
             </div>
             <p className="mt-2 text-xs leading-relaxed text-stone-400">

@@ -36,7 +36,7 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
               {f.label}
               <span
                 className={[
-                  "min-w-5 rounded-full px-1.5 font-mono text-[11px] leading-5",
+                  "min-w-5 rounded-full px-1.5 font-mono text-xs leading-5",
                   on ? "bg-black/40 text-stone-300" : "bg-white/[0.04] text-stone-500",
                   f.id === "failed" && counts.failed > 0 ? "text-red-400" : "",
                   f.id === "active" && counts.active > 0 ? "text-accent-300" : "",

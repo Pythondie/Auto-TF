@@ -231,7 +231,7 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
             animate="show"
             exit="exit"
             role="status"
-            className="pointer-events-none absolute inset-x-3 top-3 flex items-center gap-1.5 rounded-xl border border-accent-400/25 bg-black/70 px-3 py-1.5 text-[11px] text-accent-300 backdrop-blur-md"
+            className="pointer-events-none absolute inset-x-3 top-3 flex items-center gap-1.5 rounded-xl border border-accent-400/25 bg-black/70 px-3 py-1.5 text-xs text-accent-300 backdrop-blur-md"
           >
             <Shuffle className="size-3 shrink-0" aria-hidden="true" /> {note}
           </motion.p>

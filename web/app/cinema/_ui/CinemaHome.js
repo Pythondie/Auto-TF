@@ -194,7 +194,7 @@ export default function CinemaHome() {
             {searching && state.page < state.totalPages && (
               <div className="mt-8 text-center">
                 <button type="button" onClick={loadMore} disabled={moreLoading}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100"
+                  className="inline-flex items-center gap-2 rounded-control border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100"
                 >
                   {moreLoading && <Loader2 className="size-4 animate-spin" />} Xem thêm
                 </button>
@@ -207,7 +207,7 @@ export default function CinemaHome() {
             <p className="mt-3 text-sm text-stone-400">Không tìm thấy phim nào cho “{debounced}”.</p>
           </Glass>
         )}
-        <p className="mt-8 text-center text-[11px] text-stone-500">
+        <p className="mt-8 text-center text-xs text-stone-500">
           Dữ liệu phim từ TMDB. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác nhận hay chứng nhận.
         </p>
       </section>

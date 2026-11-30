@@ -57,7 +57,7 @@ function SourceChips({ links, current, onPick, type }) {
     <div className="flex flex-wrap gap-1">
       {links.map((l, i) => (
         <button key={l.id} type="button" onClick={() => onPick(l)} title={episodeLabel(l, type)}
-          className={`rounded-full border px-2 py-0.5 text-[10px] ${current === l.id ? "border-accent-200/40 bg-accent-300/15 text-accent-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
+          className={`rounded-full border px-2 py-0.5 text-xs ${current === l.id ? "border-accent-200/40 bg-accent-300/15 text-accent-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
         >
           {l.meta.label || `Nguồn ${i + 1}`}
         </button>
@@ -182,7 +182,7 @@ export default function TitleView({ id }) {
               : <div className="grid aspect-[2/3] place-items-center bg-gradient-to-br from-blood-950 to-ink-950"><Clapperboard className="size-10 text-stone-500" /></div>}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.35em] text-stone-500">
+            <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.35em] text-stone-500">
               {type === "tv" ? <Tv className="size-3.5" /> : <Film className="size-3.5" />} {type === "tv" ? "Phim bộ" : "Phim lẻ"}
             </p>
             <h1 className="mt-2 pb-1 font-display text-4xl font-semibold leading-tight tracking-[-0.01em] sm:text-5xl"><span className="text-silver">{title}</span></h1>
@@ -217,7 +217,7 @@ export default function TitleView({ id }) {
               )}
               {detail?.tmdbUrl && (
                 <a href={detail.tmdbUrl} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-stone-500 hover:text-stone-300"
+                  className="inline-flex items-center gap-1.5 rounded-control px-3 py-2.5 text-sm text-stone-500 hover:text-stone-300"
                 >
                   TMDB <ExternalLink className="size-3.5" />
                 </a>
@@ -247,7 +247,7 @@ export default function TitleView({ id }) {
           <PartyPanel party={party} userRole={userRole} mediaId={id} title={title} playing={trailer ? null : playing} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Đang phát</p>
+              <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Đang phát</p>
               <p className="truncate text-base text-stone-100">{nowLabel || "Chưa chọn nguồn"}</p>
             </div>
             {admin && playing && !trailer && (
@@ -338,7 +338,7 @@ export default function TitleView({ id }) {
           {/* Phim le thuoc bo suu tap (vd. 8 phan Harry Potter) */}
           {detail?.collection?.parts?.length > 1 && (
             <div className="mt-4 border-t border-white/[0.06] pt-3">
-              <p className="mb-2 px-1 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-500">{detail.collection.name}</p>
+              <p className="mb-2 px-1 font-mono text-xs uppercase tracking-[0.25em] text-stone-500">{detail.collection.name}</p>
               <ol className="space-y-0.5">
                 {detail.collection.parts.map((p, i) => (
                   <li key={p.id}>
@@ -347,7 +347,7 @@ export default function TitleView({ id }) {
                     >
                       <span className="w-5 font-mono text-xs text-stone-500">{i + 1}</span>
                       <span className="line-clamp-1 flex-1">{p.title}</span>
-                      <span className="font-mono text-[11px] text-stone-500">{p.year || ""}</span>
+                      <span className="font-mono text-xs text-stone-500">{p.year || ""}</span>
                     </Link>
                   </li>
                 ))}

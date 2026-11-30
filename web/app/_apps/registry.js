@@ -6,7 +6,7 @@ import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, Workfl
 const Loading = ({ error, onRetry }) => (
   <div className="grid h-full place-items-center text-xs text-stone-500">
     {error ? (
-      <button type="button" onClick={onRetry} className="rounded-full border border-white/10 px-4 py-2 text-stone-300 hover:bg-white/[0.06]">
+      <button type="button" onClick={onRetry} className="rounded-control border border-white/10 px-4 py-2 text-stone-300 hover:bg-white/[0.06]">
         Không tải được ứng dụng – bấm để thử lại
       </button>
     ) : "Đang mở…"}
