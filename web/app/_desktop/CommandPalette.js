@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, Globe, House, Palette, Search, SlidersHorizontal, Smartphone, Sparkles,
-} from "lucide-react";
+import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, Globe, House, Info, Palette, Search, SlidersHorizontal, Smartphone, Sparkles } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
@@ -26,6 +24,7 @@ const PAGES = [
   { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
   { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
   { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
+  { path: "/gioi-thieu", icon: Info, title: "Giới thiệu Tộc vinhuni", keywords: "gioi thieu about huong dan phim tat tro giup help loi sam" },
 ];
 
 /**
