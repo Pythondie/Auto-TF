@@ -172,6 +172,121 @@
   }
 }
 
+/* Bong do theo theme - @theme inline: gia tri chen thang vao utility -> --shade cua CHINH phan tu
+   (the xem truoc theme trong bo chon co data-theme rieng van dung bong cua theme do). */
+@theme inline {
+  --shadow-soft: 0 6px 18px -10px rgb(var(--shade) / 0.55);
+  --shadow-raised: 0 18px 40px -18px rgb(var(--shade) / 0.75), inset 0 1px 0 color-mix(in srgb, var(--color-white) 7%, transparent);
+  --shadow-float: 0 30px 80px -24px rgb(var(--shade) / 0.9), 0 0 0 1px var(--hairline);
+}
+
+@keyframes ui-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+@keyframes ui-modal-out {
+  to { opacity: 0; transform: translateY(4px) scale(0.97); }
+}
+@keyframes ui-fade-out {
+  to { opacity: 0; }
+}
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+@keyframes ui-toast-out {
+  to { opacity: 0; transform: translateX(16px); }
+}
+@keyframes ui-shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* ---- Primitives (_ui/*): Modal, Tooltip, Skeleton, Toast ---- */
+@layer components {
+  /* Modal = <dialog> goc (top layer, inert nen, Esc) + bay focus trong Modal.js */
+  .ui-dialog {
+    margin: auto;
+    max-height: min(85dvh, 44rem);
+    width: min(calc(100vw - 2rem), var(--ui-dialog-w, 28rem));
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-panel);
+    background: color-mix(in srgb, var(--color-ink-900) 92%, transparent);
+    color: var(--color-stone-200);
+    box-shadow: var(--shadow-float);
+    backdrop-filter: blur(var(--blur-2xl)) saturate(1.3);
+    overflow: hidden;
+  }
+  .ui-dialog[data-size="sm"] { --ui-dialog-w: 24rem; }
+  .ui-dialog[data-size="lg"] { --ui-dialog-w: 40rem; }
+  .ui-dialog[open] { animation: ui-modal-in 220ms var(--ease-standard); }
+  .ui-dialog[data-closing] { animation: ui-modal-out 160ms var(--ease-standard) forwards; }
+  .ui-dialog::backdrop {
+    background: rgb(var(--shade) / 0.55);
+    backdrop-filter: blur(6px);
+    animation: fade-in 200ms var(--ease-standard);
+  }
+  .ui-dialog[data-closing]::backdrop { animation: ui-fade-out 160ms var(--ease-standard) forwards; }
+
+  /* Tooltip thuan CSS: hien khi hover (tre 300ms) / focus ban phim, an bang Esc (data-hide) */
+  .ui-tip {
+    position: absolute;
+    z-index: 60;
+    pointer-events: none;
+    width: max-content;
+    max-width: 16rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-ink-950) 94%, transparent);
+    color: var(--color-stone-100);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    box-shadow: var(--shadow-soft);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard), visibility 0s linear 150ms;
+  }
+  .ui-tip[data-side="top"] { bottom: calc(100% + 6px); left: 50%; transform: translate(-50%, 2px); }
+  .ui-tip[data-side="bottom"] { top: calc(100% + 6px); left: 50%; transform: translate(-50%, -2px); }
+  .ui-tip[data-side="left"] { right: calc(100% + 6px); top: 50%; transform: translate(2px, -50%); }
+  .ui-tip[data-side="right"] { left: calc(100% + 6px); top: 50%; transform: translate(-2px, -50%); }
+  .ui-tip-wrap:hover > .ui-tip,
+  .ui-tip-wrap:has(:focus-visible) > .ui-tip {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 300ms, 300ms, 0s;
+  }
+  .ui-tip-wrap:has(:focus-visible) > .ui-tip { transition-delay: 0s; }
+  .ui-tip-wrap:hover > .ui-tip[data-side="top"], .ui-tip-wrap:has(:focus-visible) > .ui-tip[data-side="top"],
+  .ui-tip-wrap:hover > .ui-tip[data-side="bottom"], .ui-tip-wrap:has(:focus-visible) > .ui-tip[data-side="bottom"] { transform: translate(-50%, 0); }
+  .ui-tip-wrap:hover > .ui-tip[data-side="left"], .ui-tip-wrap:has(:focus-visible) > .ui-tip[data-side="left"],
+  .ui-tip-wrap:hover > .ui-tip[data-side="right"], .ui-tip-wrap:has(:focus-visible) > .ui-tip[data-side="right"] { transform: translate(0, -50%); }
+  .ui-tip-wrap[data-hide] > .ui-tip { opacity: 0 !important; visibility: hidden !important; }
+
+  /* Skeleton: khoi mo + vet sang luot (tat khi giam chuyen dong) */
+  .ui-skel {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-stone-500) 14%, transparent);
+  }
+  .ui-skel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-stone-300) 12%, transparent), transparent);
+    animation: ui-shimmer 1.6s var(--ease-standard) infinite;
+  }
+
+  /* Toast */
+  .ui-toast { animation: ui-toast-in 220ms var(--ease-standard); }
+  .ui-toast[data-leaving] { animation: ui-toast-out 180ms var(--ease-standard) forwards; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skel::after { display: none; }
+}
+
 /* Chuyen theme: crossfade 300ms (View Transitions), tat khi giam chuyen dong */
 ::view-transition-old(root),
 ::view-transition-new(root) {

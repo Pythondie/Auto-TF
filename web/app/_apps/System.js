@@ -8,6 +8,10 @@ import { api } from "../_lib/api";
 import { clearOfflineCache, promptInstall, requestPersist, storageEstimate, usePwa } from "../_lib/pwa";
 import { useDesktop } from "../_desktop/DesktopContext";
 import ThemeSwitcher from "../_theme/ThemeSwitcher";
+import Button from "../_ui/Button";
+import Modal from "../_ui/Modal";
+import { Skeleton } from "../_ui/Skeleton";
+import { toast } from "../_ui/toast";
 
 const fmtBytes = (n) => {
   if (!n) return "0 B";
@@ -60,11 +64,12 @@ function Problem({ error, hint }) {
 export default function System({ active }) {
   const { authed } = useDesktop();
   const pwa = usePwa();
-  const [storage, setStorage] = useState(null);
+  const [storage, setStorage] = useState(undefined); // undefined = dang tai, null = khong ho tro
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [msg, setMsg] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   const refreshStorage = useCallback(() => storageEstimate().then(setStorage), []);
   useEffect(() => {
@@ -97,18 +102,29 @@ export default function System({ active }) {
 
   async function install() {
     const outcome = await promptInstall();
-    setMsg(outcome === "accepted" ? "Đã cài đặt – mở Tộc vinhuni từ màn hình chính." : outcome === "dismissed" ? "Đã hủy cài đặt." : "Trình duyệt chưa cho phép cài đặt.");
+    if (outcome === "accepted") toast.success("Đã cài đặt", { description: "Mở Tộc vinhuni từ màn hình chính." });
+    else toast.info(outcome === "dismissed" ? "Đã hủy cài đặt." : "Trình duyệt chưa cho phép cài đặt.");
   }
 
   async function clearCache() {
-    const n = await clearOfflineCache();
-    setMsg(n ? `Đã xóa ${n} bộ nhớ offline – trang sẽ tải lại bản mới khi có mạng.` : "Không có bộ nhớ offline nào.");
-    refreshStorage();
+    setClearing(true);
+    try {
+      const n = await clearOfflineCache();
+      if (n) toast.success(`Đã xóa ${n} bộ nhớ offline`, { description: "Trang sẽ tải lại bản mới khi có mạng." });
+      else toast.info("Không có bộ nhớ offline nào.");
+    } catch (err) {
+      toast.error("Không xóa được bộ nhớ offline", { description: err?.message, action: { label: "Thử lại", onClick: clearCache } });
+    } finally {
+      setClearing(false);
+      setConfirmClear(false);
+      refreshStorage();
+    }
   }
 
   async function persist() {
     const ok = await requestPersist();
-    setMsg(ok ? "Trình duyệt sẽ giữ dữ liệu của bạn, không tự xóa khi thiếu dung lượng." : "Trình duyệt từ chối – hãy cài đặt ứng dụng hoặc đánh dấu trang để được giữ dữ liệu.");
+    if (ok) toast.success("Đã bật giữ dữ liệu", { description: "Trình duyệt sẽ không tự xóa dữ liệu khi thiếu dung lượng." });
+    else toast.warn("Trình duyệt từ chối", { description: "Hãy cài đặt ứng dụng hoặc đánh dấu trang để được giữ dữ liệu." });
     refreshStorage();
   }
 
@@ -145,6 +161,13 @@ export default function System({ active }) {
       >
         <Row label="Chế độ offline">{pwa.supported ? swLabel : "Trình duyệt không hỗ trợ"}</Row>
         <Row label="Mạng">{pwa.online ? <span className="inline-flex items-center gap-1"><Wifi className="size-3" aria-hidden="true" /> Có kết nối</span> : <span className="inline-flex items-center gap-1"><WifiOff className="size-3" aria-hidden="true" /> Mất mạng</span>}</Row>
+        {storage === undefined && (
+          <span className="block space-y-2 pt-1" aria-hidden="true">
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-1.5 w-full" />
+            <Skeleton className="h-3.5 w-2/3" />
+          </span>
+        )}
         {storage && (
           <>
             <Row label="Dung lượng đang dùng">{fmtBytes(storage.usage)}{storage.quota ? ` / ${fmtBytes(storage.quota)}` : ""}</Row>
@@ -154,25 +177,34 @@ export default function System({ active }) {
         )}
         <div className="flex flex-wrap gap-2 pt-2">
           {pwa.canInstall && (
-            <button type="button" onClick={install} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
-              <Download className="size-3.5" aria-hidden="true" /> Cài đặt ứng dụng
-            </button>
+            <Button variant="primary" size="sm" icon={Download} onClick={install}>Cài đặt ứng dụng</Button>
           )}
           {storage && !storage.persisted && (
-            <button type="button" onClick={persist} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-stone-200 hover:bg-white/[0.08]">
-              <HardDrive className="size-3.5" aria-hidden="true" /> Giữ dữ liệu
-            </button>
+            <Button size="sm" icon={HardDrive} onClick={persist}>Giữ dữ liệu</Button>
           )}
-          <button type="button" onClick={clearCache} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-stone-300 hover:bg-white/[0.06]">
-            <Trash2 className="size-3.5" aria-hidden="true" /> Xóa bộ nhớ offline
-          </button>
+          <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirmClear(true)}>Xóa bộ nhớ offline</Button>
         </div>
         {!pwa.installed && !pwa.canInstall && pwa.ios && (
           <p className="flex items-center gap-1.5 pt-1 text-[11px] text-stone-500">
             <Share className="size-3" aria-hidden="true" /> iPhone / iPad: bấm Chia sẻ → “Thêm vào MH chính”.
           </p>
         )}
-        {msg && <p role="status" className="pt-1 text-[11px] text-emerald-400">{msg}</p>}
+        <Modal
+          open={confirmClear}
+          onClose={() => !clearing && setConfirmClear(false)}
+          icon={Trash2}
+          size="sm"
+          title="Xóa bộ nhớ offline?"
+          description="Bản sao giao diện và dữ liệu đã lưu để dùng khi mất mạng sẽ bị xóa. Dấu trang, lịch sử và cài đặt của bạn vẫn giữ nguyên."
+          footer={(
+            <>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)} disabled={clearing} data-autofocus>Giữ lại</Button>
+              <Button variant="danger" icon={Trash2} busy={clearing} onClick={clearCache}>Xóa ngay</Button>
+            </>
+          )}
+        >
+          <p className="text-stone-400">Lần mở sau khi có mạng, trang sẽ tải lại bản mới nhất.</p>
+        </Modal>
       </Card>
 
       {!authed ? (
