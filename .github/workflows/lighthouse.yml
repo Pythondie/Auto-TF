@@ -1,0 +1,81 @@
+name: Lighthouse (production)
+
+# Do Lighthouse MOBILE tren ban production (chay tay). Ket qua: Job Summary + annotation (notice).
+# Moi trang chay N lan, lay trung vi Performance; nghi giua cac lan de khong cham rate limit 20 request/phut/IP.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Ten mien can do"
+        default: "https://tndie34.vercel.app"
+        required: true
+      runs:
+        description: "So lan do trang chu (lay trung vi)"
+        default: "5"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cai Lighthouse
+        run: npm i -g lighthouse@12 >/dev/null 2>&1 && lighthouse --version
+
+      - name: Do
+        env:
+          SITE: ${{ inputs.site }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          set -u
+          mkdir -p lh
+          measure() { # $1 = path, $2 = so lan
+            for i in $(seq 1 "$2"); do
+              name="$(echo "$1" | tr '/' '_')_$i"
+              lighthouse "$SITE$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
+                --output=json --output-path="lh/$name.json" --quiet \
+                --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" || echo "::warning::Lighthouse loi: $1 lan $i"
+              sleep 20 # rate limit 20/phut/IP
+            done
+          }
+          measure / "$RUNS"
+          for p in /gioi-thieu /cinema /pricing /arcade; do measure "$p" 2; done
+
+      - name: Tong hop
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const by = {};
+          for (const f of fs.readdirSync("lh")) {
+            const r = JSON.parse(fs.readFileSync("lh/" + f, "utf8"));
+            if (r.runtimeError) continue;
+            const path = new URL(r.finalDisplayedUrl || r.finalUrl).pathname;
+            const c = r.categories, a = r.audits;
+            (by[path] ||= []).push({
+              perf: Math.round(c.performance.score * 100), a11y: Math.round(c.accessibility.score * 100),
+              bp: Math.round(c["best-practices"].score * 100), seo: Math.round(c.seo.score * 100),
+              fcp: Math.round(a["first-contentful-paint"].numericValue), lcp: Math.round(a["largest-contentful-paint"].numericValue),
+              tbt: Math.round(a["total-blocking-time"].numericValue), cls: +a["cumulative-layout-shift"].numericValue.toFixed(3),
+              si: Math.round(a["speed-index"].numericValue),
+            });
+          }
+          const rows = ["| Trang | n | Perf (trung vi) | A11y | BP | SEO | FCP | LCP | TBT | CLS | SI |", "|---|---|---|---|---|---|---|---|---|---|---|"];
+          for (const [path, runs] of Object.entries(by)) {
+            runs.sort((x, y) => x.perf - y.perf);
+            const m = runs[Math.floor(runs.length / 2)];
+            rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
+            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si}`);
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
+          EOF
