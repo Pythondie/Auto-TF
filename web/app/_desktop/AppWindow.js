@@ -157,23 +157,23 @@ export default function AppWindow({
           ].join(" ")}
         >
           <div className="group/lights flex items-center gap-2">
-            <Light label="Đóng" onClick={onClose} color="bg-[#ff5f57]" testId={`window-close-${app.id}`}>
+            <Light label="Đóng" onClick={onClose} color="bg-light-close" testId={`window-close-${app.id}`}>
               <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
             </Light>
             {!mini && (
-              <Light label="Thu gọn xuống Dock" onClick={onMinimize} color="bg-[#febc2e]" testId={`window-minimize-${app.id}`}>
+              <Light label="Thu gọn xuống Dock" onClick={onMinimize} color="bg-light-min" testId={`window-minimize-${app.id}`}>
                 <Minus className="size-2.5" strokeWidth={3} aria-hidden="true" />
               </Light>
             )}
             {!compact && !mini && (
-              <Light label={win.maximized ? "Thu về" : "Phóng to"} onClick={onMaximize} color="bg-[#28c840]" testId={`window-maximize-${app.id}`}>
+              <Light label={win.maximized ? "Thu về" : "Phóng to"} onClick={onMaximize} color="bg-light-max" testId={`window-maximize-${app.id}`}>
                 {win.maximized
                   ? <Minimize2 className="size-2" strokeWidth={3} aria-hidden="true" />
                   : <Maximize2 className="size-2" strokeWidth={3} aria-hidden="true" />}
               </Light>
             )}
           </div>
-          <h2 className={`flex min-w-0 items-center justify-center gap-2 truncate font-serif text-[15px] font-semibold tracking-wide ${active ? "text-stone-100" : "text-stone-500"}`}>
+          <h2 className={`flex min-w-0 items-center justify-center gap-2 truncate font-display text-[15px] font-semibold tracking-wide ${active ? "text-stone-100" : "text-stone-500"}`}>
             <Icon className={`size-4 shrink-0 ${app.tint}`} strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate">{app.title}</span>
           </h2>

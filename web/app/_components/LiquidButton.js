@@ -8,28 +8,28 @@ const TONES = {
   // Ruou vang sam — hanh dong chinh ("Chay Ngay")
   wine: [
     "border-t border-rose-100/25 text-rose-50",
-    "bg-gradient-to-b from-[#a3223a] via-[#6e1124] to-[#3a0811]",
-    "shadow-[0_0_18px_-4px_rgba(163,34,58,0.7),inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-3px_8px_rgba(0,0,0,0.5)]",
-    "hover:shadow-[0_0_30px_-4px_rgba(220,38,38,0.75),0_0_70px_-20px_rgba(220,38,38,0.5),inset_0_1px_0_rgba(255,255,255,0.3),inset_0_-3px_8px_rgba(0,0,0,0.5)]",
+    "bg-gradient-to-b from-blood-600 via-blood-700 to-blood-900",
+    "shadow-[0_0_18px_-4px_color-mix(in_srgb,var(--color-blood-600)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_20%,transparent),inset_0_-3px_8px_rgb(var(--shade)/0.5)]",
+    "hover:shadow-[0_0_30px_-4px_color-mix(in_srgb,var(--color-blood-500)_75%,transparent),0_0_70px_-20px_color-mix(in_srgb,var(--color-blood-500)_50%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_30%,transparent),inset_0_-3px_8px_rgb(var(--shade)/0.5)]",
   ].join(" "),
   // Dong thau — trang thai "bam lan nua de xac nhan"
   brass: [
-    "border-t border-amber-50/50 text-[#1c1305]",
-    "bg-gradient-to-b from-[#f0d290] via-[#c69a3e] to-[#7a5716]",
-    "shadow-[0_0_20px_-4px_rgba(212,166,74,0.75),inset_0_1px_0_rgba(255,255,255,0.5),inset_0_-3px_8px_rgba(60,40,5,0.5)]",
-    "hover:shadow-[0_0_32px_-4px_rgba(212,166,74,0.95),inset_0_1px_0_rgba(255,255,255,0.6),inset_0_-3px_8px_rgba(60,40,5,0.5)]",
+    "border-t border-accent-50/50 text-accent-950",
+    "bg-gradient-to-b from-accent-200 via-accent-500 to-accent-700",
+    "shadow-[0_0_20px_-4px_color-mix(in_srgb,var(--color-accent-400)_75%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_50%,transparent),inset_0_-3px_8px_color-mix(in_srgb,var(--color-accent-900)_50%,transparent)]",
+    "hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--color-accent-400)_95%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_60%,transparent),inset_0_-3px_8px_color-mix(in_srgb,var(--color-accent-900)_50%,transparent)]",
   ].join(" "),
   // Do tham — huy run
   crimson: [
-    "border border-[#dc2626]/50 text-red-200 bg-[#dc2626]/[0.12] backdrop-blur-md",
-    "shadow-[0_0_16px_-6px_rgba(220,38,38,0.7),inset_0_1px_0_rgba(255,255,255,0.08)]",
-    "hover:border-[#dc2626]/80 hover:bg-[#dc2626]/[0.22] hover:text-white",
-    "hover:shadow-[0_0_26px_-4px_rgba(220,38,38,0.8),inset_0_1px_0_rgba(255,255,255,0.12)]",
+    "border border-blood-500/50 text-red-200 bg-blood-500/[0.12] backdrop-blur-md",
+    "shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-500)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_8%,transparent)]",
+    "hover:border-blood-500/80 hover:bg-blood-500/[0.22] hover:text-white",
+    "hover:shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--color-blood-500)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
   ].join(" "),
   // Khoa (dang gui / dang cho / dang chay)
   muted: [
     "border border-white/10 text-white/60 bg-white/[0.04] backdrop-blur-md",
-    "shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_8%,transparent)]",
   ].join(" "),
 };
 
@@ -96,7 +96,7 @@ export function GlassButton({ children, icon: Icon, iconClassName = "", classNam
       className={[
         "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-4 py-2",
         "text-sm font-medium text-stone-300/80 backdrop-blur-md",
-        "shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_8px_20px_-10px_rgba(0,0,0,0.8)]",
+        "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_9%,transparent),0_8px_20px_-10px_rgb(var(--shade)/0.8)]",
         "transition-colors duration-300 hover:border-white/20 hover:bg-white/[0.08] hover:text-white",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,

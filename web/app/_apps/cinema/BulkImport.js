@@ -51,13 +51,13 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         rows={5}
         spellCheck={false}
         placeholder={"https://example.com/live/index.m3u8\nPhim hay | https://example.com/phim.mp4\nhttps://youtu.be/aqz-KE-bpKQ"}
-        className="w-full resize-y rounded-lg border border-white/[0.07] bg-black/30 p-2 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-700 focus:border-white/20"
+        className="w-full resize-y rounded-lg border border-white/[0.07] bg-black/30 p-2 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
       />
       {text.trim() && (
         <p className="font-mono text-[10px] text-stone-500" data-testid="bulk-summary">
           <span className="text-emerald-500/80">{parsed.items.length} hợp lệ</span>
           {parsed.duplicates > 0 && <span> · {parsed.duplicates} trùng</span>}
-          {parsed.invalid.length > 0 && <span className="text-[#dc2626]" title={parsed.invalid.slice(0, 10).join("\n")}> · {parsed.invalid.length} không hợp lệ</span>}
+          {parsed.invalid.length > 0 && <span className="text-blood-500" title={parsed.invalid.slice(0, 10).join("\n")}> · {parsed.invalid.length} không hợp lệ</span>}
           {parsed.truncated && <span> · chỉ đọc {BULK_MAX_LINES} dòng đầu</span>}
           {parsed.items.length > batch.length && <span> · lưu {batch.length} mỗi lần{room < MAX_OPS ? ` (còn chỗ ${room})` : ""}</span>}
         </p>
@@ -66,11 +66,11 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         <button type="button" onClick={() => onPlayList(parsed.items)} disabled={!parsed.items.length} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-stone-300 hover:bg-white/[0.08] disabled:opacity-40">
           <Play className="size-3.5" aria-hidden="true" /> Phát thử
         </button>
-        <button type="button" onClick={save} disabled={!batch.length} className="inline-flex items-center gap-1 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-3 py-1.5 text-xs font-semibold text-rose-50 disabled:opacity-40">
+        <button type="button" onClick={save} disabled={!batch.length} className="inline-flex items-center gap-1 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-3 py-1.5 text-xs font-semibold text-rose-50 disabled:opacity-40">
           <CloudUpload className="size-3.5" aria-hidden="true" /> Lưu {batch.length || ""} link
         </button>
       </div>
-      {note && <p role="status" className="text-[11px] text-[#e2bd6b]/90">{note}</p>}
+      {note && <p role="status" className="text-[11px] text-accent-300/90">{note}</p>}
     </div>
   );
 }

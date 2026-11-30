@@ -12,8 +12,8 @@ export default function manifest() {
     display: "standalone",
     display_override: ["window-controls-overlay", "standalone"],
     orientation: "any",
-    background_color: "#000000",
-    theme_color: "#000000",
+    background_color: "#0b0a09",
+    theme_color: "#0b0a09",
     categories: ["productivity", "entertainment", "utilities"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

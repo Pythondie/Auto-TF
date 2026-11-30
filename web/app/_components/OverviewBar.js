@@ -26,8 +26,8 @@ function Stat({ icon: Icon, label, value, tone, title, className = "" }) {
 function rateTone(rate) {
   if (rate == null) return "text-stone-400";
   if (rate >= 0.9) return "text-emerald-400";
-  if (rate >= 0.6) return "text-[#d4a64a]";
-  return "text-[#dc2626]";
+  if (rate >= 0.6) return "text-accent-400";
+  return "text-blood-500";
 }
 
 /**
@@ -50,8 +50,8 @@ export default function OverviewBar({ total, stats, rate, fetchedAt, loading, po
             title={rate?.total ? `${rate.success}/${rate.total} run hoàn tất gần đây (bỏ qua run bị hủy / bỏ qua)` : "Chưa có dữ liệu"}
           />
           <Stat icon={CircleCheck} label="Thành công" value={authed && stats ? stats.success : dash} tone="text-emerald-400" />
-          <Stat icon={CircleX} label="Thất bại" value={authed && stats ? stats.failure : dash} tone="text-[#dc2626]" />
-          <Stat icon={Activity} label="Đang chạy" value={authed && stats ? stats.active : dash} tone="text-[#d4a64a]" />
+          <Stat icon={CircleX} label="Thất bại" value={authed && stats ? stats.failure : dash} tone="text-blood-500" />
+          <Stat icon={Activity} label="Đang chạy" value={authed && stats ? stats.active : dash} tone="text-accent-400" />
         </div>
 
         <div className="hairline lg:hidden" />
@@ -77,7 +77,7 @@ export default function OverviewBar({ total, stats, rate, fetchedAt, loading, po
                   {polling ? (
                     <>
                       <PulseDot tone="running" />
-                      <span className="text-[#e2bd6b]/90">Tự làm mới mỗi 10 giây</span>
+                      <span className="text-accent-300/90">Tự làm mới mỗi 10 giây</span>
                     </>
                   ) : (
                     <span>Không có run đang chạy · đã dừng tự làm mới</span>

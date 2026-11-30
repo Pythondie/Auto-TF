@@ -104,10 +104,10 @@ function CopyLink({ url }) {
   return (
     <div className="mt-3 flex items-center gap-2">
       <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link mời vào phòng" data-testid="party-link"
-        className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-stone-300 outline-none focus:border-amber-200/40"
+        className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-stone-300 outline-none focus:border-accent-200/40"
       />
       <button type="button" onClick={copy}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-200/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100 transition hover:bg-amber-300/20"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-accent-200/30 bg-accent-300/10 px-3 py-2 text-xs text-accent-100 transition hover:bg-accent-300/20"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Đã chép" : "Chép link"}
       </button>
@@ -122,9 +122,9 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
   const syncable = kind === "hls" || kind === "file";
 
   const noteBox = note && (
-    <div role="status" className={`mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${note.tone === "error" ? "border-rose-300/20 bg-rose-950/40 text-rose-100" : "border-amber-200/20 bg-amber-300/[0.06] text-amber-100"}`}>
+    <div role="status" className={`mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${note.tone === "error" ? "border-rose-300/20 bg-rose-950/40 text-rose-100" : "border-accent-200/20 bg-accent-300/[0.06] text-accent-100"}`}>
       <span className="flex-1">
-        {note.text} {note.href && <Link href={note.href} prefetch={false} className="underline decoration-amber-200/50 underline-offset-2">{note.href === "/pricing" ? "Mở trang VIP" : "Mở phòng"}</Link>}
+        {note.text} {note.href && <Link href={note.href} prefetch={false} className="underline decoration-accent-200/50 underline-offset-2">{note.href === "/pricing" ? "Mở trang VIP" : "Mở phòng"}</Link>}
       </span>
       <button type="button" onClick={dismiss} aria-label="Ẩn" className="text-stone-400 hover:text-stone-200"><X className="size-3.5" /></button>
     </div>
@@ -135,7 +135,7 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
     return (
       <Glass className="p-4" aria-label="Phòng xem chung" data-testid="party-panel">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="grid size-9 place-items-center rounded-full border border-amber-200/30 bg-amber-300/10 text-amber-100 shadow-[0_0_22px_-6px_var(--glow-color)]">
+          <span className="grid size-9 place-items-center rounded-full border border-accent-200/30 bg-accent-300/10 text-accent-100 shadow-[0_0_22px_-6px_var(--glow-color)]">
             <Users className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
@@ -169,16 +169,16 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
           {canHost ? (
             <button type="button" onClick={() => create(playing)} disabled={busy || !syncable} data-testid="party-create"
               title={syncable ? "Mời bạn bè xem cùng lúc" : "Nguồn YouTube / Drive không hỗ trợ xem chung"}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-gradient-to-b from-amber-300/15 to-amber-300/[0.04] px-4 py-2 text-sm text-amber-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-gradient-to-b from-accent-300/15 to-accent-300/[0.04] px-4 py-2 text-sm text-accent-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} Tạo phòng xem chung
-              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-amber-200/30 px-1.5 font-mono text-[9px] tracking-[0.15em] text-amber-200"><Crown className="size-2.5" />VIP</span>
+              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-[9px] tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
             </button>
           ) : (
             <Link href="/pricing" prefetch={false} data-testid="party-locked"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-amber-200/30 hover:text-amber-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-accent-200/30 hover:text-accent-100"
             >
-              <Lock className="size-3.5" /> Tạo phòng xem chung <span className="text-xs text-amber-200/80">· dành cho VIP</span>
+              <Lock className="size-3.5" /> Tạo phòng xem chung <span className="text-xs text-accent-200/80">· dành cho VIP</span>
             </Link>
           )}
           {canHost && !syncable && <span className="text-xs text-stone-500">Nguồn YouTube / Drive không hỗ trợ xem chung.</span>}

@@ -76,15 +76,15 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
       className={`${GLASS_SURFACE} mb-8 rounded-[28px] border border-white/[0.08]`}
     >
       <GlassLayers />
-      <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-[#5b0f1f]/40 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-blood-800/40 blur-3xl" />
 
       <div className="relative z-10 flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <motion.div variants={fadeVariants} className="flex items-center gap-4">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.01] text-rose-200 shadow-[0_0_24px_-6px_rgba(190,40,70,0.6),inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.01] text-rose-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-rose-700)_60%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]">
             <KeyRound className="size-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <div>
-            <h3 className="font-serif text-2xl font-semibold tracking-[-0.01em] text-stone-100">Đăng nhập để chạy automation</h3>
+            <h3 className="font-display text-2xl font-semibold tracking-[-0.01em] text-stone-100">Đăng nhập để chạy automation</h3>
             <p className="mt-0.5 text-sm text-stone-400">Mã OTP 6 số (hết hạn sau 5 phút) sẽ được gửi về Telegram của admin. Khách vẫn dùng tự do mọi ứng dụng trên Dock.</p>
           </div>
         </motion.div>
@@ -97,7 +97,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
               initial="hidden"
               animate="show"
               exit="exit"
-              className="inline-flex items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-sm text-red-300"
+              className="inline-flex items-center gap-2 rounded-full border border-blood-500/30 bg-blood-500/10 px-4 py-2 text-sm text-red-300"
             >
               <CircleAlert className="size-4" strokeWidth={2} aria-hidden="true" />
               Server chưa cấu hình GH_PAT / TELEGRAM_BOT_TOKEN / ADMIN_TELEGRAM_ID
@@ -136,10 +136,10 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
                 maxLength={6}
                 className={[
                   "w-44 rounded-full border border-white/10 bg-black/40 px-5 py-2.5 text-center font-mono text-sm uppercase",
-                  "tracking-[0.3em] text-stone-100 placeholder:text-stone-700 outline-none backdrop-blur-md",
-                  "shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),inset_0_-1px_0_rgba(255,255,255,0.05)]",
-                  "transition-[border-color,box-shadow] duration-300 focus:border-[#d4a64a]/50",
-                  "focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),0_0_0_4px_rgba(212,166,74,0.12)]",
+                  "tracking-[0.3em] text-stone-100 placeholder:text-stone-500 outline-none backdrop-blur-md",
+                  "shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
+                  "transition-[border-color,box-shadow] duration-300 focus:border-accent-400/50",
+                  "focus:shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),0_0_0_4px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent)]",
                 ].join(" ")}
               />
               <LiquidButton type="submit" icon={ShieldCheck} busy={busy} disabled={!codeReady}>

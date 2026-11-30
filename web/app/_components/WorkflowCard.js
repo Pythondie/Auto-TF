@@ -19,7 +19,7 @@ export function ScheduleChip({ automation }) {
   return (
     <span
       title={s.cron ? `cron "${s.cron}" (UTC) · hiển thị theo giờ Việt Nam` : s.hint}
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-[11px] text-stone-300/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-[11px] text-stone-300/80 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]"
     >
       <Icon className="size-3 text-stone-500" strokeWidth={2} aria-hidden="true" />
       <span className={s.kind === "cron" ? "font-mono" : ""}>{s.label}</span>
@@ -56,13 +56,13 @@ export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm 
           "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-300 disabled:opacity-60",
           enabled
-            ? armed ? "border-[#dc2626]/60 bg-[#dc2626]/25" : "border-emerald-400/30 bg-emerald-500/25"
+            ? armed ? "border-blood-500/60 bg-blood-500/25" : "border-emerald-400/30 bg-emerald-500/25"
             : "border-white/10 bg-white/[0.06]",
         ].join(" ")}
       >
         <span
           className={[
-            "grid size-[18px] place-items-center rounded-full bg-gradient-to-b shadow-[0_2px_6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.6)]",
+            "grid size-[18px] place-items-center rounded-full bg-gradient-to-b shadow-[0_2px_6px_rgb(var(--shade)/0.6),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_60%,transparent)]",
             "transition-transform duration-300 ease-liquid",
             enabled ? "translate-x-[21px] from-emerald-100 to-emerald-300" : "translate-x-[3px] from-stone-300 to-stone-500",
           ].join(" ")}
@@ -70,11 +70,11 @@ export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm 
           {busy && <Loader2 className="size-3 animate-spin text-stone-800" aria-hidden="true" />}
         </span>
       </button>
-      <span className={`text-xs ${armed ? "text-[#f87171]" : enabled ? "text-emerald-300/90" : "text-stone-500"}`}>
+      <span className={`text-xs ${armed ? "text-blood-300" : enabled ? "text-emerald-300/90" : "text-stone-500"}`}>
         {armed ? "Bấm lần nữa để tắt" : busy ? "Đang cập nhật…" : enabled ? "Đang bật" : "Đã tắt"}
       </span>
       {(armed || !enabled) && !busy && (
-        <span className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-[#e2bd6b]/80">
+        <span className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-accent-300/80">
           <TriangleAlert className="mt-px size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
           {armed
             ? "Tắt sẽ vô hiệu hóa workflow trên GitHub — chặn cả “Chạy Ngay” cho tới khi bật lại."
@@ -123,7 +123,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
           GLASS_SURFACE,
           "group flex h-full min-h-[280px] flex-col rounded-[26px] border border-white/[0.07]",
           "transition-[border-color,box-shadow] duration-500 ease-liquid hover:border-white/[0.16]",
-          "hover:shadow-[0_32px_70px_-20px_rgba(0,0,0,0.95),0_0_60px_-24px_rgba(127,29,45,0.7),inset_0_1px_0_rgba(255,255,255,0.1)]",
+          "hover:shadow-[0_32px_70px_-20px_rgb(var(--shade)/0.95),0_0_60px_-24px_color-mix(in_srgb,var(--color-blood-700)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
           "has-[button[data-open]:focus-visible]:border-white/30",
         ].join(" ")}
       >
@@ -150,9 +150,9 @@ export default function WorkflowCard({ automation, index, session, run, state, u
             <ScheduleChip automation={automation} />
           </div>
 
-          <h3 className="mt-5 flex items-center gap-1 font-serif text-[1.65rem] font-semibold leading-tight tracking-[-0.01em] text-stone-100">
+          <h3 className="mt-5 flex items-center gap-1 font-display text-[1.65rem] font-semibold leading-tight tracking-[-0.01em] text-stone-100">
             {automation.name}
-            <motion.span variants={nudgeVariants} className="text-stone-600 transition-colors duration-300 group-hover:text-stone-300">
+            <motion.span variants={nudgeVariants} className="text-stone-500 transition-colors duration-300 group-hover:text-stone-300">
               <ChevronRight className="size-5" strokeWidth={1.5} aria-hidden="true" />
             </motion.span>
           </h3>

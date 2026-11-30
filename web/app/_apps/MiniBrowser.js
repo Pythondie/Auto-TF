@@ -79,7 +79,7 @@ function Segments({ segs, onLink }) {
         <a
           href={s.href}
           onClick={(e) => { e.preventDefault(); onLink(s.href); }}
-          className="text-[#e2bd6b] underline decoration-[#e2bd6b]/30 underline-offset-2 hover:decoration-[#e2bd6b]"
+          className="text-accent-300 underline decoration-accent-300/30 underline-offset-2 hover:decoration-accent-300"
         >
           {node}
         </a>
@@ -93,7 +93,7 @@ function Reader({ data, onLink }) {
   return (
     <article className="mx-auto max-w-[720px] px-5 py-8 sm:px-8">
       <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">{data.siteName}</p>
-      <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight text-stone-100">{data.title}</h1>
+      <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-stone-100">{data.title}</h1>
       {data.byline && <p className="mt-2 text-sm text-stone-500">{data.byline}</p>}
       <div className="hairline my-6" />
       <div className="space-y-4 text-[15px] leading-relaxed text-stone-300">
@@ -101,20 +101,20 @@ function Reader({ data, onLink }) {
           switch (b.t) {
             case "h": {
               const size = b.level <= 2 ? "text-2xl" : b.level === 3 ? "text-xl" : "text-lg";
-              return <h2 key={i} className={`pt-3 font-serif font-semibold text-stone-100 ${size}`}>{b.text}</h2>;
+              return <h2 key={i} className={`pt-3 font-display font-semibold text-stone-100 ${size}`}>{b.text}</h2>;
             }
             case "p":
               return <p key={i} className="whitespace-pre-line"><Segments segs={b.segs} onLink={onLink} /></p>;
             case "quote":
               return (
-                <blockquote key={i} className="border-l-2 border-[#7f1d2d] pl-4 italic text-stone-400">
+                <blockquote key={i} className="border-l-2 border-blood-700 pl-4 italic text-stone-400">
                   <Segments segs={b.segs} onLink={onLink} />
                 </blockquote>
               );
             case "list": {
               const Tag = b.ordered ? "ol" : "ul";
               return (
-                <Tag key={i} className={`space-y-1.5 pl-5 ${b.ordered ? "list-decimal" : "list-disc"} marker:text-stone-600`}>
+                <Tag key={i} className={`space-y-1.5 pl-5 ${b.ordered ? "list-decimal" : "list-disc"} marker:text-stone-500`}>
                   {b.items.map((segs, j) => <li key={j}><Segments segs={segs} onLink={onLink} /></li>)}
                 </Tag>
               );
@@ -167,13 +167,13 @@ function SearchResults({ data, query, onOpen }) {
       <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">Kết quả cho “{query}”</p>
 
       {instant && (
-        <section className="rounded-2xl border border-[#d4a64a]/20 bg-[#d4a64a]/[0.05] p-4">
-          {ddg.data.heading && <h2 className="font-serif text-2xl font-semibold text-stone-100">{ddg.data.heading}</h2>}
-          {ddg.data.answer && <p className="mt-1 font-mono text-lg text-[#e2bd6b]">{ddg.data.answer}</p>}
+        <section className="rounded-2xl border border-accent-400/20 bg-accent-400/[0.05] p-4">
+          {ddg.data.heading && <h2 className="font-display text-2xl font-semibold text-stone-100">{ddg.data.heading}</h2>}
+          {ddg.data.answer && <p className="mt-1 font-mono text-lg text-accent-300">{ddg.data.answer}</p>}
           {ddg.data.abstract && <p className="mt-2 text-sm leading-relaxed text-stone-300">{ddg.data.abstract}</p>}
           {ddg.data.definition && <p className="mt-2 text-sm italic text-stone-400">{ddg.data.definition}</p>}
           {(ddg.data.abstractUrl || ddg.data.definitionUrl) && (
-            <button type="button" onClick={() => onOpen(ddg.data.abstractUrl || ddg.data.definitionUrl)} className="mt-2 text-xs text-[#e2bd6b] hover:underline">
+            <button type="button" onClick={() => onOpen(ddg.data.abstractUrl || ddg.data.definitionUrl)} className="mt-2 text-xs text-accent-300 hover:underline">
               {ddg.data.source || "Nguồn"} →
             </button>
           )}
@@ -185,12 +185,12 @@ function SearchResults({ data, query, onOpen }) {
           Wikipedia tiếng Việt {wiki?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
         </h3>
         {wiki?.error && <p className="text-xs text-red-400">{wiki.error}</p>}
-        {wiki?.items?.length === 0 && <p className="text-xs text-stone-600">Không có bài viết phù hợp.</p>}
+        {wiki?.items?.length === 0 && <p className="text-xs text-stone-500">Không có bài viết phù hợp.</p>}
         <ul className="space-y-1">
           {(wiki?.items || []).map((r) => (
             <li key={r.url}>
               <button type="button" onClick={() => onOpen(r.url)} className="w-full rounded-xl border border-transparent p-2.5 text-left transition-colors hover:border-white/[0.07] hover:bg-white/[0.03]">
-                <span className="block text-sm text-[#e2bd6b]">{r.title}</span>
+                <span className="block text-sm text-accent-300">{r.title}</span>
                 <span className="line-clamp-2 block text-xs leading-relaxed text-stone-400">{r.snippet}</span>
               </button>
             </li>
@@ -203,7 +203,7 @@ function SearchResults({ data, query, onOpen }) {
           DuckDuckGo {ddg?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
         </h3>
         {ddg?.error && <p className="text-xs text-red-400">{ddg.error}</p>}
-        {ddg?.data && !instant && ddg.data.related.length === 0 && <p className="text-xs text-stone-600">Không có câu trả lời nhanh.</p>}
+        {ddg?.data && !instant && ddg.data.related.length === 0 && <p className="text-xs text-stone-500">Không có câu trả lời nhanh.</p>}
         <ul className="space-y-1">
           {(ddg?.data?.related || []).map((r) => (
             <li key={r.url}>
@@ -225,7 +225,7 @@ function Home({ onOpen, authed }) {
   const bookmarks = useTable("browser_bookmarks");
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col justify-center px-6 py-10">
-      <p className="text-center font-serif text-4xl font-semibold text-stone-200">Tộc vinhuni</p>
+      <p className="text-center font-display text-4xl font-semibold text-stone-200">Tộc vinhuni</p>
       <p className="mt-1 text-center text-sm text-stone-500">Nhập địa chỉ hoặc từ khóa ở thanh trên</p>
       <div className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {QUICK.map((q) => (
@@ -250,9 +250,9 @@ function Home({ onOpen, authed }) {
               <li key={b.id} className="group/bm flex items-center gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] pr-1 hover:bg-white/[0.05]">
                 <button type="button" onClick={() => onOpen(b.url)} className="min-w-0 flex-1 px-3 py-2 text-left">
                   <span className="block truncate text-sm text-stone-200">{b.title}</span>
-                  <span className="block truncate font-mono text-[10px] text-stone-600">{b.url.replace(/^https?:\/\//, "")}</span>
+                  <span className="block truncate font-mono text-[10px] text-stone-500">{b.url.replace(/^https?:\/\//, "")}</span>
                 </button>
-                <button type="button" onClick={() => removeItem("browser_bookmarks", b.id)} aria-label={`Xóa dấu trang ${b.title}`} className="grid size-6 place-items-center rounded text-stone-600 opacity-0 hover:text-red-400 group-hover/bm:opacity-100 focus:opacity-100">
+                <button type="button" onClick={() => removeItem("browser_bookmarks", b.id)} aria-label={`Xóa dấu trang ${b.title}`} className="grid size-6 place-items-center rounded text-stone-500 opacity-0 hover:text-red-400 group-hover/bm:opacity-100 focus:opacity-100">
                   <Trash2 className="size-3" aria-hidden="true" />
                 </button>
               </li>
@@ -420,7 +420,7 @@ export default function MiniBrowser({ payload }) {
                     : <Globe className="size-3 shrink-0" aria-hidden="true" />}
               <span className="truncate">{t.title}</span>
             </button>
-            <button type="button" onClick={() => closeTab(t.id)} aria-label={`Đóng tab ${t.title}`} className="grid size-4 place-items-center rounded text-stone-600 hover:bg-white/10 hover:text-stone-200">
+            <button type="button" onClick={() => closeTab(t.id)} aria-label={`Đóng tab ${t.title}`} className="grid size-4 place-items-center rounded text-stone-500 hover:bg-white/10 hover:text-stone-200">
               <X className="size-3" aria-hidden="true" />
             </button>
           </div>
@@ -448,7 +448,7 @@ export default function MiniBrowser({ payload }) {
           <span className="sr-only">Địa chỉ</span>
           {tab.url && (secure
             ? <Lock className="pointer-events-none absolute left-3 z-10 size-3 text-emerald-500/80" aria-hidden="true" />
-            : <ShieldAlert className="pointer-events-none absolute left-3 z-10 size-3 text-[#e2bd6b]" aria-hidden="true" />)}
+            : <ShieldAlert className="pointer-events-none absolute left-3 z-10 size-3 text-accent-300" aria-hidden="true" />)}
           <input
             value={tab.input}
             onChange={(e) => patchTab(tab.id, () => ({ input: e.target.value }))}
@@ -456,7 +456,7 @@ export default function MiniBrowser({ payload }) {
             placeholder="Nhập URL hoặc từ khóa tìm kiếm"
             spellCheck={false}
             autoComplete="off"
-            className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none transition-colors placeholder:font-sans placeholder:text-stone-600 focus:border-white/20"
+            className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none transition-colors placeholder:font-sans placeholder:text-stone-500 focus:border-white/20"
           />
         </label>
         {tab.url && tab.mode !== "search" && (
@@ -465,7 +465,7 @@ export default function MiniBrowser({ payload }) {
             onClick={toggleBookmark}
             aria-label={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang"}
             title={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang (đồng bộ)"}
-            className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${bookmark ? "text-[#e2bd6b]" : "text-stone-400"}`}
+            className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${bookmark ? "text-accent-300" : "text-stone-400"}`}
           >
             <Star className="size-3.5" fill={bookmark ? "currentColor" : "none"} aria-hidden="true" />
           </button>
@@ -477,7 +477,7 @@ export default function MiniBrowser({ payload }) {
               onClick={() => load(tab.id, tab.url, tab.mode === "reader" ? "frame" : "reader")}
               aria-label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc"}
               title={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc / proxy"}
-              className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-[#e2bd6b]" : "text-stone-400"}`}
+              className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-accent-300" : "text-stone-400"}`}
             >
               {tab.mode === "reader" ? <MonitorPlay className="size-3.5" aria-hidden="true" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
             </button>}
@@ -488,8 +488,8 @@ export default function MiniBrowser({ payload }) {
         )}
       </form>
       {bookmarkNote && (
-        <p role="status" className="flex items-center justify-between gap-2 border-b border-[#d4a64a]/20 bg-[#d4a64a]/[0.07] px-3 py-1.5 text-[11px] text-[#e2bd6b]">
-          <span className="min-w-0">{bookmarkNote} <a href="/pricing" className="underline underline-offset-2 hover:text-amber-100">Xem gói VIP</a></span>
+        <p role="status" className="flex items-center justify-between gap-2 border-b border-accent-400/20 bg-accent-400/[0.07] px-3 py-1.5 text-[11px] text-accent-300">
+          <span className="min-w-0">{bookmarkNote} <a href="/pricing" className="underline underline-offset-2 hover:text-accent-100">Xem gói VIP</a></span>
           <button type="button" onClick={() => setBookmarkNote("")} className="shrink-0 text-stone-400 hover:text-white" aria-label="Đóng thông báo">✕</button>
         </p>
       )}
@@ -522,7 +522,7 @@ export default function MiniBrowser({ payload }) {
               />
               <p className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-1.5 text-[11px] text-stone-500">
                 <span className="truncate">Trang trắng / “từ chối kết nối”? Trang này chặn nhúng iframe.</span>
-                <button type="button" onClick={() => load(tab.id, tab.url, "reader")} className="shrink-0 text-[#e2bd6b] hover:underline">
+                <button type="button" onClick={() => load(tab.id, tab.url, "reader")} className="shrink-0 text-accent-300 hover:underline">
                   Chuyển sang chế độ đọc
                 </button>
               </p>
@@ -538,7 +538,7 @@ export default function MiniBrowser({ payload }) {
               {reader?.error ? (
                 <div className="grid h-full place-items-center p-6 text-center">
                   <div>
-                    <ShieldAlert className="mx-auto size-8 text-[#dc2626]" strokeWidth={1.5} aria-hidden="true" />
+                    <ShieldAlert className="mx-auto size-8 text-blood-500" strokeWidth={1.5} aria-hidden="true" />
                     <p className="mt-3 text-sm text-red-300">{reader.error}</p>
                     <button type="button" onClick={() => load(tab.id, tab.url, "frame")} className="mt-3 text-xs text-stone-400 hover:text-stone-100 hover:underline">
                       Thử mở trang gốc (iframe)

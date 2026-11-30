@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity, CheckCircle2, Clapperboard, Cloud, Gem, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
+  Activity, CheckCircle2, Palette, Clapperboard, Cloud, Gem, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { clearOfflineCache, promptInstall, requestPersist, storageEstimate, usePwa } from "../_lib/pwa";
 import { useDesktop } from "../_desktop/DesktopContext";
+import ThemeSwitcher from "../_theme/ThemeSwitcher";
 
 const fmtBytes = (n) => {
   if (!n) return "0 B";
@@ -18,7 +19,7 @@ const fmtBytes = (n) => {
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—");
 
 function Badge({ ok, warn, children }) {
-  const tone = ok ? "border-emerald-400/30 text-emerald-300" : warn ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-red-400/30 text-red-300";
+  const tone = ok ? "border-emerald-400/30 text-emerald-300" : warn ? "border-accent-400/40 text-accent-300" : "border-red-400/30 text-red-300";
   return <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${tone}`}>{children}</span>;
 }
 
@@ -50,7 +51,7 @@ function Problem({ error, hint }) {
         <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{error}</span>
       </p>
-      {hint && <p className="mt-1 text-[11px] text-[#e2bd6b]">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-accent-300">{hint}</p>}
     </div>
   );
 }
@@ -124,10 +125,18 @@ export default function System({ active }) {
           <Activity className="size-5 text-sky-300/80" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="font-serif text-2xl font-semibold text-stone-100">Hệ thống</p>
+          <p className="font-display text-2xl font-semibold text-stone-100">Hệ thống</p>
           <p className="text-xs text-stone-500">Cài đặt ứng dụng, bộ nhớ trình duyệt{authed ? " · tình trạng Turso, GitHub, Telegram" : ""}.</p>
         </div>
       </div>
+
+      <section aria-labelledby="sys-theme" className="@container rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
+        <div className="mb-2 flex items-center gap-2">
+          <Palette className="size-4 shrink-0 text-stone-500" aria-hidden="true" />
+          <h3 id="sys-theme" className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-200">Giao diện</h3>
+        </div>
+        <ThemeSwitcher />
+      </section>
 
       <Card
         icon={Download}
@@ -145,7 +154,7 @@ export default function System({ active }) {
         )}
         <div className="flex flex-wrap gap-2 pt-2">
           {pwa.canInstall && (
-            <button type="button" onClick={install} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_rgba(163,34,58,0.8)]">
+            <button type="button" onClick={install} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
               <Download className="size-3.5" aria-hidden="true" /> Cài đặt ứng dụng
             </button>
           )}
@@ -245,7 +254,7 @@ export default function System({ active }) {
         </>
       )}
 
-      <p className="mt-auto flex items-center gap-1.5 text-[11px] leading-relaxed text-stone-600">
+      <p className="mt-auto flex items-center gap-1.5 text-[11px] leading-relaxed text-stone-500">
         <Cloud className="size-3 shrink-0" aria-hidden="true" /> Video / stream luôn đi thẳng từ nguồn, không qua bộ nhớ offline hay máy chủ Vercel.
       </p>
     </div>

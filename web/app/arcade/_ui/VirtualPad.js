@@ -118,7 +118,7 @@ function PadButton({ name, label, onInput, className = "", round = true }) {
       aria-label={label}
       data-on={on}
       data-testid={`pad-${name.toLowerCase()}`}
-      className={`pad-glass pointer-events-auto grid touch-none select-none place-items-center font-semibold text-amber-50/90 ${round ? "rounded-full" : "rounded-full px-3"} ${className}`}
+      className={`pad-glass pointer-events-auto grid touch-none select-none place-items-center font-semibold text-accent-50/90 ${round ? "rounded-full" : "rounded-full px-3"} ${className}`}
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={release}

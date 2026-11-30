@@ -177,7 +177,7 @@ export default function ShortFeed({ payload, active }) {
       <div className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5">
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-stone-500">
           {count ? `${Math.min(index, count - 1) + 1} / ${count}` : "Chưa có video"}
-          {cur && <span className="text-stone-600"> · {cur.label}</span>}
+          {cur && <span className="text-stone-500"> · {cur.label}</span>}
         </p>
         <button type="button" onClick={shuffle} disabled={count < 2} aria-label="Trộn ngẫu nhiên" title="Trộn ngẫu nhiên" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
           <Shuffle className="size-3.5" aria-hidden="true" />
@@ -235,9 +235,9 @@ export default function ShortFeed({ payload, active }) {
           ) : (
             <motion.div key="empty" variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="absolute inset-0 grid place-items-center p-6 text-center">
               <div>
-                <p className="font-serif text-3xl font-semibold text-stone-300">Short Feed</p>
+                <p className="font-display text-3xl font-semibold text-stone-300">Short Feed</p>
                 <p className="mt-1 text-sm text-stone-500">Dán danh sách link TikTok / YouTube Shorts để lướt</p>
-                <button type="button" onClick={() => setEditing(true)} className="mt-4 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-4 py-2 text-xs font-semibold text-rose-50">
+                <button type="button" onClick={() => setEditing(true)} className="mt-4 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50">
                   Thêm link
                 </button>
               </div>
@@ -265,7 +265,7 @@ export default function ShortFeed({ payload, active }) {
               type="button"
               onClick={() => { removeItem("media_items", cur.dbId); setIndex((i) => Math.max(0, Math.min(i, count - 2))); }}
               aria-label="Bỏ video này khỏi feed"
-              className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/50 text-stone-300 backdrop-blur-md hover:bg-[#dc2626]/70"
+              className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/50 text-stone-300 backdrop-blur-md hover:bg-blood-500/70"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
             </button>
@@ -290,7 +290,7 @@ export default function ShortFeed({ payload, active }) {
                   setIndex(firstNew);
                 }
               }}
-              className="absolute inset-x-0 bottom-0 z-20 space-y-2 rounded-t-3xl border-t border-white/[0.12] bg-[#0d0a10]/95 p-4 backdrop-blur-2xl"
+              className="absolute inset-x-0 bottom-0 z-20 space-y-2 rounded-t-3xl border-t border-white/[0.12] bg-ink-900/95 p-4 backdrop-blur-2xl"
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-stone-200">Thêm video</p>
@@ -306,7 +306,7 @@ export default function ShortFeed({ payload, active }) {
                 rows={5}
                 spellCheck={false}
                 placeholder={"Mỗi dòng một link:\nhttps://www.tiktok.com/@user/video/7234567890123456789\nhttps://youtube.com/shorts/xxxxxxxxxxx\nhttps://vm.tiktok.com/ZM…"}
-                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-600 focus:border-white/20"
+                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
               />
               {report && (
                 <div className="space-y-1 text-xs">
@@ -315,7 +315,7 @@ export default function ShortFeed({ payload, active }) {
                   </p>
                   {report.skipped.length > 0 && (
                     <details className="text-stone-500">
-                      <summary className="flex cursor-pointer items-center gap-1 text-[#e2bd6b]">
+                      <summary className="flex cursor-pointer items-center gap-1 text-accent-300">
                         <TriangleAlert className="size-3" aria-hidden="true" /> Bỏ qua {report.skipped.length} link
                       </summary>
                       <ul className="mt-1 max-h-24 space-y-0.5 overflow-y-auto font-mono text-[10px]">
@@ -326,7 +326,7 @@ export default function ShortFeed({ payload, active }) {
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <button type="submit" disabled={busy || !text.trim()} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-4 py-2 text-xs font-semibold text-rose-50 disabled:opacity-40">
+                <button type="submit" disabled={busy || !text.trim()} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 disabled:opacity-40">
                   {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />} Thêm vào feed
                 </button>
                 {count > 0 && (
@@ -335,7 +335,7 @@ export default function ShortFeed({ payload, active }) {
                   </button>
                 )}
                 <span className="flex-1" />
-                <span className="font-mono text-[10px] text-stone-600">↑ ↓ / con lăn để lướt</span>
+                <span className="font-mono text-[10px] text-stone-500">↑ ↓ / con lăn để lướt</span>
               </div>
             </motion.form>
           )}

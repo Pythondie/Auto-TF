@@ -6,14 +6,14 @@
 
 export const THEME_VARS = ["--glass-bg", "--glass-border", "--glow-color"];
 
-// Mac dinh "Cyberpunk Gothic": kinh den rat trong, vien tim nhat, quang neon tim (khop globals.css)
+// Mac dinh = theme "Tro Tan": kinh than am, vien vang tro rat nhat, quang vang tro (khop app/themes.css)
 export const THEME_DEFAULTS = Object.freeze({
-  glassBg: "#08060e",
-  glassAlpha: 0.45,
-  glassBorder: "#c4b5fd",
-  borderAlpha: 0.22,
-  glow: "#b026ff",
-  glowAlpha: 0.65,
+  glassBg: "#120f0d",
+  glassAlpha: 0.55,
+  glassBorder: "#e8d5a8",
+  borderAlpha: 0.16,
+  glow: "#c9a25c",
+  glowAlpha: 0.5,
 });
 
 // Khoang gia tri hop le cua do trong suot (giu giao dien con doc duoc)
@@ -24,7 +24,7 @@ export const THEME_RANGES = Object.freeze({
 });
 
 export const THEME_PRESETS = Object.freeze([
-  { id: "gothic", label: "Cyberpunk Gothic", config: THEME_DEFAULTS },
+  { id: "gothic", label: "Tro Tàn", config: THEME_DEFAULTS },
   { id: "gold", label: "Hoàng kim", config: { glassBg: "#1c150b", glassAlpha: 0.72, glassBorder: "#f0d290", borderAlpha: 0.22, glow: "#f0d290", glowAlpha: 0.8 } },
   { id: "blood", label: "Huyết nguyệt", config: { glassBg: "#22090f", glassAlpha: 0.74, glassBorder: "#fb7185", borderAlpha: 0.2, glow: "#e11d48", glowAlpha: 0.7 } },
   { id: "frost", label: "Băng lam", config: { glassBg: "#0b1220", glassAlpha: 0.62, glassBorder: "#bae6fd", borderAlpha: 0.22, glow: "#7dd3fc", glowAlpha: 0.75 } },

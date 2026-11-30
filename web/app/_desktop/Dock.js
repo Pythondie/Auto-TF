@@ -31,7 +31,7 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
 
   return (
     <div className="group/item relative flex flex-col items-center">
-      <span className="pointer-events-none absolute -top-12 whitespace-nowrap rounded-lg border border-violet-300/20 bg-black/80 px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_rgba(176,38,255,0.8)] backdrop-blur-xl transition-opacity duration-200 group-hover/item:opacity-100 group-focus-within/item:opacity-100">
+      <span className="pointer-events-none absolute -top-12 whitespace-nowrap rounded-lg border border-violet-300/20 bg-black/80 px-2.5 py-1 text-xs text-stone-100 opacity-0 shadow-[0_0_18px_-6px_color-mix(in_srgb,var(--glow-color)_80%,transparent)] backdrop-blur-xl transition-opacity duration-200 group-hover/item:opacity-100 group-focus-within/item:opacity-100">
         {label}
       </span>
       <motion.div style={{ y: lift }}>
@@ -53,14 +53,14 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
               "bg-gradient-to-b from-white/[0.09] to-white/[0.01] backdrop-blur-xl",
               "transition-[border-color,box-shadow] duration-300",
               state === "active"
-                ? "border-violet-300/45 shadow-[0_0_22px_-6px_rgba(176,38,255,0.85),inset_0_1px_0_rgba(255,255,255,0.18)]"
-                : "border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-violet-300/35 hover:shadow-[0_0_20px_-6px_rgba(176,38,255,0.7),inset_0_1px_0_rgba(255,255,255,0.16)]",
+                ? "border-violet-300/45 shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--glow-color)_85%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_18%,transparent)]"
+                : "border-white/[0.09] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)] hover:border-violet-300/35 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--glow-color)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_16%,transparent)]",
             ].join(" ")}
           >
             <span aria-hidden="true" className="absolute inset-x-[12%] top-[3%] h-1/2 rounded-[28%] bg-gradient-to-b from-white/[0.14] to-transparent" />
             <Icon className={`relative size-[46%] ${tint}`} strokeWidth={1.5} aria-hidden="true" />
             {locked && (
-              <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border border-amber-200/40 bg-black text-amber-200">
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border border-accent-200/40 bg-black text-accent-200">
                 <Lock className="size-2.5" />
               </span>
             )}
@@ -71,7 +71,7 @@ function DockItem({ mouseX, label, icon: Icon, tint, state, onClick, reduce, bas
         aria-hidden="true"
         className={[
           "mt-1 size-1 rounded-full transition-colors",
-          state === "active" ? "bg-[#e9c46a] shadow-[0_0_8px_rgba(233,196,106,0.95)]" : state === "open" ? "bg-violet-300/70" : "bg-transparent",
+          state === "active" ? "bg-accent-300 shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent-300)_95%,transparent)]" : state === "open" ? "bg-violet-300/70" : "bg-transparent",
         ].join(" ")}
       />
     </div>
@@ -88,17 +88,17 @@ function ProfileChip({ plan, compact, floating = false }) {
       title={premium ? `${name} · VIP` : `${name} · nâng cấp VIP`}
       className={floating
         // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
-        ? "group/profile glass-fill absolute -top-12 right-1 flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+        ? "group/profile glass-fill absolute -top-12 right-1 flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
         : "group/profile relative mb-1.5 flex items-center gap-2 self-center rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
     >
-      <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-serif text-sm ${premium
-        ? "border-amber-200/50 bg-gradient-to-b from-[#f0d290]/30 to-[#7a5716]/40 text-amber-50 shadow-[0_0_14px_-2px_var(--glow-color)]"
+      <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-display text-sm ${premium
+        ? "border-accent-200/50 bg-gradient-to-b from-accent-200/30 to-accent-700/40 text-accent-50 shadow-[0_0_14px_-2px_var(--glow-color)]"
         : "border-white/15 bg-white/[0.06] text-stone-300"}`}
       >
         {initial}
         {premium && (
           <span data-testid="vip-badge"
-            className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-amber-100/60 bg-gradient-to-b from-[#f6dc9a] to-[#b8892f] px-1 font-mono text-[8px] font-bold leading-[12px] tracking-[0.08em] text-[#1c1305]"
+            className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-[8px] font-bold leading-[12px] tracking-[0.08em] text-accent-950"
           >
             <Crown className="size-2" strokeWidth={2.5} />VIP
           </span>
@@ -196,7 +196,7 @@ export default function Dock({ windows, topId, onApp, onPalette }) {
           base={base}
           label={plan.vip ? "Trạm Game cổ điển" : "Trạm Game cổ điển · VIP"}
           icon={Gamepad2}
-          tint="text-[#e9c46a]"
+          tint="text-accent-300"
           state="closed"
           locked={!plan.vip}
           testId="dock-arcade"

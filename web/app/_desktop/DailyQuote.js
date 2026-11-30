@@ -42,8 +42,8 @@ export default function DailyQuote() {
       className="glass-fill neon-frame relative isolate w-full max-w-md overflow-hidden rounded-[26px] px-6 pb-6 pt-5 backdrop-blur-3xl backdrop-saturate-150 sm:px-7"
     >
       <span aria-hidden="true" className="gold-hairline" />
-      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 size-44 rounded-full bg-[radial-gradient(circle,rgba(176,38,255,0.22),transparent_70%)]" />
-      <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.34em] text-[#e9c46a]/80">
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--glow-color)_22%,transparent),transparent_70%)]" />
+      <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.34em] text-accent-300/80">
         <Feather className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
         Lời sấm hôm nay
       </p>
@@ -54,12 +54,12 @@ export default function DailyQuote() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
         >
-          <blockquote data-testid="daily-quote-text" className="relative mt-4 font-serif text-[1.45rem] font-light italic leading-snug text-stone-100 sm:text-[1.6rem]">
-            <span aria-hidden="true" className="absolute -left-3 -top-3 font-serif text-5xl not-italic leading-none text-violet-400/30">“</span>
+          <blockquote data-testid="daily-quote-text" className="relative mt-4 font-display text-[1.45rem] font-light italic leading-snug text-stone-100 sm:text-[1.6rem]">
+            <span aria-hidden="true" className="absolute -left-3 -top-3 font-display text-5xl not-italic leading-none text-violet-400/30">“</span>
             {data.quote}
           </blockquote>
           <figcaption className="mt-4 flex items-center gap-3 text-xs uppercase tracking-[0.28em] text-stone-400">
-            <span aria-hidden="true" className="h-px w-8 bg-gradient-to-r from-[#e9c46a]/70 to-transparent" />
+            <span aria-hidden="true" className="h-px w-8 bg-gradient-to-r from-accent-300/70 to-transparent" />
             <span data-testid="daily-quote-author">{data.author}</span>
           </figcaption>
         </motion.div>

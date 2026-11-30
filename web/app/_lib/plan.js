@@ -58,7 +58,10 @@ export function applyTheme(preview) {
   const p = current();
   const root = document.documentElement;
   root.classList.toggle("theme-gold", p.vip && p.theme === "gold");
-  const config = preview !== undefined ? preview : p.vip ? p.themeConfig : null;
+  // Mau kinh tuy bien cua VIP chi ap tren theme mac dinh (Tro Tan): 3 theme con lai co bang mau rieng
+  // (vd. Co Tu nen giay sang) -> ghi de --glass-bg toi se lam vo theme.
+  const siteTheme = root.dataset.theme || "tro-tan";
+  const config = siteTheme !== "tro-tan" ? null : preview !== undefined ? preview : p.vip ? p.themeConfig : null;
   root.classList.toggle("theme-custom", Boolean(config));
   if (config) {
     for (const [k, v] of Object.entries(themeVars(config))) root.style.setProperty(k, v);

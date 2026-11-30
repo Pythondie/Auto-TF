@@ -30,7 +30,7 @@ function allowedLevels(list) {
   return low ? [low] : [];
 }
 
-const FRAME = "relative isolate aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_30px_80px_-30px_rgba(0,0,0,0.95),0_0_0_1px_rgba(212,166,74,0.06)]";
+const FRAME = "relative isolate aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_30px_80px_-30px_rgb(var(--shade)/0.95),0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_6%,transparent)]";
 
 const MEDIA_ERRORS = {
   1: "Đã dừng tải video.",
@@ -56,24 +56,24 @@ function GlassNotice({ tone = "error", title, message, src, onRetry, children })
   const Icon = error ? AlertTriangle : FileWarning;
   return (
     <motion.div variants={fadeVariants} initial="hidden" animate="show" exit="exit" role={error ? "alert" : "status"}
-      className={`absolute inset-0 z-40 grid place-items-center overflow-y-auto p-4 backdrop-blur-xl ${error ? "bg-[radial-gradient(ellipse_at_center,rgba(58,8,17,0.55),rgba(5,4,6,0.94)_70%)]" : "bg-[radial-gradient(ellipse_at_center,rgba(46,32,70,0.5),rgba(5,4,6,0.94)_70%)]"}`}
+      className={`absolute inset-0 z-40 grid place-items-center overflow-y-auto p-4 backdrop-blur-xl ${error ? "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-blood-900)_55%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]" : "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-ink-800)_50%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]"}`}
     >
       <div className={`relative w-full max-w-md overflow-hidden rounded-2xl border bg-gradient-to-b p-5 text-center sm:p-6 ${error
-        ? "border-rose-200/10 from-[#1a0d12]/80 to-[#0a0608]/85 shadow-[0_0_60px_-18px_rgba(220,38,38,0.55),inset_0_1px_0_rgba(255,255,255,0.07)]"
-        : "border-violet-200/10 from-[#14101c]/80 to-[#08060b]/85 shadow-[0_0_60px_-18px_rgba(167,139,250,0.45),inset_0_1px_0_rgba(255,255,255,0.07)]"}`}
+        ? "border-rose-200/10 from-blood-950/80 to-ink-900/85 shadow-[0_0_60px_-18px_color-mix(in_srgb,var(--color-blood-500)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]"
+        : "border-violet-200/10 from-ink-800/80 to-ink-950/85 shadow-[0_0_60px_-18px_color-mix(in_srgb,var(--color-violet-400)_45%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]"}`}
       >
         <div aria-hidden="true" className="glass-edge" />
-        <div className={`relative mx-auto grid size-11 place-items-center rounded-full border ${error ? "border-rose-300/25 bg-rose-500/10 text-rose-300 shadow-[0_0_24px_-6px_rgba(244,63,94,0.7)]" : "border-violet-300/25 bg-violet-500/10 text-violet-200 shadow-[0_0_24px_-6px_rgba(167,139,250,0.7)]"}`}>
+        <div className={`relative mx-auto grid size-11 place-items-center rounded-full border ${error ? "border-rose-300/25 bg-rose-500/10 text-rose-300 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-rose-500)_70%,transparent)]" : "border-violet-300/25 bg-violet-500/10 text-violet-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-violet-400)_70%,transparent)]"}`}>
           <Icon className="size-5" />
         </div>
-        <p className="relative mt-3 font-serif text-xl text-stone-50">{title}</p>
+        <p className="relative mt-3 font-display text-xl text-stone-50">{title}</p>
         {message && <p className="relative mt-2 text-sm leading-relaxed text-stone-400">{message}</p>}
         {children}
         {(onRetry || /^https:\/\//.test(src || "")) && (
           <div className="relative mt-5 flex flex-wrap justify-center gap-2">
             {onRetry && (
               <button type="button" onClick={onRetry}
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-amber-300/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-300/20 hover:shadow-[0_0_22px_-6px_rgba(212,166,74,0.8)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-accent-300/10 px-4 py-2 text-sm text-accent-100 transition hover:bg-accent-300/20 hover:shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
               >
                 <RotateCcw className="size-4" /> Thử lại
               </button>
@@ -128,7 +128,7 @@ class PlayerErrorBoundary extends Component {
 function CtrlButton({ label, onClick, active = false, children, ...props }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick} {...props}
-      className={`grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-amber-200/60 ${active ? "text-amber-200 drop-shadow-[0_0_8px_rgba(212,166,74,0.8)]" : "text-stone-100"}`}
+      className={`grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-200/60 ${active ? "text-accent-200 drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-100"}`}
     >
       {children}
     </button>
@@ -138,7 +138,7 @@ function CtrlButton({ label, onClick, active = false, children, ...props }) {
 function Menu({ id, title, children }) {
   return (
     <motion.div id={id} role="menu" aria-label={title} variants={popVariants} initial="hidden" animate="show" exit="exit"
-      className="absolute bottom-full right-0 z-50 mb-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-white/10 bg-[#0d0a10]/95 p-1.5 text-sm shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+      className="absolute bottom-full right-0 z-50 mb-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-white/10 bg-ink-900/95 p-1.5 text-sm shadow-[0_20px_50px_-15px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
     >
       <p className="px-3 pb-1 pt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-500">{title}</p>
       {children}
@@ -152,7 +152,7 @@ function MenuItem({ checked, onClick, children }) {
       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-300 hover:bg-white/[0.06]"
     >
       <span className="truncate">{children}</span>
-      {checked && <Check className="size-4 shrink-0 text-amber-200" />}
+      {checked && <Check className="size-4 shrink-0 text-accent-200" />}
     </button>
   );
 }
@@ -742,7 +742,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       onPointerDown={wake}
       onPointerLeave={() => playing && setIdle(true)}
       aria-label={title ? `Trình phát: ${title}` : "Trình phát video"}
-      className={`group/player ${FRAME} outline-none focus-visible:ring-1 focus-visible:ring-amber-200/40 ${fullscreen ? "rounded-none border-0" : ""} ${!controlsShown ? "player-idle" : ""} ${className}`}
+      className={`group/player ${FRAME} outline-none focus-visible:ring-1 focus-visible:ring-accent-200/40 ${fullscreen ? "rounded-none border-0" : ""} ${!controlsShown ? "player-idle" : ""} ${className}`}
     >
       <video
         ref={videoRef}
@@ -765,7 +765,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
             className={`pointer-events-none absolute inset-0 z-10 grid place-items-center ${status === "loading" ? "bg-black/50 backdrop-blur-[2px]" : ""}`}
           >
             <div className="flex flex-col items-center gap-3">
-              <Loader2 className="size-9 animate-spin text-amber-200/85 drop-shadow-[0_0_12px_rgba(212,166,74,0.7)]" />
+              <Loader2 className="size-9 animate-spin text-accent-200/85 drop-shadow-[0_0_12px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]" />
               {status === "loading" && (
                 <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-400">Đang nạp {isHls ? "luồng HLS" : info.label}</span>
               )}
@@ -778,7 +778,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       <AnimatePresence>
         {status === "ready" && !playing && !waiting && (
           <motion.button key="big" type="button" aria-label="Phát" onClick={togglePlay} variants={popVariants} initial="hidden" animate="show" exit="exit"
-            className="absolute left-1/2 top-1/2 z-20 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-amber-100/30 bg-gradient-to-b from-[#f0d290]/25 to-[#7a5716]/30 text-amber-50 shadow-[0_0_40px_-6px_rgba(212,166,74,0.75),inset_0_1px_0_rgba(255,255,255,0.35)] backdrop-blur-md transition hover:scale-105"
+            className="absolute left-1/2 top-1/2 z-20 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-accent-100/30 bg-gradient-to-b from-accent-200/25 to-accent-700/30 text-accent-50 shadow-[0_0_40px_-6px_color-mix(in_srgb,var(--color-accent-400)_75%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_35%,transparent)] backdrop-blur-md transition hover:scale-105"
           >
             <Play className="ml-1 size-7 fill-current" />
           </motion.button>
@@ -791,7 +791,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
           <button type="button" onClick={partyTap} data-testid="party-tap"
             className="absolute inset-0 z-30 grid place-items-center bg-black/55 backdrop-blur-sm"
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-amber-300/15 px-5 py-2.5 text-sm text-amber-50 shadow-[0_0_30px_-6px_rgba(212,166,74,0.8)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-accent-200/40 bg-accent-300/15 px-5 py-2.5 text-sm text-accent-50 shadow-[0_0_30px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
               <Users className="size-4" /> {partyInfo.text}
             </span>
           </button>
@@ -799,7 +799,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
           <span data-testid="party-status"
             className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate rounded-full border px-3 py-1 text-[11px] backdrop-blur-md ${partyInfo.tone === "warn"
               ? "border-rose-300/30 bg-rose-950/60 text-rose-100"
-              : "border-amber-200/30 bg-black/60 text-amber-100 shadow-[0_0_16px_-6px_rgba(212,166,74,0.8)]"}`}
+              : "border-accent-200/30 bg-black/60 text-accent-100 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"}`}
           >
             <Users className="size-3.5 shrink-0" />
             <span className="truncate">{partyHost ? "Chủ phòng · " : ""}{partyInfo.text}</span>
@@ -809,7 +809,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
 
       {blockedSound && status === "ready" && !partyInfo && (
         <button type="button" onClick={toggleMute}
-          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-black/60 px-3 py-1.5 text-xs text-amber-100 backdrop-blur-md hover:bg-black/80"
+          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-black/60 px-3 py-1.5 text-xs text-accent-100 backdrop-blur-md hover:bg-black/80"
         >
           <Volume2 className="size-3.5" /> Bật tiếng
         </button>
@@ -820,7 +820,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
         <span
           data-testid="resolution-badge"
           className={`pointer-events-none absolute right-3 z-30 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.12em] backdrop-blur-md transition-all duration-300 ${controlsShown ? "bottom-[4.75rem]" : "bottom-3"} ${hd
-            ? "border-amber-200/40 bg-amber-300/15 text-amber-100 shadow-[0_0_14px_-3px_rgba(212,166,74,0.8)]"
+            ? "border-accent-200/40 bg-accent-300/15 text-accent-100 shadow-[0_0_14px_-3px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
             : "border-white/15 bg-black/55 text-stone-300"}`}
         >
           {badge}
@@ -834,7 +834,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
         >
           {live ? (
             <div className="mb-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-rose-300">
-              <span className="size-1.5 animate-pulse rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)]" /> Trực tiếp
+              <span className="size-1.5 animate-pulse rounded-full bg-rose-400 shadow-[0_0_8px_color-mix(in_srgb,var(--color-rose-400)_90%,transparent)]" /> Trực tiếp
             </div>
           ) : (
             <input
@@ -901,7 +901,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                       ))}
                       <div className="my-1 h-px bg-white/10" />
                       <button type="button" role="menuitem" onClick={() => fileRef.current?.click()}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-amber-100/90 hover:bg-amber-300/10"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-accent-100/90 hover:bg-accent-300/10"
                       >
                         <FileUp className="size-4" /> Chọn file .srt / .vtt từ máy
                       </button>
@@ -927,10 +927,10 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                         {[...levels].sort((a, b) => (b.height || b.bitrate) - (a.height || a.bitrate)).map((l) => (
                           capped && l.index > cap ? (
                             <a key={l.index} href="/pricing" role="menuitem" data-testid="locked-level"
-                              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-amber-300/[0.06] hover:text-amber-100"
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-accent-300/[0.06] hover:text-accent-100"
                             >
                               <span className="truncate">{l.label}</span>
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200/30 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.15em] text-amber-200">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-200/30 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.15em] text-accent-200">
                                 <Lock className="size-2.5" /> VIP
                               </span>
                             </a>
@@ -953,7 +953,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                 >
                   <span className="relative">
                     <PictureInPicture2 className={`size-5 ${premium ? "" : "opacity-45"}`} />
-                    {!premium && <Lock className="absolute -bottom-1 -right-1.5 size-3 text-amber-200" />}
+                    {!premium && <Lock className="absolute -bottom-1 -right-1.5 size-3 text-accent-200" />}
                   </span>
                 </CtrlButton>
               )}
@@ -1017,7 +1017,7 @@ export default function UniversalPlayer({
     body = (
       <div className={`${FRAME} grid place-items-center ${className}`}>
         <div className="text-center">
-          <Play className="mx-auto size-8 text-stone-600" />
+          <Play className="mx-auto size-8 text-stone-500" />
           <p className="mt-3 text-sm text-stone-500">Chưa có nguồn phát.</p>
         </div>
       </div>

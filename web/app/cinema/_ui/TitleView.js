@@ -27,7 +27,7 @@ function Meta({ icon: Icon, children }) {
 function PlaylistRow({ active, disabled, onClick, number, title, sub, thumb, chips, children }) {
   return (
     <li className={`group relative flex flex-wrap items-stretch gap-x-3 gap-y-1.5 rounded-xl border p-2 transition ${active
-      ? "border-amber-200/30 bg-gradient-to-r from-amber-300/[0.12] to-transparent shadow-[0_0_24px_-10px_rgba(212,166,74,0.7)]"
+      ? "border-accent-200/30 bg-gradient-to-r from-accent-300/[0.12] to-transparent shadow-[0_0_24px_-10px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]"
       : disabled ? "border-transparent opacity-55" : "border-transparent hover:border-white/10 hover:bg-white/[0.04]"}`}
     >
       <button type="button" onClick={onClick} disabled={disabled} aria-current={active ? "true" : undefined}
@@ -37,11 +37,11 @@ function PlaylistRow({ active, disabled, onClick, number, title, sub, thumb, chi
           {thumb
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={thumb} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-            : <div className="grid size-full place-items-center font-mono text-sm text-stone-600">{number ?? "•"}</div>}
-          {active && <div className="absolute inset-0 grid place-items-center bg-black/45"><Play className="size-5 fill-amber-100 text-amber-100" /></div>}
+            : <div className="grid size-full place-items-center font-mono text-sm text-stone-500">{number ?? "•"}</div>}
+          {active && <div className="absolute inset-0 grid place-items-center bg-black/45"><Play className="size-5 fill-accent-100 text-accent-100" /></div>}
         </div>
         <div className="min-w-0 flex-1">
-          <p className={`line-clamp-1 text-sm ${active ? "text-amber-50" : "text-stone-200"}`}>{number != null && <span className="mr-1.5 font-mono text-xs text-stone-500">{number}.</span>}{title}</p>
+          <p className={`line-clamp-1 text-sm ${active ? "text-accent-50" : "text-stone-200"}`}>{number != null && <span className="mr-1.5 font-mono text-xs text-stone-500">{number}.</span>}{title}</p>
           {sub && <p className="mt-0.5 line-clamp-2 text-xs text-stone-500">{sub}</p>}
         </div>
       </button>
@@ -57,7 +57,7 @@ function SourceChips({ links, current, onPick, type }) {
     <div className="flex flex-wrap gap-1">
       {links.map((l, i) => (
         <button key={l.id} type="button" onClick={() => onPick(l)} title={episodeLabel(l, type)}
-          className={`rounded-full border px-2 py-0.5 text-[10px] ${current === l.id ? "border-amber-200/40 bg-amber-300/15 text-amber-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
+          className={`rounded-full border px-2 py-0.5 text-[10px] ${current === l.id ? "border-accent-200/40 bg-accent-300/15 text-accent-100" : "border-white/10 text-stone-400 hover:text-stone-200"}`}
         >
           {l.meta.label || `Nguồn ${i + 1}`}
         </button>
@@ -173,25 +173,25 @@ export default function TitleView({ id }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={detail.backdrop} alt="" aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover opacity-25 [mask-image:linear-gradient(180deg,#000_30%,transparent)]" />
         )}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050406] via-[#050406]/80 to-transparent" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
         <div className="flex flex-col gap-6 py-6 sm:flex-row sm:p-8">
-          <div className="mx-auto w-40 shrink-0 overflow-hidden rounded-2xl border border-white/10 shadow-[0_30px_60px_-25px_rgba(0,0,0,0.95),0_0_40px_-18px_rgba(212,166,74,0.45)] sm:mx-0 sm:w-48">
+          <div className="mx-auto w-40 shrink-0 overflow-hidden rounded-2xl border border-white/10 shadow-[0_30px_60px_-25px_rgb(var(--shade)/0.95),0_0_40px_-18px_color-mix(in_srgb,var(--color-accent-400)_45%,transparent)] sm:mx-0 sm:w-48">
             {poster && !posterBroken
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={poster} alt={`Poster ${title}`} onError={() => setPosterBroken(true)} className="aspect-[2/3] w-full object-cover" />
-              : <div className="grid aspect-[2/3] place-items-center bg-gradient-to-br from-[#2a0f18] to-[#07060a]"><Clapperboard className="size-10 text-stone-600" /></div>}
+              : <div className="grid aspect-[2/3] place-items-center bg-gradient-to-br from-blood-950 to-ink-950"><Clapperboard className="size-10 text-stone-500" /></div>}
           </div>
           <div className="min-w-0 flex-1">
             <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.35em] text-stone-500">
               {type === "tv" ? <Tv className="size-3.5" /> : <Film className="size-3.5" />} {type === "tv" ? "Phim bộ" : "Phim lẻ"}
             </p>
-            <h1 className="mt-2 pb-1 font-serif text-4xl font-semibold leading-tight tracking-[-0.01em] sm:text-5xl"><span className="text-silver">{title}</span></h1>
+            <h1 className="mt-2 pb-1 font-display text-4xl font-semibold leading-tight tracking-[-0.01em] sm:text-5xl"><span className="text-silver">{title}</span></h1>
             {detail?.originalTitle && detail.originalTitle !== detail.title && <p className="mt-1 text-sm italic text-stone-500">{detail.originalTitle}</p>}
-            {detail?.tagline && <p className="mt-2 font-serif text-lg italic text-amber-100/70">“{detail.tagline}”</p>}
+            {detail?.tagline && <p className="mt-2 font-display text-lg italic text-accent-100/70">“{detail.tagline}”</p>}
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
               {detail?.year && <Meta icon={CalendarDays}>{detail.year}</Meta>}
               {detail?.runtime && <Meta icon={Clock}>{detail.runtime} phút</Meta>}
-              {detail?.rating ? <Meta icon={Star}>{detail.rating.toFixed(1)} / 10 <span className="text-stone-600">({detail.votes})</span></Meta> : null}
+              {detail?.rating ? <Meta icon={Star}>{detail.rating.toFixed(1)} / 10 <span className="text-stone-500">({detail.votes})</span></Meta> : null}
               {type === "tv" && detail?.seasons?.length ? <Meta icon={ListVideo}>{detail.seasons.filter((s) => s.number > 0).length} mùa</Meta> : null}
             </div>
             {detail?.genres?.length ? (
@@ -203,7 +203,7 @@ export default function TitleView({ id }) {
             <div className="mt-5 flex flex-wrap gap-2">
               {links.length > 0 && (
                 <button type="button" onClick={() => play(playing || links[0])}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-100/30 bg-gradient-to-b from-[#c69a3e] to-[#7a5716] px-5 py-2.5 text-sm font-medium text-[#1c1305] shadow-[0_0_22px_-6px_rgba(212,166,74,0.85)] transition hover:shadow-[0_0_32px_-4px_rgba(212,166,74,0.95)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-accent-100/30 bg-gradient-to-b from-accent-500 to-accent-700 px-5 py-2.5 text-sm font-medium text-accent-950 shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-accent-400)_85%,transparent)] transition hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--color-accent-400)_95%,transparent)]"
                 >
                   <Play className="size-4 fill-current" /> Xem ngay
                 </button>
@@ -252,7 +252,7 @@ export default function TitleView({ id }) {
             </div>
             {admin && playing && !trailer && (
               <button type="button" onClick={() => openForm(playing)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-stone-400 hover:border-amber-200/30 hover:text-amber-100"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-stone-400 hover:border-accent-200/30 hover:text-accent-100"
               >
                 <Pencil className="size-3.5" /> Sửa nguồn này
               </button>
@@ -267,7 +267,7 @@ export default function TitleView({ id }) {
                 />
               ) : (
                 <button type="button" onClick={() => openForm(null)}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-amber-200/25 bg-amber-300/[0.03] py-4 text-sm text-amber-100/80 transition hover:border-amber-200/45 hover:bg-amber-300/[0.07] hover:shadow-[0_0_30px_-12px_rgba(212,166,74,0.7)]"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-accent-200/25 bg-accent-300/[0.03] py-4 text-sm text-accent-100/80 transition hover:border-accent-200/45 hover:bg-accent-300/[0.07] hover:shadow-[0_0_30px_-12px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]"
                 >
                   <Plus className="size-4" /> Thêm link video (admin)
                 </button>
@@ -277,15 +277,15 @@ export default function TitleView({ id }) {
         </div>
 
         <Glass as="aside" className="h-fit p-3 sm:p-4 lg:sticky lg:top-6" aria-label="Danh sách phát">
-          <h2 className="mb-3 flex items-center gap-2 px-1 font-serif text-xl text-stone-100">
-            <ListVideo className="size-5 text-amber-200/80" /> {type === "tv" ? "Danh sách tập" : "Các phần"}
+          <h2 className="mb-3 flex items-center gap-2 px-1 font-display text-xl text-stone-100">
+            <ListVideo className="size-5 text-accent-200/80" /> {type === "tv" ? "Danh sách tập" : "Các phần"}
           </h2>
 
           {type === "tv" && seasons.length > 0 && (
             <div role="tablist" aria-label="Mùa" className="mb-3 flex gap-1 overflow-x-auto pb-1">
               {seasons.map((s) => (
                 <button key={s.number} type="button" role="tab" aria-selected={season === s.number} onClick={() => setSeason(s.number)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition ${season === s.number ? "bg-amber-300/15 text-amber-100 shadow-[inset_0_0_0_1px_rgba(212,166,74,0.35)]" : "text-stone-400 hover:bg-white/[0.05] hover:text-stone-200"}`}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition ${season === s.number ? "bg-accent-300/15 text-accent-100 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_35%,transparent)]" : "text-stone-400 hover:bg-white/[0.05] hover:text-stone-200"}`}
                 >
                   {s.number === 0 ? "Đặc biệt" : s.name || `Mùa ${s.number}`}
                 </button>
@@ -307,7 +307,7 @@ export default function TitleView({ id }) {
                     >
                       {admin && (
                         <button type="button" onClick={() => openForm({ meta: { season, episode: e.number } })} aria-label={`Thêm link tập ${e.number}`}
-                          className="grid size-7 place-items-center rounded-full text-stone-500 opacity-70 hover:bg-amber-300/10 hover:text-amber-100 group-hover:opacity-100"
+                          className="grid size-7 place-items-center rounded-full text-stone-500 opacity-70 hover:bg-accent-300/10 hover:text-accent-100 group-hover:opacity-100"
                         >
                           <Plus className="size-3.5" />
                         </button>
@@ -343,11 +343,11 @@ export default function TitleView({ id }) {
                 {detail.collection.parts.map((p, i) => (
                   <li key={p.id}>
                     <Link href={`/cinema/${p.id}`} prefetch={false} aria-current={p.id === id ? "page" : undefined}
-                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition ${p.id === id ? "bg-amber-300/10 text-amber-100" : "text-stone-400 hover:bg-white/[0.04] hover:text-stone-200"}`}
+                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition ${p.id === id ? "bg-accent-300/10 text-accent-100" : "text-stone-400 hover:bg-white/[0.04] hover:text-stone-200"}`}
                     >
-                      <span className="w-5 font-mono text-xs text-stone-600">{i + 1}</span>
+                      <span className="w-5 font-mono text-xs text-stone-500">{i + 1}</span>
                       <span className="line-clamp-1 flex-1">{p.title}</span>
-                      <span className="font-mono text-[11px] text-stone-600">{p.year || ""}</span>
+                      <span className="font-mono text-[11px] text-stone-500">{p.year || ""}</span>
                     </Link>
                   </li>
                 ))}

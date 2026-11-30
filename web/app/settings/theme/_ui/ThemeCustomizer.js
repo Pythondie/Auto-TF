@@ -26,10 +26,10 @@ export function ThemePreview() {
         <GlassLayers />
         <div className="relative z-10">
           <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Xem trước</p>
-          <h3 className="mt-2 font-serif text-2xl text-stone-50">Đêm Gothic</h3>
+          <h3 className="mt-2 font-display text-2xl text-stone-50">Đêm Gothic</h3>
           <p className="mt-2 text-sm leading-relaxed text-stone-400">Kính mờ, viền sáng và quầng sáng đổi theo lựa chọn của bạn – trên mọi trang.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-100/60 bg-gradient-to-b from-[#f6dc9a] to-[#b8892f] px-2 font-mono text-[10px] font-bold leading-5 text-[#1c1305] vip-badge">
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-2 font-mono text-[10px] font-bold leading-5 text-accent-950 vip-badge">
               <Crown className="size-3" strokeWidth={2.5} />VIP
             </span>
             <span className="rounded-full border border-[var(--glass-border)] px-3 py-1 text-xs text-stone-300">Viền kính</span>
@@ -44,7 +44,7 @@ export function ThemePreview() {
           {["Rạp phim", "Thư viện", "Trạm Game"].map((t, i) => (
             <div key={t} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2 text-sm text-stone-300">
               {t}
-              <span className={`size-2 rounded-full ${i === 0 ? "bg-amber-200 shadow-[0_0_10px_var(--glow-color)]" : "bg-stone-600"}`} />
+              <span className={`size-2 rounded-full ${i === 0 ? "bg-accent-200 shadow-[0_0_10px_var(--glow-color)]" : "bg-stone-600"}`} />
             </div>
           ))}
         </div>
@@ -58,7 +58,7 @@ function ColorRow({ field, cfg, onChange }) {
   return (
     <div className="rounded-2xl border border-white/[0.06] bg-black/20 p-4">
       <div className="flex items-center gap-3">
-        <label className="relative grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+        <label className="relative grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-white/15 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]">
           <input type="color" value={cfg[field.key]} onChange={(e) => onChange({ [field.key]: e.target.value.toLowerCase() })}
             aria-label={`Chọn màu ${field.label}`} data-testid={`color-${field.key}`}
             className="absolute -inset-2 size-[calc(100%+1rem)] cursor-pointer border-0 bg-transparent p-0"
@@ -127,11 +127,11 @@ export default function ThemeCustomizer({ initial, canSave }) {
         <GlassLayers />
         <div className="relative z-10 space-y-5">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-full border border-amber-200/30 bg-amber-300/10 text-amber-100 shadow-[0_0_24px_-6px_var(--glow-color)]">
+            <span className="grid size-10 place-items-center rounded-full border border-accent-200/30 bg-accent-300/10 text-accent-100 shadow-[0_0_24px_-6px_var(--glow-color)]">
               <Palette className="size-5" />
             </span>
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-amber-200/80">Đặc quyền VIP</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-200/80">Đặc quyền VIP</p>
               <p className="text-sm text-stone-300">Đổi màu – thấy ngay trên toàn trang. Bấm Lưu để giữ lại.</p>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
                 <button key={p.id} type="button" onClick={() => update({ ...p.config })} data-testid={`preset-${p.id}`}
                   aria-pressed={activePreset === p.id}
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition ${activePreset === p.id
-                    ? "border-amber-200/50 bg-amber-300/10 text-amber-50"
+                    ? "border-accent-200/50 bg-accent-300/10 text-accent-50"
                     : "border-white/10 bg-white/[0.03] text-stone-300 hover:border-white/20"}`}
                 >
                   <span aria-hidden="true" className={`theme-swatch theme-swatch-${p.id} size-4 shrink-0 rounded-full border border-white/20`} />
@@ -161,7 +161,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
           {canSave ? (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button type="button" onClick={() => persist(cfg)} disabled={status.busy || !dirty} data-testid="theme-save"
-                className="inline-flex items-center gap-2 rounded-full border border-amber-100/40 bg-gradient-to-b from-[#f0d290] to-[#a57a2c] px-5 py-2.5 text-sm font-semibold text-[#1c1305] shadow-[0_0_24px_-6px_rgba(212,166,74,0.9)] transition disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-5 py-2.5 text-sm font-semibold text-accent-950 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {status.busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Lưu theme
               </button>
@@ -170,7 +170,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
               >
                 <RotateCcw className="size-4" /> Mặc định
               </button>
-              {dirty && !status.busy && <span className="text-xs text-amber-200/80">Chưa lưu</span>}
+              {dirty && !status.busy && <span className="text-xs text-accent-200/80">Chưa lưu</span>}
             </div>
           ) : (
             <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-stone-400">
@@ -186,7 +186,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
         <ThemePreview />
         <p className="text-xs leading-relaxed text-stone-500">
           Theme chỉ gồm mã màu và độ đậm, được kiểm tra trên máy chủ trước khi lưu vào tài khoản. Hết hạn VIP thì giao diện tự trở về mặc định.
-          {" "}<Link href="/" prefetch={false} className="text-amber-200/80 underline decoration-amber-200/30 underline-offset-2">Về Sảnh</Link> để xem theme trên màn hình chính.
+          {" "}<Link href="/" prefetch={false} className="text-accent-200/80 underline decoration-accent-200/30 underline-offset-2">Về Sảnh</Link> để xem theme trên màn hình chính.
         </p>
       </div>
     </div>

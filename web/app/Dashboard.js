@@ -290,7 +290,7 @@ export default function Dashboard() {
         });
         if (active && run?.id && !run.cancelling) {
           list.push({
-            id: `cancel:${a.id}`, group: "Workflow", icon: Square, tone: "text-[#dc2626]", confirm: true,
+            id: `cancel:${a.id}`, group: "Workflow", icon: Square, tone: "text-blood-500", confirm: true,
             title: `Hủy run · ${a.name}`, subtitle: `Run #${run.number ?? run.id}`, keywords: `huy cancel stop ${kw}`,
             run: () => actions.current.cancelRun(a, run, true),
           });
@@ -298,7 +298,7 @@ export default function Dashboard() {
         if (a.trigger === "cron" && states[a.id]) {
           list.push({
             id: `toggle:${a.id}`, group: "Workflow",
-            icon: disabled ? CalendarClock : CalendarOff, tone: disabled ? "text-emerald-400" : "text-[#e2bd6b]",
+            icon: disabled ? CalendarClock : CalendarOff, tone: disabled ? "text-emerald-400" : "text-accent-300",
             confirm: !disabled,
             title: `${disabled ? "Bật" : "Tắt"} lịch tự động · ${a.name}`,
             subtitle: disabled ? "Kích hoạt lại workflow" : "Chặn cả lịch lẫn chạy tay",
@@ -359,13 +359,13 @@ export default function Dashboard() {
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-violet-300/60">GitHub Actions</p>
-            <h2 id="automations-title" className="mt-1 font-serif text-3xl font-medium tracking-[-0.01em] text-stone-100 @2xl:text-4xl">
+            <h2 id="automations-title" className="mt-1 font-display text-3xl font-medium tracking-[-0.01em] text-stone-100 @2xl:text-4xl">
               Automation Control
             </h2>
           </div>
           <div className="flex items-center gap-2">
             <a href="/pricing" aria-label="Nâng cấp VIP"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#d4a64a]/35 bg-[#d4a64a]/[0.08] px-3 py-2 text-sm font-medium text-[#f0d290] backdrop-blur-md transition hover:border-[#d4a64a]/60 hover:shadow-[0_0_24px_-8px_rgba(212,166,74,0.8)] sm:px-4">
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
               <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">VIP</span>
             </a>
@@ -425,8 +425,8 @@ export default function Dashboard() {
           </ul>
         ) : (
           <div className="flex flex-col items-center gap-3 rounded-[26px] border border-dashed border-white/[0.08] px-6 py-16 text-center">
-            <SearchX className="size-7 text-stone-600" strokeWidth={1.5} aria-hidden="true" />
-            <p className="font-serif text-xl text-stone-300">Không có workflow nào khớp</p>
+            <SearchX className="size-7 text-stone-500" strokeWidth={1.5} aria-hidden="true" />
+            <p className="font-display text-xl text-stone-300">Không có workflow nào khớp</p>
             <p className="text-sm text-stone-500">
               {!authed && filter !== "all"
                 ? "Đăng nhập để lọc theo trạng thái chạy."

@@ -32,9 +32,9 @@ export default function Clock() {
 
   return (
     <div data-testid="desktop-clock" className={`select-none transition-opacity duration-700 ${now ? "opacity-100" : "opacity-0"}`}>
-      <time dateTime={now?.toISOString()} className="text-neon block font-serif text-[5.5rem] font-light leading-none tracking-[-0.03em] tabular-nums sm:text-[7.5rem]">
+      <time dateTime={now?.toISOString()} className="text-neon block font-display text-display font-light leading-none tracking-[-0.03em] lining-nums tabular-nums">
         {hh}
-        <span className="mx-1 inline-block text-[#e9c46a]/80 motion-safe:animate-pulse">:</span>
+        <span className="mx-1 inline-block text-accent-300/80 motion-safe:animate-pulse">:</span>
         {mm}
       </time>
       <p className="mt-3 text-sm font-light uppercase tracking-[0.32em] text-stone-400 first-letter:uppercase">{date}</p>
