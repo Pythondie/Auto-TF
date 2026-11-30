@@ -1,12 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark, CheckCircle2, CloudOff, CloudUpload, Database, Download, Film, History, Loader2, RefreshCw, TriangleAlert, Upload, Users, WifiOff,
 } from "lucide-react";
-import { exportVault, importVault, pushLocalToCloud, refreshShared, syncVault, useTable, useVaultStatus } from "../_lib/vault";
+import { exportVault, importVault, loadVault, pushLocalToCloud, refreshShared, syncVault, useTable, useVaultStatus } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
+import { useDesktop } from "../_desktop/DesktopContext";
+import Button from "../_ui/Button";
+import { LoadingRegion, Skeleton } from "../_ui/Skeleton";
+import { EmptyState } from "../_ui/States";
 
 function Stat({ icon: Icon, label, value }) {
   return (
@@ -34,10 +38,14 @@ export default function Vault() {
   const bookmarks = useTable("browser_bookmarks");
   const history = useTable("tool_history");
   const fileRef = useRef(null);
+  useEffect(() => { loadVault(); }, []); // Desktop thuong da nap luc ranh; goi lai an toan (idempotent) phong khi lan do loi mang
   const [msg, setMsg] = useState(null); // { ok, text }
 
   const count = (kind) => media.filter((m) => m.kind === kind).length;
   const scans = history.filter((h) => h.tool === "osint").slice(0, 8);
+  const { openApp } = useDesktop();
+  const isEmpty = status.loaded && media.length + bookmarks.length + history.length === 0;
+  const resync = () => (status.authed ? syncVault() : refreshShared({ force: true }));
 
   function download() {
     const blob = new Blob([JSON.stringify(exportVault(), null, 2)], { type: "application/json" });
@@ -91,6 +99,25 @@ export default function Vault() {
         {status.pending > 0 && <span className="shrink-0 font-mono text-xs text-stone-500">{status.pending} chờ gửi</span>}
       </p>
 
+      {status.online && status.error && (
+        <Button variant="secondary" size="sm" icon={RefreshCw} busy={status.syncing} onClick={resync} className="-mt-2 self-start">Thử đồng bộ lại</Button>
+      )}
+
+      {!status.loaded ? (
+        <LoadingRegion label="Đang mở kho dữ liệu…" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[68px]" rounded="rounded-xl" />)}
+        </LoadingRegion>
+      ) : isEmpty ? (
+        <EmptyState
+          compact
+          icon={Database}
+          className="rounded-panel border border-dashed border-white/[0.08]"
+          title="Hầm lưu trữ còn trống trơn"
+          description="Lưu kênh, phim hay dấu trang ở Rạp phim / Trình duyệt – hoặc nhập lại một file sao lưu JSON."
+          action={<Button size="sm" variant="primary" icon={Film} onClick={() => openApp("cinema")}>Mở Rạp phim</Button>}
+          secondary={<Button size="sm" variant="ghost" icon={Upload} onClick={() => fileRef.current?.click()}>Nhập JSON</Button>}
+        />
+      ) : (
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Stat icon={Film} label="Kênh & phim" value={count("channel") + count("movie")} />
         <Stat icon={Film} label="Tập phim (Rạp)" value={count("episode")} />
@@ -98,6 +125,7 @@ export default function Vault() {
         <Stat icon={Bookmark} label="Dấu trang" value={bookmarks.length} />
         <Stat icon={History} label="Lịch sử công cụ" value={history.length} />
       </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-control border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
@@ -124,7 +152,7 @@ export default function Vault() {
         )}
         <button
           type="button"
-          onClick={() => (status.authed ? syncVault() : refreshShared({ force: true }))}
+          onClick={resync}
           disabled={status.syncing || !status.online}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-stone-300 hover:bg-white/[0.06] disabled:opacity-40"
         >

@@ -9,6 +9,8 @@ import PartyPanel, { usePartyRoom } from "./PartyPanel";
 import EpisodeForm from "./EpisodeForm";
 import { episodeLabel, useCinemaSession, useEpisodes, useTmdb } from "./hooks";
 import { Glass, TmdbNotice } from "./ui";
+import { Skeleton } from "../../_ui/Skeleton";
+import { EmptyState } from "../../_ui/States";
 
 /** Doc / ghi ?v=<id nguon> tren URL bang history (KHONG dieu huong -> khong tai lai trang). */
 const readParam = (k) => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(k));
@@ -71,7 +73,7 @@ export default function TitleView({ id }) {
   const { admin } = useCinemaSession();
   const plan = usePlan();
   const userRole = admin ? "admin" : plan.role;
-  const { data: detail, error } = useTmdb(`/api/movies/${id}`);
+  const { data: detail, error, retry } = useTmdb(`/api/movies/${id}`);
   const links = useEpisodes(id);
   const [current, setCurrent] = useState(null); // id nguon dang phat
   const [trailer, setTrailer] = useState(false);
@@ -227,7 +229,7 @@ export default function TitleView({ id }) {
         </div>
       </section>
 
-      {error && <div className="mb-6"><TmdbNotice error={error} /></div>}
+      {error && <div className="mb-6"><TmdbNotice error={error} onRetry={retry} /></div>}
 
       {/* ---------------- Trinh phat + danh sach phat */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -296,7 +298,7 @@ export default function TitleView({ id }) {
           <ul className="max-h-[32rem] space-y-1 overflow-y-auto pr-1 lg:max-h-[calc(100dvh-12rem)]">
             {type === "tv" ? (
               <>
-                {seasonLoading && !tmdbEpisodes && Array.from({ length: 4 }, (_, i) => <li key={i} className="h-16 rounded-xl bg-white/[0.03]" />)}
+                {seasonLoading && !tmdbEpisodes && Array.from({ length: 4 }, (_, i) => <li key={i} aria-hidden="true"><Skeleton className="h-16 w-full" rounded="rounded-xl" /></li>)}
                 {tmdbEpisodes?.map((e) => {
                   const epLinks = seasonLinks.filter((l) => l.meta.episode === e.number);
                   const active = epLinks.some((l) => l.id === current) && !trailer;
@@ -319,7 +321,7 @@ export default function TitleView({ id }) {
                   <PlaylistRow key={l.id} number={l.meta.episode} title={episodeLabel(l, type)} sub={l.meta.source ? `Nguồn ${l.meta.source}` : null} active={l.id === current && !trailer} onClick={() => play(l)} />
                 ))}
                 {!seasonLoading && !tmdbEpisodes?.length && !extraLinks.length && (
-                  <li className="px-2 py-6 text-center text-sm text-stone-500">Chưa có tập nào{admin ? " – bấm “Thêm link video”." : "."}</li>
+                  <li><EmptyState compact icon={Tv} title="Chưa có tập nào được thắp" description={admin ? "Bấm “Thêm link video” để thêm tập đầu tiên." : "Quay lại sau – admin sẽ sớm thêm tập phim."} /></li>
                 )}
               </>
             ) : (

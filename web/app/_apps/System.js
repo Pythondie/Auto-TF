@@ -10,8 +10,9 @@ import { useDesktop } from "../_desktop/DesktopContext";
 import ThemeSwitcher from "../_theme/ThemeSwitcher";
 import Button from "../_ui/Button";
 import Modal from "../_ui/Modal";
-import { Skeleton } from "../_ui/Skeleton";
+import { LoadingRegion, Skeleton, SkeletonCard } from "../_ui/Skeleton";
 import { toast } from "../_ui/toast";
+import { ErrorState } from "../_ui/States";
 
 const fmtBytes = (n) => {
   if (!n) return "0 B";
@@ -220,7 +221,14 @@ export default function System({ active }) {
               {loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-3.5" aria-hidden="true" />} Kiểm tra lại
             </button>
           </div>
-          {error && <Problem error={error} />}
+          {error && !loading && (
+            <ErrorState compact className="rounded-xl border border-blood-500/25 bg-blood-500/[0.05]" title="Tháp canh chưa hồi đáp" description="Không kiểm tra được máy chủ – thử lại sau giây lát." error={error} onRetry={check} />
+          )}
+          {loading && !health && (
+            <LoadingRegion label="Đang kiểm tra máy chủ…" className="grid gap-2 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => <SkeletonCard key={i} />)}
+            </LoadingRegion>
+          )}
           {health && (
             <div className="grid gap-2 sm:grid-cols-2">
               <Card icon={Database} title="Turso (kho dữ liệu)" badge={!t.configured ? <Badge warn>Chưa cấu hình</Badge> : t.ok ? <Badge ok>{t.latencyMs} ms</Badge> : <Badge>Lỗi</Badge>}>

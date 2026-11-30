@@ -8,6 +8,8 @@ import { AlertTriangle, FileUp, Gamepad2, Keyboard, Loader2, Maximize2, MousePoi
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { ARCADE_ACCEPT, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, ROM_HEADER_BYTES, guessCore, systemOf, validateRom } from "@/lib/arcade";
 import VirtualPad from "./VirtualPad";
+import Button from "../../_ui/Button";
+import { ErrorState } from "../../_ui/States";
 
 // Phim khong chuyen vao game khi nguoi dung dang thao tac o dieu khien cua trang
 const INTERACTIVE = "input, select, textarea, button, a[href], [contenteditable=''], [contenteditable='true']";
@@ -237,17 +239,18 @@ export default function ArcadeView() {
 
           {/* Loi: thay man hinh den bang thong bao ro rang */}
           {session && phase === "error" && (
-            <div data-testid="arcade-stage-error" role="alert" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-6 backdrop-blur-md">
+            <div data-testid="arcade-stage-error" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-6 backdrop-blur-md">
               <div className={`${GLASS_SURFACE} max-w-sm rounded-3xl p-6 text-center`}>
                 <GlassLayers />
                 <div className="relative z-10">
-                  <AlertTriangle className="mx-auto size-9 text-rose-300" strokeWidth={1.4} />
-                  <p className="mt-3 text-sm text-stone-100">{error || "Trình giả lập gặp lỗi."}</p>
-                  <button type="button" onClick={() => { stop(); inputRef.current?.click(); }}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-accent-100/30 bg-white/[0.06] px-4 py-2 text-sm text-accent-50 transition hover:border-accent-100/60"
-                  >
-                    <FileUp className="size-4" /> Chọn ROM khác
-                  </button>
+                  <ErrorState
+                    compact
+                    title="Cỗ máy cổ vừa khựng lại"
+                    description="Trình giả lập gặp lỗi khi chạy băng game này."
+                    error={error}
+                    onRetry={file && core && !romError ? () => { stop(); start(); } : undefined}
+                  />
+                  <Button variant="ghost" size="sm" icon={FileUp} onClick={() => { stop(); inputRef.current?.click(); }}>Chọn ROM khác</Button>
                 </div>
               </div>
             </div>

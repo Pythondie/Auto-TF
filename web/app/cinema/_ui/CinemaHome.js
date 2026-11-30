@@ -8,6 +8,8 @@ import { usePlan } from "../../_lib/plan";
 import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
 import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
+import Button from "../../_ui/Button";
+import { EmptyState } from "../../_ui/States";
 
 const TYPES = [
   { id: "all", label: "Tất cả" },
@@ -91,6 +93,7 @@ export default function CinemaHome() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [debounced, setDebounced] = useState("");
+  const [retryTick, setRetryTick] = useState(0);
   const [state, setState] = useState({ loading: true, error: null, results: [], page: 1, totalPages: 1, total: 0, key: "" });
   const [moreLoading, setMoreLoading] = useState(false);
   const inputRef = useRef(null);
@@ -122,7 +125,7 @@ export default function CinemaHome() {
       (error) => alive && setState({ loading: false, error, results: [], page: 1, totalPages: 1, total: 0, key }),
     );
     return () => { alive = false; };
-  }, [ready, debounced, type, key]);
+  }, [ready, debounced, type, key, retryTick]);
 
   async function loadMore() {
     if (moreLoading || state.page >= state.totalPages || !debounced) return;
@@ -181,7 +184,7 @@ export default function CinemaHome() {
         </h2>
 
         {state.error ? (
-          <TmdbNotice error={state.error} />
+          <TmdbNotice error={state.error} onRetry={() => setRetryTick((t) => t + 1)} />
         ) : state.loading && !state.results.length ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {Array.from({ length: 12 }, (_, i) => <PosterSkeleton key={i} />)}
@@ -202,9 +205,13 @@ export default function CinemaHome() {
             )}
           </>
         ) : (
-          <Glass className="p-8 text-center">
-            <Clapperboard className="mx-auto size-7 text-stone-500" />
-            <p className="mt-3 text-sm text-stone-400">Không tìm thấy phim nào cho “{debounced}”.</p>
+          <Glass>
+            <EmptyState
+              icon={Clapperboard}
+              title="Không thước phim nào đáp lời"
+              description={debounced ? `Không tìm thấy phim nào cho “${debounced}”. Thử tên gốc tiếng Anh hoặc từ khóa ngắn hơn.` : "Chưa có phim để hiển thị."}
+              action={debounced ? <Button size="sm" icon={X} onClick={() => { setQuery(""); setDebounced(""); }}>Xóa tìm kiếm</Button> : null}
+            />
           </Glass>
         )}
         <p className="mt-8 text-center text-xs text-stone-500">

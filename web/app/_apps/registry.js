@@ -3,15 +3,12 @@
 import { useEffect, useState } from "react";
 import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, Workflow } from "lucide-react";
 
-const Loading = ({ error, onRetry }) => (
-  <div className="grid h-full place-items-center text-xs text-stone-500">
-    {error ? (
-      <button type="button" onClick={onRetry} className="rounded-control border border-white/10 px-4 py-2 text-stone-300 hover:bg-white/[0.06]">
-        Không tải được ứng dụng – bấm để thử lại
-      </button>
-    ) : "Đang mở…"}
-  </div>
-);
+// Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
+// de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
+let Loading = () => null;
+export function setAppFallback(Component) {
+  Loading = Component;
+}
 
 /**
  * Tai ung dung theo yeu cau (code-splitting) bang state thuong thay cho next/dynamic (React.lazy + Suspense):
