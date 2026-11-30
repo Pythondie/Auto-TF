@@ -1,0 +1,23 @@
+{
+ "url": "http://localhost:3000/",
+ "n": 3,
+ "perf": 81,
+ "a11y": 100,
+ "bp": 100,
+ "seo": 100,
+ "fcp": 1072,
+ "lcp": 4253,
+ "tbt": 266,
+ "cls": 0.014,
+ "si": 1756,
+ "jsKB": 218.6,
+ "unusedJsKB": 80.1,
+ "perfRuns": [
+  77,
+  81,
+  81
+ ],
+ "failedA11y": [],
+ "failedSeoBp": [],
+ "contrast": []
+}
