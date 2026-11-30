@@ -44,7 +44,7 @@ export default function HomeScreen({ initialQuote = null }) {
   ];
 
   return (
-    <main className="relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-5 pb-36 pt-14 sm:px-10 sm:pt-20 lg:flex-row lg:items-start lg:justify-between lg:gap-16">
+    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-5 pb-36 pt-14 sm:px-10 sm:pt-20 lg:flex-row lg:items-start lg:justify-between lg:gap-16">
       <h1 className="sr-only">Tộc vinhuni · WebOS</h1>
       <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center lg:items-start lg:text-left">
         <Clock />

@@ -9,7 +9,7 @@ import { ErrorState } from "../../_ui/States";
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 export function CinemaShell({ title, kicker, actions, children }) {
   return (
-    <main className="relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
+    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
       <nav className="mb-8 flex items-center justify-between gap-3">
         <Link href="/" prefetch={false}
           className="inline-flex items-center gap-2 rounded-control border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
@@ -49,7 +49,7 @@ export function PosterCard({ item, badge }) {
     <Link
       href={`/cinema/${item.id}`}
       prefetch={false}
-      className="group relative block overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[0_20px_40px_-24px_rgb(var(--shade)/0.95)] outline-none transition duration-300 ease-[var(--ease-liquid)] hover:-translate-y-1.5 hover:border-accent-200/25 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent),0_0_42px_-10px_color-mix(in_srgb,var(--color-accent-400)_50%,transparent),0_30px_60px_-28px_rgb(var(--shade)/0.95)] focus-visible:border-accent-200/50 focus-visible:shadow-[0_0_36px_-8px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
+      className="group relative block overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[0_20px_40px_-24px_rgb(var(--shade)/0.95)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition duration-300 ease-[var(--ease-liquid)] hover:-translate-y-1.5 hover:border-accent-200/25 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent),0_0_42px_-10px_color-mix(in_srgb,var(--color-accent-400)_50%,transparent),0_30px_60px_-28px_rgb(var(--shade)/0.95)] focus-visible:border-accent-200/50 focus-visible:shadow-[0_0_36px_-8px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
     >
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (

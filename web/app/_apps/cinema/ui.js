@@ -125,5 +125,5 @@ export function Chip({ active, onClick, children, title }) {
   );
 }
 
-export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-1.5 text-xs text-stone-300 outline-none focus:border-white/20";
-export const inputCls = "w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20";
+export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-1.5 text-xs text-stone-300 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-white/20";
+export const inputCls = "w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500 focus:border-white/20";

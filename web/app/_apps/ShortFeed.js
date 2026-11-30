@@ -307,7 +307,7 @@ export default function ShortFeed({ payload, active }) {
                 rows={5}
                 spellCheck={false}
                 placeholder={"Mỗi dòng một link:\nhttps://www.tiktok.com/@user/video/7234567890123456789\nhttps://youtube.com/shorts/xxxxxxxxxxx\nhttps://vm.tiktok.com/ZM…"}
-                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-xs leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
+                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-xs leading-relaxed text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500 focus:border-white/20"
               />
               {report && (
                 <div className="space-y-1 text-xs">

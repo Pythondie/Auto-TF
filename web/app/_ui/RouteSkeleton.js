@@ -4,7 +4,7 @@ import { LoadingRegion, Skeleton, SkeletonCard } from "./Skeleton";
 
 export default function RouteSkeleton({ label = "Đang tải trang…", cards = 6, media = false, columns = "sm:grid-cols-2 lg:grid-cols-3" }) {
   return (
-    <main className="relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
+    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
       <LoadingRegion label={label}>
         <Skeleton className="mb-8 h-9 w-24" rounded="rounded-control" />
         <Skeleton className="h-3 w-48" />

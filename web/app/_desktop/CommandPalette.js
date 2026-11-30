@@ -241,7 +241,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             ].join(" ")}
           >
             <div aria-hidden="true" className="glass-edge" />
-            <div className="relative flex items-center gap-3 border-b border-white/[0.07] px-4">
+            <div className="relative flex items-center gap-3 border-b border-white/[0.07] px-4 transition-colors focus-within:border-[var(--ring)]">
               <Search className={`size-4 shrink-0 transition-colors ${pending ? "text-accent-300" : "text-stone-500"}`} strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={inputRef}
@@ -249,6 +249,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder="Tìm workflow, lệnh, ứng dụng… hoặc dán URL / biểu thức"
+                aria-label="Tìm lệnh, ứng dụng, giao diện hoặc dán URL / biểu thức"
                 spellCheck={false}
                 autoComplete="off"
                 role="combobox"

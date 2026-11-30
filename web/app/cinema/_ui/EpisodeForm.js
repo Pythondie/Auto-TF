@@ -8,7 +8,7 @@ import { putItem, removeItem, useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass } from "./ui";
 
 const EMPTY = { id: null, url: "", label: "", season: "", episode: "", subtitles: [] };
-const inputCls = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 focus:outline-none focus:ring-1 focus:ring-accent-200/20";
+const inputCls = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 
 /** Trang thai dong bo Turso cua kho (admin). */
 function SyncState() {
