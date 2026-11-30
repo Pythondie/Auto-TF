@@ -7,6 +7,7 @@ import VipPromo from "../../_components/VipPromo";
 import { usePlan } from "../../_lib/plan";
 import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
+import { useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
 import Button from "../../_ui/Button";
 import { EmptyState } from "../../_ui/States";
@@ -34,7 +35,7 @@ function QuickPlay() {
         </div>
         <label className="relative flex-1">
           <span className="sr-only">Link video</span>
-          <input value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
+          <input id="quickplay-url" value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
             className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>
@@ -62,6 +63,7 @@ function QuickPlay() {
 /** Thu vien: cac tua da co link do admin them (nhom theo ma TMDB), van hien khi TMDB loi. */
 function LibraryRow() {
   const episodes = useEpisodes(null);
+  const { sharedReady: ready } = useVaultStatus();
   const titles = useMemo(() => {
     const map = new Map();
     for (const e of episodes) {
@@ -74,7 +76,38 @@ function LibraryRow() {
     }
     return [...map.values()].sort((a, b) => b.updated - a.updated);
   }, [episodes]);
-  if (!titles.length) return null;
+  if (!titles.length) {
+    // Danh sach dung chung tai SAU khi hien trang. Muc nay luon chiem dung 1 hang poster (dang tai: skeleton,
+    // rong: thong diep + CTA) -> du lieu ve khong day muc "Thinh hanh" xuong (CLS mobile 0.12 tren production).
+    return (
+      <section className="mt-10" aria-labelledby="lib-h" aria-busy={!ready}>
+        <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-display text-2xl text-stone-100">
+          <Library className="size-5 text-accent-200/80" /> Thư viện Tộc vinhuni
+        </h2>
+        {ready ? (
+          <div className="relative grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {/* o vo hinh giu dung chieu cao 1 hang poster o moi kich thuoc man hinh */}
+            <div aria-hidden="true" className="invisible"><PosterSkeleton /></div>
+            <div className="absolute inset-0">
+              <Glass as="div" className="grid h-full place-items-center">
+                <EmptyState compact icon={Library} testId="library-empty"
+                  title="Kệ phim còn phủ bụi"
+                  description="Chưa có tựa nào được thắp nến trong thư viện. Dán một liên kết vào Phát nhanh để xem ngay."
+                  action={<Button size="sm" icon={Link2} onClick={() => document.getElementById("quickplay-url")?.focus()}>Phát nhanh</Button>}
+                />
+              </Glass>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className={i >= 4 ? "hidden lg:block" : i === 3 ? "hidden md:block" : i === 2 ? "hidden sm:block" : ""}><PosterSkeleton /></div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="mt-10" aria-labelledby="lib-h">
       <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-display text-2xl text-stone-100">
