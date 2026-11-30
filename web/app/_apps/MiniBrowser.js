@@ -468,7 +468,7 @@ export default function MiniBrowser({ payload }) {
             placeholder="Nhập URL hoặc từ khóa tìm kiếm"
             spellCheck={false}
             autoComplete="off"
-            className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none transition-colors placeholder:font-sans placeholder:text-stone-500 focus:border-white/20"
+            className="w-full rounded-full border border-white/[0.07] bg-black/40 py-1.5 pl-8 pr-3 font-mono text-xs text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition-colors placeholder:font-sans placeholder:text-stone-500 focus:border-white/20"
           />
         </label>
         {tab.url && tab.mode !== "search" && (

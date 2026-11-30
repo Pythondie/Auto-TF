@@ -139,7 +139,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
           data-open=""
           onClick={() => onOpen(automation.id)}
           aria-label={`Xem chi tiết ${automation.name}`}
-          className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] outline-none"
+          className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         />
 
         <div className="pointer-events-none relative z-10 flex flex-1 flex-col p-6 sm:p-7">

@@ -374,9 +374,10 @@ export default function Dashboard() {
               <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">VIP</span>
             </a>
-            <GlassButton icon={Command} onClick={desktop.openPalette} aria-label="Bảng lệnh nhanh (Ctrl + K)" className="px-3 sm:px-4">
-              <span className="hidden sm:inline">Tìm nhanh</span>
-              <kbd className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-xs text-stone-400 md:inline">Ctrl K</kbd>
+            <GlassButton icon={Command} onClick={desktop.openPalette} aria-keyshortcuts="Control+K" className="px-3 sm:px-4">
+              <span className="sr-only sm:not-sr-only">Tìm nhanh</span>
+              <span className="sr-only"> – bảng lệnh</span>
+              <kbd aria-hidden="true" className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-xs text-stone-400 md:inline">Ctrl K</kbd>
             </GlassButton>
             <AnimatePresence>
               {authed && (

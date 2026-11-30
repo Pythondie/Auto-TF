@@ -278,7 +278,7 @@ export default function ArcadeView() {
             <label className="mt-3 block">
               <span className="font-mono text-xs uppercase tracking-[0.2em] text-stone-500">Hệ máy</span>
               <select value={core} onChange={(e) => setCore(e.target.value)} disabled={Boolean(session)} data-testid="arcade-core"
-                className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-200/40"
+                className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-stone-100 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-accent-200/40"
               >
                 <option value="">— Chọn hệ máy —</option>
                 {ARCADE_SYSTEMS.map((s) => <option key={s.core} value={s.core}>{s.label}</option>)}

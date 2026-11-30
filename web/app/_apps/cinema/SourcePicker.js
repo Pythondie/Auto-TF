@@ -83,9 +83,9 @@ export default function SourcePicker({ ch, onClose }) {
 
       <form onSubmit={add} className="space-y-1.5 rounded-xl border border-white/[0.06] bg-black/20 p-2">
         <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Playlist M3U cá nhân</p>
-        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Tên (tùy chọn)" maxLength={40} className="w-full rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20" />
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Tên (tùy chọn)" maxLength={40} className="w-full rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 text-xs text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500 focus:border-white/20" />
         <div className="flex gap-1.5">
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/playlist.m3u" spellCheck={false} className="min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 font-mono text-xs text-stone-200 outline-none placeholder:font-sans placeholder:text-stone-500 focus:border-white/20" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/playlist.m3u" spellCheck={false} className="min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 font-mono text-xs text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:font-sans placeholder:text-stone-500 focus:border-white/20" />
           <button type="submit" disabled={!url.trim()} className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2 text-xs text-stone-300 hover:bg-white/[0.1] disabled:opacity-40">
             <Plus className="size-3.5" aria-hidden="true" /> Thêm
           </button>

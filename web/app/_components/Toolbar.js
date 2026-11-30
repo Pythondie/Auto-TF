@@ -64,7 +64,7 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
           spellCheck={false}
           autoComplete="off"
           className={[
-            "w-full rounded-full border border-white/[0.07] bg-black/30 py-2 pl-10 pr-10 text-sm text-stone-100 outline-none backdrop-blur-xl",
+            "w-full rounded-full border border-white/[0.07] bg-black/30 py-2 pl-10 pr-10 text-sm text-stone-100 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] backdrop-blur-xl",
             "placeholder:text-stone-500 shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6)]",
             "transition-[border-color,box-shadow] duration-300 focus:border-white/20 focus:shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),0_0_0_4px_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
             "[&::-webkit-search-cancel-button]:hidden",

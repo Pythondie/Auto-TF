@@ -35,7 +35,7 @@ function QuickPlay() {
         <label className="relative flex-1">
           <span className="sr-only">Link video</span>
           <input value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
-            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 focus:outline-none focus:ring-1 focus:ring-accent-200/20"
+            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>
         </label>
@@ -156,7 +156,7 @@ export default function CinemaHome() {
             <span className="sr-only">Tìm phim</span>
             <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-500" />
             <input ref={inputRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm phim, phim bộ… vd. Harry Potter" autoComplete="off" enterKeyHint="search"
-              className="w-full rounded-xl border border-transparent bg-black/30 py-3.5 pl-12 pr-10 text-base text-stone-100 placeholder:text-stone-500 focus:border-accent-200/30 focus:bg-black/45 focus:outline-none focus:ring-1 focus:ring-accent-200/15"
+              className="w-full rounded-xl border border-transparent bg-black/30 py-3.5 pl-12 pr-10 text-base text-stone-100 placeholder:text-stone-500 focus:border-accent-200/30 focus:bg-black/45 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             />
             {state.loading && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-accent-200/70" />}
           </label>

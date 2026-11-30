@@ -74,6 +74,25 @@ export default function AppWindow({
     }
   }, [max, mini, x, y]);
 
+  // Ban phim: mo cua so -> focus vao cua so (neu ung dung chua tu focus o nhap); dong -> tra focus ve noi da mo
+  useEffect(() => {
+    const opener = document.activeElement;
+    const t = setTimeout(() => {
+      const el = shellRef.current;
+      if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    }, 60);
+    return () => {
+      clearTimeout(t);
+      const el = shellRef.current;
+      const lost = !document.activeElement || document.activeElement === document.body || el?.contains(document.activeElement);
+      if (!lost) return;
+      const target = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector(`[data-testid="dock-${app.id}"]`);
+      requestAnimationFrame(() => target?.focus?.({ preventScroll: true }));
+    };
+    // chi khi mount / unmount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Lan dau hien: neu cua so tran khoi man hinh (hoac de len Dock) -> dua vao vung nhin thay
   useLayoutEffect(() => {
     const el = shellRef.current;
@@ -112,6 +131,7 @@ export default function AppWindow({
       ref={shellRef}
       role="dialog"
       aria-label={app.title}
+      tabIndex={-1}
       data-testid={`window-${app.id}`}
       variants={shellVariants}
       initial="hidden"
@@ -130,8 +150,9 @@ export default function AppWindow({
         onMove?.(saved.current);
       }}
       onPointerDownCapture={onFocus}
+      onFocusCapture={active ? undefined : onFocus}
       style={{ x, y, zIndex: 30 + win.z }}
-      className={["fixed", win.minimized ? "pointer-events-none" : "", shellFrame].join(" ")}
+      className={["fixed outline-none", win.minimized ? "pointer-events-none" : "", shellFrame].join(" ")}
     >
       <motion.div
         ref={setGlassRef}

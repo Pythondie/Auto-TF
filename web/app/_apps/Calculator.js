@@ -236,7 +236,7 @@ export default function Calculator({ payload }) {
           autoComplete="off"
           spellCheck={false}
           placeholder="0"
-          className="mt-1 w-full bg-transparent text-right font-mono text-2xl text-stone-100 outline-none placeholder:text-stone-500"
+          className="mt-1 w-full bg-transparent text-right font-mono text-2xl text-stone-100 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500"
         />
         <div className="mt-1 flex min-h-5 items-center justify-end gap-2 text-right font-mono text-sm">
           {error ? (

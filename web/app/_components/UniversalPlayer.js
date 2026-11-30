@@ -742,7 +742,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       onPointerDown={wake}
       onPointerLeave={() => playing && setIdle(true)}
       aria-label={title ? `Trình phát: ${title}` : "Trình phát video"}
-      className={`group/player ${FRAME} outline-none focus-visible:ring-1 focus-visible:ring-accent-200/40 ${fullscreen ? "rounded-none border-0" : ""} ${!controlsShown ? "player-idle" : ""} ${className}`}
+      className={`group/player ${FRAME} outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${fullscreen ? "rounded-none border-0" : ""} ${!controlsShown ? "player-idle" : ""} ${className}`}
     >
       <video
         ref={videoRef}
