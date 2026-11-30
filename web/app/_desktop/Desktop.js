@@ -6,7 +6,8 @@ import { readStore, writeStore } from "../_lib/storage";
 import { api } from "../_lib/api";
 import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
-import { dockLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
+import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
+import { isOnboarded } from "../_lib/onboarding";
 
 let seq = 0;
 
@@ -38,6 +39,26 @@ export default function Desktop({ children }) {
   const WindowLayer = useLazy(windowLayer, windows.length > 0);
   const CommandPalette = useLazy(paletteLayer, paletteWanted);
   const Dock = useLazy(dockLayer, mounted);
+  const [onboarding, setOnboarding] = useState(false);
+  const Onboarding = useLazy(onboardingLayer, onboarding);
+
+  // Huong dan nhap mon: lan ghe dau (hoac /?onboarding=1 tu trang Gioi thieu). Bo qua khi mo thang ung dung
+  // (?app=..., loi tat PWA): nguoi dung da co muc dich -> de lan sau. Hien khi trinh duyet ranh (sau LCP).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const forced = params.get("onboarding") === "1";
+    if (forced) {
+      params.delete("onboarding");
+      const qs = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+    } else if (params.has("app") || isOnboarded()) return undefined;
+    const show = () => setOnboarding(true);
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(show, { timeout: 2500 }) : setTimeout(show, 1200);
+    return () => {
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
+  }, []);
 
   // Khoi phuc bo cuc cua so lan truoc (khong luu payload)
   useEffect(() => {
@@ -198,6 +219,7 @@ export default function Desktop({ children }) {
           )}
           {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} />}
           {CommandPalette && <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />}
+          {Onboarding && onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
         </>
       )}
     </DesktopContext.Provider>
