@@ -1,5 +1,5 @@
-import CinemaHome from "./_ui/CinemaHome";
-import { CinemaShell } from "./_ui/ui";
+import CinemaHome from "../_ui/CinemaHome";
+import { CinemaShell } from "../_ui/ui";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({

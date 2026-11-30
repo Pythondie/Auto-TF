@@ -9,7 +9,9 @@ import {
 import { api } from "../_lib/api";
 import { analyzeUrl, formatTime, resolutionLabel } from "../_lib/universal";
 import { fetchSubtitle, readSubtitleFile, vttBlobUrl } from "../_lib/subtitles";
+import { DONE_TAIL_S, clearProgress, readProgress, resumePoint, saveProgress } from "../_lib/progress";
 import { fadeVariants, popVariants } from "./motion";
+import Tooltip from "../_ui/Tooltip";
 
 const noopSubscribe = () => () => {};
 const START_TIMEOUT = 15_000; // 15s khong co hinh -> bao loi (khong de man hinh den vo han)
@@ -18,6 +20,7 @@ const FREE_MAX_HEIGHT = 720; // goi mien phi: toi da 720p
 const FREE_MAX_BITRATE = 3_000_000; // luong khong khai bao do phan giai: coi <= 3 Mbps la ~720p
 const PARTY_TICK_MS = 5000; // phong xem chung: host day / nguoi xem hoi moi 5 giay
 const PARTY_DRIFT_S = 2; // lech qua 2 giay so voi host -> tua lai
+const PROGRESS_SAVE_MS = 5000; // luu vi tri xem toi da 1 lan / 5 giay
 
 /** VIP / admin mo khoa do phan giai cao + PiP. */
 export const isPremiumRole = (role) => role === "vip" || role === "admin";
@@ -127,11 +130,13 @@ class PlayerErrorBoundary extends Component {
 // ============================================================================ nut / menu nho
 function CtrlButton({ label, onClick, active = false, children, ...props }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} {...props}
-      className={`grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-200/60 ${active ? "text-accent-200 drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-100"}`}
-    >
-      {children}
-    </button>
+    <Tooltip label={label} className="shrink-0">
+      <button type="button" aria-label={label} onClick={onClick} {...props}
+        className={`grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-200/60 ${active ? "text-accent-200 drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-100"}`}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -189,7 +194,7 @@ function EmbedPlayer({ info, title, className, premium }) {
 }
 
 // ============================================================================ <video> + hls.js + dieu khien rieng
-function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, className, premium, party, onPartyLink, onPartyEnd }) {
+function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFatal, resumeKey, className, premium, party, onPartyLink, onPartyEnd }) {
   const src = info.src;
   const isHls = info.type === "hls";
   const premiumRef = useRef(premium);
@@ -204,6 +209,8 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
   const idleTimer = useRef(null);
   const endedRef = useRef(onEnded);
   endedRef.current = onEnded;
+  const fatalRef = useRef(onFatal);
+  fatalRef.current = onFatal;
   const subMenuId = useId();
   const qualityMenuId = useId();
 
@@ -259,6 +266,8 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       clearTimeout(watchdog);
       hls?.destroy();
       hlsRef.current = null;
+      // Con nguon du phong -> trinh phat cha tu chuyen nguon (khong hien man hinh loi)
+      if (fatalRef.current?.(message)) return;
       setError(message);
       setStatus("error");
     };
@@ -383,6 +392,68 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
     Object.entries(events).forEach(([k, fn]) => v.addEventListener(k, fn));
     return () => Object.entries(events).forEach(([k, fn]) => v.removeEventListener(k, fn));
   }, []);
+
+  // ------------------------------------------------------------------ xem tiep (localStorage)
+  // Nho vi tri phat theo resumeKey (phim + tap / kenh). Mo lai -> tua toi cho dang xem + thong bao "Xem tu dau".
+  // Bo qua: luong truc tiep (duration vo han), nguoi xem trong phong xem chung (vi tri do chu phong quyet dinh).
+  const [resumed, setResumed] = useState(null); // { t } vua tua toi
+  const followParty = Boolean(party && !party.host);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !resumeKey || followParty) return undefined;
+    let lastSave = 0;
+    let applied = false;
+    const finite = () => Number.isFinite(v.duration) && v.duration > 0;
+    const apply = () => {
+      if (applied || !finite()) return;
+      applied = true;
+      const t = resumePoint(readProgress(resumeKey), v.duration);
+      if (t > 0) {
+        v.currentTime = t;
+        setResumed({ t });
+      }
+    };
+    const save = (force = false) => {
+      if (!applied || !finite() || v.seeking) return;
+      const now = Date.now();
+      if (!force && now - lastSave < PROGRESS_SAVE_MS) return;
+      lastSave = now;
+      if (v.currentTime >= v.duration - DONE_TAIL_S) clearProgress(resumeKey); // xem xong -> lan sau xem tu dau
+      else if (v.currentTime > 1) saveProgress(resumeKey, { t: Math.floor(v.currentTime), d: Math.floor(v.duration) });
+    };
+    const onTick = () => save(false);
+    const onPause = () => save(true);
+    const onDone = () => clearProgress(resumeKey);
+    // Nguon bi nap lai (vd. bat autoPlay khi nguoi dung bam "Xem tiep", hay "Thu lai") -> video ve 0:
+    // ap dung lai vi tri da luu o lan loadedmetadata ke tiep
+    const onEmptied = () => { applied = false; };
+    const onHide = () => { if (document.visibilityState === "hidden") save(true); };
+    if (v.readyState >= 1) apply();
+    v.addEventListener("loadedmetadata", apply);
+    v.addEventListener("durationchange", apply);
+    v.addEventListener("timeupdate", onTick);
+    v.addEventListener("pause", onPause);
+    v.addEventListener("ended", onDone);
+    v.addEventListener("emptied", onEmptied);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPause);
+    return () => {
+      save(true);
+      v.removeEventListener("loadedmetadata", apply);
+      v.removeEventListener("durationchange", apply);
+      v.removeEventListener("timeupdate", onTick);
+      v.removeEventListener("pause", onPause);
+      v.removeEventListener("ended", onDone);
+      v.removeEventListener("emptied", onEmptied);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPause);
+    };
+  }, [src, attempt, resumeKey, followParty]);
+  useEffect(() => {
+    if (!resumed) return undefined;
+    const t = setTimeout(() => setResumed(null), 7000);
+    return () => clearTimeout(t);
+  }, [resumed]);
 
   useEffect(() => {
     const onFs = () => setFullscreen(document.fullscreenElement === boxRef.current);
@@ -734,8 +805,11 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
   const VolIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
   return (
+    // Khung trinh phat nhan phim tat (Space, mui ten, F, M...) giong <video> goc -> can focus duoc
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       ref={boxRef}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       onKeyDown={onKey}
       onPointerMove={wake}
@@ -744,6 +818,8 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       aria-label={title ? `Trình phát: ${title}` : "Trình phát video"}
       className={`group/player ${FRAME} outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${fullscreen ? "rounded-none border-0" : ""} ${!controlsShown ? "player-idle" : ""} ${className}`}
     >
+      {/* <track> phu de render dong ben duoi (tracks.map) - luat tinh khong nhan ra */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video
         ref={videoRef}
         playsInline
@@ -969,11 +1045,25 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       <AnimatePresence>
         {subNote && status !== "error" && (
           <motion.button key={subNote.text} type="button" variants={fadeVariants} initial="hidden" animate="show" exit="exit" onClick={() => setSubNote(null)}
-            title="Bấm để ẩn"
             className={`absolute left-1/2 top-3 z-40 max-w-[90%] -translate-x-1/2 truncate rounded-full border px-3 py-1.5 text-xs backdrop-blur-md ${subNote.ok ? "border-emerald-300/25 bg-emerald-950/70 text-emerald-100" : "border-rose-300/25 bg-rose-950/70 text-rose-100"}`}
           >
-            {subNote.text}
+            {subNote.text}<span className="sr-only"> (bấm để ẩn)</span>
           </motion.button>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {resumed && status === "ready" && (
+          <motion.div key="resume" variants={fadeVariants} initial="hidden" animate="show" exit="exit" role="status"
+            className="absolute bottom-20 left-3 z-40 flex max-w-[90%] items-center gap-2 rounded-full border border-white/15 bg-black/70 py-1 pl-3 pr-1 text-xs text-stone-200 backdrop-blur-md"
+          >
+            <span className="truncate">Xem tiếp từ {formatTime(resumed.t)}</span>
+            <button type="button" onClick={() => { const v = videoRef.current; if (v) v.currentTime = 0; clearProgress(resumeKey); setResumed(null); }}
+              className="min-h-8 shrink-0 rounded-full border border-white/15 px-2.5 font-medium text-accent-200 hover:bg-white/10"
+            >
+              Xem từ đầu
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -995,16 +1085,37 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
  *   - guest / user: HLS toi da 720p (cac muc cao hon bi khoa), tat Picture-in-Picture.
  *   - vip / admin : mo khoa moi do phan giai (1080p / 4K) + PiP.
  * Phong xem chung (`party`: { room, host, linkId }): host day vi tri phat, nguoi xem tu dong bo (chi <video>).
+ * Nguon du phong (`fallbacks`): nguon chinh loi (timeout 15 giay / loi mang / loi giai ma) -> tu chuyen sang nguon ke tiep.
+ * Xem tiep (`resumeKey`): nho vi tri phat trong localStorage, mo lai tu tua toi cho dang xem.
  * @param {{ url: string, title?: string, poster?: string, subtitles?: {url:string,label?:string,lang?:string}[],
+ *           fallbacks?: string[], resumeKey?: string, onSourceChange?: (url: string, index: number) => void,
  *           autoPlay?: boolean, onEnded?: () => void, className?: string, userRole?: string,
  *           party?: { room: string, host: boolean, linkId?: string } | null,
  *           onPartyLink?: (linkId: string) => void, onPartyEnd?: (message?: string) => void }} props
  */
 export default function UniversalPlayer({
   url, title = "", poster, subtitles = [], autoPlay = true, onEnded, className = "",
-  userRole = "guest", party = null, onPartyLink, onPartyEnd,
+  userRole = "guest", party = null, onPartyLink, onPartyEnd, fallbacks, resumeKey, onSourceChange,
 }) {
-  const info = useMemo(() => analyzeUrl(url), [url]);
+  // Danh sach nguon: chinh + du phong (bo trung / rong). Doi `url` -> quay ve nguon chinh.
+  const fallbackKey = JSON.stringify(fallbacks || []);
+  const sources = useMemo(
+    () => [...new Set([url, ...JSON.parse(fallbackKey)].filter((u) => typeof u === "string" && u.trim()))],
+    [url, fallbackKey],
+  );
+  const [pick, setPick] = useState({ url, index: 0 });
+  const index = pick.url === url ? Math.min(pick.index, Math.max(0, sources.length - 1)) : 0;
+  const activeUrl = sources[index] || url;
+  const sourceChangeRef = useRef(onSourceChange);
+  sourceChangeRef.current = onSourceChange;
+  const onFatal = useCallback(() => {
+    if (index >= sources.length - 1) return false;
+    setPick({ url, index: index + 1 });
+    sourceChangeRef.current?.(sources[index + 1], index + 1);
+    return true;
+  }, [index, sources, url]);
+
+  const info = useMemo(() => analyzeUrl(activeUrl), [activeUrl]);
   const premium = isPremiumRole(userRole);
   const [resetKey, setResetKey] = useState(0);
   // Chi dung trinh phat sau khi mount: HTML tu server khong co style inline cua framer-motion (CSP nonce)
@@ -1035,6 +1146,7 @@ export default function UniversalPlayer({
   } else {
     body = (
       <NativePlayer key={resetKey} info={info} title={title} poster={poster} subtitles={subtitles} autoPlay={autoPlay} onEnded={onEnded}
+        onFatal={onFatal} resumeKey={resumeKey}
         className={className} premium={premium} party={party} onPartyLink={onPartyLink} onPartyEnd={onPartyEnd}
       />
     );
@@ -1042,9 +1154,18 @@ export default function UniversalPlayer({
 
   return (
     <MotionConfig reducedMotion="user">
-      <PlayerErrorBoundary url={url} className={className} onReset={() => setResetKey((k) => k + 1)}>
+      <PlayerErrorBoundary url={activeUrl} className={className} onReset={() => setResetKey((k) => k + 1)}>
         {body}
       </PlayerErrorBoundary>
+      {index > 0 && (
+        <p role="status" className="mt-2 flex items-center gap-2 text-xs text-accent-200/80">
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+          Nguồn chính lỗi – đã tự chuyển sang nguồn dự phòng {index}/{sources.length - 1}.
+          <button type="button" onClick={() => { setPick({ url, index: 0 }); setResetKey((k) => k + 1); }} className="underline decoration-dotted underline-offset-2 hover:text-accent-100">
+            Thử lại nguồn chính
+          </button>
+        </p>
+      )}
     </MotionConfig>
   );
 }

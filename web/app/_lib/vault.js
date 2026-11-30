@@ -418,7 +418,7 @@ function writeOp(op) {
 export function putItem(table, item) {
   loadVault();
   const now = Date.now();
-  const { shared: _s, ...rest } = item; // eslint-disable-line no-unused-vars
+  const { shared: _s, ...rest } = item;
   const clean = cleanItem(table, { id: newId(), created_at: now, updated_at: now, ...rest });
   writeOp({ op: "put", table, item: clean });
   return clean;

@@ -72,7 +72,7 @@ export function parseMedia(input) {
 }
 
 /** URL iframe YouTube (ban khong cookie). */
-export function youtubeEmbed(id, { autoplay = true, start = 0, loop = false, controls = true } = {}) {
+export function youtubeEmbed(id, { autoplay = true, start = 0, loop = false, controls = true, jsapi = false } = {}) {
   const p = new URLSearchParams({
     autoplay: autoplay ? "1" : "0",
     rel: "0",
@@ -81,6 +81,11 @@ export function youtubeEmbed(id, { autoplay = true, start = 0, loop = false, con
     controls: controls ? "1" : "0",
   });
   if (start) p.set("start", String(start));
+  // IFrame API qua postMessage (khong tai script YouTube): nhan su kien ket thuc video -> tu phat video ke tiep
+  if (jsapi && typeof window !== "undefined") {
+    p.set("enablejsapi", "1");
+    p.set("origin", window.location.origin);
+  }
   if (loop) {
     p.set("loop", "1");
     p.set("playlist", id);
@@ -89,10 +94,10 @@ export function youtubeEmbed(id, { autoplay = true, start = 0, loop = false, con
 }
 
 /** URL TikTok Embed Player chinh thuc. */
-export function tiktokEmbed(id, { autoplay = true } = {}) {
+export function tiktokEmbed(id, { autoplay = true, loop = true } = {}) {
   const p = new URLSearchParams({
     autoplay: autoplay ? "1" : "0",
-    loop: "1",
+    loop: loop ? "1" : "0",
     music_info: "1",
     description: "1",
     rel: "0",

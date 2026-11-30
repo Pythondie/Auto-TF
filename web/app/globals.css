@@ -248,6 +248,8 @@
     color: var(--color-stone-100);
     font-size: var(--text-xs);
     line-height: 1.5;
+    white-space: pre-line; /* noi dung nhieu dong (\n) - vd. danh sach mirror da thu */
+    overflow-wrap: anywhere; /* URL dai khong tran khung */
     box-shadow: var(--shadow-soft);
     opacity: 0;
     visibility: hidden;

@@ -1,0 +1,81 @@
+name: Zero-Touch Automation
+
+# Bao tri + autopilot cho website Toc vinhuni. Moi job chi la 1 lenh curl (~10 giay) -> re phut Actions (repo private).
+#   - 00:00 UTC (07:00 gio VN) moi ngay: /api/cron/maintenance
+#       xoa OTP het han, kiem tra suc khoe luong mo (tu chuyen nguon du phong), lich hen + tu chay lai,
+#       bao cao Telegram admin (workflow thanh cong / that bai 24h, luong song / chet).
+#   - Moi gio phut 05 KHI co lich hen dang cho (bien repo ATF_TICK=1 do website tu dat): /api/cron/tick.
+#     Khong co lich -> job bi bo qua (0 phut Actions).
+#   - Ngay khi 1 workflow khac ket thuc THAT BAI: /api/cron/tick -> tu chay lai job loi (neu admin bat).
+#   - Chay tay (workflow_dispatch): chon task.
+# Xac thuc: Authorization: Bearer <token>. token = secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT)
+# (website tinh cung cong thuc -> khong can them secret moi).
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+    - cron: "5 * * * *"
+  workflow_run:
+    workflows: ["Microsoft Rewards Checker", "Shopee Coins Check-in", "OSINT Telegram Bot", "Deploy to Vercel", "Lighthouse (production)", "CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Tác vụ"
+        type: choice
+        options: [maintenance, tick]
+        default: maintenance
+      notify:
+        description: "Gửi báo cáo Telegram"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-touch-${{ github.event_name == 'workflow_run' && 'tick' || github.event.schedule || inputs.task || 'manual' }}
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://tndie34.vercel.app' }}
+
+jobs:
+  call:
+    # Bo qua (khong ton phut Actions): nhip moi gio khi khong co lich hen; workflow_run khong that bai
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 0 * * *') ||
+      (github.event_name == 'schedule' && github.event.schedule == '5 * * * *' && vars.ATF_TICK == '1') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gọi website
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          TASK: ${{ (github.event_name == 'workflow_dispatch' && inputs.task) || (github.event.schedule == '0 0 * * *' && 'maintenance') || 'tick' }}
+          NOTIFY: ${{ (github.event_name == 'workflow_dispatch' && !inputs.notify) && '0' || '1' }}
+        run: |
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+            if [ -z "$pat" ]; then
+              echo "::error title=Thiếu token cron::Cần secret CRON_SECRET hoặc GH_PAT (Settings → Secrets → Actions)"
+              exit 1
+            fi
+            token="$(printf 'atf-cron:%s' "$pat" | sha256sum | cut -d' ' -f1)"
+          fi
+          echo "::add-mask::$token"
+          url="${SITE_URL%/}/api/cron/${TASK}"
+          [ "$TASK" = maintenance ] && url="${url}?notify=${NOTIFY}"
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 90 --retry 2 --retry-delay 10 --retry-all-errors \
+            -X POST -H "Authorization: Bearer ${token}" -H "Content-Type: application/json" "$url" || echo 000)
+          echo "HTTP $code"
+          # Tom tat (khong in secret): so lieu chinh cua bao cao
+          jq -r '.text // (.schedules|length|tostring) + " lich den han, " + (.retries|length|tostring) + " lan tu chay lai" // .error // "?"' body.json 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "$code" != 200 ]; then
+            echo "::error title=Zero-Touch ${TASK} lỗi::HTTP $code – $(jq -r '.error // empty' body.json 2>/dev/null | head -c 300)"
+            exit 1
+          fi

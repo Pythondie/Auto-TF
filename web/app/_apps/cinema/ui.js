@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Star, Trash2 } from "lucide-react";
 import { healthVersion, sourcesHealth, subscribeHealth } from "../../_lib/health";
+import Tooltip from "../../_ui/Tooltip";
 
 const noopSubscribe = () => () => {};
 const zero = () => 0;
@@ -17,7 +18,11 @@ export function HealthDot({ sources }) {
   const h = sourcesHealth(sources);
   const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_color-mix(in_srgb,var(--color-emerald-400)_80%,transparent)]" : h === "dead" ? "bg-blood-500" : "bg-stone-600";
   const label = h === "ok" ? "Đang phát được" : h === "dead" ? "Ngoại tuyến / không phát được" : "Chưa kiểm tra";
-  return <span title={label} data-health={h} className={`size-2 shrink-0 rounded-full ${cls}`} />;
+  return (
+    <Tooltip label={label}>
+      <span role="img" aria-label={label} data-health={h} className={`size-2 shrink-0 rounded-full ${cls}`} />
+    </Tooltip>
+  );
 }
 
 export function Logo({ src, label, wide = false }) {
@@ -113,15 +118,16 @@ export function VirtualList({ items, renderRow, onRange, resetKey, empty, label 
 
 export function Chip({ active, onClick, children, title }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-pressed={active}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-control border px-2 py-0.5 text-xs transition-colors ${active ? "border-accent-400/40 bg-accent-400/10 text-accent-300" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
-    >
-      {children}
-    </button>
+    <Tooltip label={title} className="shrink-0">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        className={`inline-flex shrink-0 items-center gap-1 rounded-control border px-2 py-0.5 text-xs transition-colors ${active ? "border-accent-400/40 bg-accent-400/10 text-accent-300" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 

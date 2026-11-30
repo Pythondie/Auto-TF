@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronUp, ExternalLink, ListPlus, Loader2, Shuffle, Trash2, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink, ListPlus, Loader2, Repeat, Repeat1, Rss, RefreshCw, Shuffle, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "../_lib/api";
 import { parseMedia, tiktokEmbed, tiktokId, youtubeEmbed, youtubeThumb } from "../_lib/media";
 import { useStoredState } from "../_lib/storage";
@@ -10,6 +10,7 @@ import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
 import Button from "../_ui/Button";
 import { EmptyState } from "../_ui/States";
+import Tooltip from "../_ui/Tooltip";
 
 const slide = {
   enter: (dir) => ({ y: dir > 0 ? "100%" : "-100%", opacity: 0.4, scale: 0.96 }),
@@ -17,12 +18,67 @@ const slide = {
   exit: (dir) => ({ y: dir > 0 ? "-35%" : "35%", opacity: 0, scale: 0.92, transition: { type: "tween", duration: 0.22, ease: [0.4, 0, 0.2, 1] } }),
 };
 
-function Clip({ item }) {
+const FEED_REFRESH_MS = 30 * 60_000; // = chu ky cache CDN cua /api/feed/youtube
+const RSS_MAX_SOURCES = 12;
+const YT_ORIGINS = new Set(["https://www.youtube-nocookie.com", "https://www.youtube.com"]);
+
+/**
+ * Nhan su kien "het video" tu player nhung (postMessage, khong tai script ngoai):
+ *  - YouTube (enablejsapi=1): gui {event:"listening"} -> player bao onStateChange / infoDelivery.playerState (0 = ended)
+ *  - TikTok player v1: {"x-tiktok-player": true, type: "onStateChange", value: 0}
+ */
+function useClipEnded(frameRef, item, enabled, onEnded) {
+  const endedRef = useRef(onEnded);
+  endedRef.current = onEnded;
+  useEffect(() => {
+    if (!enabled || !item) return undefined;
+    const frame = frameRef.current;
+    let fired = false;
+    const fire = () => {
+      if (fired) return;
+      fired = true;
+      endedRef.current?.();
+    };
+    const hello = () => {
+      if (item.kind !== "youtube") return;
+      try {
+        frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: item.key, channel: "widget" }), "*");
+      } catch { /* iframe chua san sang */ }
+    };
+    function onMessage(e) {
+      if (!frame || e.source !== frame.contentWindow) return;
+      let data = e.data;
+      if (typeof data === "string") {
+        try { data = JSON.parse(data); } catch { return; }
+      }
+      if (!data || typeof data !== "object") return;
+      if (item.kind === "youtube" && YT_ORIGINS.has(e.origin)) {
+        if ((data.event === "onStateChange" && data.info === 0) || (data.event === "infoDelivery" && data.info?.playerState === 0)) fire();
+      } else if (item.kind === "tiktok" && data["x-tiktok-player"] && data.type === "onStateChange" && data.value === 0) {
+        fire();
+      }
+    }
+    window.addEventListener("message", onMessage);
+    frame?.addEventListener("load", hello);
+    const t = setTimeout(hello, 1500); // phong khi su kien load da qua
+    return () => {
+      window.removeEventListener("message", onMessage);
+      frame?.removeEventListener("load", hello);
+      clearTimeout(t);
+    };
+  }, [frameRef, item, enabled]);
+}
+
+function Clip({ item, autoNext, onEnded }) {
+  const frameRef = useRef(null);
+  // Tu phat tiep: tat lap lai de player bao "het video"; tat -> lap lai video hien tai nhu cu
   const src = item.kind === "youtube"
-    ? youtubeEmbed(item.id, { loop: true, controls: true })
-    : tiktokEmbed(item.id);
+    ? youtubeEmbed(item.id, { loop: !autoNext, controls: true, jsapi: autoNext })
+    : tiktokEmbed(item.id, { loop: !autoNext });
+  useClipEnded(frameRef, item, autoNext, onEnded);
   return (
     <iframe
+      ref={frameRef}
       src={src}
       title={item.label}
       className="h-full w-full"
@@ -42,20 +98,37 @@ export default function ShortFeed({ payload, active }) {
   const media = useTable("media_items");
   // Thu tu tron chi luu CUC BO (khong ghi DB) – Turso chi ghi khi them / xoa
   const [order, setOrder] = useStoredState("feed.order", []);
+  // Nguon RSS YouTube (luu tren may): danh sach nguon + ban sao video moi nhat cua tung nguon + video da an
+  const [rss, setRss] = useStoredState("feed.rss", []); // [{ src, label }]
+  const [rssCache, setRssCache] = useStoredState("feed.rssCache", {}); // { [src]: { at, entries, error? } }
+  const [hidden, setHidden] = useStoredState("feed.hidden", []); // key video RSS da bo khoi feed
+  const [autoNext, setAutoNext] = useStoredState("feed.autonext", true);
   const items = useMemo(() => {
     const list = [];
+    const seen = new Set();
     for (const row of media) {
       if (row.kind !== "short") continue;
       const m = parseMedia(row.url);
       if (m?.kind !== "youtube" && m?.kind !== "tiktok") continue;
-      list.push({ key: `${m.kind}:${m.id}`, kind: m.kind, id: m.id, label: row.title || m.label, url: row.url, dbId: row.id });
+      const key = `${m.kind}:${m.id}`;
+      seen.add(key);
+      list.push({ key, oid: row.id, kind: m.kind, id: m.id, label: row.title || m.label, url: row.url, dbId: row.id });
+    }
+    const hide = new Set(hidden);
+    for (const s of rss) {
+      for (const e of rssCache[s.src]?.entries || []) {
+        const key = `youtube:${e.id}`;
+        if (seen.has(key) || hide.has(key)) continue;
+        seen.add(key);
+        list.push({ key, oid: key, kind: "youtube", id: e.id, label: e.title, url: `https://www.youtube.com/${e.short ? "shorts/" : "watch?v="}${e.id}`, rss: s.label || e.author || "RSS" });
+      }
     }
     if (order.length) {
       const pos = new Map(order.map((id, i) => [id, i]));
-      list.sort((a, b) => (pos.get(a.dbId) ?? 1e9) - (pos.get(b.dbId) ?? 1e9));
+      list.sort((a, b) => (pos.get(a.oid) ?? 1e9) - (pos.get(b.oid) ?? 1e9));
     }
     return list;
-  }, [media, order]);
+  }, [media, order, rss, rssCache, hidden]);
   const [index, setIndex] = useStoredState("feed.index", 0);
   const [dir, setDir] = useState(1);
   const [editing, setEditing] = useState(false);
@@ -76,6 +149,75 @@ export default function ShortFeed({ payload, active }) {
     setDir(delta);
     setIndex((i) => (Math.min(i, count - 1) + delta + count) % count);
   }, [count, setIndex]);
+
+  // ---------------------------------------------------------------- RSS YouTube
+  const [rssInput, setRssInput] = useState("");
+  const [rssBusy, setRssBusy] = useState(false);
+  const [rssNote, setRssNote] = useState(null); // { ok, text }
+
+  const fetchRss = useCallback(async (src) => {
+    try {
+      const data = await api(`/api/feed/youtube?src=${encodeURIComponent(src)}`);
+      setRssCache((c) => ({ ...c, [src]: { at: Date.now(), entries: data.entries || [], title: data.title || "" } }));
+      return data;
+    } catch (err) {
+      setRssCache((c) => ({ ...c, [src]: { ...(c[src] || { entries: [] }), at: Date.now(), error: err.message } }));
+      throw err;
+    }
+  }, [setRssCache]);
+
+  /** Lam moi cac nguon da cu hon 1 chu ky cache (force = tat ca). Tuan tu - nhe cho may chu. */
+  const refreshRss = useCallback(async (force = false) => {
+    const stale = rss.filter((s) => force || Date.now() - (rssCache[s.src]?.at || 0) > FEED_REFRESH_MS);
+    if (!stale.length) return;
+    setRssBusy(true);
+    for (const s of stale) await fetchRss(s.src).catch(() => {});
+    setRssBusy(false);
+  }, [rss, rssCache, fetchRss]);
+
+  // Tu lam moi theo chu ky cache khi cua so dang mo va tab dang hien (an tab -> khong goi mang)
+  const refreshRef = useRef(refreshRss);
+  refreshRef.current = refreshRss;
+  useEffect(() => {
+    if (!rss.length) return undefined;
+    const tick = () => { if (!document.hidden) refreshRef.current(false); };
+    tick();
+    const t = setInterval(tick, 5 * 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [rss.length]);
+
+  async function addRss(e) {
+    e.preventDefault();
+    const src = rssInput.trim();
+    if (!src) return;
+    if (rss.some((s) => s.src === src)) return setRssNote({ ok: false, text: "Nguồn này đã có." });
+    if (rss.length >= RSS_MAX_SOURCES) return setRssNote({ ok: false, text: `Tối đa ${RSS_MAX_SOURCES} nguồn RSS.` });
+    setRssBusy(true);
+    setRssNote(null);
+    try {
+      const data = await fetchRss(src);
+      setRss((list) => [...list, { src, label: (data.title || src).slice(0, 60) }]);
+      setRssInput("");
+      setRssNote({ ok: true, text: `Đã theo dõi “${data.title || src}” · ${data.entries?.length || 0} video mới nhất` });
+    } catch (err) {
+      setRssNote({ ok: false, text: err.message });
+    } finally {
+      setRssBusy(false);
+    }
+  }
+
+  function removeRss(src) {
+    setRss((list) => list.filter((s) => s.src !== src));
+    setRssCache((c) => {
+      const next = { ...c };
+      delete next[src];
+      return next;
+    });
+  }
 
   /** Phan tich danh sach link (moi dong / cach nhau boi khoang trang, dau phay). */
   const importLinks = useCallback(async (raw) => {
@@ -147,7 +289,7 @@ export default function ShortFeed({ payload, active }) {
   }, [editing, go]);
 
   function shuffle() {
-    const a = items.map((x) => x.dbId);
+    const a = items.map((x) => x.oid);
     for (let i = a.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
@@ -179,14 +321,25 @@ export default function ShortFeed({ payload, active }) {
       <div className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5">
         <p className="min-w-0 flex-1 truncate font-mono text-xs text-stone-500">
           {count ? `${Math.min(index, count - 1) + 1} / ${count}` : "Chưa có video"}
-          {cur && <span className="text-stone-500"> · {cur.label}</span>}
+          {cur && <span className="text-stone-500"> · {cur.rss ? `${cur.rss} · ` : ""}{cur.label}</span>}
         </p>
-        <button type="button" onClick={shuffle} disabled={count < 2} aria-label="Trộn ngẫu nhiên" title="Trộn ngẫu nhiên" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
-          <Shuffle className="size-3.5" aria-hidden="true" />
-        </button>
-        <button type="button" onClick={() => { setEditing(true); setReport(null); }} aria-label="Thêm link" title="Thêm link" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
-          <ListPlus className="size-4" aria-hidden="true" />
-        </button>
+        <Tooltip label={autoNext ? "Đang tự phát video tiếp theo · bấm để lặp lại 1 video" : "Đang lặp lại 1 video · bấm để tự phát tiếp"} side="bottom">
+          <button type="button" onClick={() => setAutoNext((v) => !v)} aria-pressed={autoNext} aria-label="Tự phát video tiếp theo"
+            className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${autoNext ? "text-accent-300" : "text-stone-400"}`}
+          >
+            {autoNext ? <Repeat className="size-3.5" aria-hidden="true" /> : <Repeat1 className="size-3.5" aria-hidden="true" />}
+          </button>
+        </Tooltip>
+        <Tooltip label="Trộn ngẫu nhiên" side="bottom">
+          <button type="button" onClick={shuffle} disabled={count < 2} aria-label="Trộn ngẫu nhiên" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-30">
+            <Shuffle className="size-3.5" aria-hidden="true" />
+          </button>
+        </Tooltip>
+        <Tooltip label="Thêm link" side="bottom">
+          <button type="button" onClick={() => { setEditing(true); setReport(null); }} aria-label="Thêm link" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
+            <ListPlus className="size-4" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </div>
 
       <div ref={rootRef} className="relative min-h-0 flex-1 overflow-hidden bg-black">
@@ -216,7 +369,7 @@ export default function ShortFeed({ payload, active }) {
                   if (document.activeElement?.tagName === "IFRAME") document.activeElement.blur();
                 }}
               >
-                <Clip item={cur} />
+                <Clip item={cur} autoNext={autoNext && count > 1} onEnded={() => go(1)} />
                 {!interact && (
                   <button
                     type="button"
@@ -264,7 +417,11 @@ export default function ShortFeed({ payload, active }) {
             </a>
             <button
               type="button"
-              onClick={() => { removeItem("media_items", cur.dbId); setIndex((i) => Math.max(0, Math.min(i, count - 2))); }}
+              onClick={() => {
+                if (cur.dbId) removeItem("media_items", cur.dbId);
+                else setHidden((h) => [...h, cur.key].slice(-500)); // video tu RSS: chi an tren may nay
+                setIndex((i) => Math.max(0, Math.min(i, count - 2)));
+              }}
               aria-label="Bỏ video này khỏi feed"
               className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/50 text-stone-300 backdrop-blur-md hover:bg-blood-500/70"
             >
@@ -309,6 +466,47 @@ export default function ShortFeed({ payload, active }) {
                 placeholder={"Mỗi dòng một link:\nhttps://www.tiktok.com/@user/video/7234567890123456789\nhttps://youtube.com/shorts/xxxxxxxxxxx\nhttps://vm.tiktok.com/ZM…"}
                 className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-xs leading-relaxed text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500 focus:border-white/20"
               />
+              <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-black/30 p-2.5">
+                <div className="flex items-center gap-2">
+                  <Rss className="size-3.5 shrink-0 text-accent-300" aria-hidden="true" />
+                  <p className="min-w-0 flex-1 text-xs font-medium text-stone-300">Nguồn RSS YouTube · tự làm mới mỗi 30 phút</p>
+                  {rss.length > 0 && (
+                    <Tooltip label="Làm mới ngay" side="left">
+                      <button type="button" onClick={() => refreshRss(true)} disabled={rssBusy} aria-label="Làm mới nguồn RSS" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10 disabled:opacity-40">
+                        <RefreshCw className={`size-3.5 ${rssBusy ? "animate-spin" : ""}`} aria-hidden="true" />
+                      </button>
+                    </Tooltip>
+                  )}
+                </div>
+                <div className="flex gap-1.5">
+                  <label className="sr-only" htmlFor="feed-rss">Kênh hoặc danh sách phát YouTube</label>
+                  <input id="feed-rss" value={rssInput} onChange={(e) => setRssInput(e.target.value)} spellCheck={false}
+                    onKeyDown={(e) => { if (e.key === "Enter") addRss(e); }}
+                    placeholder="@kenh · UC… · link danh sách phát"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-black/40 px-2.5 font-mono text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20 focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  />
+                  <button type="button" onClick={addRss} disabled={rssBusy || !rssInput.trim()} className="h-8 shrink-0 rounded-lg border border-white/12 bg-white/[0.06] px-3 text-xs text-stone-200 hover:bg-white/[0.1] disabled:opacity-40">
+                    Theo dõi
+                  </button>
+                </div>
+                {rssNote && <p role="status" className={`text-xs ${rssNote.ok ? "text-emerald-400" : "text-red-300"}`}>{rssNote.text}</p>}
+                {rss.length > 0 && (
+                  <ul className="max-h-20 space-y-0.5 overflow-y-auto">
+                    {rss.map((s) => {
+                      const c = rssCache[s.src];
+                      return (
+                        <li key={s.src} className="flex items-center gap-2 text-xs text-stone-400">
+                          <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                          <span className={`shrink-0 font-mono ${c?.error ? "text-red-300" : "text-stone-500"}`}>{c?.error ? "lỗi" : `${c?.entries?.length || 0} video`}</span>
+                          <button type="button" onClick={() => removeRss(s.src)} aria-label={`Bỏ nguồn ${s.label}`} className="grid size-6 place-items-center rounded-full hover:bg-white/10 hover:text-red-300">
+                            <X className="size-3" aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
               {report && (
                 <div className="space-y-1 text-xs">
                   <p className="text-emerald-400">

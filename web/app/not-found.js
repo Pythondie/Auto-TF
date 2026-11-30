@@ -16,8 +16,11 @@ export default function NotFound() {
       quote="Kẻ lạc đường chưa hẳn đã mất, chỉ là chưa thấy ngọn nến kế tiếp."
       testId="not-found"
     >
+      {/* <a> thuong co chu dich (xem dau file): next/link them JS client vao MOI trang */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className={buttonClass({ variant: "primary" })}>Về sảnh</a>
       <a href="/gioi-thieu" className={buttonClass({ variant: "secondary" })}>Giới thiệu</a>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/cinema" className={buttonClass({ variant: "ghost" })}>Rạp phim</a>
     </ErrorPage>
   );

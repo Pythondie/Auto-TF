@@ -15,6 +15,7 @@ import { fadeVariants } from "../_components/motion";
 import Button from "../_ui/Button";
 import { LoadingRegion, Skeleton, SkeletonText } from "../_ui/Skeleton";
 import { EmptyState, ErrorState } from "../_ui/States";
+import Tooltip from "../_ui/Tooltip";
 
 const QUICK = [
   { title: "Wikipedia", url: "https://vi.wikipedia.org/wiki/Trang_Ch%C3%ADnh", note: "Bách khoa toàn thư" },
@@ -472,30 +473,34 @@ export default function MiniBrowser({ payload }) {
           />
         </label>
         {tab.url && tab.mode !== "search" && (
-          <button
-            type="button"
-            onClick={toggleBookmark}
-            aria-label={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang"}
-            title={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang (đồng bộ)"}
-            className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${bookmark ? "text-accent-300" : "text-stone-400"}`}
-          >
-            <Star className="size-3.5" fill={bookmark ? "currentColor" : "none"} aria-hidden="true" />
-          </button>
+          <Tooltip label={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang (đồng bộ)"} side="bottom">
+            <button
+              type="button"
+              onClick={toggleBookmark}
+              aria-label={bookmark ? "Bỏ dấu trang" : "Thêm dấu trang"}
+              className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${bookmark ? "text-accent-300" : "text-stone-400"}`}
+            >
+              <Star className="size-3.5" fill={bookmark ? "currentColor" : "none"} aria-hidden="true" />
+            </button>
+          </Tooltip>
         )}
         {tab.url && (
           <>
-            {tab.mode !== "search" && <button
-              type="button"
-              onClick={() => load(tab.id, tab.url, tab.mode === "reader" ? "frame" : "reader")}
-              aria-label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc"}
-              title={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc / proxy"}
-              className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-accent-300" : "text-stone-400"}`}
-            >
-              {tab.mode === "reader" ? <MonitorPlay className="size-3.5" aria-hidden="true" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
-            </button>}
-            <a href={tab.url} target="_blank" rel="noopener noreferrer" aria-label="Mở trong tab thật" title="Mở trong tab thật" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
+            {tab.mode !== "search" && <Tooltip label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc / proxy"} side="bottom">
+              <button
+                type="button"
+                onClick={() => load(tab.id, tab.url, tab.mode === "reader" ? "frame" : "reader")}
+                aria-label={tab.mode === "reader" ? "Xem trang gốc (iframe)" : "Chế độ đọc"}
+                className={`grid size-7 place-items-center rounded-full hover:bg-white/10 ${tab.mode === "reader" ? "text-accent-300" : "text-stone-400"}`}
+              >
+                {tab.mode === "reader" ? <MonitorPlay className="size-3.5" aria-hidden="true" /> : <BookOpen className="size-3.5" aria-hidden="true" />}
+              </button>
+            </Tooltip>}
+            <Tooltip label="Mở trong tab thật" side="bottom">
+              <a href={tab.url} target="_blank" rel="noopener noreferrer" aria-label="Mở trong tab thật" className="grid size-7 place-items-center rounded-full text-stone-400 hover:bg-white/10">
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            </Tooltip>
           </>
         )}
       </form>

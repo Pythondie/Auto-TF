@@ -19,6 +19,8 @@ function appPayload(app, params) {
   if (app === "calculator" && expr) return { expr };
   if (app === "cinema" && url) return { url };
   if (app === "feed" && url) return { urls: [url] };
+  // /?app=system&section=theme (lien ket tu /settings/theme): cuon toi bo chuyen theme
+  if (app === "system" && params.get("section") === "theme") return { section: "theme", seq: Date.now() };
   return undefined;
 }
 
@@ -161,7 +163,7 @@ export default function Desktop({ children }) {
     const app = url.searchParams.get("app");
     if (!url.searchParams.has("app") && !url.searchParams.has("source")) return;
     if (app && findApp(app)) openApp(app, appPayload(app, url.searchParams));
-    for (const k of ["app", "source", "q", "url", "expr"]) url.searchParams.delete(k);
+    for (const k of ["app", "source", "q", "url", "expr", "section"]) url.searchParams.delete(k);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, [openApp]);
 

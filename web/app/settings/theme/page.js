@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { Palette } from "lucide-react";
 import { CinemaShell } from "../../cinema/_ui/ui";
+import { buttonClass } from "../../_ui/Button";
 import VipLock from "../../_components/VipLock";
 import { accessFromCookies } from "@/lib/members";
 import ThemeCustomizer, { ThemePreview } from "./_ui/ThemeCustomizer";
@@ -13,6 +16,13 @@ export default async function ThemeSettingsPage() {
   const allowed = access.role === "vip" || access.role === "admin";
   return (
     <CinemaShell kicker="Tộc vinhuni · Cài đặt" title="Tuỳ biến giao diện">
+      {/* Dieu huong nhanh: 4 theme co san (Tro Tan / Huyet Nguyet / Bang Gia / Co Tu) nam o Hệ thống tren Desktop */}
+      <nav aria-label="Điều hướng nhanh" className="mb-6 flex flex-wrap items-center gap-3 text-sm text-stone-400">
+        <Link href="/?app=system&section=theme" prefetch={false} data-testid="theme-switcher-link" className={buttonClass({ variant: "secondary", size: "sm" })}>
+          <Palette className="size-4" aria-hidden="true" /> Mở bộ chuyển theme
+        </Link>
+        <span>Đổi nhanh 4 phong cách có sẵn · phím tắt <kbd className="rounded border border-white/15 px-1.5 font-mono text-xs text-stone-300">Ctrl</kbd> + <kbd className="rounded border border-white/15 px-1.5 font-mono text-xs text-stone-300">Shift</kbd> + <kbd className="rounded border border-white/15 px-1.5 font-mono text-xs text-stone-300">T</kbd></span>
+      </nav>
       {allowed ? (
         <ThemeCustomizer initial={access.user?.theme_config || null} canSave={access.role === "vip"} />
       ) : (

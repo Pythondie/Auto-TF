@@ -2,6 +2,7 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
 import {
   Activity, Archive, Clapperboard, Layers, ListPlus, Loader2, PictureInPicture2, Play, RefreshCw, Search, SkipBack,
   SkipForward, Star, TriangleAlert, Tv,
@@ -24,6 +25,7 @@ import { Chip, Row, VirtualList, inputCls, selectCls, useHealthVersion } from ".
 import Button from "../_ui/Button";
 import { LoadingRegion, Skeleton } from "../_ui/Skeleton";
 import { EmptyState, ErrorState } from "../_ui/States";
+import Tooltip from "../_ui/Tooltip";
 
 const MAX_SKIP = 5; // tu chuyen toi da 5 kenh lien tiep khi ngoai tuyen
 const PROBE_LIMIT = 4; // so luong kiem tra dong thoi
@@ -320,9 +322,9 @@ export default function Cinema({ payload, mini, onMini }) {
                 <Clapperboard className="mx-auto size-8 text-rose-300/70" strokeWidth={1.25} aria-hidden="true" />
                 <p className="mt-2 font-display text-3xl font-semibold text-stone-300">Rạp phim</p>
                 <p className="mt-1 text-sm text-stone-500">Hàng nghìn kênh từ iptv-org & Free-TV, kho phim mở Internet Archive, hoặc dán link YouTube · .m3u8 · .mp4</p>
-                <a href="/cinema" className="mt-4 inline-flex items-center gap-1.5 rounded-control border border-accent-200/25 bg-accent-300/[0.06] px-4 py-2 text-sm text-accent-100/90 transition hover:border-accent-200/45 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
+                <Link href="/cinema" prefetch={false} className="mt-4 inline-flex items-center gap-1.5 rounded-control border border-accent-200/25 bg-accent-300/[0.06] px-4 py-2 text-sm text-accent-100/90 transition hover:border-accent-200/45 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
                   <Clapperboard className="size-4" aria-hidden="true" /> Thư viện phim TMDB & trình phát vạn năng
-                </a>
+                </Link>
               </div>
             </div>
           )}
@@ -484,12 +486,16 @@ export default function Cinema({ payload, mini, onMini }) {
                   <Activity className="size-3" aria-hidden="true" /> Kiểm tra
                 </Chip>
                 <Chip active={hideDead} onClick={() => setHideDead(!hideDead)} title="Ẩn kênh đã biết là ngoại tuyến">Ẩn chết</Chip>
-                <button type="button" onClick={recheckVisible} disabled={checking || !tvChannels.length} title="Kiểm tra lại các kênh đang hiện" className="hover:text-stone-200 disabled:opacity-40">
-                  <RefreshCw className="size-3.5" aria-hidden="true" /><span className="sr-only">Kiểm tra lại kênh đang hiện</span>
-                </button>
-                <button type="button" onClick={ch.reload} disabled={ch.loading} title="Tải lại mọi playlist (bỏ qua bộ nhớ đệm)" className="hover:text-stone-200 disabled:opacity-40">
-                  <Layers className={`size-3.5 ${ch.loading ? "animate-pulse" : ""}`} aria-hidden="true" /><span className="sr-only">Tải lại danh sách</span>
-                </button>
+                <Tooltip label="Kiểm tra lại các kênh đang hiện" side="bottom">
+                  <button type="button" onClick={recheckVisible} disabled={checking || !tvChannels.length} className="hover:text-stone-200 disabled:opacity-40">
+                    <RefreshCw className="size-3.5" aria-hidden="true" /><span className="sr-only">Kiểm tra lại kênh đang hiện</span>
+                  </button>
+                </Tooltip>
+                <Tooltip label="Tải lại mọi playlist (bỏ qua bộ nhớ đệm)" side="bottom">
+                  <button type="button" onClick={ch.reload} disabled={ch.loading} className="hover:text-stone-200 disabled:opacity-40">
+                    <Layers className={`size-3.5 ${ch.loading ? "animate-pulse" : ""}`} aria-hidden="true" /><span className="sr-only">Tải lại danh sách</span>
+                  </button>
+                </Tooltip>
               </div>
               <VirtualList
                 label="Danh sách kênh"

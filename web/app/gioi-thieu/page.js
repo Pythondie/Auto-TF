@@ -163,6 +163,8 @@ export default function AboutPage() {
             <Link href="/" prefetch={false} className={buttonClass({ variant: "primary" })}>
               Vào sảnh <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
+            {/* Tai lai toan trang: Desktop doc ?onboarding=1 khi khoi dong */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/?onboarding=1" className={buttonClass({ variant: "secondary" })}>
               <RotateCcw className="size-4" aria-hidden="true" /> Xem lại hướng dẫn
             </a>

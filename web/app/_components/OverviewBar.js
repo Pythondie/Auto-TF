@@ -7,18 +7,21 @@ import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
 import { GlassButton } from "./LiquidButton";
 import { PulseDot } from "./StatusBadge";
 import { fadeVariants } from "./motion";
+import Tooltip from "../_ui/Tooltip";
 
 function Stat({ icon: Icon, label, value, tone, title, className = "" }) {
   return (
-    <div title={title} className={`flex min-w-0 items-center gap-3 px-4 py-3 ${className}`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] ${tone}`}>
-        <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <p className="whitespace-nowrap text-xs text-stone-500">{label}</p>
-        <p className="font-mono text-xl font-medium leading-tight text-stone-100">{value}</p>
+    <Tooltip label={title} side="bottom" className="grid min-w-0">
+      <div className={`flex min-w-0 items-center gap-3 px-4 py-3 ${className}`}>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] ${tone}`}>
+          <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="whitespace-nowrap text-xs text-stone-500">{label}</p>
+          <p className="font-mono text-xl font-medium leading-tight text-stone-100">{value}</p>
+        </div>
       </div>
-    </div>
+    </Tooltip>
   );
 }
 

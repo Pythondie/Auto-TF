@@ -17,6 +17,8 @@ export default function RouteErrorView({ error, reset }) {
       testId="route-error"
     >
       <Button variant="primary" icon={RotateCw} onClick={() => reset()} data-testid="route-error-retry">Thử lại</Button>
+      {/* Tai lai toan trang co chu dich: xoa sach trang thai client vua gay loi */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className={buttonClass({ variant: "secondary" })}>
         <House className="size-4" aria-hidden="true" /> Về sảnh
       </a>

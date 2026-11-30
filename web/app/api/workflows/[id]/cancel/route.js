@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { findAutomation } from "@/lib/automations";
+import { findAutomationLive } from "@/lib/workflow-catalog";
 import { githubError, workflowPath } from "@/lib/github";
 import { clientIp, github, guardMutation, requireAdmin, sendTelegram } from "@/lib/server";
 
@@ -13,8 +13,8 @@ export async function POST(request, { params }) {
   const notAdmin = requireAdmin(request);
   if (notAdmin) return notAdmin;
   const { id } = await params;
-  const automation = findAutomation(id);
-  if (!automation) return NextResponse.json({ error: "Workflow không có trong danh sách" }, { status: 404 });
+  const automation = await findAutomationLive(id);
+  if (!automation) return NextResponse.json({ error: "Workflow không có trong repo" }, { status: 404 });
 
   let body;
   try {

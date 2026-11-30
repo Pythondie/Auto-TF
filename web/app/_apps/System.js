@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity, CheckCircle2, Palette, Clapperboard, Cloud, Gem, Database, Download, GitBranch, HardDrive, Loader2, Lock, RefreshCw, Send, Server, Share, Trash2, TriangleAlert, Wifi, WifiOff,
 } from "lucide-react";
@@ -62,8 +62,18 @@ function Problem({ error, hint }) {
 }
 
 /** Ung dung "He thong": cai dat PWA, bo nho trinh duyet (moi nguoi) + suc khoe server (chi admin). */
-export default function System({ active }) {
+export default function System({ active, payload }) {
   const { authed } = useDesktop();
+  // Mo tu lien ket "Bo chuyen theme" (/settings/theme -> /?app=system&section=theme): cuon + focus muc Giao dien
+  const themeRef = useRef(null);
+  useEffect(() => {
+    if (payload?.section !== "theme") return undefined;
+    const t = setTimeout(() => {
+      themeRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      themeRef.current?.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [payload?.section, payload?.seq]);
   const pwa = usePwa();
   const [storage, setStorage] = useState(undefined); // undefined = dang tai, null = khong ho tro
   const [health, setHealth] = useState(null);
@@ -147,7 +157,8 @@ export default function System({ active }) {
         </div>
       </div>
 
-      <section aria-labelledby="sys-theme" className="@container rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
+      <section ref={themeRef} tabIndex={-1} id="bo-chuyen-theme" aria-labelledby="sys-theme" data-testid="system-theme"
+        className="@container scroll-mt-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
         <div className="mb-2 flex items-center gap-2">
           <Palette className="size-4 shrink-0 text-stone-500" aria-hidden="true" />
           <h3 id="sys-theme" className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-200">Giao diện</h3>

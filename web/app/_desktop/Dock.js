@@ -7,6 +7,7 @@ import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import usePointerGlow from "./usePointerGlow";
 import useReducedMotion from "../_lib/useReducedMotion";
+import Tooltip from "../_ui/Tooltip";
 
 // Hieu ung Magnification kieu macOS: icon gan con tro phong to + nhay len (spring), xa dan thi nho lai.
 const MAGNIFY = 1.38; // ti le phong to toi da ("phong to nhe")
@@ -123,35 +124,37 @@ function ProfileChip({ plan, compact, floating = false }) {
   const name = plan.name || (plan.role === "guest" ? "Khách" : "Thành viên");
   const initial = (name.trim()[0] || "K").toUpperCase();
   return (
-    <a href={premium && plan.role === "vip" ? "/settings/theme" : "/pricing"} data-testid="dock-profile"
-      title={premium ? `${name} · VIP` : `${name} · nâng cấp VIP`}
-      className={floating
-        // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
-        ? "group/profile glass-fill absolute -top-12 right-1 flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
-        : "group/profile relative mb-1.5 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 self-center rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
-    >
-      <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-display text-sm ${premium
-        ? "border-accent-200/50 bg-gradient-to-b from-accent-200/30 to-accent-700/40 text-accent-50 shadow-[0_0_14px_-2px_var(--glow-color)]"
-        : "border-white/15 bg-white/[0.06] text-stone-300"}`}
+    <Tooltip label={premium ? `${name} · VIP` : `${name} · nâng cấp VIP`}
+      className={floating ? "absolute -top-12 right-1 flex" : "mb-1.5 flex shrink-0 self-center"}>
+      <a href={premium && plan.role === "vip" ? "/settings/theme" : "/pricing"} data-testid="dock-profile"
+        className={floating
+          // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
+          ? "group/profile glass-fill flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
+          : "group/profile relative flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
       >
-        {initial}
-        {premium && (
-          <span data-testid="vip-badge"
-            className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-xs font-bold leading-[12px] tracking-[0.08em] text-accent-950"
-          >
-            <Crown className="size-2" strokeWidth={2.5} />VIP
+        <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-display text-sm ${premium
+          ? "border-accent-200/50 bg-gradient-to-b from-accent-200/30 to-accent-700/40 text-accent-50 shadow-[0_0_14px_-2px_var(--glow-color)]"
+          : "border-white/15 bg-white/[0.06] text-stone-300"}`}
+        >
+          {initial}
+          {premium && (
+            <span data-testid="vip-badge"
+              className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-xs font-bold leading-[12px] tracking-[0.08em] text-accent-950"
+            >
+              <Crown className="size-2" strokeWidth={2.5} />VIP
+            </span>
+          )}
+        </span>
+        {!compact && (
+          <span className="hidden min-w-0 max-w-[7rem] flex-col leading-tight sm:flex">
+            <span className="truncate text-xs text-stone-200">{name}</span>
+            <span className={`truncate font-mono text-xs uppercase tracking-[0.2em] ${premium ? "text-gold" : "text-stone-500"}`}>
+              {plan.role === "admin" ? "Admin" : premium ? "VIP" : plan.role === "user" ? "Free" : "Khách"}
+            </span>
           </span>
         )}
-      </span>
-      {!compact && (
-        <span className="hidden min-w-0 max-w-[7rem] flex-col leading-tight sm:flex">
-          <span className="truncate text-xs text-stone-200">{name}</span>
-          <span className={`truncate font-mono text-xs uppercase tracking-[0.2em] ${premium ? "text-gold" : "text-stone-500"}`}>
-            {plan.role === "admin" ? "Admin" : premium ? "VIP" : plan.role === "user" ? "Free" : "Khách"}
-          </span>
-        </span>
-      )}
-    </a>
+      </a>
+    </Tooltip>
   );
 }
 

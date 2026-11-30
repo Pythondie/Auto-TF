@@ -108,6 +108,8 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
     };
   }, [src, kind, videoRef]);
 
+  // Kenh truyen hinh truc tiep (IPTV): nguon khong kem phu de -> khong co <track>
+  // eslint-disable-next-line jsx-a11y/media-has-caption
   return <video ref={videoRef} controls playsInline onEnded={onEnded} className="h-full w-full bg-black object-contain" />;
 }
 

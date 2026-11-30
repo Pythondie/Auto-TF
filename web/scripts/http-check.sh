@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Kiem tra HTTP THAT tren 1 ban build dang chay (next start) hoac production.
+#   bash scripts/http-check.sh http://localhost:3000 [CRON_SECRET]
+# Moi muc: ma trang thai mong doi + header bao mat (CSP nonce day du) + script co nonce.
+# Thoat 1 neu co bat ky muc nao sai (dung trong CI). Bang ket qua ghi them vao $GITHUB_STEP_SUMMARY neu co.
+set -uo pipefail
+
+BASE="${1:-http://localhost:3000}"; BASE="${BASE%/}"
+CRON="${2:-}"
+UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+pass=0; fail=0; rows=()
+
+# IP gia ngau nhien moi request (chi co tac dung khi chay cuc bo - tranh rate limit 60 req/phut/IP cua middleware)
+ip() { echo "10.$((RANDOM % 250)).$((RANDOM % 250)).$((RANDOM % 250))"; }
+
+# curl co thu lai khi bi rate limit (429): cho Retry-After (toi da 30 giay) roi goi lai 1 lan
+fetch() { # $@ = tham so curl; in ra ma HTTP
+  local code wait
+  code=$(curl -s -D "$TMP/rl" "$@" || echo 000)
+  if [ "$code" = 429 ]; then
+    wait=$(grep -i '^retry-after:' "$TMP/rl" | tr -dc '0-9'); wait=${wait:-10}; [ "$wait" -gt 30 ] && wait=30
+    echo "… 429, chờ ${wait}s" >&2; sleep "$wait"
+    code=$(curl -s "$@" || echo 000)
+  fi
+  echo "$code"
+}
+
+record() { # $1=ok(0/1) $2=ten $3=chi tiet
+  if [ "$1" = 0 ]; then pass=$((pass + 1)); rows+=("| ✅ | $2 | $3 |"); echo "PASS  $2 — $3"
+  else fail=$((fail + 1)); rows+=("| ❌ | $2 | $3 |"); echo "FAIL  $2 — $3"; fi
+}
+
+# GET trang -> kiem ma trang thai (+ voi HTML 200: CSP day du, moi <script> co nonce khop CSP)
+page() { # $1=path $2=ma mong doi
+  local path="$1" want="$2" code csp nonce bad
+  code=$(fetch -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE$path")
+  if [ "$code" != "$want" ]; then record 1 "GET $path" "HTTP $code (mong đợi $want)"; return; fi
+  csp=$(grep -i '^content-security-policy:' "$TMP/head" | head -1 | cut -d' ' -f2- | tr -d '\r')
+  if [ -z "$csp" ]; then record 1 "GET $path" "HTTP $code nhưng THIẾU header Content-Security-Policy"; return; fi
+  local missing=()
+  for d in "default-src 'self'" "script-src 'self' 'nonce-" "'strict-dynamic'" "style-src 'self' 'nonce-" "object-src 'none'" "base-uri 'none'" "form-action 'self'" "frame-ancestors 'none'"; do
+    [[ "$csp" == *"$d"* ]] || missing+=("$d")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then record 1 "GET $path" "CSP thiếu: ${missing[*]}"; return; fi
+  nonce=$(sed -n "s/.*'nonce-\([^']*\)'.*/\1/p" <<< "$csp" | head -1)
+  # Moi the <script> phai mang dung nonce cua CSP (ke ca application/ld+json)
+  bad=$(grep -o '<script[^>]*>' "$TMP/body" | grep -vF "nonce=\"$nonce\"" | head -3)
+  if [ -n "$bad" ]; then record 1 "GET $path" "script thiếu nonce: $(head -c 120 <<< "$bad")"; return; fi
+  local extra=""
+  for h in x-content-type-options referrer-policy strict-transport-security; do
+    grep -qi "^$h:" "$TMP/head" || extra+=" thiếu:$h"
+  done
+  if [ -n "$extra" ]; then record 1 "GET $path" "HTTP $code ·$extra"; return; fi
+  record 0 "GET $path" "HTTP $code · CSP đủ $(( $(grep -o ';' <<< "$csp" | wc -l) + 1 )) chỉ thị · $(grep -o '<script' "$TMP/body" | wc -l) script có nonce"
+}
+
+# Goi API: $1=method $2=path $3=ma mong doi $4..=tham so curl them
+api() {
+  local method="$1" path="$2" want="$3"; shift 3
+  local code
+  code=$(fetch -o "$TMP/api" -w '%{http_code}' -X "$method" -A "$UA" -H "x-real-ip: $(ip)" --max-time 60 "$@" "$BASE$path")
+  if [ "$code" = "$want" ]; then record 0 "$method $path" "HTTP $code"
+  else record 1 "$method $path" "HTTP $code (mong đợi $want) $(head -c 160 "$TMP/api")"; fi
+}
+
+echo "== Kiểm tra HTTP: $BASE"
+# Trang chinh -> 200 (kem CSP / nonce)
+for p in / /cinema /pricing /arcade /gioi-thieu /settings/theme "/?app=automation"; do page "$p" 200; done
+# Soft-404 da sua: id sai dinh dang / khong ton tai -> 404 THAT (khong phai 200 + "khong tim thay")
+page /cinema/abc 404
+page /cinema/movie-abc 404
+page /khong-ton-tai-xyz 404
+# SEO / PWA
+api GET /robots.txt 200
+api GET /sitemap.xml 200
+api GET /manifest.webmanifest 200
+# API: bot (curl UA) bi chan; cron khong token -> 401
+code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/workflows")
+[ "$code" = 403 ] && record 0 "GET /api/workflows (UA curl)" "HTTP 403 – chặn bot" || record 1 "GET /api/workflows (UA curl)" "HTTP $code (mong đợi 403)"
+api POST /api/cron/maintenance 401
+api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
+api POST /api/cron/tick 401
+if [ -n "$CRON" ]; then
+  # Token dung -> chay bao tri that (khong gui Telegram). Thieu Turso / GitHub van tra 200 kem loi tung phan.
+  api POST "/api/cron/maintenance?notify=0" 200 -H "Authorization: Bearer $CRON"
+  grep -q '"ok":true' "$TMP/api" && record 0 "cron maintenance: JSON" "$(grep -o '"text":"[^"]*' "$TMP/api" | head -c 200 | iconv -f utf-8 -t utf-8 -c 2>/dev/null | sed 's/"text":"//')" \
+    || record 1 "cron maintenance: JSON" "$(head -c 160 "$TMP/api")"
+fi
+
+echo "== Kết quả: $pass đạt · $fail lỗi"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "### 🌐 Kiểm tra HTTP ($BASE) – $pass đạt · $fail lỗi"
+    echo "| | Kiểm tra | Chi tiết |"; echo "|---|---|---|"
+    printf '%s\n' "${rows[@]}"
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
+[ "$fail" = 0 ]

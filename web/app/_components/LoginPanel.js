@@ -128,6 +128,8 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="000000"
+                // O nhap ma chi hien SAU khi nguoi dung bam "Gui ma" -> dua focus vao dung cho can go
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
                 inputMode="numeric"
                 pattern="[0-9]{6}"

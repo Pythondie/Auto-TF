@@ -73,6 +73,8 @@ export default function Modal({
   };
 
   return (
+    // onKeyDown tren <dialog>: bay focus (Tab vong trong modal) - phan tu tuong tac that nam ben trong
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       className={`ui-dialog ${className}`}
