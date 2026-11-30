@@ -1,0 +1,39 @@
+// Danh sach theme giao dien (dung chung server + client, KHONG chua secret).
+// Bang mau / font / radius / blur cua tung theme: app/themes.css (tu sinh boi scripts/gen-themes.mjs).
+import GENERATED from "./themes.generated.json";
+
+export const THEME_COOKIE = "atf_theme";
+export const THEME_STORE_KEY = "ui.theme"; // localStorage (qua _lib/storage, co tien to)
+export const DEFAULT_THEME = "tro-tan";
+
+const INFO = {
+  "tro-tan": {
+    tagline: "Than hồng, vàng tro, đỏ thẫm — dark fantasy mặc định",
+    fonts: "Cormorant Garamond · Inter",
+    preload: ["/fonts/inter-latin-wght-normal.woff2", "/fonts/cormorant-garamond-latin-wght-normal.woff2"],
+  },
+  "huyet-nguyet": {
+    tagline: "Đỏ máu trên nền đêm, góc cạnh gothic, tiêu đề chập chờn",
+    fonts: "Grenze Gotisch · Inter",
+    preload: ["/fonts/inter-latin-wght-normal.woff2", "/fonts/grenze-gotisch-latin-wght-normal.woff2"],
+  },
+  "bang-gia": {
+    tagline: "Xanh băng và bạc, kính trong suốt, tuyết rơi khẽ",
+    fonts: "Space Grotesk · Lexend",
+    preload: ["/fonts/lexend-latin-wght-normal.woff2", "/fonts/space-grotesk-latin-wght-normal.woff2"],
+  },
+  "co-tu": {
+    tagline: "Giấy da cổ, mực nâu, thư viện của những bản thảo thất lạc",
+    fonts: "EB Garamond",
+    preload: ["/fonts/eb-garamond-latin-wght-normal.woff2"],
+  },
+};
+
+export const THEMES = Object.freeze(
+  Object.entries(GENERATED).map(([id, t]) => Object.freeze({ id, ...t, ...INFO[id] })),
+);
+export const THEME_IDS = THEMES.map((t) => t.id);
+
+/** Gia tri la / hong -> theme mac dinh. */
+export const normalizeTheme = (value) => (THEME_IDS.includes(value) ? value : DEFAULT_THEME);
+export const themeMeta = (id) => THEMES.find((t) => t.id === normalizeTheme(id));

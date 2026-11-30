@@ -66,9 +66,9 @@ export default function Vault() {
   }
 
   let mode;
-  if (!status.online) mode = { icon: WifiOff, tone: "text-[#e2bd6b]", text: "Ngoại tuyến – dùng dữ liệu đã lưu trên máy, thay đổi sẽ đồng bộ khi có mạng" };
+  if (!status.online) mode = { icon: WifiOff, tone: "text-accent-300", text: "Ngoại tuyến – dùng dữ liệu đã lưu trên máy, thay đổi sẽ đồng bộ khi có mạng" };
   else if (!status.authed) mode = { icon: Users, tone: "text-stone-400", text: `Chế độ khách – dữ liệu bạn thêm chỉ lưu trên trình duyệt này · ${status.sharedCount} kênh / phim dùng chung (chỉ đọc)${status.error ? ` · ${status.error}` : ""}` };
-  else if (status.configured === false) mode = { icon: CloudOff, tone: "text-[#e2bd6b]", text: "Server chưa cấu hình Turso – chạy chế độ chỉ lưu cục bộ" };
+  else if (status.configured === false) mode = { icon: CloudOff, tone: "text-accent-300", text: "Server chưa cấu hình Turso – chạy chế độ chỉ lưu cục bộ" };
   else if (status.error) mode = { icon: TriangleAlert, tone: "text-red-400", text: status.error };
   else if (status.syncing) mode = { icon: Loader2, tone: "text-stone-300", text: "Đang đồng bộ…", spin: true };
   else mode = { icon: CheckCircle2, tone: "text-emerald-400", text: `Đã đồng bộ Turso · ${timeAgo(status.lastSync)}` };
@@ -80,7 +80,7 @@ export default function Vault() {
           <Database className="size-5 text-emerald-300/80" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="font-serif text-2xl font-semibold text-stone-100">Kho dữ liệu</p>
+          <p className="font-display text-2xl font-semibold text-stone-100">Kho dữ liệu</p>
           <p className="text-xs text-stone-500">{status.authed ? "Admin · lưu ngay trên máy, đồng bộ Turso khi bạn thêm / xóa / lưu." : "Khách · dữ liệu của bạn ở lại trình duyệt này; chỉ admin (OTP Telegram) mới ghi được lên Turso."}</p>
         </div>
       </div>
@@ -100,7 +100,7 @@ export default function Vault() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_rgba(163,34,58,0.8)]">
+        <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
           <Download className="size-3.5" aria-hidden="true" /> Xuất JSON
         </button>
         <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-stone-200 hover:bg-white/[0.08]">
@@ -117,7 +117,7 @@ export default function Vault() {
                 setMsg({ ok: false, text: err.message });
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#d4a64a]/30 px-4 py-2 text-xs text-[#e2bd6b] hover:bg-[#d4a64a]/10"
+            className="inline-flex items-center gap-1.5 rounded-full border border-accent-400/30 px-4 py-2 text-xs text-accent-300 hover:bg-accent-400/10"
           >
             <CloudUpload className="size-3.5" aria-hidden="true" /> Đưa {status.localCount} mục cục bộ lên Turso
           </button>
@@ -148,7 +148,7 @@ export default function Vault() {
               <li key={h.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                 <p className="flex items-center justify-between gap-2 text-xs">
                   <span className={`truncate font-mono ${h.meta?.ok === false ? "text-red-300" : "text-stone-200"}`}>{h.input}</span>
-                  <span className="shrink-0 text-[10px] text-stone-600">{timeAgo(h.created_at)}</span>
+                  <span className="shrink-0 text-[10px] text-stone-500">{timeAgo(h.created_at)}</span>
                 </p>
                 {h.output && <p className="truncate text-[11px] text-stone-500">{h.output}</p>}
               </li>
@@ -157,7 +157,7 @@ export default function Vault() {
         </section>
       )}
 
-      <p className="mt-auto text-[11px] leading-relaxed text-stone-600">
+      <p className="mt-auto text-[11px] leading-relaxed text-stone-500">
         Nhập file sẽ gộp theo id (bản ghi trùng id được ghi đè). Lịch sử OSINT từ bot Telegram cũng hiện ở đây khi server có Turso.
       </p>
     </div>

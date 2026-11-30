@@ -1,0 +1,40 @@
+/* TU SINH boi web/scripts/gen-themes.mjs — token mac dinh (theme Tro Tan) de Tailwind tao class; themes.css ghi de theo theme */
+@theme {
+  --color-accent-50: oklch(96.5% 0.0277 88.7);
+  --color-accent-100: oklch(91.9% 0.0690 90.0);
+  --color-accent-200: oklch(87.8% 0.0848 87.1);
+  --color-accent-300: oklch(82.2% 0.1134 86.6);
+  --color-accent-400: oklch(75.0% 0.1215 82.2);
+  --color-accent-500: oklch(66.0% 0.1184 79.9);
+  --color-accent-600: oklch(57.6% 0.1021 78.3);
+  --color-accent-700: oklch(48.2% 0.0906 78.2);
+  --color-accent-800: oklch(37.9% 0.0688 78.1);
+  --color-accent-900: oklch(27.2% 0.0454 78.4);
+  --color-accent-950: oklch(19.4% 0.0296 78.3);
+  --color-blood-50: oklch(95.7% 0.0186 9.3);
+  --color-blood-100: oklch(89.8% 0.0442 9.3);
+  --color-blood-200: oklch(80.8% 0.0880 10.3);
+  --color-blood-300: oklch(71.7% 0.1451 15.1);
+  --color-blood-400: oklch(63.5% 0.1832 17.6);
+  --color-blood-500: oklch(54.5% 0.1938 20.6);
+  --color-blood-600: oklch(47.3% 0.1636 16.4);
+  --color-blood-700: oklch(39.9% 0.1319 16.7);
+  --color-blood-800: oklch(31.2% 0.1073 14.7);
+  --color-blood-900: oklch(23.3% 0.0772 15.6);
+  --color-blood-950: oklch(17.7% 0.0493 9.7);
+  --color-ink-50: oklch(96.2% 0.0062 75.4);
+  --color-ink-100: oklch(91.3% 0.0115 71.9);
+  --color-ink-200: oklch(83.1% 0.0171 70.5);
+  --color-ink-300: oklch(70.5% 0.0215 69.9);
+  --color-ink-400: oklch(55.9% 0.0204 64.7);
+  --color-ink-500: oklch(44.2% 0.0164 60.2);
+  --color-ink-600: oklch(34.6% 0.0131 57.8);
+  --color-ink-700: oklch(26.9% 0.0105 61.0);
+  --color-ink-800: oklch(21.6% 0.0075 67.4);
+  --color-ink-900: oklch(17.9% 0.0052 67.5);
+  --color-ink-950: oklch(14.6% 0.0028 68.6);
+  --font-display: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
+  --radius-tile: 18px;
+  --radius-panel: 24px;
+  --radius-window: 20px;
+}

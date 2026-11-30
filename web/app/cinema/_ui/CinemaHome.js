@@ -27,19 +27,19 @@ function QuickPlay() {
     <Glass className="p-4 sm:p-5">
       <form onSubmit={(e) => { e.preventDefault(); setUrl(input.trim()); }} className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-2 text-stone-300">
-          <Link2 className="size-4 text-amber-200/80" />
+          <Link2 className="size-4 text-accent-200/80" />
           <span className="whitespace-nowrap text-sm font-medium">Phát nhanh</span>
         </div>
         <label className="relative flex-1">
           <span className="sr-only">Link video</span>
           <input value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
-            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-600 focus:border-amber-200/40 focus:outline-none focus:ring-1 focus:ring-amber-200/20"
+            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 focus:outline-none focus:ring-1 focus:ring-accent-200/20"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>
         </label>
         <div className="flex gap-2">
           <button type="submit" disabled={!input.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-100/30 bg-gradient-to-b from-[#c69a3e] to-[#7a5716] px-4 py-2.5 text-sm font-medium text-[#1c1305] shadow-[0_0_20px_-6px_rgba(212,166,74,0.8)] transition hover:shadow-[0_0_30px_-4px_rgba(212,166,74,0.95)] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-accent-100/30 bg-gradient-to-b from-accent-500 to-accent-700 px-4 py-2.5 text-sm font-medium text-accent-950 shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] transition hover:shadow-[0_0_30px_-4px_color-mix(in_srgb,var(--color-accent-400)_95%,transparent)] disabled:opacity-40"
           >
             <Play className="size-4 fill-current" /> Phát
           </button>
@@ -75,8 +75,8 @@ function LibraryRow() {
   if (!titles.length) return null;
   return (
     <section className="mt-10" aria-labelledby="lib-h">
-      <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-serif text-2xl text-stone-100">
-        <Library className="size-5 text-amber-200/80" /> Thư viện Tộc vinhuni
+      <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-display text-2xl text-stone-100">
+        <Library className="size-5 text-accent-200/80" /> Thư viện Tộc vinhuni
         <span className="font-mono text-xs text-stone-500">{titles.length} tựa</span>
       </h2>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -153,14 +153,14 @@ export default function CinemaHome() {
             <span className="sr-only">Tìm phim</span>
             <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-stone-500" />
             <input ref={inputRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm phim, phim bộ… vd. Harry Potter" autoComplete="off" enterKeyHint="search"
-              className="w-full rounded-xl border border-transparent bg-black/30 py-3.5 pl-12 pr-10 text-base text-stone-100 placeholder:text-stone-600 focus:border-amber-200/30 focus:bg-black/45 focus:outline-none focus:ring-1 focus:ring-amber-200/15"
+              className="w-full rounded-xl border border-transparent bg-black/30 py-3.5 pl-12 pr-10 text-base text-stone-100 placeholder:text-stone-500 focus:border-accent-200/30 focus:bg-black/45 focus:outline-none focus:ring-1 focus:ring-accent-200/15"
             />
-            {state.loading && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-amber-200/70" />}
+            {state.loading && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-accent-200/70" />}
           </label>
           <div role="tablist" aria-label="Loại phim" className="flex gap-1 rounded-xl bg-black/30 p-1">
             {TYPES.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => setType(t.id)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_18px_-8px_rgba(212,166,74,0.8)]" : "text-stone-400 hover:text-stone-200"}`}
+                className={`flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-accent-50 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent),0_0_18px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-400 hover:text-stone-200"}`}
               >
                 {t.label}
               </button>
@@ -174,8 +174,8 @@ export default function CinemaHome() {
       <LibraryRow />
 
       <section className="mt-10" aria-labelledby="res-h" aria-busy={state.loading}>
-        <h2 id="res-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-serif text-2xl text-stone-100">
-          {searching ? <Search className="size-5 self-center text-amber-200/80" /> : <Sparkles className="size-5 self-center text-amber-200/80" />}
+        <h2 id="res-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-2xl text-stone-100">
+          {searching ? <Search className="size-5 self-center text-accent-200/80" /> : <Sparkles className="size-5 self-center text-accent-200/80" />}
           {searching ? <>Kết quả cho “{debounced}”</> : "Thịnh hành tuần này"}
           {searching && !state.loading && !state.error && <span className="font-mono text-xs text-stone-500">{state.total} kết quả · TMDB</span>}
         </h2>
@@ -194,7 +194,7 @@ export default function CinemaHome() {
             {searching && state.page < state.totalPages && (
               <div className="mt-8 text-center">
                 <button type="button" onClick={loadMore} disabled={moreLoading}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-amber-200/30 hover:text-amber-100"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100"
                 >
                   {moreLoading && <Loader2 className="size-4 animate-spin" />} Xem thêm
                 </button>
@@ -207,7 +207,7 @@ export default function CinemaHome() {
             <p className="mt-3 text-sm text-stone-400">Không tìm thấy phim nào cho “{debounced}”.</p>
           </Glass>
         )}
-        <p className="mt-8 text-center text-[11px] text-stone-600">
+        <p className="mt-8 text-center text-[11px] text-stone-500">
           Dữ liệu phim từ TMDB. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác nhận hay chứng nhận.
         </p>
       </section>

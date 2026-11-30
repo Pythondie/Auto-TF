@@ -33,9 +33,9 @@ const INT_KEYS = [
 
 function Key({ k, kind, span, disabled, onPress, label }) {
   const tone = {
-    op: "text-[#e2bd6b] bg-[#d4a64a]/[0.08] border-[#d4a64a]/20 hover:bg-[#d4a64a]/[0.16]",
-    eq: "text-rose-50 border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] via-[#6e1124] to-[#3a0811] shadow-[0_0_18px_-6px_rgba(163,34,58,0.8),inset_0_1px_0_rgba(255,255,255,0.2)]",
-    clear: "text-red-300 bg-[#dc2626]/[0.08] border-[#dc2626]/25 hover:bg-[#dc2626]/[0.16]",
+    op: "text-accent-300 bg-accent-400/[0.08] border-accent-400/20 hover:bg-accent-400/[0.16]",
+    eq: "text-rose-50 border-t border-rose-100/25 bg-gradient-to-b from-blood-600 via-blood-700 to-blood-900 shadow-[0_0_18px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_20%,transparent)]",
+    clear: "text-red-300 bg-blood-500/[0.08] border-blood-500/25 hover:bg-blood-500/[0.16]",
     del: "text-stone-300 bg-white/[0.04] border-white/[0.08] hover:bg-white/[0.08]",
     fn: "text-stone-300 bg-white/[0.035] border-white/[0.06] hover:bg-white/[0.08]",
   }[kind] || "text-stone-100 bg-white/[0.06] border-white/[0.08] hover:bg-white/[0.11]";
@@ -197,7 +197,7 @@ export default function Calculator({ payload }) {
               onClick={() => switchMode(m)}
               className={[
                 "flex-1 rounded-full px-2 py-1 font-mono text-xs transition-colors",
-                mode === m ? "bg-white/[0.1] text-stone-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]" : "text-stone-500 hover:text-stone-200",
+                mode === m ? "bg-white/[0.1] text-stone-100 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_15%,transparent)]" : "text-stone-500 hover:text-stone-200",
               ].join(" ")}
             >
               {m}
@@ -209,15 +209,15 @@ export default function Calculator({ payload }) {
           onClick={() => setShowHistory((s) => !s)}
           aria-pressed={showHistory}
           aria-label="Lịch sử tính"
-          className={`grid size-8 place-items-center rounded-full border transition-colors ${showHistory ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-white/[0.08] text-stone-400 hover:text-stone-100"}`}
+          className={`grid size-8 place-items-center rounded-full border transition-colors ${showHistory ? "border-accent-400/40 text-accent-300" : "border-white/[0.08] text-stone-400 hover:text-stone-100"}`}
         >
           <History className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
       {/* Man hinh */}
-      <div className="rounded-2xl border border-white/[0.07] bg-black/40 p-3 shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)]">
-        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-stone-600">
+      <div className="rounded-2xl border border-white/[0.07] bg-black/40 p-3 shadow-[inset_0_2px_10px_rgb(var(--shade)/0.6)]">
+        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-stone-500">
           <span>{mode}{mode === "DEC" ? ` · ${angle}` : " · số nguyên"}</span>
           {ans !== undefined && <span>ans = {formatIn(ans, mode) ?? String(ans)}</span>}
         </div>
@@ -235,7 +235,7 @@ export default function Calculator({ payload }) {
           autoComplete="off"
           spellCheck={false}
           placeholder="0"
-          className="mt-1 w-full bg-transparent text-right font-mono text-2xl text-stone-100 outline-none placeholder:text-stone-700"
+          className="mt-1 w-full bg-transparent text-right font-mono text-2xl text-stone-100 outline-none placeholder:text-stone-500"
         />
         <div className="mt-1 flex min-h-5 items-center justify-end gap-2 text-right font-mono text-sm">
           {error ? (
@@ -257,9 +257,9 @@ export default function Calculator({ payload }) {
               title="Bấm để sao chép"
               className="flex items-center gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-white/[0.05]"
             >
-              <span className={`w-8 shrink-0 ${m === mode ? "text-[#e2bd6b]" : "text-stone-600"}`}>{m}</span>
+              <span className={`w-8 shrink-0 ${m === mode ? "text-accent-300" : "text-stone-500"}`}>{m}</span>
               <span className="min-w-0 flex-1 truncate text-stone-300">{v}</span>
-              {copied === v ? <span className="text-emerald-400">đã chép</span> : <Copy className="size-3 shrink-0 text-stone-600" aria-hidden="true" />}
+              {copied === v ? <span className="text-emerald-400">đã chép</span> : <Copy className="size-3 shrink-0 text-stone-500" aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -279,7 +279,7 @@ export default function Calculator({ payload }) {
                 )}
               </div>
               <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
-                {history.length === 0 && <li className="py-8 text-center text-sm text-stone-600">Chưa có phép tính nào</li>}
+                {history.length === 0 && <li className="py-8 text-center text-sm text-stone-500">Chưa có phép tính nào</li>}
                 {history.map((h) => (
                   <li key={h.id}>
                     <button
@@ -288,7 +288,7 @@ export default function Calculator({ payload }) {
                       className="w-full rounded-lg border border-transparent px-2 py-1.5 text-right font-mono transition-colors hover:border-white/[0.06] hover:bg-white/[0.03]"
                     >
                       <span className="block truncate text-xs text-stone-500">
-                        <span className="float-left text-[10px] text-stone-700">{h.mode}</span>{h.expr}
+                        <span className="float-left text-[10px] text-stone-500">{h.mode}</span>{h.expr}
                       </span>
                       <span className="block truncate text-sm text-stone-200">= {h.out}</span>
                     </button>

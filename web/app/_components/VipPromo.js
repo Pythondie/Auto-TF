@@ -29,12 +29,12 @@ export default function VipPromo({ className = "" }) {
   }
   return (
     <aside aria-label="Giới thiệu gói VIP"
-      className={`relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#d4a64a]/25 bg-gradient-to-r from-[#d4a64a]/[0.10] via-[#1a1208]/60 to-transparent px-4 py-3 backdrop-blur-md motion-safe:animate-rise ${className}`}>
-      <Gem className="size-5 shrink-0 text-[#d4a64a]" aria-hidden="true" />
+      className={`relative flex items-center gap-3 overflow-hidden rounded-2xl border border-accent-400/25 bg-gradient-to-r from-accent-400/[0.10] via-accent-950/60 to-transparent px-4 py-3 backdrop-blur-md motion-safe:animate-rise ${className}`}>
+      <Gem className="size-5 shrink-0 text-accent-400" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-sm text-stone-300">
-        <b className="text-[#f0d290]">Tộc vinhuni VIP</b> – sao lưu Cloud, lưu nhiều phim hơn, theme Hoàng kim và ẩn banner này.
+        <b className="text-accent-200">Tộc vinhuni VIP</b> – sao lưu Cloud, lưu nhiều phim hơn, theme Hoàng kim và ẩn banner này.
       </p>
-      <a href="/pricing" className="shrink-0 rounded-full border border-[#d4a64a]/40 bg-[#d4a64a]/10 px-3 py-1.5 text-xs font-medium text-[#f0d290] transition hover:border-[#d4a64a]/70 hover:shadow-[0_0_20px_-6px_rgba(212,166,74,0.8)]">
+      <a href="/pricing" className="shrink-0 rounded-full border border-accent-400/40 bg-accent-400/10 px-3 py-1.5 text-xs font-medium text-accent-200 transition hover:border-accent-400/70 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
         Xem gói
       </a>
       <button type="button" onClick={dismiss} aria-label="Ẩn banner VIP" className="shrink-0 text-stone-500 hover:text-white">

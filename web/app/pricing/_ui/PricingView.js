@@ -43,7 +43,7 @@ function Notice({ tone = "error", children, onClose }) {
   const tones = {
     error: "border-red-400/25 bg-red-500/[0.07] text-red-200",
     ok: "border-emerald-400/25 bg-emerald-500/[0.07] text-emerald-200",
-    warn: "border-[#d4a64a]/30 bg-[#d4a64a]/[0.08] text-[#f0d290]",
+    warn: "border-accent-400/30 bg-accent-400/[0.08] text-accent-200",
   };
   const Icon = tone === "ok" ? CheckCircle2 : AlertTriangle;
   return (
@@ -62,7 +62,7 @@ function TierChip({ me }) {
   const map = {
     guest: { label: "Khách", cls: "border-white/10 text-stone-300" },
     user: { label: `Thành viên${me.user?.username ? ` · @${me.user.username}` : ""}`, cls: "border-white/15 text-stone-200" },
-    vip: { label: `VIP tới ${fmtDate(me.user?.vipExpiresAt)}`, cls: "border-[#d4a64a]/50 text-[#f0d290] shadow-[0_0_24px_-8px_rgba(212,166,74,0.8)]" },
+    vip: { label: `VIP tới ${fmtDate(me.user?.vipExpiresAt)}`, cls: "border-accent-400/50 text-accent-200 shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" },
     admin: { label: "Admin · toàn quyền", cls: "border-violet-300/30 text-violet-200" },
   };
   const t = map[me.role] || map.guest;
@@ -77,7 +77,7 @@ function TierChip({ me }) {
 function Perk({ children, gold }) {
   return (
     <li className="flex items-start gap-2.5 text-sm leading-relaxed text-stone-300">
-      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${gold ? "border-[#d4a64a]/50 bg-[#d4a64a]/15 text-[#f0d290]" : "border-white/10 bg-white/[0.04] text-stone-400"}`}>
+      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${gold ? "border-accent-400/50 bg-accent-400/15 text-accent-200" : "border-white/10 bg-white/[0.04] text-stone-400"}`}>
         <Check className="size-3" strokeWidth={2.5} aria-hidden="true" />
       </span>
       <span>{children}</span>
@@ -95,10 +95,10 @@ function CopyRow({ label, value, highlight = false }) {
     } catch { /* trinh duyet chan clipboard */ }
   }
   return (
-    <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${highlight ? "border-[#d4a64a]/40 bg-[#d4a64a]/[0.08]" : "border-white/[0.07] bg-white/[0.03]"}`}>
+    <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${highlight ? "border-accent-400/40 bg-accent-400/[0.08]" : "border-white/[0.07] bg-white/[0.03]"}`}>
       <div className="min-w-0">
         <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500">{label}</p>
-        <p className={`truncate font-mono text-sm ${highlight ? "font-semibold text-[#f0d290]" : "text-stone-200"}`}>{value}</p>
+        <p className={`truncate font-mono text-sm ${highlight ? "font-semibold text-accent-200" : "text-stone-200"}`}>{value}</p>
       </div>
       <button type="button" onClick={copy} aria-label={`Sao chép ${label}`}
         className="grid size-8 shrink-0 place-items-center rounded-full border border-white/10 text-stone-400 transition hover:border-white/25 hover:text-white">
@@ -115,7 +115,7 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Đăng nhập bằng Telegram</p>
-          <h2 className="mt-1 font-serif text-2xl text-stone-100">Xác nhận trong bot @{login.bot}</h2>
+          <h2 className="mt-1 font-display text-2xl text-stone-100">Xác nhận trong bot @{login.bot}</h2>
         </div>
         <button type="button" onClick={onCancel} aria-label="Huỷ đăng nhập" className="text-stone-500 hover:text-white"><X className="size-5" /></button>
       </div>
@@ -125,7 +125,7 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
       </ol>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <a href={login.link} target="_blank" rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-full border-t border-sky-100/30 bg-gradient-to-b from-[#3aa5e0] to-[#1d6fa5] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_22px_-6px_rgba(56,165,224,0.8),inset_0_1px_0_rgba(255,255,255,0.3)] transition hover:brightness-110">
+          className="inline-flex items-center gap-2 rounded-full border-t border-sky-100/30 bg-gradient-to-b from-telegram-400 to-telegram-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-telegram-400)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_30%,transparent)] transition hover:brightness-110">
           <Send className="size-4" aria-hidden="true" /> Mở Telegram
         </a>
         <GlassButton icon={checking ? Loader2 : CheckCircle2} iconClassName={checking ? "animate-spin" : ""} onClick={onCheck} disabled={checking}>
@@ -147,16 +147,16 @@ function PaymentBox({ payment, plan, checking, onCheck }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Mã yêu cầu {payment.id}</p>
-          <h2 className="mt-1 font-serif text-3xl text-stone-100">Quét mã để chuyển khoản</h2>
+          <h2 className="mt-1 font-display text-3xl text-stone-100">Quét mã để chuyển khoản</h2>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#d4a64a]/40 bg-[#d4a64a]/10 px-3 py-1 text-xs text-[#f0d290]">
-          <span className="size-2 rounded-full bg-[#d4a64a] motion-safe:animate-pulse-brass" aria-hidden="true" /> Đang chờ admin duyệt
+        <span className="inline-flex items-center gap-2 rounded-full border border-accent-400/40 bg-accent-400/10 px-3 py-1 text-xs text-accent-200">
+          <span className="size-2 rounded-full bg-accent-400 motion-safe:animate-pulse-brass" aria-hidden="true" /> Đang chờ admin duyệt
         </span>
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-[minmax(0,300px)_1fr]">
         <div className="mx-auto w-full max-w-[300px]">
-          <div className="rounded-3xl border border-white/10 bg-white p-3 shadow-[0_0_60px_-20px_rgba(212,166,74,0.7)]">
+          <div className="rounded-3xl border border-white/10 bg-white p-3 shadow-[0_0_60px_-20px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]">
             {/* Anh VietQR tu img.vietqr.io: so tien + noi dung dien san, app ngan hang nao cung quet duoc */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qr.url} alt={`Mã VietQR chuyển ${vnd(payment.amount)} tới ${qr.bankName} ${qr.accountNo}, nội dung ${payment.content}`}
@@ -226,23 +226,23 @@ function VipTools({ me }) {
 
   return (
     <Panel className="p-5 sm:p-6 motion-safe:animate-rise">
-      <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#d4a64a]/80">Quyền lợi VIP</p>
-      <h2 className="mt-1 font-serif text-2xl text-stone-100">Phòng VIP của bạn</h2>
+      <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-400/80">Quyền lợi VIP</p>
+      <h2 className="mt-1 font-display text-2xl text-stone-100">Phòng VIP của bạn</h2>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><Palette className="size-4 text-[#d4a64a]" aria-hidden="true" /> Theme độc quyền</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><Palette className="size-4 text-accent-400" aria-hidden="true" /> Theme độc quyền</p>
           <p className="mt-1 text-xs text-stone-400">“Hoàng kim” đổi ánh sáng nền và chữ tiêu đề sang vàng kim trên mọi trang.</p>
           <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Chọn theme">
             {[["gold", "Hoàng kim"], ["classic", "Gothic cổ điển"]].map(([id, label]) => (
               <button key={id} type="button" role="radio" aria-checked={plan.theme === id} onClick={() => setThemePref(id)}
-                className={`rounded-full border px-3 py-1.5 text-xs transition ${plan.theme === id ? "border-[#d4a64a]/60 bg-[#d4a64a]/15 text-[#f0d290]" : "border-white/10 text-stone-400 hover:text-white"}`}>
+                className={`rounded-full border px-3 py-1.5 text-xs transition ${plan.theme === id ? "border-accent-400/60 bg-accent-400/15 text-accent-200" : "border-white/10 text-stone-400 hover:text-white"}`}>
                 {label}
               </button>
             ))}
           </div>
         </div>
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><CloudUpload className="size-4 text-[#d4a64a]" aria-hidden="true" /> Sao lưu Cloud (Turso)</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><CloudUpload className="size-4 text-accent-400" aria-hidden="true" /> Sao lưu Cloud (Turso)</p>
           <p className="mt-1 text-xs text-stone-400">Phim, kênh, bookmark và lịch sử trên trình duyệt này → Cloud. Khôi phục trên máy khác sau khi đăng nhập.</p>
           {vipOwner ? (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -443,9 +443,9 @@ export default function PricingView() {
         {/* Goi Khach */}
         <Panel className="flex flex-col p-6 sm:p-8">
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-stone-500">Guest</p>
-          <h2 className="mt-2 font-serif text-3xl text-stone-100">Khách</h2>
+          <h2 className="mt-2 font-display text-3xl text-stone-100">Khách</h2>
           <p className="mt-4 flex items-baseline gap-2">
-            <span className="font-serif text-5xl text-stone-200">0đ</span>
+            <span className="font-display text-5xl text-stone-200">0đ</span>
             <span className="text-sm text-stone-500">miễn phí mãi mãi</span>
           </p>
           <div className="hairline my-6" />
@@ -456,17 +456,17 @@ export default function PricingView() {
         </Panel>
 
         {/* Goi VIP */}
-        <Panel className="flex flex-col p-6 shadow-[0_0_0_1px_rgba(212,166,74,0.25),0_0_80px_-30px_rgba(212,166,74,0.7),0_24px_60px_-20px_rgba(0,0,0,0.9)] sm:p-8">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[#d4a64a]/20 blur-3xl" />
+        <Panel className="flex flex-col p-6 shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_25%,transparent),0_0_80px_-30px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent),0_24px_60px_-20px_rgb(var(--shade)/0.9)] sm:p-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-accent-400/20 blur-3xl" />
           <div className="flex items-center justify-between gap-3">
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-[#d4a64a]/80">Premium</p>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#d4a64a]/40 bg-[#d4a64a]/10 px-2.5 py-0.5 text-[11px] text-[#f0d290]">
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-400/80">Premium</p>
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent-400/40 bg-accent-400/10 px-2.5 py-0.5 text-[11px] text-accent-200">
               <Sparkles className="size-3" aria-hidden="true" /> Khuyên dùng
             </span>
           </div>
-          <h2 className="mt-2 flex items-center gap-2 font-serif text-3xl text-stone-100"><Gem className="size-6 text-[#d4a64a]" aria-hidden="true" /> VIP</h2>
+          <h2 className="mt-2 flex items-center gap-2 font-display text-3xl text-stone-100"><Gem className="size-6 text-accent-400" aria-hidden="true" /> VIP</h2>
           <p className="mt-4 flex items-baseline gap-2">
-            {plan ? <span className="text-gold font-serif text-5xl font-semibold">{vnd(plan.amount)}</span> : <span className="skeleton inline-block h-12 w-44 rounded-xl" />}
+            {plan ? <span className="text-gold font-display text-5xl font-semibold">{vnd(plan.amount)}</span> : <span className="skeleton inline-block h-12 w-44 rounded-xl" />}
             <span className="text-sm text-stone-500">/ {plan?.days || 30} ngày</span>
           </p>
           <div className="hairline my-6" />
@@ -481,10 +481,10 @@ export default function PricingView() {
       {me && (me.vip || role === "admin") && <VipTools me={me} />}
 
       <Panel className="p-6 sm:p-8">
-        <h2 className="font-serif text-2xl text-stone-100">Thanh toán diễn ra thế nào?</h2>
+        <h2 className="font-display text-2xl text-stone-100">Thanh toán diễn ra thế nào?</h2>
         <ol className="mt-4 grid gap-4 text-sm text-stone-400 sm:grid-cols-3">
           <li className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4"><b className="text-stone-200">1. Đăng nhập Telegram</b><br />Bấm Start trong bot – không cần mật khẩu, không cần số điện thoại.</li>
-          <li className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4"><b className="text-stone-200">2. Quét VietQR</b><br />Số tiền và nội dung <code className="text-[#f0d290]">NAPVIP_…</code> điền sẵn, app ngân hàng nào cũng quét được.</li>
+          <li className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4"><b className="text-stone-200">2. Quét VietQR</b><br />Số tiền và nội dung <code className="text-accent-200">NAPVIP_…</code> điền sẵn, app ngân hàng nào cũng quét được.</li>
           <li className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4"><b className="text-stone-200">3. Admin duyệt</b><br />Admin đối soát giao dịch rồi bấm Duyệt trên Telegram → VIP kích hoạt và bot nhắn xác nhận.</li>
         </ol>
       </Panel>

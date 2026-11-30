@@ -8,12 +8,12 @@ import { putItem, removeItem, useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass } from "./ui";
 
 const EMPTY = { id: null, url: "", label: "", season: "", episode: "", subtitles: [] };
-const inputCls = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-stone-100 placeholder:text-stone-600 focus:border-amber-200/40 focus:outline-none focus:ring-1 focus:ring-amber-200/20";
+const inputCls = "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 focus:outline-none focus:ring-1 focus:ring-accent-200/20";
 
 /** Trang thai dong bo Turso cua kho (admin). */
 function SyncState() {
   const s = useVaultStatus();
-  if (s.configured === false) return <span className="inline-flex items-center gap-1 text-xs text-amber-200/80"><CloudOff className="size-3.5" /> Turso chưa cấu hình – chỉ lưu trên máy này</span>;
+  if (s.configured === false) return <span className="inline-flex items-center gap-1 text-xs text-accent-200/80"><CloudOff className="size-3.5" /> Turso chưa cấu hình – chỉ lưu trên máy này</span>;
   if (s.error) return <span className="inline-flex items-center gap-1 text-xs text-rose-300"><CloudOff className="size-3.5" /> {s.error}</span>;
   if (s.syncing || s.pending) return <span className="inline-flex items-center gap-1 text-xs text-stone-400"><Loader2 className="size-3.5 animate-spin" /> Đang lưu lên Turso ({s.pending})…</span>;
   return <span className="inline-flex items-center gap-1 text-xs text-emerald-300/90"><CheckCircle2 className="size-3.5" /> Đã đồng bộ Turso</span>;
@@ -97,8 +97,8 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
   return (
     <Glass className="p-4 sm:p-5" aria-labelledby="ep-form-h">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="ep-form-h" className="flex items-center gap-2 font-serif text-xl text-stone-100">
-          <ShieldCheck className="size-5 text-amber-200/80" /> {form.id ? "Sửa nguồn video" : "Thêm nguồn video"}
+        <h3 id="ep-form-h" className="flex items-center gap-2 font-display text-xl text-stone-100">
+          <ShieldCheck className="size-5 text-accent-200/80" /> {form.id ? "Sửa nguồn video" : "Thêm nguồn video"}
         </h3>
         <div className="flex items-center gap-3">
           <SyncState />
@@ -154,7 +154,7 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
           ))}
           {form.subtitles.length < 6 && (
             <button type="button" onClick={() => setForm((f) => ({ ...f, subtitles: [...f.subtitles, { url: "", label: "", lang: "vi" }] }))}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-amber-100/80 hover:bg-amber-300/10"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-accent-100/80 hover:bg-accent-300/10"
             >
               <Plus className="size-3.5" /> Thêm phụ đề
             </button>
@@ -165,7 +165,7 @@ export default function EpisodeForm({ detail, tmdbId, type, draft, onSaved, onCl
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-100/30 bg-gradient-to-b from-[#c69a3e] to-[#7a5716] px-4 py-2.5 text-sm font-medium text-[#1c1305] shadow-[0_0_20px_-6px_rgba(212,166,74,0.8)] transition hover:shadow-[0_0_30px_-4px_rgba(212,166,74,0.95)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-accent-100/30 bg-gradient-to-b from-accent-500 to-accent-700 px-4 py-2.5 text-sm font-medium text-accent-950 shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] transition hover:shadow-[0_0_30px_-4px_color-mix(in_srgb,var(--color-accent-400)_95%,transparent)]"
           >
             <Save className="size-4" /> {form.id ? "Lưu thay đổi" : "Lưu vào Turso"}
           </button>

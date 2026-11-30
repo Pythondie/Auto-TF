@@ -1,24 +1,53 @@
 "use client";
 
-// Mua roi nen Desktop - HTML5 Canvas thuan (Zero-Bandwidth: khong anh / video / file nao tai ve).
-//  - Hat mua xam bac mo ao, 3 lop do sau (xa: manh, mo, cham; gan: dai, ro, nhanh), gio nghieng nhe.
-//  - Tia nuoc nho li ti khi hat gan cham day man hinh.
-//  - Hieu nang: so hat theo dien tich man hinh (co tran), DPR toi da 1.5, chi 1 lan stroke / lop / khung,
-//    dung han khi tab an (requestAnimationFrame + visibilitychange), toc do theo thoi gian thuc (delta time).
-//  - prefers-reduced-motion: ve 1 khung tinh, khong chay hoat anh.
-//  - z-index thap nhat (ngay tren nen den, duoi moi noi dung); khong bat chuot.
+// Nen dong cua Desktop - HTML5 Canvas thuan (zero-bandwidth: khong tai anh / video nao).
+// Che do theo theme (bien CSS --rain-mode / --rain-rgb / --rain-alpha, doi ngay khi chuyen theme):
+//   rain - mua xam bac 3 lop do sau + tia nuoc (Tro Tan; Huyet Nguyet: mua mau)
+//   snow - tuyet roi cham, lac nhe (Bang Gia)
+//   dust - bui giay troi lo lung trong anh nen (Co Tu)
+// Hieu nang: so hat theo dien tich (co tran), DPR <= 1.5, 1 lan stroke/fill moi lop moi khung,
+// chi bat dau khi trinh duyet ranh (sau khi trang hien xong -> khong canh tranh LCP / hydrate),
+// dung khi tab an, prefers-reduced-motion: 1 khung tinh.
 import { useEffect, useRef } from "react";
 
-const LAYERS = [
-  { share: 0.5, len: [7, 13], speed: [380, 520], width: 0.6, alpha: 0.16 }, // xa
-  { share: 0.33, len: [12, 20], speed: [560, 760], width: 0.85, alpha: 0.24 }, // giua
-  { share: 0.17, len: [18, 30], speed: [820, 1080], width: 1.1, alpha: 0.34 }, // gan
-];
-const WIND = 0.16; // do nghieng (dx / dy)
-const AREA_PER_DROP = 7200; // px^2 CSS moi hat
-const MAX_DROPS = 340;
+const MODES = {
+  rain: {
+    layers: [
+      { share: 0.5, len: [7, 13], speed: [380, 520], width: 0.6, alpha: 0.16 },
+      { share: 0.33, len: [12, 20], speed: [560, 760], width: 0.85, alpha: 0.24 },
+      { share: 0.17, len: [18, 30], speed: [820, 1080], width: 1.1, alpha: 0.34 },
+    ],
+    area: 7200, max: 340,
+  },
+  snow: {
+    layers: [
+      { share: 0.5, len: [0.6, 1.2], speed: [18, 34], width: 0, alpha: 0.35 },
+      { share: 0.33, len: [1.1, 1.8], speed: [30, 52], width: 0, alpha: 0.55 },
+      { share: 0.17, len: [1.7, 2.6], speed: [48, 76], width: 0, alpha: 0.75 },
+    ],
+    area: 9000, max: 260,
+  },
+  dust: {
+    layers: [
+      { share: 0.6, len: [0.5, 1.1], speed: [-6, 8], width: 0, alpha: 0.28 },
+      { share: 0.4, len: [1, 1.8], speed: [-8, 10], width: 0, alpha: 0.4 },
+    ],
+    area: 16000, max: 120,
+  },
+};
+const WIND = 0.16;
 const MAX_SPLASHES = 60;
 const rand = (a, b) => a + Math.random() * (b - a);
+
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const mode = cs.getPropertyValue("--rain-mode").trim();
+  return {
+    mode: MODES[mode] ? mode : "rain",
+    rgb: cs.getPropertyValue("--rain-rgb").trim() || "206 200 190",
+    alpha: Number(cs.getPropertyValue("--rain-alpha")) || 1,
+  };
+}
 
 export default function RainEffect({ className = "" }) {
   const ref = useRef(null);
@@ -29,21 +58,25 @@ export default function RainEffect({ className = "" }) {
     if (!canvas || !ctx) return undefined;
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let theme = readTheme();
+    let cfg = MODES[theme.mode];
     let w = 0;
     let h = 0;
     let drops = [];
     let splashes = [];
     let raf = 0;
     let last = 0;
+    let time = 0;
 
     const spawn = (layerIndex, anywhere) => {
-      const L = LAYERS[layerIndex];
+      const L = cfg.layers[layerIndex];
       return {
         l: layerIndex,
         x: rand(-0.1 * w, w * 1.05),
-        y: anywhere ? rand(-h, h) : rand(-h * 0.25, -10),
+        y: anywhere || theme.mode === "dust" ? rand(-10, h) : rand(-h * 0.25, -10),
         len: rand(L.len[0], L.len[1]),
         v: rand(L.speed[0], L.speed[1]),
+        p: Math.random() * Math.PI * 2, // pha lac (tuyet / bui)
       };
     };
 
@@ -54,32 +87,44 @@ export default function RainEffect({ className = "" }) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const total = Math.min(MAX_DROPS, Math.round((w * h) / AREA_PER_DROP));
+      const total = Math.min(cfg.max, Math.round((w * h) / cfg.area));
       drops = [];
-      LAYERS.forEach((L, i) => {
+      cfg.layers.forEach((L, i) => {
         for (let k = 0; k < Math.round(total * L.share); k++) drops.push(spawn(i, true));
       });
       splashes = [];
       canvas.dataset.drops = String(drops.length);
+      canvas.dataset.mode = theme.mode;
     }
 
     function draw() {
       ctx.clearRect(0, 0, w, h);
-      ctx.lineCap = "round";
-      for (let i = 0; i < LAYERS.length; i++) {
-        const L = LAYERS[i];
-        ctx.strokeStyle = `rgba(203, 209, 222, ${L.alpha})`;
-        ctx.lineWidth = L.width;
+      for (let i = 0; i < cfg.layers.length; i++) {
+        const L = cfg.layers[i];
+        const color = `rgb(${theme.rgb} / ${L.alpha * theme.alpha})`;
         ctx.beginPath();
-        for (const d of drops) {
-          if (d.l !== i) continue;
-          ctx.moveTo(d.x, d.y);
-          ctx.lineTo(d.x - d.len * WIND, d.y - d.len);
+        if (theme.mode === "rain") {
+          ctx.lineCap = "round";
+          ctx.strokeStyle = color;
+          ctx.lineWidth = L.width;
+          for (const d of drops) {
+            if (d.l !== i) continue;
+            ctx.moveTo(d.x, d.y);
+            ctx.lineTo(d.x - d.len * WIND, d.y - d.len);
+          }
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = color;
+          for (const d of drops) {
+            if (d.l !== i) continue;
+            ctx.moveTo(d.x + d.len, d.y);
+            ctx.arc(d.x, d.y, d.len, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
-        ctx.stroke();
       }
       if (splashes.length) {
-        ctx.strokeStyle = "rgba(214, 219, 230, 0.22)";
+        ctx.strokeStyle = `rgb(${theme.rgb} / ${0.22 * theme.alpha})`;
         ctx.lineWidth = 0.7;
         ctx.beginPath();
         for (const s of splashes) {
@@ -92,15 +137,24 @@ export default function RainEffect({ className = "" }) {
     }
 
     function step(dt) {
+      time += dt;
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i];
-        d.y += d.v * dt;
-        d.x += d.v * WIND * dt;
-        if (d.y - d.len > h) {
-          if (d.l === 2 && splashes.length < MAX_SPLASHES && Math.random() < 0.45) {
-            splashes.push({ x: d.x, y: h - rand(2, 26), life: 1 });
+        if (theme.mode === "rain") {
+          d.y += d.v * dt;
+          d.x += d.v * WIND * dt;
+          if (d.y - d.len > h) {
+            if (d.l === 2 && splashes.length < MAX_SPLASHES && Math.random() < 0.45) splashes.push({ x: d.x, y: h - rand(2, 26), life: 1 });
+            drops[i] = spawn(d.l, false);
           }
-          drops[i] = spawn(d.l, false);
+        } else if (theme.mode === "snow") {
+          d.y += d.v * dt;
+          d.x += Math.sin(time * 0.8 + d.p) * 18 * dt + 6 * dt;
+          if (d.y - d.len > h || d.x > w + 20) drops[i] = spawn(d.l, false);
+        } else { // dust: troi lo lung, quay vong cham
+          d.y += d.v * dt + Math.sin(time * 0.35 + d.p) * 4 * dt;
+          d.x += Math.cos(time * 0.25 + d.p) * 5 * dt;
+          if (d.y < -10 || d.y > h + 10 || d.x < -20 || d.x > w + 20) drops[i] = spawn(d.l, true);
         }
       }
       for (let i = splashes.length - 1; i >= 0; i--) {
@@ -110,7 +164,7 @@ export default function RainEffect({ className = "" }) {
     }
 
     function frame(t) {
-      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; // tab cham / giat -> khong nhay coc
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
       step(dt);
       draw();
@@ -122,7 +176,7 @@ export default function RainEffect({ className = "" }) {
       cancelAnimationFrame(raf);
       last = 0;
       if (reduce?.matches) {
-        draw(); // khung tinh
+        draw();
         return;
       }
       if (!document.hidden) raf = requestAnimationFrame(frame);
@@ -133,16 +187,33 @@ export default function RainEffect({ className = "" }) {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => { resize(); start(); }, 120);
     };
+    const onTheme = () => {
+      // doi bien CSS xong o khung ke tiep (View Transition) -> doc lai
+      requestAnimationFrame(() => {
+        theme = readTheme();
+        cfg = MODES[theme.mode];
+        resize();
+        start();
+      });
+    };
 
-    resize();
-    start();
+    // Bat dau khi trinh duyet ranh: khong lam cham hien thi / hydrate trang
+    let idle = 0;
+    const boot = () => { resize(); start(); };
+    if ("requestIdleCallback" in window) idle = window.requestIdleCallback(boot, { timeout: 2500 });
+    else idle = setTimeout(boot, 600);
+
     window.addEventListener("resize", onResize);
+    window.addEventListener("atf:theme", onTheme);
     document.addEventListener("visibilitychange", onVisibility);
     reduce?.addEventListener?.("change", start);
     return () => {
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle);
+      clearTimeout(idle);
       cancelAnimationFrame(raf);
       clearTimeout(resizeTimer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("atf:theme", onTheme);
       document.removeEventListener("visibilitychange", onVisibility);
       reduce?.removeEventListener?.("change", start);
     };

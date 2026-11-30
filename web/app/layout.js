@@ -1,11 +1,12 @@
 import { connection } from "next/server";
-// Font nhung local (self-host qua /_next/static/media) - khong goi Google Fonts, hop CSP font-src 'self'
-import "@fontsource-variable/inter";
-import "@fontsource-variable/cormorant-garamond";
-import "@fontsource-variable/jetbrains-mono";
+import { cookies } from "next/headers";
+import { preload } from "react-dom";
+import { THEME_COOKIE, normalizeTheme, themeMeta } from "@/lib/themes";
+// Font tu host (public/fonts, chi latin + vietnamese) - khai bao @font-face trong globals.css (fonts.css)
 import "./globals.css";
 import GothicBackground from "./_components/GothicBackground";
 import ThemeBoot from "./_components/ThemeBoot";
+import ThemeProvider from "./_theme/ThemeProvider";
 
 export const metadata = {
   title: "Tộc vinhuni · Auto-TF",
@@ -16,21 +17,28 @@ export const metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport = {
-  themeColor: "#000000",
-  colorScheme: "dark",
-};
+async function currentTheme() {
+  return normalizeTheme((await cookies()).get(THEME_COOKIE)?.value);
+}
+
+export async function generateViewport() {
+  const meta = themeMeta(await currentTheme());
+  return { themeColor: meta.themeColor, colorScheme: meta.scheme };
+}
 
 export default async function RootLayout({ children }) {
   // Render dong moi request: bat buoc de Next.js gan nonce CSP (tu middleware) vao <script>
   await connection();
+  const theme = await currentTheme();
+  // Tai truoc font chu cua theme dang dung (display + noi dung, subset latin) -> chu hien dung font som
+  for (const href of themeMeta(theme).preload || []) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return (
-    <html lang="vi" className="bg-black">
+    <html lang="vi" data-theme={theme}>
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
         <GothicBackground />
         <ThemeBoot />
-        {children}
+        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
       </body>
     </html>
   );

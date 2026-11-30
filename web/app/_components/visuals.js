@@ -4,29 +4,29 @@ import { CalendarClock, Gift, GitBranch, Hand, Rocket, ShieldCheck, ShoppingBag,
 export const VISUALS = {
   rewards: {
     icon: Gift,
-    medal: "text-violet-200 shadow-[0_0_24px_-6px_rgba(167,139,250,0.55),inset_0_1px_0_rgba(255,255,255,0.12)]",
+    medal: "text-violet-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-violet-400)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
     halo: "bg-violet-500/25",
   },
   shopee: {
     icon: ShoppingBag,
-    medal: "text-rose-200 shadow-[0_0_24px_-6px_rgba(190,40,70,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]",
-    halo: "bg-[#7f1d2d]/50",
+    medal: "text-rose-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-rose-700)_65%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
+    halo: "bg-blood-700/50",
   },
   osint: {
     icon: ShieldCheck,
-    medal: "text-slate-200 shadow-[0_0_24px_-6px_rgba(203,213,225,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]",
+    medal: "text-slate-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-slate-300)_45%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
     halo: "bg-slate-300/15",
   },
   deploy: {
     icon: Rocket,
-    medal: "text-amber-200 shadow-[0_0_24px_-6px_rgba(212,166,74,0.55),inset_0_1px_0_rgba(255,255,255,0.12)]",
-    halo: "bg-[#d4a64a]/20",
+    medal: "text-accent-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
+    halo: "bg-accent-400/20",
   },
 };
 
 export const FALLBACK_VISUAL = {
   icon: Zap,
-  medal: "text-stone-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]",
+  medal: "text-stone-200 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
   halo: "bg-stone-400/15",
 };
 

@@ -1,0 +1,46 @@
+{
+  "tro-tan": {
+    "label": "Tro Tàn",
+    "scheme": "dark",
+    "themeColor": "#0b0a09",
+    "swatch": [
+      "#0b0a09",
+      "#d4a64a",
+      "#c8283c",
+      "#e7e5e4"
+    ]
+  },
+  "huyet-nguyet": {
+    "label": "Huyết Nguyệt",
+    "scheme": "dark",
+    "themeColor": "#070203",
+    "swatch": [
+      "#070203",
+      "#ff5f60",
+      "#ce0c49",
+      "#f1e1e2"
+    ]
+  },
+  "bang-gia": {
+    "label": "Băng Giá",
+    "scheme": "dark",
+    "themeColor": "#04070d",
+    "swatch": [
+      "#04070d",
+      "#81c7db",
+      "#ba3b61",
+      "#dde7ef"
+    ]
+  },
+  "co-tu": {
+    "label": "Cổ Tự",
+    "scheme": "light",
+    "themeColor": "#eee1c3",
+    "swatch": [
+      "#eee1c3",
+      "#754104",
+      "#ac262c",
+      "#3b2d20"
+    ]
+  }
+}

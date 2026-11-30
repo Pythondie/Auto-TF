@@ -15,7 +15,7 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
       <div
         role="radiogroup"
         aria-label="Lọc theo trạng thái"
-        className="inline-flex w-full rounded-full border border-white/[0.07] bg-black/30 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:w-auto"
+        className="inline-flex w-full rounded-full border border-white/[0.07] bg-black/30 p-1 shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6)] backdrop-blur-xl sm:w-auto"
       >
         {FILTERS.map((f) => {
           const on = filter === f.id;
@@ -29,7 +29,7 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
               className={[
                 "relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm sm:gap-2 sm:px-4 transition-[color,background-color,box-shadow] duration-300 ease-liquid sm:flex-none",
                 on
-                  ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-stone-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_14px_-6px_rgba(0,0,0,0.9)]"
+                  ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-stone-100 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_18%,transparent),0_4px_14px_-6px_rgb(var(--shade)/0.9)]"
                   : "text-stone-500 hover:text-stone-200",
               ].join(" ")}
             >
@@ -37,9 +37,9 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
               <span
                 className={[
                   "min-w-5 rounded-full px-1.5 font-mono text-[11px] leading-5",
-                  on ? "bg-black/40 text-stone-300" : "bg-white/[0.04] text-stone-600",
+                  on ? "bg-black/40 text-stone-300" : "bg-white/[0.04] text-stone-500",
                   f.id === "failed" && counts.failed > 0 ? "text-red-400" : "",
-                  f.id === "active" && counts.active > 0 ? "text-[#e2bd6b]" : "",
+                  f.id === "active" && counts.active > 0 ? "text-accent-300" : "",
                 ].join(" ")}
               >
                 {counts[f.id] ?? 0}
@@ -65,8 +65,8 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
           autoComplete="off"
           className={[
             "w-full rounded-full border border-white/[0.07] bg-black/30 py-2 pl-10 pr-10 text-sm text-stone-100 outline-none backdrop-blur-xl",
-            "placeholder:text-stone-600 shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)]",
-            "transition-[border-color,box-shadow] duration-300 focus:border-white/20 focus:shadow-[inset_0_2px_6px_rgba(0,0,0,0.6),0_0_0_4px_rgba(226,232,240,0.05)]",
+            "placeholder:text-stone-500 shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6)]",
+            "transition-[border-color,box-shadow] duration-300 focus:border-white/20 focus:shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),0_0_0_4px_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
             "[&::-webkit-search-cancel-button]:hidden",
           ].join(" ")}
         />

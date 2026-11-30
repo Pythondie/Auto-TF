@@ -1,39 +1,67 @@
 @import "tailwindcss";
+@import "./fonts.css";
+@import "./theme-tokens.css";
+@import "./themes.css";
 
 /* ==========================================================================
-   MINIMALIST GOTHIC CYBERPUNK × LIQUID GLASS — design tokens
-   Nen Deep Black #000, diem xuyet Neon Tim (cyberpunk) + Vang Gold (gothic luxury)
+   DESIGN SYSTEM — moi gia tri lay tu bien CSS (theme ghi de tren <html data-theme>)
+   Theme: Tro Tan (mac dinh) · Huyet Nguyet · Bang Gia · Co Tu  — xem themes.css (tu sinh)
+     Mau ...... --color-{stone,accent,blood,ink,rose,red,emerald,violet,sky,slate}-*, --color-white/black
+     Chu ...... --font-display (tieu de) + --font-sans (noi dung) · thang 12/14/16/20/24/32/48 · line-height 1.5-1.6
+     Hinh ..... --radius-{lg,xl,2xl,3xl,tile,panel,window} · --blur-{xl,2xl,3xl} · --frame-shadow(-active)
+     Anh sang . --glass-bg / --glass-border / --glow-color / --glow-a..d / --ring / --selection-*
+     Khoang cach: luoi 4px (--spacing: 0.25rem cua Tailwind)
+     Chuyen dong: 150-300ms, cubic-bezier(0.4, 0, 0.2, 1) (--ease-standard), ton trong prefers-reduced-motion
    ========================================================================== */
 @theme {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-serif: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-ink: #000000;
-  --color-neon: #b026ff;
-  --color-neon-soft: #c084fc;
-  --color-gold: #d4af37;
-  --color-gold-soft: #f0d290;
-  --color-wine: #5b0f1f;
-  --color-smoke: #2a1b3d;
-  --color-crimson: #dc2626;
-  --color-brass: #d4a64a;
-  --color-amethyst: #a78bfa;
-  --color-jade: #34d399;
+  /* Hang so co nghia rieng (khong doi theo theme): den giao thong cua so, mau Telegram */
+  --color-light-close: #ff5f57;
+  --color-light-min: #febc2e;
+  --color-light-max: #28c840;
+  --color-telegram-400: #3aa5e0;
+  --color-telegram-600: #1d6fa5;
 
-  --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Thang chu 12 / 14 / 16 / 20 / 24 / 32 / 48 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.5;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.35;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 1.25;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.1;
+  /* Co chu trang tri (dong ho Desktop) - ngoai thang noi dung */
+  --text-display: clamp(5rem, 14vw, 7.5rem);
+  --text-display--line-height: 1;
+
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-liquid: cubic-bezier(0.4, 0, 0.2, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 
   --animate-drift-a: drift-a 70s ease-in-out infinite alternate;
   --animate-drift-b: drift-b 85s ease-in-out infinite alternate;
   --animate-drift-c: drift-c 95s ease-in-out infinite alternate;
-  --animate-rise: rise 0.9s var(--ease-liquid) both;
+  --animate-rise: rise 280ms var(--ease-standard) both;
+  --animate-fade-in: fade-in 200ms var(--ease-standard) both;
   --animate-pulse-brass: pulse-brass 1.6s ease-in-out infinite;
   --animate-pulse-amethyst: pulse-amethyst 2.2s ease-in-out infinite;
-  --animate-shine: shine 0.9s var(--ease-liquid) 1;
-  --animate-sheen: sheen 9s ease-in-out infinite;
+  --animate-shine: shine 0.9s var(--ease-standard) 1;
   --animate-shimmer: shimmer 1.8s linear infinite;
 
-  /* Mang sang tram troi rat cham (khong gat, khong nhap nhay) */
   @keyframes drift-a {
     from { transform: translate3d(0, 0, 0) scale(1); }
     to   { transform: translate3d(6vw, 5vh, 0) scale(1.12); }
@@ -47,24 +75,24 @@
     to   { transform: translate3d(5vw, -6vh, 0) scale(1.08); }
   }
   @keyframes rise {
-    from { opacity: 0; translate: 0 18px; }
+    from { opacity: 0; translate: 0 12px; }
     to   { opacity: 1; translate: 0 0; }
   }
+  @keyframes fade-in {
+    from { opacity: 0.01; }
+    to   { opacity: 1; }
+  }
   @keyframes pulse-brass {
-    0%, 100% { box-shadow: 0 0 3px 1px rgb(212 166 74 / 0.5); opacity: 0.8; }
-    50%      { box-shadow: 0 0 12px 3px rgb(212 166 74 / 0.95); opacity: 1; }
+    0%, 100% { box-shadow: 0 0 3px 1px color-mix(in srgb, var(--color-accent-400) 50%, transparent); opacity: 0.8; }
+    50%      { box-shadow: 0 0 12px 3px color-mix(in srgb, var(--color-accent-400) 95%, transparent); opacity: 1; }
   }
   @keyframes pulse-amethyst {
-    0%, 100% { box-shadow: 0 0 3px 1px rgb(167 139 250 / 0.45); opacity: 0.75; }
-    50%      { box-shadow: 0 0 12px 3px rgb(167 139 250 / 0.9); opacity: 1; }
+    0%, 100% { box-shadow: 0 0 3px 1px color-mix(in srgb, var(--color-violet-400) 45%, transparent); opacity: 0.75; }
+    50%      { box-shadow: 0 0 12px 3px color-mix(in srgb, var(--color-violet-400) 90%, transparent); opacity: 1; }
   }
   @keyframes shine {
     from { transform: translateX(0) skewX(-18deg); }
     to   { transform: translateX(420%) skewX(-18deg); }
-  }
-  @keyframes sheen {
-    0%, 60% { background-position: 250% 0, 0 0; }
-    100%    { background-position: -150% 0, 0 0; }
   }
   @keyframes shimmer {
     from { background-position: 200% 0; }
@@ -72,10 +100,16 @@
   }
 }
 
-/* Huy hieu VIP (ngoai @theme de khong bi loai khi khong co tien ich animate-* nao dung) */
 @keyframes vip-glow {
   0%, 100% { box-shadow: 0 0 8px -2px var(--glow-color); }
   50%      { box-shadow: 0 0 14px 0 var(--glow-color); }
+}
+/* Huyet Nguyet: glitch rat nhe tren tieu de (0.3s moi 7s) */
+@keyframes title-glitch {
+  0%, 95%, 100% { text-shadow: none; transform: none; }
+  96% { text-shadow: -2px 0 rgb(255 30 60 / 0.75), 2px 0 rgb(60 0 10 / 0.9); transform: translateX(0.5px); }
+  97% { text-shadow: 2px 0 rgb(255 30 60 / 0.6), -1px 0 rgb(80 0 10 / 0.8); transform: translateX(-0.5px) skewX(-2deg); }
+  98% { text-shadow: -1px 0 rgb(255 30 60 / 0.5); transform: none; }
 }
 
 /* ==========================================================================
@@ -83,174 +117,182 @@
    ========================================================================== */
 @layer base {
   html {
-    color-scheme: dark;
-    background-color: var(--color-ink);
-    /* Quang sang nen (GothicBackground): neon tim / tim sau / vang gold - rat nhat tren nen den tuyet doi */
-    --glow-a: rgb(176 38 255 / 0.16);
-    --glow-b: rgb(76 29 149 / 0.22);
-    --glow-c: rgb(212 175 55 / 0.07);
-    --glow-d: rgb(88 28 135 / 0.14);
-    /* Bien kinh / anh sang toan cuc - VIP tu chinh o /settings/theme (ghi qua CSSOM: html.style.setProperty) */
-    --glass-bg: rgb(8 6 14 / 0.45);
-    --glass-border: rgb(196 181 253 / 0.22);
-    --glow-color: rgb(176 38 255 / 0.65);
-    --gold: #e9c46a;
-  }
-  /* Theme VIP "Hoang kim": hoang kim / dong thau thay cho do ruou vang (bat bang class tren <html>) */
-  html.theme-gold {
-    --glow-a: rgb(122 84 22 / 0.5);
-    --glow-b: rgb(58 40 14 / 0.75);
-    --glow-c: rgb(253 230 138 / 0.08);
-    --glow-d: rgb(92 58 10 / 0.55);
-  }
-  html.theme-gold ::selection {
-    background: rgb(161 117 32 / 0.85);
+    background-color: var(--bg);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
   }
   body {
+    line-height: 1.55;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
   ::selection {
-    background: rgb(126 34 206 / 0.85);
-    color: #fff;
+    background: var(--selection-bg);
+    color: var(--selection-fg);
   }
+  /* Vong focus ro rang theo theme (ban phim), khong hien khi bam chuot */
   :focus-visible {
-    outline: 1px solid rgb(192 132 252 / 0.8);
-    outline-offset: 3px;
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  .font-display {
+    letter-spacing: var(--display-tracking);
   }
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "zero" 0, "calt" 1;
   }
+  /* VIP "Hoang kim" (chi trong theme mac dinh): quang nen am hon */
+  html.theme-gold[data-theme="tro-tan"] {
+    --glow-a: rgb(122 84 22 / 0.4);
+    --glow-b: rgb(58 40 14 / 0.6);
+    --glow-c: rgb(253 230 138 / 0.08);
+    --glow-d: rgb(92 58 10 / 0.45);
+  }
+  /* Huyet Nguyet: tieu de gothic co glitch nhe */
+  :root[data-theme="huyet-nguyet"] :is(h1, h2).font-display {
+    animation: title-glitch 7s steps(1, end) infinite;
+  }
+  /* Co Tu: giay da cu (texture) ngay tren nen */
+  :root[data-theme="co-tu"] .theme-bg {
+    background-image:
+      radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgb(120 80 40 / 0.28) 100%),
+      radial-gradient(circle at 20% 15%, rgb(255 250 235 / 0.6), transparent 45%),
+      repeating-linear-gradient(0deg, rgb(120 80 40 / 0.025) 0 1px, transparent 1px 3px);
+  }
 }
 
-/* Vien phat sang mong (thay bong do): 1px theo --glass-border + quang neon rat nhe theo --glow-color.
-   @utility (khong phai @layer components) -> dung duoc voi bien the hover: / group-hover: / focus-visible: */
+/* Chuyen theme: crossfade 300ms (View Transitions), tat khi giam chuyen dong */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-standard);
+}
+
+/* Vien phat sang mong (thay bong do) - theo theme. @utility -> dung duoc hover: / group-hover: */
 @utility neon-frame {
-  box-shadow:
-    0 0 0 1px var(--glass-border),
-    0 0 24px -12px var(--glow-color),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: var(--frame-shadow);
 }
 @utility neon-frame-active {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--glow-color) 55%, var(--glass-border)),
-    0 0 34px -10px var(--glow-color),
-    0 0 2px 0 color-mix(in srgb, var(--glow-color) 40%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  box-shadow: var(--frame-shadow-active);
+}
+/* Hover icon: phong 1.05 + glow (150-300ms) */
+@utility lift-glow {
+  transition: transform 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard), border-color 200ms var(--ease-standard);
+  &:hover, &:focus-visible {
+    transform: scale(1.05);
+    box-shadow: var(--frame-shadow-active);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover, &:focus-visible { transform: none; }
+  }
 }
 
 /* ==========================================================================
    Components
    ========================================================================== */
 @layer components {
-  /* Nhieu hat (SVG feTurbulence, base64) */
   .noise {
     background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPjxmZUNvbG9yTWF0cml4IHZhbHVlcz0iMCAwIDAgMCAxICAwIDAgMCAwIDEgIDAgMCAwIDAgMSAgMCAwIDAgMS4xIDAiLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWx0ZXI9InVybCgjbikiLz48L3N2Zz4=");
     background-size: 240px 240px;
+    opacity: var(--noise-opacity);
+    mix-blend-mode: var(--noise-blend);
+  }
+  :root[data-theme="co-tu"] .noise {
+    filter: sepia(1) saturate(2) brightness(0.55);
   }
 
-  /* Chu bac co dien: trang nga -> bac lanh + vet sang luot qua rat cham */
+  /* Chu tieu de anh kim (theo theme: bac / vang / bang / muc) */
   .text-silver {
     background-image:
-      linear-gradient(100deg, transparent 25%, rgb(255 255 255 / 0.85) 50%, transparent 75%),
-      linear-gradient(180deg, #fbfaf7 0%, #e7e5e4 42%, #8f8b94 100%);
+      linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--color-white) 85%, transparent) 50%, transparent 75%),
+      linear-gradient(180deg, var(--color-stone-50) 0%, var(--color-stone-200) 42%, var(--color-stone-500) 100%);
     background-size: 40% 100%, 100% 100%;
     background-position: 250% 0, 0 0;
     background-repeat: no-repeat;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    /* text-shadow ve DE LEN chu gradient -> dung drop-shadow */
-    filter: drop-shadow(0 2px 22px rgb(255 255 255 / 0.10)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.8));
+    filter: drop-shadow(0 1px 1px rgb(var(--shade) / 0.6));
   }
-
-  /* Theme VIP: chu tieu de bac -> vang kim */
-  html.theme-gold .text-silver {
-    background-image:
-      linear-gradient(100deg, transparent 25%, rgb(255 251 235 / 0.9) 50%, transparent 75%),
-      linear-gradient(180deg, #fff7d6 0%, #f0d290 40%, #a57a2c 100%);
-  }
-
-  /* Chu vang kim cho gia / nhan VIP */
   .text-gold {
-    background-image: linear-gradient(180deg, #fff3c4 0%, #f0d290 38%, #b8892f 100%);
+    background-image: linear-gradient(180deg, var(--color-accent-100) 0%, var(--color-accent-300) 38%, var(--color-accent-500) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 2px 18px rgb(212 166 74 / 0.25));
+  }
+  /* Chu phat sang (dong ho Desktop) */
+  .text-neon {
+    color: var(--clock-color);
+    text-shadow: var(--clock-glow);
   }
 
-  /* ---- Kinh toi cao cap ------------------------------------------------- */
-  /* --px / --py (-0.5..0.5): vi tri chuot (spring) ghi qua CSSOM -> an toan CSP nonce */
-  /* (bien ghi tren phan tu cha -> cac lop ben trong ke thua; khong khai bao lai o day) */
   .glass-specular {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background: radial-gradient(
       320px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
-      rgb(226 232 240 / 0.075),
+      color-mix(in srgb, var(--color-white) 7%, transparent),
       transparent 65%
     );
     pointer-events: none;
   }
 
-  /* Bat sang mep tren: vach sang mong + quang mo ngay duoi */
-  /* Nen kinh dung bien --glass-bg (mac dinh rat trong tren nen den: blur lam phan con lai) */
+  /* Kinh: nen theo --glass-bg (theme / VIP), lop duoi theo "den" cua theme (giay sang o Co Tu) */
   .glass-fill {
-    background: linear-gradient(180deg, var(--glass-bg), rgb(0 0 0 / 0.55));
+    background: linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 45%, transparent));
   }
-  /* Cua so ung dung: dac hon de chu luon doc ro */
   .glass-fill-strong {
     background:
-      linear-gradient(180deg, var(--glass-bg), rgb(0 0 0 / 0.82)),
-      linear-gradient(rgb(4 3 8 / 0.5), rgb(4 3 8 / 0.5));
+      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 80%, transparent)),
+      linear-gradient(color-mix(in srgb, var(--color-ink-950) 55%, transparent), color-mix(in srgb, var(--color-ink-950) 55%, transparent));
   }
 
-  /* Vach sang vang gold mong o mep tren khoi kinh (gothic luxury) */
   .gold-hairline {
     position: absolute;
     inset: 0 0 auto 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent 8%, rgb(233 196 106 / 0.55) 50%, transparent 92%);
+    background: linear-gradient(90deg, transparent 8%, var(--hairline) 50%, transparent 92%);
     pointer-events: none;
   }
-  /* Chu neon tim (dong ho, nhan nhan manh) */
-  .text-neon {
-    color: #f5ecff;
-    text-shadow: 0 0 18px rgb(176 38 255 / 0.55), 0 0 2px rgb(216 180 254 / 0.7);
-  }
 
-  /* O mau cua bang theme dung san (/settings/theme) - CSS tinh, khong style inline */
-  .theme-swatch-gothic { background: radial-gradient(circle at 35% 30%, #b026ff, #08060e 75%); }
+  /* O mau xem truoc theme VIP (/settings/theme) */
+  .theme-swatch-gothic { background: radial-gradient(circle at 35% 30%, #c9a25c, #12100e 75%); }
   .theme-swatch-gold { background: radial-gradient(circle at 35% 30%, #f0d290, #1c150b 75%); }
   .theme-swatch-blood { background: radial-gradient(circle at 35% 30%, #e11d48, #22090f 75%); }
   .theme-swatch-frost { background: radial-gradient(circle at 35% 30%, #7dd3fc, #0b1220 75%); }
   .theme-swatch-jade { background: radial-gradient(circle at 35% 30%, #34d399, #071611 75%); }
   .theme-swatch-amethyst { background: radial-gradient(circle at 35% 30%, #a78bfa, #140d22 75%); }
 
-  /* Huy hieu VIP tren Dock: phat sang nhe theo --glow-color */
   .vip-badge {
     box-shadow: 0 0 10px -1px var(--glow-color);
     animation: vip-glow 2.8s ease-in-out infinite;
   }
 
-  /* Tay cam ao Tram Game (Luxury Liquid Glass): kinh mo trong suot, vien sang mep tren, sang theo --glow-color khi bam */
+  /* Tay cam ao Tram Game */
   .pad-glass {
-    border: 1px solid rgb(255 255 255 / 0.18);
+    border: 1px solid color-mix(in srgb, var(--color-white) 18%, transparent);
     background:
-      radial-gradient(120% 90% at 30% 15%, rgb(255 255 255 / 0.20), transparent 55%),
-      linear-gradient(180deg, rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.03));
+      radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, var(--color-white) 20%, transparent), transparent 55%),
+      linear-gradient(180deg, color-mix(in srgb, var(--color-white) 10%, transparent), color-mix(in srgb, var(--color-white) 3%, transparent));
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.32),
-      inset 0 -8px 16px -10px rgb(0 0 0 / 0.55),
-      0 12px 26px -14px rgb(0 0 0 / 0.9);
+      inset 0 1px 0 color-mix(in srgb, var(--color-white) 32%, transparent),
+      inset 0 -8px 16px -10px rgb(var(--shade) / 0.55),
+      0 12px 26px -14px rgb(var(--shade) / 0.9);
     -webkit-backdrop-filter: blur(14px) saturate(1.6);
     backdrop-filter: blur(14px) saturate(1.6);
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+    text-shadow: 0 1px 2px rgb(var(--shade) / 0.6);
     transition: transform 90ms ease, box-shadow 120ms ease, background-color 120ms ease, border-color 120ms ease;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
@@ -260,16 +302,16 @@
     border-color: color-mix(in srgb, var(--glow-color) 70%, transparent);
     background-color: color-mix(in srgb, var(--glow-color) 22%, transparent);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      inset 0 1px 0 color-mix(in srgb, var(--color-white) 40%, transparent),
       inset 0 0 18px -6px var(--glow-color),
       0 0 22px -4px var(--glow-color);
   }
   .pad-arm { display: grid; place-items: center; }
   .pad-arrow { width: 0; height: 0; border: 6px solid transparent; opacity: 0.75; }
-  .pad-arrow-up { border-bottom-color: rgb(253 246 227 / 0.85); margin-bottom: 6px; }
-  .pad-arrow-down { border-top-color: rgb(253 246 227 / 0.85); margin-top: 6px; }
-  .pad-arrow-left { border-right-color: rgb(253 246 227 / 0.85); margin-right: 6px; }
-  .pad-arrow-right { border-left-color: rgb(253 246 227 / 0.85); margin-left: 6px; }
+  .pad-arrow-up { border-bottom-color: var(--color-stone-100); margin-bottom: 6px; }
+  .pad-arrow-down { border-top-color: var(--color-stone-100); margin-top: 6px; }
+  .pad-arrow-left { border-right-color: var(--color-stone-100); margin-right: 6px; }
+  .pad-arrow-right { border-left-color: var(--color-stone-100); margin-left: 6px; }
 
   .glass-edge {
     position: absolute;
@@ -277,38 +319,35 @@
     height: 64px;
     border-radius: inherit;
     background:
-      linear-gradient(90deg, transparent 6%, rgb(255 255 255 / 0.42) 50%, transparent 94%) top / 100% 1px no-repeat,
-      linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent);
+      linear-gradient(90deg, transparent 6%, color-mix(in srgb, var(--color-white) 40%, transparent) 50%, transparent 94%) top / 100% 1px no-repeat,
+      linear-gradient(180deg, color-mix(in srgb, var(--color-white) 4.5%, transparent), transparent);
     pointer-events: none;
   }
 
-  /* Vien kinh mong: sang o tren, tat dan ve duoi (mask-composite) */
   .glass-rim {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(180deg, var(--glass-border), rgb(255 255 255 / 0.04) 35%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.06));
+    background: linear-gradient(180deg, var(--glass-border), color-mix(in srgb, var(--color-white) 4%, transparent) 35%, color-mix(in srgb, var(--color-white) 2%, transparent) 70%, color-mix(in srgb, var(--color-white) 6%, transparent));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     pointer-events: none;
   }
 
-  /* Vet sang chay doc VIEN kinh theo con tro: gradient tron chi hien tren duong vien 1px (mask) */
   .glass-rim-glow {
     position: absolute;
     inset: 0;
-    z-index: 20; /* tren noi dung (chi la vien 1px, khong bat chuot) */
+    z-index: 20;
     border-radius: inherit;
     padding: 1px;
-    background:
-      radial-gradient(
-        260px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
-        var(--glow-color),
-        rgb(167 139 250 / 0.28) 38%,
-        transparent 70%
-      );
+    background: radial-gradient(
+      260px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
+      var(--glow-color),
+      color-mix(in srgb, var(--glow-color) 30%, transparent) 38%,
+      transparent 70%
+    );
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -317,37 +356,45 @@
 
   .hairline {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.10) 18%, rgb(255 255 255 / 0.10) 82%, transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-white) 10%, transparent) 18%, color-mix(in srgb, var(--color-white) 10%, transparent) 82%, transparent);
   }
 
-  /* Vach trang tri gothic: duong mo — hinh thoi — duong mo */
   .ornament {
     height: 1px;
     flex: 1 1 0%;
-    background: linear-gradient(90deg, transparent, rgb(214 211 209 / 0.35));
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-stone-300) 35%, transparent));
   }
   .ornament.reverse {
-    background: linear-gradient(270deg, transparent, rgb(214 211 209 / 0.35));
+    background: linear-gradient(270deg, transparent, color-mix(in srgb, var(--color-stone-300) 35%, transparent));
   }
 
-  /* Skeleton loading */
   .skeleton {
-    background: linear-gradient(90deg, rgb(255 255 255 / 0.03) 25%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.03) 75%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-white) 3%, transparent) 25%, color-mix(in srgb, var(--color-white) 8%, transparent) 50%, color-mix(in srgb, var(--color-white) 3%, transparent) 75%);
     background-size: 200% 100%;
   }
 }
 
+/* Giam chuyen dong: tat hieu ung trang tri + rut ngan moi transition / animation */
 @media (prefers-reduced-motion: reduce) {
   .glass-specular,
   .glass-rim-glow {
     display: none;
   }
-  .vip-badge {
+  .vip-badge,
+  :root[data-theme="huyet-nguyet"] :is(h1, h2).font-display {
     animation: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
-/* Dang keo cua so: khong boi den chu, iframe khong "nuot" su kien chuot */
 html.is-dragging,
 html.is-dragging * {
   user-select: none;
@@ -359,29 +406,27 @@ html.is-dragging video {
   pointer-events: none;
 }
 
-/* Thanh dung luong (ung dung He thong) - <meter> khong can style inline (hop CSP) */
 meter {
   appearance: none;
   border: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
+  background: color-mix(in srgb, var(--color-white) 6%, transparent);
 }
 meter::-webkit-meter-bar {
   border: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
+  background: color-mix(in srgb, var(--color-white) 6%, transparent);
 }
 meter::-webkit-meter-optimum-value {
   border-radius: 999px;
-  background: linear-gradient(90deg, #8a6420, #d4a64a);
+  background: linear-gradient(90deg, var(--color-accent-700), var(--color-accent-400));
 }
 meter::-moz-meter-bar {
   border-radius: 999px;
-  background: linear-gradient(90deg, #8a6420, #d4a64a);
+  background: linear-gradient(90deg, var(--color-accent-700), var(--color-accent-400));
 }
 
 /* ---- Universal Player ----------------------------------------------------- */
-/* Thanh tua / am luong: --p (0..100%) ghi qua CSSOM (element.style.setProperty) -> khong co style inline (CSP) */
 .player-range {
   --p: 0%;
   --b: 0%;
@@ -398,8 +443,8 @@ meter::-moz-meter-bar {
   height: 4px;
   border-radius: 999px;
   background:
-    linear-gradient(90deg, #f0d290, #d4a64a var(--p), transparent var(--p)),
-    linear-gradient(90deg, rgb(255 255 255 / 0.28) var(--b), rgb(255 255 255 / 0.12) var(--b));
+    linear-gradient(90deg, var(--color-accent-200), var(--color-accent-400) var(--p), transparent var(--p)),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-white) 28%, transparent) var(--b), color-mix(in srgb, var(--color-white) 12%, transparent) var(--b));
   transition: height 0.15s;
 }
 .player-range:hover::-webkit-slider-runnable-track {
@@ -411,8 +456,8 @@ meter::-moz-meter-bar {
   height: 14px;
   margin-top: -5px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #fff8e6, #d4a64a 60%, #7a5716);
-  box-shadow: 0 0 14px rgb(212 166 74 / 0.8), 0 1px 3px rgb(0 0 0 / 0.6);
+  background: radial-gradient(circle at 35% 30%, var(--color-accent-50), var(--color-accent-400) 60%, var(--color-accent-700));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent-400) 80%, transparent), 0 1px 3px rgb(var(--shade) / 0.6);
   transform: scale(0.85);
   transition: transform 0.15s;
 }
@@ -423,23 +468,23 @@ meter::-moz-meter-bar {
 .player-range::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.28) var(--b), rgb(255 255 255 / 0.12) var(--b));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-white) 28%, transparent) var(--b), color-mix(in srgb, var(--color-white) 12%, transparent) var(--b));
 }
 .player-range::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f0d290, #d4a64a);
+  background: linear-gradient(90deg, var(--color-accent-200), var(--color-accent-400));
 }
 .player-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #fff8e6, #d4a64a 60%, #7a5716);
-  box-shadow: 0 0 14px rgb(212 166 74 / 0.8);
+  background: radial-gradient(circle at 35% 30%, var(--color-accent-50), var(--color-accent-400) 60%, var(--color-accent-700));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent-400) 80%, transparent);
 }
 
-/* Phu de: chu sang tren nen kinh toi */
+/* Phu de: video luon nen toi (khong theo theme sang) */
 video::cue {
   background: rgb(5 4 6 / 0.62);
   color: #f5f1ea;
@@ -448,7 +493,6 @@ video::cue {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
 }
 
-/* An con tro khi dieu khien da an (dang xem) */
 .player-idle,
 .player-idle * {
   cursor: none !important;

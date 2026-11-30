@@ -38,13 +38,13 @@ function Panel({ className = "", children }) {
 export function ArcadeTeaser() {
   return (
     <div className="grid gap-4 p-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#2a1d3a,#050406_70%)]">
+      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(ellipse_at_center,var(--color-ink-700),var(--color-ink-950)_70%)]">
         <div className="grid grid-cols-8 gap-1 opacity-70">
           {Array.from({ length: 48 }, (_, i) => (
-            <span key={i} className={`size-5 rounded-sm ${i % 7 === 0 ? "bg-amber-300/70" : i % 5 === 0 ? "bg-rose-400/60" : i % 3 === 0 ? "bg-violet-400/50" : "bg-white/10"}`} />
+            <span key={i} className={`size-5 rounded-sm ${i % 7 === 0 ? "bg-accent-300/70" : i % 5 === 0 ? "bg-rose-400/60" : i % 3 === 0 ? "bg-violet-400/50" : "bg-white/10"}`} />
           ))}
         </div>
-        <Gamepad2 className="absolute bottom-6 right-6 size-10 text-amber-200/60" />
+        <Gamepad2 className="absolute bottom-6 right-6 size-10 text-accent-200/60" />
       </div>
       <div className="space-y-2">
         {ARCADE_SYSTEMS.slice(0, 7).map((s) => (
@@ -197,7 +197,7 @@ export default function ArcadeView() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="relative overflow-hidden rounded-3xl border border-[var(--glass-border)] bg-black shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-30px_var(--glow-color)]">
+      <div className="relative overflow-hidden rounded-3xl border border-[var(--glass-border)] bg-black shadow-[0_40px_90px_-30px_rgb(var(--shade)/0.95),0_0_60px_-30px_var(--glow-color)]">
         <div ref={stageRef} data-testid="arcade-stage"
           className={`relative w-full bg-black [&:fullscreen]:aspect-auto [&:fullscreen]:h-full ${session && padOn ? "aspect-[3/4] sm:aspect-[4/3]" : "aspect-[4/3]"}`}
         >
@@ -215,11 +215,11 @@ export default function ArcadeView() {
             />
           ) : (
             <button type="button" onClick={() => inputRef.current?.click()}
-              className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_center,#1d1526,#050406_72%)] text-center transition hover:bg-[radial-gradient(ellipse_at_center,#271c33,#050406_72%)]"
+              className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_center,var(--color-ink-800),var(--color-ink-950)_72%)] text-center transition hover:bg-[radial-gradient(ellipse_at_center,var(--color-ink-700),var(--color-ink-950)_72%)]"
             >
               <span>
-                <Gamepad2 className="mx-auto size-14 text-amber-200/70" strokeWidth={1.2} />
-                <span className="mt-4 block font-serif text-2xl text-stone-100">Chọn ROM để bắt đầu</span>
+                <Gamepad2 className="mx-auto size-14 text-accent-200/70" strokeWidth={1.2} />
+                <span className="mt-4 block font-display text-2xl text-stone-100">Chọn ROM để bắt đầu</span>
                 <span className="mt-1 block text-sm text-stone-500">Trình giả lập chỉ được tải khi bạn bấm Chơi.</span>
               </span>
             </button>
@@ -244,7 +244,7 @@ export default function ArcadeView() {
                   <AlertTriangle className="mx-auto size-9 text-rose-300" strokeWidth={1.4} />
                   <p className="mt-3 text-sm text-stone-100">{error || "Trình giả lập gặp lỗi."}</p>
                   <button type="button" onClick={() => { stop(); inputRef.current?.click(); }}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-100/30 bg-white/[0.06] px-4 py-2 text-sm text-amber-50 transition hover:border-amber-100/60"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-accent-100/30 bg-white/[0.06] px-4 py-2 text-sm text-accent-50 transition hover:border-accent-100/60"
                   >
                     <FileUp className="size-4" /> Chọn ROM khác
                   </button>
@@ -257,14 +257,14 @@ export default function ArcadeView() {
 
       <div className="space-y-4">
         <Panel className="p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-amber-200/80">Băng game</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-200/80">Băng game</p>
           <input ref={inputRef} type="file" accept={ARCADE_ACCEPT} className="sr-only" data-testid="arcade-file"
             onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
           />
           <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(session)}
-            className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-3 text-left transition hover:border-amber-200/40 disabled:opacity-50"
+            className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-3 text-left transition hover:border-accent-200/40 disabled:opacity-50"
           >
-            <FileUp className="size-5 shrink-0 text-amber-200" />
+            <FileUp className="size-5 shrink-0 text-accent-200" />
             <span className="min-w-0">
               <span className="block truncate text-sm text-stone-100">{file ? file.name : "Mở file ROM…"}</span>
               <span className="block text-xs text-stone-500">{file ? fmtSize(file.size) : `.nes .sfc .gb .gba .nds .md .zip … (≤ ${fmtSize(ARCADE_MAX_BYTES)})`}</span>
@@ -275,7 +275,7 @@ export default function ArcadeView() {
             <label className="mt-3 block">
               <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500">Hệ máy</span>
               <select value={core} onChange={(e) => setCore(e.target.value)} disabled={Boolean(session)} data-testid="arcade-core"
-                className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-200/40"
+                className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-200/40"
               >
                 <option value="">— Chọn hệ máy —</option>
                 {ARCADE_SYSTEMS.map((s) => <option key={s.core} value={s.core}>{s.label}</option>)}
@@ -299,14 +299,14 @@ export default function ArcadeView() {
               </>
             ) : (
               <button type="button" onClick={start} disabled={!file || !core || Boolean(romError)} data-testid="arcade-play"
-                className="inline-flex items-center gap-2 rounded-full border border-amber-100/40 bg-gradient-to-b from-[#f0d290] to-[#a57a2c] px-5 py-2.5 text-sm font-semibold text-[#1c1305] shadow-[0_0_24px_-6px_rgba(212,166,74,0.9)] transition disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-full border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-5 py-2.5 text-sm font-semibold text-accent-950 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="size-4 fill-current" /> Chơi
               </button>
             )}
             {system?.pad && (
               <button type="button" onClick={() => setPadPref(!padOn)} aria-pressed={padOn} data-testid="arcade-pad-toggle"
-                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition ${padOn ? "border-amber-200/40 bg-amber-200/10 text-amber-50" : "border-white/10 text-stone-300 hover:border-white/20"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition ${padOn ? "border-accent-200/40 bg-accent-200/10 text-accent-50" : "border-white/10 text-stone-300 hover:border-white/20"}`}
               >
                 <Gamepad2 className="size-4" /> Tay cầm ảo
               </button>
@@ -321,7 +321,7 @@ export default function ArcadeView() {
             <p data-testid="arcade-status" className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-emerald-300">
               Đang chơi · {system?.label}
               {!focused && (
-                <button type="button" onClick={focusGame} className="inline-flex items-center gap-1 text-amber-200/90 underline-offset-2 hover:underline">
+                <button type="button" onClick={focusGame} className="inline-flex items-center gap-1 text-accent-200/90 underline-offset-2 hover:underline">
                   <MousePointerClick className="size-3.5" /> Bấm vào màn hình game để dùng bàn phím
                 </button>
               )}

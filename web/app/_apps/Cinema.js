@@ -294,7 +294,7 @@ export default function Cinema({ payload, mini, onMini }) {
   );
 
   const filterActive = filters.group || filters.origin || filters.country;
-  const emptyMsg = (text) => <p className="px-2 py-8 text-center text-xs text-stone-600">{text}</p>;
+  const emptyMsg = (text) => <p className="px-2 py-8 text-center text-xs text-stone-500">{text}</p>;
 
   return (
     <div className={mini ? "flex flex-col" : "flex h-full flex-col md:flex-row"}>
@@ -308,9 +308,9 @@ export default function Cinema({ payload, mini, onMini }) {
             <div className="grid h-full place-items-center p-6 text-center">
               <div>
                 <Clapperboard className="mx-auto size-8 text-rose-300/70" strokeWidth={1.25} aria-hidden="true" />
-                <p className="mt-2 font-serif text-3xl font-semibold text-stone-300">Rạp phim</p>
+                <p className="mt-2 font-display text-3xl font-semibold text-stone-300">Rạp phim</p>
                 <p className="mt-1 text-sm text-stone-500">Hàng nghìn kênh từ iptv-org & Free-TV, kho phim mở Internet Archive, hoặc dán link YouTube · .m3u8 · .mp4</p>
-                <a href="/cinema" className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-amber-300/[0.06] px-4 py-2 text-sm text-amber-100/90 transition hover:border-amber-200/45 hover:shadow-[0_0_24px_-8px_rgba(212,166,74,0.8)]">
+                <a href="/cinema" className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-accent-200/25 bg-accent-300/[0.06] px-4 py-2 text-sm text-accent-100/90 transition hover:border-accent-200/45 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
                   <Clapperboard className="size-4" aria-hidden="true" /> Thư viện phim TMDB & trình phát vạn năng
                 </a>
               </div>
@@ -327,14 +327,14 @@ export default function Cinema({ payload, mini, onMini }) {
           {current && (
             <div className="flex items-center gap-2 text-xs text-stone-400">
               <p className="min-w-0 flex-1 truncate">
-                <span className="text-stone-600">Đang phát · </span>
+                <span className="text-stone-500">Đang phát · </span>
                 <span className="text-stone-200">{current.title}</span>
-                {current.sources.length > 1 && <span className="font-mono text-stone-600"> · {current.sources.length} nguồn dự phòng</span>}
+                {current.sources.length > 1 && <span className="font-mono text-stone-500"> · {current.sources.length} nguồn dự phòng</span>}
               </p>
               {current.parts?.length > 1 && (
                 <>
                   <label className="sr-only" htmlFor="cinema-part">Chọn phần</label>
-                  <select id="cinema-part" value={current.partIndex} onChange={(e) => playPart(Number(e.target.value))} className="max-w-[180px] rounded-lg border border-white/[0.07] bg-[#0d0a10] py-1 pl-2 text-[11px] text-stone-300 outline-none">
+                  <select id="cinema-part" value={current.partIndex} onChange={(e) => playPart(Number(e.target.value))} className="max-w-[180px] rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-2 text-[11px] text-stone-300 outline-none">
                     {current.parts.map((p, i) => <option key={p.title + i} value={i}>{`${i + 1}. ${p.title}${p.length ? ` (${formatLength(p.length)})` : ""}`}</option>)}
                   </select>
                 </>
@@ -351,9 +351,9 @@ export default function Cinema({ payload, mini, onMini }) {
               placeholder="Dán link: youtu.be/…  ·  …/index.m3u8  ·  …/phim.mp4"
               spellCheck={false}
               autoComplete="off"
-              className="min-w-0 flex-1 rounded-full border border-white/[0.08] bg-black/40 px-4 py-2 font-mono text-xs text-stone-200 outline-none placeholder:font-sans placeholder:text-stone-600 focus:border-white/20"
+              className="min-w-0 flex-1 rounded-full border border-white/[0.08] bg-black/40 px-4 py-2 font-mono text-xs text-stone-200 outline-none placeholder:font-sans placeholder:text-stone-500 focus:border-white/20"
             />
-            <button type="submit" disabled={!input.trim()} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-[#a3223a] to-[#3a0811] px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_rgba(163,34,58,0.8)] disabled:opacity-40">
+            <button type="submit" disabled={!input.trim()} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)] disabled:opacity-40">
               <Play className="size-3.5" aria-hidden="true" /> Phát
             </button>
             <button type="button" onClick={() => input.trim() && saveLink(input)} disabled={!input.trim()} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-stone-300 hover:bg-white/[0.08] disabled:opacity-40">
@@ -368,7 +368,7 @@ export default function Cinema({ payload, mini, onMini }) {
               <SkipForward className="size-3.5" aria-hidden="true" />
             </button>
             <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-stone-500">
-              <input type="checkbox" checked={autoSkip} onChange={(e) => setAutoSkip(e.target.checked)} className="accent-[#a3223a]" />
+              <input type="checkbox" checked={autoSkip} onChange={(e) => setAutoSkip(e.target.checked)} className="accent-blood-600" />
               Tự chuyển khi ngoại tuyến
             </label>
             <span className="flex-1" />
@@ -422,7 +422,7 @@ export default function Cinema({ payload, mini, onMini }) {
           <div className="flex items-center gap-1.5 px-2 pb-1.5">
             <label className="relative flex-1">
               <span className="sr-only">Tìm</span>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-stone-600" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-stone-500" aria-hidden="true" />
               <input
                 id="cinema-search"
                 value={query}
@@ -432,12 +432,12 @@ export default function Cinema({ payload, mini, onMini }) {
               />
             </label>
             {tab === "tv" && (
-              <button type="button" onClick={() => setPanel((p) => (p === "sources" ? "" : "sources"))} aria-pressed={panel === "sources"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "sources" ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
+              <button type="button" onClick={() => setPanel((p) => (p === "sources" ? "" : "sources"))} aria-pressed={panel === "sources"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "sources" ? "border-accent-400/40 text-accent-300" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
                 <Layers className="size-3.5" aria-hidden="true" /> Nguồn <span className="font-mono text-[10px] text-stone-500">{ch.enabled.size}</span>
               </button>
             )}
             {tab === "saved" && (
-              <button type="button" onClick={() => setPanel((p) => (p === "bulk" ? "" : "bulk"))} aria-pressed={panel === "bulk"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "bulk" ? "border-[#d4a64a]/40 text-[#e2bd6b]" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
+              <button type="button" onClick={() => setPanel((p) => (p === "bulk" ? "" : "bulk"))} aria-pressed={panel === "bulk"} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${panel === "bulk" ? "border-accent-400/40 text-accent-300" : "border-white/[0.07] text-stone-400 hover:text-stone-100"}`}>
                 <ListPlus className="size-3.5" aria-hidden="true" /> Dán nhiều link
               </button>
             )}
@@ -466,9 +466,9 @@ export default function Cinema({ payload, mini, onMini }) {
               </div>
               <div className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-stone-500">
                 <span className="font-mono" data-testid="tv-count">{tvChannels.length.toLocaleString("vi-VN")} kênh</span>
-                {filterActive && <button type="button" onClick={() => setFilters({ group: "", origin: "", country: "" })} className="text-stone-600 hover:text-stone-200">bỏ lọc</button>}
+                {filterActive && <button type="button" onClick={() => setFilters({ group: "", origin: "", country: "" })} className="text-stone-500 hover:text-stone-200">bỏ lọc</button>}
                 {ch.loading && <span className="inline-flex items-center gap-1 font-mono text-[10px]"><Loader2 className="size-3 animate-spin" aria-hidden="true" />{ch.progress.done}/{ch.progress.total}</span>}
-                {checking && <Activity className="size-3 animate-pulse text-[#e2bd6b]/80" aria-label="đang kiểm tra" />}
+                {checking && <Activity className="size-3 animate-pulse text-accent-300/80" aria-label="đang kiểm tra" />}
                 <span className="flex-1" />
                 <Chip active={autoCheck} onClick={() => setAutoCheck(!autoCheck)} title="Tự kiểm tra kênh đang hiện trên màn hình (4 giây / nguồn)">
                   <Activity className="size-3" aria-hidden="true" /> Kiểm tra
@@ -502,7 +502,7 @@ export default function Cinema({ payload, mini, onMini }) {
               <div className="flex items-center gap-1.5 px-3 pb-1.5 text-[11px] text-stone-500">
                 <span className="font-mono" data-testid="ia-count">{ia.loading && !ia.items.length ? "đang tìm…" : `${ia.total.toLocaleString("vi-VN")} mục IA`}</span>
                 {ia.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
-                {checking && <Activity className="size-3 animate-pulse text-[#e2bd6b]/80" aria-label="đang kiểm tra" />}
+                {checking && <Activity className="size-3 animate-pulse text-accent-300/80" aria-label="đang kiểm tra" />}
                 <span className="flex-1" />
                 <label className="sr-only" htmlFor="cinema-sort">Sắp xếp</label>
                 <select id="cinema-sort" value={ia.sort} onChange={(e) => ia.setSort(e.target.value)} className={`${selectCls} max-w-[100px] flex-none`}>
@@ -547,7 +547,7 @@ export default function Cinema({ payload, mini, onMini }) {
                 resetKey={`${queries.saved}|${panel}|${tempList.length}`}
                 empty={emptyMsg("Chưa lưu gì. Bấm ★ ở kênh / phim, dán link rồi bấm “Lưu”, hoặc “Dán nhiều link”.")}
               />
-              <p className="px-3 pb-2 text-[10px] text-stone-600">{authed ? "Admin · chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Khách · mục bạn lưu chỉ nằm trên máy này · mục “Dùng chung” do admin quản lý"}</p>
+              <p className="px-3 pb-2 text-[10px] text-stone-500">{authed ? "Admin · chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Khách · mục bạn lưu chỉ nằm trên máy này · mục “Dùng chung” do admin quản lý"}</p>
             </>
           )}
         </aside>

@@ -28,7 +28,7 @@ function RunRow({ run, maxDuration, now }) {
   return (
     <motion.li
       variants={rowVariants}
-      className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-black/30 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+      className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-black/30 p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)]"
     >
       <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-[2px] rounded-full ${t.dot} opacity-80`} />
       <div className="flex items-start justify-between gap-3">
@@ -54,15 +54,15 @@ function RunRow({ run, maxDuration, now }) {
 
       <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
         <div>
-          <dt className="text-stone-600">Bắt đầu</dt>
+          <dt className="text-stone-500">Bắt đầu</dt>
           <dd className="font-mono text-stone-300" title={timeAgo(run.startedAt, now)}>{formatDateTime(run.startedAt)}</dd>
         </div>
         <div>
-          <dt className="text-stone-600">Thời lượng</dt>
+          <dt className="text-stone-500">Thời lượng</dt>
           <dd className="font-mono text-stone-300">{formatDuration(duration)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-stone-600">{EVENT_LABEL[run.event] || run.event}</dt>
+          <dt className="text-stone-500">{EVENT_LABEL[run.event] || run.event}</dt>
           <dd className="flex items-center gap-1 truncate font-mono text-stone-400">
             <GitCommitHorizontal className="size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
             {run.sha || "—"}
@@ -82,13 +82,13 @@ function RunRow({ run, maxDuration, now }) {
       )}
 
       {run.failedSteps?.length > 0 && (
-        <ul className="mt-3 space-y-1.5 rounded-xl border border-[#dc2626]/30 bg-[#dc2626]/[0.07] p-3">
+        <ul className="mt-3 space-y-1.5 rounded-xl border border-blood-500/30 bg-blood-500/[0.07] p-3">
           {run.failedSteps.map((f) => (
             <li key={`${f.job}/${f.step}`} className="flex items-start gap-2 text-xs text-red-300">
-              <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-[#dc2626]" strokeWidth={2} aria-hidden="true" />
+              <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-blood-500" strokeWidth={2} aria-hidden="true" />
               <span className="min-w-0">
                 <span className="text-red-400/70">Lỗi tại </span>
-                <a href={f.url} target="_blank" rel="noreferrer" className="font-mono underline decoration-[#dc2626]/40 underline-offset-2 hover:decoration-[#dc2626]">
+                <a href={f.url} target="_blank" rel="noreferrer" className="font-mono underline decoration-blood-500/40 underline-offset-2 hover:decoration-blood-500">
                   {f.job}{f.step ? ` › ${f.step}` : ""}
                 </a>
               </span>
@@ -98,7 +98,7 @@ function RunRow({ run, maxDuration, now }) {
       )}
 
       {isActive(run) && run.currentStep && (
-        <p className="mt-3 flex items-center gap-2 text-xs text-[#e2bd6b]/90">
+        <p className="mt-3 flex items-center gap-2 text-xs text-accent-300/90">
           <CornerDownRight className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
           <span className="font-mono">{run.currentStep.job}{run.currentStep.step ? ` › ${run.currentStep.step}` : ""}</span>
         </p>
@@ -202,8 +202,8 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
         exit="exit"
         className={[
           "absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col overflow-hidden",
-          "border-l border-white/[0.08] bg-gradient-to-b from-[#120e15]/90 to-[#070508]/95 backdrop-blur-2xl backdrop-saturate-150",
-          "shadow-[-40px_0_80px_-20px_rgba(0,0,0,0.9),inset_1px_0_0_rgba(255,255,255,0.05)]",
+          "border-l border-white/[0.08] bg-gradient-to-b from-ink-800/90 to-ink-950/95 backdrop-blur-2xl backdrop-saturate-150",
+          "shadow-[-40px_0_80px_-20px_rgb(var(--shade)/0.9),inset_1px_0_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
         ].join(" ")}
       >
         <div aria-hidden="true" className="glass-edge" />
@@ -215,7 +215,7 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
             <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id="drawer-title" className="font-serif text-3xl font-semibold leading-tight tracking-[-0.01em] text-stone-100">
+            <h2 id="drawer-title" className="font-display text-3xl font-semibold leading-tight tracking-[-0.01em] text-stone-100">
               {automation.name}
             </h2>
             <p className="mt-1 truncate font-mono text-xs text-stone-500">.github/workflows/{automation.file}</p>
@@ -281,7 +281,7 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
                       initial="hidden"
                       animate="show"
                       exit="exit"
-                      className="mb-3 flex items-start gap-2 rounded-xl border border-[#dc2626]/30 bg-[#dc2626]/[0.08] p-3 text-xs text-red-300"
+                      className="mb-3 flex items-start gap-2 rounded-xl border border-blood-500/30 bg-blood-500/[0.08] p-3 text-xs text-red-300"
                     >
                       <CircleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                       {state.error}

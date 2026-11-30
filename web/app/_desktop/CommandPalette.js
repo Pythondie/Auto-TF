@@ -155,8 +155,8 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
             exit={{ opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.15 } }}
             className={[
               "relative w-full max-w-[640px] overflow-hidden rounded-[22px] border border-white/[0.12]",
-              "bg-gradient-to-b from-[#1a141e]/90 to-[#0a080c]/95 backdrop-blur-2xl backdrop-saturate-150",
-              "shadow-[0_40px_100px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.1)]",
+              "bg-gradient-to-b from-ink-700/90 to-ink-900/95 backdrop-blur-2xl backdrop-saturate-150",
+              "shadow-[0_40px_100px_-20px_rgb(var(--shade)/0.95),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
             ].join(" ")}
           >
             <div aria-hidden="true" className="glass-edge" />
@@ -174,7 +174,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 aria-expanded="true"
                 aria-controls="palette-list"
                 aria-activedescendant={items[active] ? `cmd-${active}` : undefined}
-                className="h-14 w-full bg-transparent text-[15px] text-stone-100 outline-none placeholder:text-stone-600"
+                className="h-14 w-full bg-transparent text-[15px] text-stone-100 outline-none placeholder:text-stone-500"
               />
               <kbd className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-stone-500 sm:block">ESC</kbd>
             </div>
@@ -192,7 +192,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 return (
                   <li key={cmd.id} role="presentation">
                     {header && (
-                      <p className="px-3 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-600 first:pt-1">{header}</p>
+                      <p className="px-3 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-500 first:pt-1">{header}</p>
                     )}
                     <button
                       type="button"
@@ -205,7 +205,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                       onClick={() => choose(i)}
                       className={[
                         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
-                        isActive ? "bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]" : "",
+                        isActive ? "bg-white/[0.07] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]" : "",
                         cmd.disabled ? "opacity-40" : "",
                       ].join(" ")}
                     >
@@ -213,7 +213,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                         {Icon && <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-sm ${isArmed ? "text-[#e2bd6b]" : "text-stone-100"}`}>{cmd.title}</span>
+                        <span className={`block truncate text-sm ${isArmed ? "text-accent-300" : "text-stone-100"}`}>{cmd.title}</span>
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.span
                             key={isArmed ? "armed" : "sub"}
@@ -221,7 +221,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                             initial="hidden"
                             animate="show"
                             exit="exit"
-                            className={`block truncate text-xs ${isArmed ? "text-[#e2bd6b]/90" : "text-stone-500"}`}
+                            className={`block truncate text-xs ${isArmed ? "text-accent-300/90" : "text-stone-500"}`}
                           >
                             {isArmed ? "Nhấn Enter / bấm lần nữa để xác nhận" : cmd.subtitle || " "}
                           </motion.span>
@@ -234,7 +234,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
               })}
             </ul>
 
-            <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-stone-600">
+            <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-stone-500">
               <span>↑↓ chọn · Enter chạy · Esc đóng</span>
               <span>Ctrl / ⌘ + K</span>
             </div>

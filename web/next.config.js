@@ -61,6 +61,8 @@ const nextConfig = {
       // Iframe Tram Game (sandbox): chi trang cung ten mien duoc nhung (CSP rieng do route dat: frame-ancestors 'self')
       { source: "/arcade/play", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+      // Font tu host (ten file khong hash -> 30 ngay + SWR thay vi immutable)
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Moi API mac dinh no-store; RIENG reader/search, metadata phim (movies/*), daily-quote va /api/sync?scope=public
       // tu dat Cache-Control (CDN cache noi dung cong khai)
       {

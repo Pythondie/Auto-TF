@@ -15,7 +15,7 @@ export function useHealthVersion(active = true) {
 export function HealthDot({ sources }) {
   useHealthVersion();
   const h = sourcesHealth(sources);
-  const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" : h === "dead" ? "bg-[#dc2626]" : "bg-stone-600";
+  const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_color-mix(in_srgb,var(--color-emerald-400)_80%,transparent)]" : h === "dead" ? "bg-blood-500" : "bg-stone-600";
   const label = h === "ok" ? "Đang phát được" : h === "dead" ? "Ngoại tuyến / không phát được" : "Chưa kiểm tra";
   return <span title={label} data-health={h} className={`size-2 shrink-0 rounded-full ${cls}`} />;
 }
@@ -36,11 +36,11 @@ export const ROW_HEIGHT = 48;
 /** 1 dong co dinh cao 48px (bat buoc cho danh sach ao). */
 export function Row({ active, title, subtitle, logo, wideLogo, sources, onPlay, starred, onStar, onDelete }) {
   return (
-    <li className={`group/row flex h-12 items-center gap-2 rounded-xl border px-1.5 transition-colors ${active ? "border-[#d4a64a]/30 bg-[#d4a64a]/[0.06]" : "border-transparent hover:bg-white/[0.04]"}`}>
+    <li className={`group/row flex h-12 items-center gap-2 rounded-xl border px-1.5 transition-colors ${active ? "border-accent-400/30 bg-accent-400/[0.06]" : "border-transparent hover:bg-white/[0.04]"}`}>
       <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <Logo src={logo} label={title} wide={wideLogo} />
         <span className="min-w-0 flex-1">
-          <span className={`flex items-center gap-1.5 truncate text-xs ${active ? "text-[#e2bd6b]" : "text-stone-200"}`}>
+          <span className={`flex items-center gap-1.5 truncate text-xs ${active ? "text-accent-300" : "text-stone-200"}`}>
             {sources?.length > 0 && <HealthDot sources={sources} />}
             <span className="truncate">{title}</span>
           </span>
@@ -48,12 +48,12 @@ export function Row({ active, title, subtitle, logo, wideLogo, sources, onPlay, 
         </span>
       </button>
       {onStar && (
-        <button type="button" onClick={onStar} aria-label={starred ? `Bỏ lưu ${title}` : `Lưu ${title}`} className={`grid size-6 shrink-0 place-items-center rounded-md transition-colors ${starred ? "text-[#e2bd6b]" : "text-stone-600 opacity-0 hover:text-stone-200 group-hover/row:opacity-100 focus:opacity-100"}`}>
+        <button type="button" onClick={onStar} aria-label={starred ? `Bỏ lưu ${title}` : `Lưu ${title}`} className={`grid size-6 shrink-0 place-items-center rounded-md transition-colors ${starred ? "text-accent-300" : "text-stone-500 opacity-0 hover:text-stone-200 group-hover/row:opacity-100 focus:opacity-100"}`}>
           <Star className="size-3.5" fill={starred ? "currentColor" : "none"} aria-hidden="true" />
         </button>
       )}
       {onDelete && (
-        <button type="button" onClick={onDelete} aria-label={`Xóa ${title}`} className="grid size-6 shrink-0 place-items-center rounded-md text-stone-600 opacity-0 transition-opacity hover:text-red-400 group-hover/row:opacity-100 focus:opacity-100">
+        <button type="button" onClick={onDelete} aria-label={`Xóa ${title}`} className="grid size-6 shrink-0 place-items-center rounded-md text-stone-500 opacity-0 transition-opacity hover:text-red-400 group-hover/row:opacity-100 focus:opacity-100">
           <Trash2 className="size-3" aria-hidden="true" />
         </button>
       )}
@@ -118,12 +118,12 @@ export function Chip({ active, onClick, children, title }) {
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors ${active ? "border-[#d4a64a]/40 bg-[#d4a64a]/10 text-[#e2bd6b]" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors ${active ? "border-accent-400/40 bg-accent-400/10 text-accent-300" : "border-white/[0.07] text-stone-500 hover:text-stone-200"}`}
     >
       {children}
     </button>
   );
 }
 
-export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-[#0d0a10] py-1 pl-1.5 text-[11px] text-stone-300 outline-none focus:border-white/20";
-export const inputCls = "w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none placeholder:text-stone-600 focus:border-white/20";
+export const selectCls = "min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-ink-900 py-1 pl-1.5 text-[11px] text-stone-300 outline-none focus:border-white/20";
+export const inputCls = "w-full rounded-lg border border-white/[0.07] bg-black/30 py-1.5 pl-7 pr-2 text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20";
