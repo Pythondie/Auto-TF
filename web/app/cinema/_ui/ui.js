@@ -9,12 +9,12 @@ import { ErrorState } from "../../_ui/States";
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 export function CinemaShell({ title, kicker, actions, children }) {
   return (
-    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
+    <main id="noi-dung" tabIndex={-1} data-touch-scope="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
       <nav className="mb-8 flex items-center justify-between gap-3">
         <Link href="/" prefetch={false}
-          className="inline-flex items-center gap-2 rounded-control border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
+          className="inline-flex min-h-11 items-center gap-2 rounded-control border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
         >
-          <ArrowLeft className="size-4" /> Sảnh
+          <ArrowLeft className="size-4" aria-hidden="true" /> Sảnh
         </Link>
         {actions}
       </nav>

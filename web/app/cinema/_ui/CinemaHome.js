@@ -163,7 +163,7 @@ export default function CinemaHome() {
           <div role="tablist" aria-label="Loại phim" className="flex gap-1 rounded-xl bg-black/30 p-1">
             {TYPES.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => setType(t.id)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-accent-50 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent),0_0_18px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-400 hover:text-stone-200"}`}
+                className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-accent-50 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent),0_0_18px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-400 hover:text-stone-200"}`}
               >
                 {t.label}
               </button>

@@ -34,10 +34,10 @@ export default function VipPromo({ className = "" }) {
       <p className="min-w-0 flex-1 text-sm text-stone-300">
         <b className="text-accent-200">Tộc vinhuni VIP</b> – sao lưu Cloud, lưu nhiều phim hơn, theme Hoàng kim và ẩn banner này.
       </p>
-      <a href="/pricing" className="shrink-0 rounded-control border border-accent-400/40 bg-accent-400/10 px-3 py-1.5 text-xs font-medium text-accent-200 transition hover:border-accent-400/70 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
+      <a href="/pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-accent-400/40 bg-accent-400/10 px-3 py-1.5 text-xs font-medium text-accent-200 transition hover:border-accent-400/70 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
         Xem gói
       </a>
-      <button type="button" onClick={dismiss} aria-label="Ẩn banner VIP" className="shrink-0 text-stone-500 hover:text-white">
+      <button type="button" onClick={dismiss} aria-label="Ẩn banner VIP" className="-m-3 grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:text-white">
         <X className="size-4" aria-hidden="true" />
       </button>
     </aside>

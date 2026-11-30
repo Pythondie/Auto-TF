@@ -228,7 +228,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
           />
           <motion.div
-            role="dialog"
+            role="dialog" data-touch-scope=""
             aria-modal="true"
             aria-label="Bảng lệnh nhanh"
             initial={{ opacity: 0, y: -12, scale: 0.97 }}
