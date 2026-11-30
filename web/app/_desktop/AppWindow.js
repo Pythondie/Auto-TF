@@ -36,8 +36,9 @@ function Light({ label, onClick, color, children, testId }) {
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       aria-label={label}
+      data-hit-ext=""
       data-testid={testId}
-      className={`relative grid size-3.5 place-items-center rounded-full border border-black/30 ${color} text-black/0 transition after:absolute after:-inset-1.5 after:content-[''] group-hover/lights:text-black/70`}
+      className={`relative grid size-3.5 place-items-center rounded-full border border-black/30 ${color} text-black/0 transition after:absolute after:-inset-1.5 after:content-[''] pointer-coarse:size-[22px] pointer-coarse:after:-inset-[11px] group-hover/lights:text-black/70`}
     >
       {children}
     </button>
@@ -133,6 +134,7 @@ export default function AppWindow({
       aria-label={app.title}
       tabIndex={-1}
       data-testid={`window-${app.id}`}
+      data-touch-scope=""
       variants={shellVariants}
       initial="hidden"
       animate={win.minimized ? "minimized" : "shown"}
@@ -178,7 +180,7 @@ export default function AppWindow({
             !max && !mini ? "cursor-grab active:cursor-grabbing" : "",
           ].join(" ")}
         >
-          <div className="group/lights flex items-center gap-2">
+          <div className="group/lights flex items-center gap-2 pointer-coarse:gap-[22px] pointer-coarse:px-[11px]">
             <Light label="Đóng" onClick={onClose} color="bg-light-close" testId={`window-close-${app.id}`}>
               <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
             </Light>

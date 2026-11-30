@@ -292,7 +292,7 @@
     left: 12px;
     top: 12px;
     z-index: 100;
-    padding: 10px 16px;
+    padding: 12px 16px; min-height: 44px;
     border-radius: var(--radius-control);
     background: var(--color-ink-950);
     color: var(--color-stone-100);
@@ -646,4 +646,28 @@ video::cue {
 .player-idle,
 .player-idle * {
   cursor: none !important;
+}
+
+/* ---- Buoc 10: vung cham >= 44px tren man hinh cam ung (WCAG 2.5.5) ----
+   Chi ap dung voi con tro "tho" (ngon tay) va trong cua so ung dung / trang con co data-touch-scope.
+   @layer base + :where() => specificity 0: moi utility Tailwind dat ro (min-h-*, ...) van thang. */
+@layer base {
+  @media (pointer: coarse) {
+    :where([data-touch-scope]) :where(button:not([data-hit-ext]), select, a[href], [role="button"], summary, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"])) {
+      min-height: 44px;
+    }
+    :where([data-touch-scope]) :where(button:not([data-hit-ext]), [role="button"], summary) {
+      min-width: 44px;
+    }
+    /* checkbox / radio nhin thay duoc: to hon + vung cham bang label bao quanh */
+    :where([data-touch-scope]) :where(input[type="checkbox"], input[type="radio"]):not(.sr-only) {
+      width: 22px;
+      height: 22px;
+    }
+    :where([data-touch-scope]) :where(label:has(> input[type="checkbox"], > input[type="radio"])) {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+  }
 }

@@ -21,7 +21,7 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
       data-testid={testId}
-      className={`group/icon flex min-h-11 w-[5.5rem] flex-col items-center rounded-2xl p-1.5 transition-transform duration-150 motion-safe:animate-icon-in motion-safe:active:scale-95 sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
+      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 transition-transform duration-150 motion-safe:animate-icon-in motion-safe:active:scale-95 sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
     >
       <span className="glass-fill neon-frame lift-glow relative grid size-14 place-items-center rounded-tile backdrop-blur-2xl group-hover/icon:neon-frame-active group-hover/icon:scale-105 group-focus-visible/icon:neon-frame-active group-focus-visible/icon:scale-105 motion-reduce:!scale-100 sm:size-16">
         <span aria-hidden="true" className="absolute inset-x-2 top-0.5 h-1/2 rounded-[calc(var(--radius-tile)-4px)] bg-gradient-to-b from-white/[0.12] to-transparent" />
@@ -44,15 +44,15 @@ export default function HomeScreen({ initialQuote = null }) {
   ];
 
   return (
-    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-5 pb-36 pt-14 sm:px-10 sm:pt-20 lg:flex-row lg:items-start lg:justify-between lg:gap-16">
+    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-36 pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
       <h1 className="sr-only">Tộc vinhuni · WebOS</h1>
-      <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center lg:items-start lg:text-left">
+      <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
         <Clock />
         <DailyQuote initialQuote={initialQuote} />
       </section>
 
       <nav aria-label="Ứng dụng" data-testid="desktop-icons"
-        className="grid grid-cols-4 justify-items-center gap-x-1 gap-y-4 self-center sm:grid-cols-4 lg:grid-flow-col lg:grid-cols-none lg:grid-rows-4 lg:self-start lg:gap-x-3"
+        className="grid w-full max-w-[20rem] grid-cols-2 justify-items-center gap-x-1 gap-y-4 self-center min-[280px]:grid-cols-3 sm:max-w-[26rem] sm:grid-cols-4 sm:gap-x-3 md:max-w-[33rem] md:grid-cols-5 lg:max-w-[40rem] lg:grid-cols-6 xl:self-start"
       >
         {icons.map((it, i) => (
           <DesktopIcon key={it.id} index={i} label={it.label} icon={it.icon} tint={it.tint} onClick={it.onClick} onPrefetch={it.onPrefetch} testId={`desktop-icon-${it.id}`} />

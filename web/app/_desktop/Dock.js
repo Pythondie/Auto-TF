@@ -128,7 +128,7 @@ function ProfileChip({ plan, compact, floating = false }) {
       className={floating
         // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
         ? "group/profile glass-fill absolute -top-12 right-1 flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
-        : "group/profile relative mb-1.5 flex items-center gap-2 self-center rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
+        : "group/profile relative mb-1.5 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 self-center rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
     >
       <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-display text-sm ${premium
         ? "border-accent-200/50 bg-gradient-to-b from-accent-200/30 to-accent-700/40 text-accent-50 shadow-[0_0_14px_-2px_var(--glow-color)]"
@@ -164,9 +164,9 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const [base, setBase] = useState(46);
   useMagnify(ref, base, reduce);
 
-  // Man hinh hep: icon nho hon de Dock vua mot hang (khong cuon -> tooltip khong bi cat)
-  useEffect(() => {
-    const fit = () => setBase(window.innerWidth < 380 ? 31 : window.innerWidth < 420 ? 34 : window.innerWidth < 640 ? 40 : 46);
+    useEffect(() => {
+    // >= 44px de cham (WCAG 2.5.5); man hinh hep: hang icon cuon ngang ben trong Dock (trang khong cuon ngang)
+    const fit = () => setBase(window.innerWidth < 640 ? 44 : 46);
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -194,6 +194,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
       >
         <div aria-hidden="true" className="gold-hairline" />
         <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/dock:opacity-100" />
+        <div data-testid="dock-scroller" className="contents max-sm:-mt-3 max-sm:flex max-sm:min-w-0 max-sm:snap-x max-sm:items-end max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:pt-3 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start">
         {APPS.map((a, i) => (
           <Fragment key={a.id}>
             <DockItem
@@ -212,7 +213,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
           </Fragment>
         ))}
         <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />
-        {base >= 40 && (
+        {(
           <DockItem
             reduce={reduce}
             base={base}
@@ -234,8 +235,9 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
           testId="dock-arcade"
           onClick={() => router.push("/arcade")}
         />
-        {base >= 40 && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
-        <ProfileChip plan={plan} compact={base < 46} floating={base < 40} />
+        {<span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
+        </div>
+        <ProfileChip plan={plan} compact={base < 46} />
       </div>
     </nav>
   );

@@ -370,7 +370,7 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-2">
             <a href="/pricing" aria-label="Nâng cấp VIP"
-              className="inline-flex shrink-0 items-center gap-2 rounded-control border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
+              className="inline-flex min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
               <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">VIP</span>
             </a>
