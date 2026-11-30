@@ -44,7 +44,7 @@ export default function StatusBadge({ run, now }) {
         )}
         <span className="truncate">{d.label}</span>
         {run?.createdAt && now && (
-          <span className="shrink-0 font-mono text-[11px] text-white/35">· {timeAgo(run.createdAt, now)}</span>
+          <span className="shrink-0 font-mono text-xs text-white/35">· {timeAgo(run.createdAt, now)}</span>
         )}
       </motion.span>
     </AnimatePresence>

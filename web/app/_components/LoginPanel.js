@@ -73,7 +73,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
       initial="hidden"
       animate="show"
       exit="exit"
-      className={`${GLASS_SURFACE} mb-8 rounded-[28px] border border-white/[0.08]`}
+      className={`${GLASS_SURFACE} mb-8 rounded-panel border border-white/[0.08]`}
     >
       <GlassLayers />
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-blood-800/40 blur-3xl" />

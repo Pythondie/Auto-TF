@@ -25,11 +25,11 @@ export function ThemePreview() {
       <div className={`${GLASS_SURFACE} rounded-2xl p-5`}>
         <GlassLayers />
         <div className="relative z-10">
-          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Xem trước</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Xem trước</p>
           <h3 className="mt-2 font-display text-2xl text-stone-50">Đêm Gothic</h3>
           <p className="mt-2 text-sm leading-relaxed text-stone-400">Kính mờ, viền sáng và quầng sáng đổi theo lựa chọn của bạn – trên mọi trang.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-2 font-mono text-[10px] font-bold leading-5 text-accent-950 vip-badge">
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-2 font-mono text-xs font-bold leading-5 text-accent-950 vip-badge">
               <Crown className="size-3" strokeWidth={2.5} />VIP
             </span>
             <span className="rounded-full border border-[var(--glass-border)] px-3 py-1 text-xs text-stone-300">Viền kính</span>
@@ -39,7 +39,7 @@ export function ThemePreview() {
       </div>
       <div className="glass-fill relative overflow-hidden rounded-2xl border border-[var(--glass-border)] p-5 backdrop-blur-2xl">
         <div aria-hidden="true" className="glass-edge" />
-        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Cửa sổ</p>
+        <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Cửa sổ</p>
         <div className="mt-3 space-y-2">
           {["Rạp phim", "Thư viện", "Trạm Game"].map((t, i) => (
             <div key={t} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2 text-sm text-stone-300">
@@ -67,13 +67,13 @@ function ColorRow({ field, cfg, onChange }) {
         <div className="min-w-0 flex-1">
           <p className="flex items-baseline justify-between gap-2 text-sm text-stone-100">
             {field.label}
-            <code className="font-mono text-[11px] text-stone-500">{field.cssVar}</code>
+            <code className="font-mono text-xs text-stone-500">{field.cssVar}</code>
           </p>
           <p className="truncate text-xs text-stone-500">{field.hint}</p>
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <span className="w-16 shrink-0 font-mono text-[10px] uppercase tracking-[0.15em] text-stone-500">Độ đậm</span>
+        <span className="w-16 shrink-0 font-mono text-xs uppercase tracking-[0.15em] text-stone-500">Độ đậm</span>
         <input type="range" min={min} max={max} step={0.01} value={cfg[field.alpha]}
           onChange={(e) => onChange({ [field.alpha]: Number(e.target.value) })}
           aria-label={`Độ đậm ${field.label}`} data-testid={`alpha-${field.alpha}`}
@@ -131,13 +131,13 @@ export default function ThemeCustomizer({ initial, canSave }) {
               <Palette className="size-5" />
             </span>
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-200/80">Đặc quyền VIP</p>
+              <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-200/80">Đặc quyền VIP</p>
               <p className="text-sm text-stone-300">Đổi màu – thấy ngay trên toàn trang. Bấm Lưu để giữ lại.</p>
             </div>
           </div>
 
           <div>
-            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Bảng màu dựng sẵn</p>
+            <p className="mb-2 font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Bảng màu dựng sẵn</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {THEME_PRESETS.map((p) => (
                 <button key={p.id} type="button" onClick={() => update({ ...p.config })} data-testid={`preset-${p.id}`}

@@ -139,13 +139,13 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
             <Users className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-500">Phòng xem chung · {room.room}</p>
+            <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Phòng xem chung · {room.room}</p>
             <p className="text-sm text-stone-200">
               {room.isHost ? "Bạn là chủ phòng – mọi người xem theo nhịp phát của bạn." : "Đang xem cùng phòng – chủ phòng điều khiển phát / tua."}
             </p>
           </div>
           <button type="button" onClick={leave}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-stone-300 transition hover:border-rose-300/30 hover:text-rose-100"
+            className="inline-flex items-center gap-1.5 rounded-control border border-white/10 px-3 py-1.5 text-xs text-stone-300 transition hover:border-rose-300/30 hover:text-rose-100"
           >
             <LogOut className="size-3.5" /> {room.isHost ? "Đóng phòng" : "Rời phòng"}
           </button>
@@ -153,7 +153,7 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
         {room.isHost && (
           <>
             <CopyLink url={link} />
-            <p className="mt-2 text-[11px] text-stone-500">Người được mời chỉ cần đăng nhập Telegram (không cần VIP). Phòng tự đóng sau 6 giờ không hoạt động.</p>
+            <p className="mt-2 text-xs text-stone-500">Người được mời chỉ cần đăng nhập Telegram (không cần VIP). Phòng tự đóng sau 6 giờ không hoạt động.</p>
           </>
         )}
         {noteBox}
@@ -172,11 +172,11 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
               className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-gradient-to-b from-accent-300/15 to-accent-300/[0.04] px-4 py-2 text-sm text-accent-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} Tạo phòng xem chung
-              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-[9px] tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
+              <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-xs tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
             </button>
           ) : (
             <Link href="/pricing" prefetch={false} data-testid="party-locked"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-accent-200/30 hover:text-accent-100"
+              className="inline-flex items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-accent-200/30 hover:text-accent-100"
             >
               <Lock className="size-3.5" /> Tạo phòng xem chung <span className="text-xs text-accent-200/80">· dành cho VIP</span>
             </Link>

@@ -140,8 +140,8 @@ export default function VirtualPad({ onInput }) {
     <div data-testid="arcade-pad" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-1.5 px-2.5 pb-3 sm:gap-3 sm:px-5 sm:pb-5">
       <DPad onInput={onInput} />
       <div className="flex min-w-0 flex-col items-center gap-1.5 pb-1 sm:flex-row sm:gap-2">
-        <PadButton name="SELECT" label="SELECT" round={false} onInput={onInput} className="h-7 w-[4.25rem] text-[8px] tracking-[0.14em] sm:w-auto sm:text-[9px] sm:tracking-[0.18em]" />
-        <PadButton name="START" label="START" round={false} onInput={onInput} className="h-7 w-[4.25rem] text-[8px] tracking-[0.14em] sm:w-auto sm:text-[9px] sm:tracking-[0.18em]" />
+        <PadButton name="SELECT" label="SELECT" round={false} onInput={onInput} className="h-7 w-[4.25rem] text-xs tracking-[0.14em] sm:w-auto sm:text-xs sm:tracking-[0.18em]" />
+        <PadButton name="START" label="START" round={false} onInput={onInput} className="h-7 w-[4.25rem] text-xs tracking-[0.14em] sm:w-auto sm:text-xs sm:tracking-[0.18em]" />
       </div>
       <div className="relative h-[6.75rem] w-[7.25rem] shrink-0 sm:h-[7.75rem] sm:w-[8.25rem]">
         <PadButton name="B" label="B" onInput={onInput} className="absolute bottom-1 left-0 size-[3.1rem] text-lg sm:size-[3.4rem]" />

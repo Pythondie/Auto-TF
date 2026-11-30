@@ -127,6 +127,7 @@
     --radius-tile: 18px;
     --radius-panel: 24px;
     --radius-window: 20px;
+    --radius-control: 9999px;
     --blur-xl: 24px;
     --blur-2xl: 40px;
     --blur-3xl: 56px;
@@ -284,6 +285,7 @@
     --radius-tile: 6px;
     --radius-panel: 6px;
     --radius-window: 4px;
+    --radius-control: 3px;
     --blur-xl: 18px;
     --blur-2xl: 28px;
     --blur-3xl: 40px;
@@ -441,6 +443,7 @@
     --radius-tile: 22px;
     --radius-panel: 30px;
     --radius-window: 26px;
+    --radius-control: 9999px;
     --blur-xl: 32px;
     --blur-2xl: 56px;
     --blur-3xl: 84px;
@@ -598,6 +601,7 @@
     --radius-tile: 10px;
     --radius-panel: 10px;
     --radius-window: 8px;
+    --radius-control: 6px;
     --blur-xl: 10px;
     --blur-2xl: 14px;
     --blur-3xl: 18px;

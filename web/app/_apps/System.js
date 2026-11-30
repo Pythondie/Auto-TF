@@ -24,7 +24,7 @@ const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString("vi-VN", { hour: "
 
 function Badge({ ok, warn, children }) {
   const tone = ok ? "border-emerald-400/30 text-emerald-300" : warn ? "border-accent-400/40 text-accent-300" : "border-red-400/30 text-red-300";
-  return <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${tone}`}>{children}</span>;
+  return <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`}>{children}</span>;
 }
 
 function Card({ icon: Icon, title, badge, children }) {
@@ -43,7 +43,7 @@ function Card({ icon: Icon, title, badge, children }) {
 const Row = ({ label, children }) => (
   <p className="flex items-baseline justify-between gap-3">
     <span className="shrink-0 text-stone-500">{label}</span>
-    <span className="min-w-0 truncate text-right font-mono text-[11px] text-stone-300">{children}</span>
+    <span className="min-w-0 truncate text-right font-mono text-xs text-stone-300">{children}</span>
   </p>
 );
 
@@ -51,11 +51,11 @@ function Problem({ error, hint }) {
   if (!error) return null;
   return (
     <div className="mt-1 rounded-xl border border-red-400/20 bg-red-500/[0.06] p-2">
-      <p className="flex items-start gap-1.5 text-[11px] text-red-300">
+      <p className="flex items-start gap-1.5 text-xs text-red-300">
         <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{error}</span>
       </p>
-      {hint && <p className="mt-1 text-[11px] text-accent-300">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-accent-300">{hint}</p>}
     </div>
   );
 }
@@ -185,7 +185,7 @@ export default function System({ active }) {
           <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirmClear(true)}>Xóa bộ nhớ offline</Button>
         </div>
         {!pwa.installed && !pwa.canInstall && pwa.ios && (
-          <p className="flex items-center gap-1.5 pt-1 text-[11px] text-stone-500">
+          <p className="flex items-center gap-1.5 pt-1 text-xs text-stone-500">
             <Share className="size-3" aria-hidden="true" /> iPhone / iPad: bấm Chia sẻ → “Thêm vào MH chính”.
           </p>
         )}
@@ -216,7 +216,7 @@ export default function System({ active }) {
         <>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Máy chủ · kiểm tra lúc {fmtTime(health?.checkedAt)}</p>
-            <button type="button" onClick={check} disabled={loading} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-stone-300 hover:bg-white/[0.06] disabled:opacity-40">
+            <button type="button" onClick={check} disabled={loading} className="inline-flex items-center gap-1.5 rounded-control border border-white/10 px-3 py-1.5 text-xs text-stone-300 hover:bg-white/[0.06] disabled:opacity-40">
               {loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-3.5" aria-hidden="true" />} Kiểm tra lại
             </button>
           </div>
@@ -235,7 +235,7 @@ export default function System({ active }) {
                 )}
                 {!t.ok && t.configured && <Row label="Mã lỗi">{t.code}</Row>}
                 <Problem error={t.ok ? "" : t.error} hint={t.hint} />
-                {!t.ok && <p className="text-[11px] text-stone-500">Trong lúc Turso lỗi: khách vẫn dùng localStorage, OTP chạy chế độ dự phòng.</p>}
+                {!t.ok && <p className="text-xs text-stone-500">Trong lúc Turso lỗi: khách vẫn dùng localStorage, OTP chạy chế độ dự phòng.</p>}
               </Card>
 
               <Card icon={GitBranch} title="GitHub Actions" badge={!g.configured ? <Badge warn>Thiếu GH_PAT</Badge> : g.ok ? <Badge ok>OK</Badge> : <Badge>Lỗi</Badge>}>
@@ -286,7 +286,7 @@ export default function System({ active }) {
         </>
       )}
 
-      <p className="mt-auto flex items-center gap-1.5 text-[11px] leading-relaxed text-stone-500">
+      <p className="mt-auto flex items-center gap-1.5 text-xs leading-relaxed text-stone-500">
         <Cloud className="size-3 shrink-0" aria-hidden="true" /> Video / stream luôn đi thẳng từ nguồn, không qua bộ nhớ offline hay máy chủ Vercel.
       </p>
     </div>

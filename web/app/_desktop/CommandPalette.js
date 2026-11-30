@@ -154,7 +154,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
             animate={{ opacity: 1, y: 0, scale: 1, transition: snappySpring }}
             exit={{ opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.15 } }}
             className={[
-              "relative w-full max-w-[640px] overflow-hidden rounded-[22px] border border-white/[0.12]",
+              "relative w-full max-w-[640px] overflow-hidden rounded-window border border-white/[0.12]",
               "bg-gradient-to-b from-ink-700/90 to-ink-900/95 backdrop-blur-2xl backdrop-saturate-150",
               "shadow-[0_40px_100px_-20px_rgb(var(--shade)/0.95),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
             ].join(" ")}
@@ -174,9 +174,9 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 aria-expanded="true"
                 aria-controls="palette-list"
                 aria-activedescendant={items[active] ? `cmd-${active}` : undefined}
-                className="h-14 w-full bg-transparent text-[15px] text-stone-100 outline-none placeholder:text-stone-500"
+                className="h-14 w-full bg-transparent text-base text-stone-100 outline-none placeholder:text-stone-500"
               />
-              <kbd className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-stone-500 sm:block">ESC</kbd>
+              <kbd className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-stone-500 sm:block">ESC</kbd>
             </div>
 
             <ul ref={listRef} id="palette-list" role="listbox" className="relative max-h-[min(60vh,440px)] overflow-y-auto p-2">
@@ -192,7 +192,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 return (
                   <li key={cmd.id} role="presentation">
                     {header && (
-                      <p className="px-3 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-500 first:pt-1">{header}</p>
+                      <p className="px-3 pb-1 pt-3 font-mono text-xs uppercase tracking-[0.25em] text-stone-500 first:pt-1">{header}</p>
                     )}
                     <button
                       type="button"
@@ -234,7 +234,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
               })}
             </ul>
 
-            <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-stone-500">
+            <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-xs text-stone-500">
               <span>↑↓ chọn · Enter chạy · Esc đóng</span>
               <span>Ctrl / ⌘ + K</span>
             </div>

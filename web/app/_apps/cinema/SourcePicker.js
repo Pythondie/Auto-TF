@@ -37,7 +37,7 @@ export default function SourcePicker({ ch, onClose }) {
 
   return (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3" role="region" aria-label="Chọn nguồn playlist">
-      <div className="flex items-center gap-1.5 text-[11px]">
+      <div className="flex items-center gap-1.5 text-xs">
         <span className="font-mono text-stone-500">{ch.enabled.size}/{ch.sources.length} nguồn bật</span>
         <span className="flex-1" />
         <button type="button" onClick={() => ch.setEnabled(LIGHT)} className="rounded-full border border-white/[0.07] px-2 py-0.5 text-stone-400 hover:text-stone-100">Gọn nhẹ</button>
@@ -51,7 +51,7 @@ export default function SourcePicker({ ch, onClose }) {
         const on = sec.items.filter((s) => ch.enabled.has(s.id)).length;
         return (
           <fieldset key={sec.name} className="space-y-1">
-            <legend className="flex w-full items-center gap-2 pb-1 text-[10px] uppercase tracking-[0.18em] text-stone-500">
+            <legend className="flex w-full items-center gap-2 pb-1 text-xs uppercase tracking-[0.18em] text-stone-500">
               {sec.name}
               <button type="button" onClick={() => toggleSection(sec, on < sec.items.length)} className="normal-case tracking-normal text-stone-500 hover:text-stone-300">
                 {on < sec.items.length ? "bật cả nhóm" : "tắt cả nhóm"}
@@ -62,11 +62,11 @@ export default function SourcePicker({ ch, onClose }) {
                 const r = ch.reports[s.id];
                 const checked = ch.enabled.has(s.id);
                 return (
-                  <label key={s.id} title={r?.tried?.length ? r.tried.join("\n") : s.mirrors[0]} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] transition-colors ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
+                  <label key={s.id} title={r?.tried?.length ? r.tried.join("\n") : s.mirrors[0]} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
                     <input type="checkbox" checked={checked} onChange={() => toggle(s.id)} className="accent-blood-600" data-source={s.id} />
                     <span className="min-w-0 flex-1 truncate">{s.label}</span>
                     {r?.pending && <Loader2 className="size-3 shrink-0 animate-spin text-stone-500" aria-label="đang tải" />}
-                    {r && !r.pending && r.ok && <span className="shrink-0 font-mono text-[10px] text-emerald-500/80" title={`${r.mirror}${r.stale ? " · bản cũ" : ""}`}>{r.count}</span>}
+                    {r && !r.pending && r.ok && <span className="shrink-0 font-mono text-xs text-emerald-500/80" title={`${r.mirror}${r.stale ? " · bản cũ" : ""}`}>{r.count}</span>}
                     {r && !r.pending && !r.ok && <CircleAlert className="size-3 shrink-0 text-blood-500" aria-label="lỗi" />}
                     {s.custom && (
                       <button type="button" onClick={(e) => { e.preventDefault(); ch.removePlaylist(s.id); }} aria-label={`Xóa playlist ${s.label}`} className="shrink-0 text-stone-500 hover:text-red-400">
@@ -82,7 +82,7 @@ export default function SourcePicker({ ch, onClose }) {
       })}
 
       <form onSubmit={add} className="space-y-1.5 rounded-xl border border-white/[0.06] bg-black/20 p-2">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-stone-500">Playlist M3U cá nhân</p>
+        <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Playlist M3U cá nhân</p>
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Tên (tùy chọn)" maxLength={40} className="w-full rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 text-xs text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20" />
         <div className="flex gap-1.5">
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/playlist.m3u" spellCheck={false} className="min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-black/30 px-2 py-1.5 font-mono text-xs text-stone-200 outline-none placeholder:font-sans placeholder:text-stone-500 focus:border-white/20" />
@@ -90,12 +90,12 @@ export default function SourcePicker({ ch, onClose }) {
             <Plus className="size-3.5" aria-hidden="true" /> Thêm
           </button>
         </div>
-        <p className="text-[10px] text-stone-500">Trình duyệt tải thẳng (cần CORS). Lưu trên máy này, không gửi lên server.</p>
-        {error && <p role="alert" className="text-[11px] text-red-400">{error}</p>}
+        <p className="text-xs text-stone-500">Trình duyệt tải thẳng (cần CORS). Lưu trên máy này, không gửi lên server.</p>
+        {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
       </form>
 
       {ch.progress.total > 0 && (
-        <p className="flex items-center gap-1.5 font-mono text-[10px] text-stone-500">
+        <p className="flex items-center gap-1.5 font-mono text-xs text-stone-500">
           <Check className="size-3" aria-hidden="true" /> {ch.progress.done}/{ch.progress.total} nguồn đã tải
           {ch.progress.failed > 0 && <span className="text-blood-500"> · {ch.progress.failed} lỗi</span>}
           {ch.duplicates > 0 && <span> · gộp {ch.duplicates} link trùng</span>}

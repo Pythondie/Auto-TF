@@ -19,11 +19,11 @@ export function ScheduleChip({ automation }) {
   return (
     <span
       title={s.cron ? `cron "${s.cron}" (UTC) · hiển thị theo giờ Việt Nam` : s.hint}
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-[11px] text-stone-300/80 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-black/30 px-3 py-1 text-xs text-stone-300/80 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]"
     >
       <Icon className="size-3 text-stone-500" strokeWidth={2} aria-hidden="true" />
       <span className={s.kind === "cron" ? "font-mono" : ""}>{s.label}</span>
-      {s.tz && <span className="rounded bg-white/[0.06] px-1 font-mono text-[10px] text-stone-400">{s.tz}</span>}
+      {s.tz && <span className="rounded bg-white/[0.06] px-1 font-mono text-xs text-stone-400">{s.tz}</span>}
     </span>
   );
 }
@@ -74,7 +74,7 @@ export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm 
         {armed ? "Bấm lần nữa để tắt" : busy ? "Đang cập nhật…" : enabled ? "Đang bật" : "Đã tắt"}
       </span>
       {(armed || !enabled) && !busy && (
-        <span className="flex w-full items-start gap-1.5 text-[11px] leading-snug text-accent-300/80">
+        <span className="flex w-full items-start gap-1.5 text-xs leading-snug text-accent-300/80">
           <TriangleAlert className="mt-px size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
           {armed
             ? "Tắt sẽ vô hiệu hóa workflow trên GitHub — chặn cả “Chạy Ngay” cho tới khi bật lại."
@@ -121,7 +121,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
         onPointerLeave={() => { px.set(0); py.set(0); }}
         className={[
           GLASS_SURFACE,
-          "group flex h-full min-h-[280px] flex-col rounded-[26px] border border-white/[0.07]",
+          "group flex h-full min-h-[280px] flex-col rounded-panel border border-white/[0.07]",
           "transition-[border-color,box-shadow] duration-500 ease-liquid hover:border-white/[0.16]",
           "hover:shadow-[0_32px_70px_-20px_rgb(var(--shade)/0.95),0_0_60px_-24px_color-mix(in_srgb,var(--color-blood-700)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
           "has-[button[data-open]:focus-visible]:border-white/30",
@@ -150,7 +150,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
             <ScheduleChip automation={automation} />
           </div>
 
-          <h3 className="mt-5 flex items-center gap-1 font-display text-[1.65rem] font-semibold leading-tight tracking-[-0.01em] text-stone-100">
+          <h3 className="mt-5 flex items-center gap-1 font-display text-2xl font-semibold leading-tight tracking-[-0.01em] text-stone-100">
             {automation.name}
             <motion.span variants={nudgeVariants} className="text-stone-500 transition-colors duration-300 group-hover:text-stone-300">
               <ChevronRight className="size-5" strokeWidth={1.5} aria-hidden="true" />
@@ -158,7 +158,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
           </h3>
           <p className="mt-1.5 text-sm leading-relaxed text-stone-400">{automation.description}</p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <div className="mt-4 flex flex-wrap items-center gap-2 font-mono text-xs">
             <code className="rounded-md border border-white/[0.06] bg-black/40 px-2 py-0.5 text-stone-300/80">{automation.source}</code>
             <code className="rounded-md border border-white/[0.04] bg-black/20 px-2 py-0.5 text-stone-500">{automation.file}</code>
           </div>
@@ -178,7 +178,7 @@ export default function WorkflowCard({ automation, index, session, run, state, u
                   <div className="flex min-w-0 items-center gap-2">
                     <StatusBadge run={run} now={now} />
                     {duration != null && (
-                      <span className="font-mono text-[11px] text-stone-500" title="Thời lượng">{formatDuration(duration)}</span>
+                      <span className="font-mono text-xs text-stone-500" title="Thời lượng">{formatDuration(duration)}</span>
                     )}
                   </div>
                   <div className="pointer-events-auto">

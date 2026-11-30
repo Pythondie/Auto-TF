@@ -92,11 +92,11 @@ function Segments({ segs, onLink }) {
 function Reader({ data, onLink }) {
   return (
     <article className="mx-auto max-w-[720px] px-5 py-8 sm:px-8">
-      <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">{data.siteName}</p>
+      <p className="font-mono text-xs uppercase tracking-[0.25em] text-stone-500">{data.siteName}</p>
       <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-stone-100">{data.title}</h1>
       {data.byline && <p className="mt-2 text-sm text-stone-500">{data.byline}</p>}
       <div className="hairline my-6" />
-      <div className="space-y-4 text-[15px] leading-relaxed text-stone-300">
+      <div className="space-y-4 text-base leading-relaxed text-stone-300">
         {data.blocks.map((b, i) => {
           switch (b.t) {
             case "h": {
@@ -121,7 +121,7 @@ function Reader({ data, onLink }) {
             }
             case "pre":
               return (
-                <pre key={i} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-[13px] leading-relaxed text-stone-300">
+                <pre key={i} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black/40 p-4 font-mono text-xs leading-relaxed text-stone-300">
                   {b.text}
                 </pre>
               );
@@ -164,7 +164,7 @@ function SearchResults({ data, query, onOpen }) {
   const instant = ddg?.data && (ddg.data.answer || ddg.data.abstract || ddg.data.definition);
   return (
     <div className="mx-auto max-w-[760px] space-y-6 px-5 py-6 sm:px-8">
-      <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-stone-500">Kết quả cho “{query}”</p>
+      <p className="font-mono text-xs uppercase tracking-[0.25em] text-stone-500">Kết quả cho “{query}”</p>
 
       {instant && (
         <section className="rounded-2xl border border-accent-400/20 bg-accent-400/[0.05] p-4">
@@ -250,7 +250,7 @@ function Home({ onOpen, authed }) {
               <li key={b.id} className="group/bm flex items-center gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] pr-1 hover:bg-white/[0.05]">
                 <button type="button" onClick={() => onOpen(b.url)} className="min-w-0 flex-1 px-3 py-2 text-left">
                   <span className="block truncate text-sm text-stone-200">{b.title}</span>
-                  <span className="block truncate font-mono text-[10px] text-stone-500">{b.url.replace(/^https?:\/\//, "")}</span>
+                  <span className="block truncate font-mono text-xs text-stone-500">{b.url.replace(/^https?:\/\//, "")}</span>
                 </button>
                 <button type="button" onClick={() => removeItem("browser_bookmarks", b.id)} aria-label={`Xóa dấu trang ${b.title}`} className="grid size-6 place-items-center rounded text-stone-500 opacity-0 hover:text-red-400 group-hover/bm:opacity-100 focus:opacity-100">
                   <Trash2 className="size-3" aria-hidden="true" />
@@ -488,7 +488,7 @@ export default function MiniBrowser({ payload }) {
         )}
       </form>
       {bookmarkNote && (
-        <p role="status" className="flex items-center justify-between gap-2 border-b border-accent-400/20 bg-accent-400/[0.07] px-3 py-1.5 text-[11px] text-accent-300">
+        <p role="status" className="flex items-center justify-between gap-2 border-b border-accent-400/20 bg-accent-400/[0.07] px-3 py-1.5 text-xs text-accent-300">
           <span className="min-w-0">{bookmarkNote} <a href="/pricing" className="underline underline-offset-2 hover:text-accent-100">Xem gói VIP</a></span>
           <button type="button" onClick={() => setBookmarkNote("")} className="shrink-0 text-stone-400 hover:text-white" aria-label="Đóng thông báo">✕</button>
         </p>
@@ -520,7 +520,7 @@ export default function MiniBrowser({ payload }) {
                 allow="fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write"
                 loading="eager"
               />
-              <p className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-1.5 text-[11px] text-stone-500">
+              <p className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-1.5 text-xs text-stone-500">
                 <span className="truncate">Trang trắng / “từ chối kết nối”? Trang này chặn nhúng iframe.</span>
                 <button type="button" onClick={() => load(tab.id, tab.url, "reader")} className="shrink-0 text-accent-300 hover:underline">
                   Chuyển sang chế độ đọc

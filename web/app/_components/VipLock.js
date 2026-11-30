@@ -18,7 +18,7 @@ export default function VipLock({ title, description, perks = [], role = "guest"
             <span className="mx-auto grid size-14 place-items-center rounded-full border border-accent-200/40 bg-gradient-to-b from-accent-200/20 to-accent-700/25 text-accent-100 shadow-[0_0_40px_-8px_var(--glow-color)]">
               <Lock className="size-6" />
             </span>
-            <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.4em] text-accent-200/80">Độc quyền VIP</p>
+            <p className="mt-4 font-mono text-xs uppercase tracking-[0.4em] text-accent-200/80">Độc quyền VIP</p>
             <h2 className="mt-2 font-display text-3xl text-stone-50">{title}</h2>
             {description && <p className="mt-3 text-sm leading-relaxed text-stone-400">{description}</p>}
             {perks.length > 0 && (
@@ -29,7 +29,7 @@ export default function VipLock({ title, description, perks = [], role = "guest"
               </ul>
             )}
             <Link href="/pricing" prefetch={false} data-testid="vip-lock-buy"
-              className="mt-6 inline-flex items-center gap-2 rounded-full border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-6 py-3 text-sm font-semibold text-accent-950 shadow-[0_0_30px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition hover:shadow-[0_0_40px_-4px_color-mix(in_srgb,var(--color-accent-400)_100%,transparent)]"
+              className="mt-6 inline-flex items-center gap-2 rounded-control border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-6 py-3 text-sm font-semibold text-accent-950 shadow-[0_0_30px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition hover:shadow-[0_0_40px_-4px_color-mix(in_srgb,var(--color-accent-400)_100%,transparent)]"
             >
               <Crown className="size-4" /> Mua VIP
             </Link>

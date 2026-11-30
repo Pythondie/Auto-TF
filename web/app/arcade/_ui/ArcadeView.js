@@ -257,7 +257,7 @@ export default function ArcadeView() {
 
       <div className="space-y-4">
         <Panel className="p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-200/80">Băng game</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-200/80">Băng game</p>
           <input ref={inputRef} type="file" accept={ARCADE_ACCEPT} className="sr-only" data-testid="arcade-file"
             onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
           />
@@ -273,7 +273,7 @@ export default function ArcadeView() {
 
           {file && (
             <label className="mt-3 block">
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500">Hệ máy</span>
+              <span className="font-mono text-xs uppercase tracking-[0.2em] text-stone-500">Hệ máy</span>
               <select value={core} onChange={(e) => setCore(e.target.value)} disabled={Boolean(session)} data-testid="arcade-core"
                 className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-200/40"
               >
@@ -287,19 +287,19 @@ export default function ArcadeView() {
             {session ? (
               <>
                 <button type="button" onClick={fullscreen} disabled={!playing}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-sm text-stone-200 transition hover:border-white/20 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-control border border-white/10 px-4 py-2 text-sm text-stone-200 transition hover:border-white/20 disabled:opacity-40"
                 >
                   <Maximize2 className="size-4" /> Toàn màn hình
                 </button>
                 <button type="button" onClick={stop} data-testid="arcade-stop"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-sm text-stone-300 transition hover:border-rose-300/30 hover:text-rose-100"
+                  className="inline-flex items-center gap-1.5 rounded-control border border-white/10 px-4 py-2 text-sm text-stone-300 transition hover:border-rose-300/30 hover:text-rose-100"
                 >
                   <RotateCcw className="size-4" /> Đổi game
                 </button>
               </>
             ) : (
               <button type="button" onClick={start} disabled={!file || !core || Boolean(romError)} data-testid="arcade-play"
-                className="inline-flex items-center gap-2 rounded-full border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-5 py-2.5 text-sm font-semibold text-accent-950 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-control border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-5 py-2.5 text-sm font-semibold text-accent-950 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="size-4 fill-current" /> Chơi
               </button>

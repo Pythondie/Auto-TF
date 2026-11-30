@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 
 const BASE = [
   "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold",
-  "rounded-xl outline-offset-2 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-standard)]",
+  "rounded-control outline-offset-2 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-standard)]",
   "motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0 motion-safe:enabled:active:scale-[0.97]",
   "disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:pointer-events-none aria-disabled:opacity-55",
 ].join(" ");

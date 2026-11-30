@@ -175,7 +175,7 @@ export default function ShortFeed({ payload, active }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-3 py-1.5">
-        <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-stone-500">
+        <p className="min-w-0 flex-1 truncate font-mono text-xs text-stone-500">
           {count ? `${Math.min(index, count - 1) + 1} / ${count}` : "Chưa có video"}
           {cur && <span className="text-stone-500"> · {cur.label}</span>}
         </p>
@@ -225,7 +225,7 @@ export default function ShortFeed({ payload, active }) {
                     onPointerCancel={() => { swipe.current = null; }}
                     className="group/ov absolute inset-0 z-[1] cursor-pointer touch-none"
                   >
-                    <span className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[11px] text-stone-300 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover/ov:opacity-100">
+                    <span className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full border border-white/15 bg-black/60 px-3 py-1 text-xs text-stone-300 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover/ov:opacity-100">
                       Bấm để điều khiển video · lăn để chuyển
                     </span>
                   </button>
@@ -306,7 +306,7 @@ export default function ShortFeed({ payload, active }) {
                 rows={5}
                 spellCheck={false}
                 placeholder={"Mỗi dòng một link:\nhttps://www.tiktok.com/@user/video/7234567890123456789\nhttps://youtube.com/shorts/xxxxxxxxxxx\nhttps://vm.tiktok.com/ZM…"}
-                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-[11px] leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
+                className="w-full resize-none rounded-xl border border-white/[0.08] bg-black/40 p-3 font-mono text-xs leading-relaxed text-stone-200 outline-none placeholder:text-stone-500 focus:border-white/20"
               />
               {report && (
                 <div className="space-y-1 text-xs">
@@ -318,7 +318,7 @@ export default function ShortFeed({ payload, active }) {
                       <summary className="flex cursor-pointer items-center gap-1 text-accent-300">
                         <TriangleAlert className="size-3" aria-hidden="true" /> Bỏ qua {report.skipped.length} link
                       </summary>
-                      <ul className="mt-1 max-h-24 space-y-0.5 overflow-y-auto font-mono text-[10px]">
+                      <ul className="mt-1 max-h-24 space-y-0.5 overflow-y-auto font-mono text-xs">
                         {report.skipped.map((s) => <li key={s}>{s}</li>)}
                       </ul>
                     </details>
@@ -326,7 +326,7 @@ export default function ShortFeed({ payload, active }) {
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <button type="submit" disabled={busy || !text.trim()} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 disabled:opacity-40">
+                <button type="submit" disabled={busy || !text.trim()} className="inline-flex items-center gap-1.5 rounded-control border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 disabled:opacity-40">
                   {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />} Thêm vào feed
                 </button>
                 {count > 0 && (
@@ -335,7 +335,7 @@ export default function ShortFeed({ payload, active }) {
                   </button>
                 )}
                 <span className="flex-1" />
-                <span className="font-mono text-[10px] text-stone-500">↑ ↓ / con lăn để lướt</span>
+                <span className="font-mono text-xs text-stone-500">↑ ↓ / con lăn để lướt</span>
               </div>
             </motion.form>
           )}

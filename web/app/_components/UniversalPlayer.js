@@ -73,14 +73,14 @@ function GlassNotice({ tone = "error", title, message, src, onRetry, children })
           <div className="relative mt-5 flex flex-wrap justify-center gap-2">
             {onRetry && (
               <button type="button" onClick={onRetry}
-                className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-accent-300/10 px-4 py-2 text-sm text-accent-100 transition hover:bg-accent-300/20 hover:shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
+                className="inline-flex items-center gap-1.5 rounded-control border border-accent-200/30 bg-accent-300/10 px-4 py-2 text-sm text-accent-100 transition hover:bg-accent-300/20 hover:shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
               >
                 <RotateCcw className="size-4" /> Thử lại
               </button>
             )}
             {/^https:\/\//.test(src || "") && (
               <a href={src} target="_blank" rel="noopener noreferrer nofollow"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-stone-300 transition hover:bg-white/[0.08]"
+                className="inline-flex items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-stone-300 transition hover:bg-white/[0.08]"
               >
                 <ExternalLink className="size-4" /> Mở link gốc
               </a>
@@ -140,7 +140,7 @@ function Menu({ id, title, children }) {
     <motion.div id={id} role="menu" aria-label={title} variants={popVariants} initial="hidden" animate="show" exit="exit"
       className="absolute bottom-full right-0 z-50 mb-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-white/10 bg-ink-900/95 p-1.5 text-sm shadow-[0_20px_50px_-15px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
     >
-      <p className="px-3 pb-1 pt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-stone-500">{title}</p>
+      <p className="px-3 pb-1 pt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-stone-500">{title}</p>
       {children}
     </motion.div>
   );
@@ -181,7 +181,7 @@ function EmbedPlayer({ info, title, className, premium }) {
         referrerPolicy="strict-origin-when-cross-origin"
         className="absolute inset-0 size-full"
       />
-      <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-300 backdrop-blur-md">
+      <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 font-mono text-xs uppercase tracking-[0.2em] text-stone-300 backdrop-blur-md">
         {info.label}
       </span>
     </div>
@@ -767,7 +767,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
             <div className="flex flex-col items-center gap-3">
               <Loader2 className="size-9 animate-spin text-accent-200/85 drop-shadow-[0_0_12px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]" />
               {status === "loading" && (
-                <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-stone-400">Đang nạp {isHls ? "luồng HLS" : info.label}</span>
+                <span className="font-mono text-xs uppercase tracking-[0.3em] text-stone-400">Đang nạp {isHls ? "luồng HLS" : info.label}</span>
               )}
             </div>
           </motion.div>
@@ -797,7 +797,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
           </button>
         ) : (
           <span data-testid="party-status"
-            className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate rounded-full border px-3 py-1 text-[11px] backdrop-blur-md ${partyInfo.tone === "warn"
+            className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate rounded-full border px-3 py-1 text-xs backdrop-blur-md ${partyInfo.tone === "warn"
               ? "border-rose-300/30 bg-rose-950/60 text-rose-100"
               : "border-accent-200/30 bg-black/60 text-accent-100 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"}`}
           >
@@ -809,7 +809,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
 
       {blockedSound && status === "ready" && !partyInfo && (
         <button type="button" onClick={toggleMute}
-          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-black/60 px-3 py-1.5 text-xs text-accent-100 backdrop-blur-md hover:bg-black/80"
+          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-control border border-accent-200/30 bg-black/60 px-3 py-1.5 text-xs text-accent-100 backdrop-blur-md hover:bg-black/80"
         >
           <Volume2 className="size-3.5" /> Bật tiếng
         </button>
@@ -819,7 +819,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
       {badge && status !== "error" && (
         <span
           data-testid="resolution-badge"
-          className={`pointer-events-none absolute right-3 z-30 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.12em] backdrop-blur-md transition-all duration-300 ${controlsShown ? "bottom-[4.75rem]" : "bottom-3"} ${hd
+          className={`pointer-events-none absolute right-3 z-30 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.12em] backdrop-blur-md transition-all duration-300 ${controlsShown ? "bottom-[4.75rem]" : "bottom-3"} ${hd
             ? "border-accent-200/40 bg-accent-300/15 text-accent-100 shadow-[0_0_14px_-3px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
             : "border-white/15 bg-black/55 text-stone-300"}`}
         >
@@ -833,7 +833,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
           className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pb-2 pt-10 transition-opacity duration-300 sm:px-4 ${controlsShown ? "opacity-100" : "pointer-events-none opacity-0"}`}
         >
           {live ? (
-            <div className="mb-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-rose-300">
+            <div className="mb-1 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-rose-300">
               <span className="size-1.5 animate-pulse rounded-full bg-rose-400 shadow-[0_0_8px_color-mix(in_srgb,var(--color-rose-400)_90%,transparent)]" /> Trực tiếp
             </div>
           ) : (
@@ -876,7 +876,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
               />
             </div>
             {!live && (
-              <span className="ml-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-stone-300">
+              <span className="ml-1 whitespace-nowrap font-mono text-xs tabular-nums text-stone-300">
                 {formatTime(time)} <span className="text-stone-500">/ {formatTime(duration)}</span>
               </span>
             )}
@@ -930,7 +930,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                               className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-accent-300/[0.06] hover:text-accent-100"
                             >
                               <span className="truncate">{l.label}</span>
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-200/30 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.15em] text-accent-200">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-200/30 px-1.5 py-0.5 font-mono text-xs tracking-[0.15em] text-accent-200">
                                 <Lock className="size-2.5" /> VIP
                               </span>
                             </a>
@@ -940,7 +940,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, class
                             </MenuItem>
                           )
                         ))}
-                        {capped && <p className="px-3 pb-1 pt-1.5 text-[11px] leading-snug text-stone-500">Gói miễn phí tối đa 720p · VIP mở khoá 1080p / 4K.</p>}
+                        {capped && <p className="px-3 pb-1 pt-1.5 text-xs leading-snug text-stone-500">Gói miễn phí tối đa 720p · VIP mở khoá 1080p / 4K.</p>}
                       </Menu>
                     )}
                   </AnimatePresence>
@@ -1026,7 +1026,7 @@ export default function UniversalPlayer({
     body = (
       <div className={`${FRAME} ${className}`}>
         <GlassNotice tone="notice" title="Định dạng không hỗ trợ" message={info.reason} src={/^https:/.test(url || "") ? url : ""}>
-          <p className="relative mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500">YouTube · Google Drive · .m3u8 · .mp4 · .webm · .mkv</p>
+          <p className="relative mt-3 font-mono text-xs uppercase tracking-[0.2em] text-stone-500">YouTube · Google Drive · .m3u8 · .mp4 · .webm · .mkv</p>
         </GlassNotice>
       </div>
     );

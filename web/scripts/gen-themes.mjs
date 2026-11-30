@@ -190,7 +190,7 @@ const EXTRA = {
     "--font-display": '"Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif',
     "--display-weight": "500", "--display-tracking": "0.01em",
     "--radius-lg": "0.5rem", "--radius-xl": "0.75rem", "--radius-2xl": "1rem", "--radius-3xl": "1.5rem",
-    "--radius-tile": "18px", "--radius-panel": "24px", "--radius-window": "20px",
+    "--radius-tile": "18px", "--radius-panel": "24px", "--radius-window": "20px", "--radius-control": "9999px",
     "--blur-xl": "24px", "--blur-2xl": "40px", "--blur-3xl": "56px",
     "--glass-bg": "rgb(18 15 13 / 0.55)", "--glass-border": "rgb(232 213 168 / 0.16)", "--glow-color": "rgb(201 162 92 / 0.5)",
     "--glow-a": "rgb(160 40 40 / 0.13)", "--glow-b": "rgb(201 162 92 / 0.08)", "--glow-c": "rgb(120 30 30 / 0.12)", "--glow-d": "rgb(90 70 40 / 0.12)",
@@ -211,7 +211,7 @@ const EXTRA = {
     "--font-display": '"Grenze Gotisch Variable", "Grenze Gotisch", "UnifrakturMaguntia", Georgia, serif',
     "--display-weight": "600", "--display-tracking": "0.02em",
     "--radius-lg": "0.125rem", "--radius-xl": "0.25rem", "--radius-2xl": "0.375rem", "--radius-3xl": "0.5rem",
-    "--radius-tile": "6px", "--radius-panel": "6px", "--radius-window": "4px",
+    "--radius-tile": "6px", "--radius-panel": "6px", "--radius-window": "4px", "--radius-control": "3px",
     "--blur-xl": "18px", "--blur-2xl": "28px", "--blur-3xl": "40px",
     "--glass-bg": "rgb(22 4 7 / 0.6)", "--glass-border": "rgb(248 113 113 / 0.22)", "--glow-color": "rgb(220 20 40 / 0.6)",
     "--glow-a": "rgb(190 18 38 / 0.2)", "--glow-b": "rgb(120 6 20 / 0.24)", "--glow-c": "rgb(255 60 60 / 0.06)", "--glow-d": "rgb(90 0 10 / 0.25)",
@@ -232,7 +232,7 @@ const EXTRA = {
     "--font-display": '"Space Grotesk Variable", "Space Grotesk", "Lexend Variable", system-ui, sans-serif',
     "--display-weight": "500", "--display-tracking": "-0.01em",
     "--radius-lg": "0.625rem", "--radius-xl": "1rem", "--radius-2xl": "1.25rem", "--radius-3xl": "1.75rem",
-    "--radius-tile": "22px", "--radius-panel": "30px", "--radius-window": "26px",
+    "--radius-tile": "22px", "--radius-panel": "30px", "--radius-window": "26px", "--radius-control": "9999px",
     "--blur-xl": "32px", "--blur-2xl": "56px", "--blur-3xl": "84px",
     "--glass-bg": "rgb(190 220 255 / 0.07)", "--glass-border": "rgb(210 235 255 / 0.3)", "--glow-color": "rgb(125 211 252 / 0.55)",
     "--glow-a": "rgb(56 189 248 / 0.16)", "--glow-b": "rgb(148 163 184 / 0.14)", "--glow-c": "rgb(186 230 253 / 0.08)", "--glow-d": "rgb(30 64 175 / 0.18)",
@@ -253,7 +253,7 @@ const EXTRA = {
     "--font-display": '"EB Garamond Variable", "EB Garamond", Garamond, Georgia, serif',
     "--display-weight": "500", "--display-tracking": "0.015em",
     "--radius-lg": "0.25rem", "--radius-xl": "0.375rem", "--radius-2xl": "0.5rem", "--radius-3xl": "0.75rem",
-    "--radius-tile": "10px", "--radius-panel": "10px", "--radius-window": "8px",
+    "--radius-tile": "10px", "--radius-panel": "10px", "--radius-window": "8px", "--radius-control": "6px",
     "--blur-xl": "10px", "--blur-2xl": "14px", "--blur-3xl": "18px",
     "--glass-bg": "rgb(252 245 228 / 0.72)", "--glass-border": "rgb(110 76 40 / 0.28)", "--glow-color": "rgb(150 100 40 / 0.28)",
     "--glow-a": "rgb(160 110 50 / 0.16)", "--glow-b": "rgb(120 80 40 / 0.12)", "--glow-c": "rgb(190 150 90 / 0.14)", "--glow-d": "rgb(110 60 30 / 0.1)",
@@ -291,7 +291,7 @@ fs.writeFileSync(path.join(here, "../app/themes.css"), css);
 const tro = THEMES["tro-tan"];
 let tokens = "/* TU SINH boi web/scripts/gen-themes.mjs — token mac dinh (theme Tro Tan) de Tailwind tao class; themes.css ghi de theo theme */\n@theme {\n";
 for (const fam of ["accent", "blood", "ink"]) for (const s of SHADES) tokens += `  --color-${fam}-${s}: ${fmt(tro.families[fam][s])};\n`;
-for (const k of ["--font-display", "--radius-tile", "--radius-panel", "--radius-window"]) tokens += `  ${k}: ${EXTRA["tro-tan"][k]};\n`;
+for (const k of ["--font-display", "--radius-tile", "--radius-panel", "--radius-window", "--radius-control"]) tokens += `  ${k}: ${EXTRA["tro-tan"][k]};\n`;
 tokens += "}\n";
 fs.writeFileSync(path.join(here, "../app/theme-tokens.css"), tokens);
 

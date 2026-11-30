@@ -358,20 +358,20 @@ export default function Dashboard() {
       <section aria-labelledby="automations-title" className="space-y-6">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-violet-300/60">GitHub Actions</p>
+            <p className="font-mono text-xs uppercase tracking-[0.3em] text-violet-300/60">GitHub Actions</p>
             <h2 id="automations-title" className="mt-1 font-display text-3xl font-medium tracking-[-0.01em] text-stone-100 @2xl:text-4xl">
               Automation Control
             </h2>
           </div>
           <div className="flex items-center gap-2">
             <a href="/pricing" aria-label="Nâng cấp VIP"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
+              className="inline-flex shrink-0 items-center gap-2 rounded-control border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
               <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">VIP</span>
             </a>
             <GlassButton icon={Command} onClick={desktop.openPalette} aria-label="Bảng lệnh nhanh (Ctrl + K)" className="px-3 sm:px-4">
               <span className="hidden sm:inline">Tìm nhanh</span>
-              <kbd className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-[10px] text-stone-400 md:inline">Ctrl K</kbd>
+              <kbd className="hidden rounded border border-white/10 bg-white/[0.05] px-1 font-mono text-xs text-stone-400 md:inline">Ctrl K</kbd>
             </GlassButton>
             <AnimatePresence>
               {authed && (
@@ -424,7 +424,7 @@ export default function Dashboard() {
             ))}
           </ul>
         ) : (
-          <div className="flex flex-col items-center gap-3 rounded-[26px] border border-dashed border-white/[0.08] px-6 py-16 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-panel border border-dashed border-white/[0.08] px-6 py-16 text-center">
             <SearchX className="size-7 text-stone-500" strokeWidth={1.5} aria-hidden="true" />
             <p className="font-display text-xl text-stone-300">Không có workflow nào khớp</p>
             <p className="text-sm text-stone-500">

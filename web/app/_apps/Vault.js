@@ -13,7 +13,7 @@ function Stat({ icon: Icon, label, value }) {
     <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
       <Icon className="size-4 text-stone-500" aria-hidden="true" />
       <p className="mt-2 font-mono text-2xl text-stone-100">{value}</p>
-      <p className="text-[11px] text-stone-500">{label}</p>
+      <p className="text-xs text-stone-500">{label}</p>
     </div>
   );
 }
@@ -88,7 +88,7 @@ export default function Vault() {
       <p role="status" className={`flex items-start gap-2 rounded-xl border border-white/[0.07] bg-black/30 p-3 text-xs ${mode.tone}`}>
         <mode.icon className={`mt-0.5 size-3.5 shrink-0 ${mode.spin ? "animate-spin" : ""}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">{mode.text}</span>
-        {status.pending > 0 && <span className="shrink-0 font-mono text-[10px] text-stone-500">{status.pending} chờ gửi</span>}
+        {status.pending > 0 && <span className="shrink-0 font-mono text-xs text-stone-500">{status.pending} chờ gửi</span>}
       </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -100,7 +100,7 @@ export default function Vault() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
+        <button type="button" onClick={download} className="inline-flex items-center gap-1.5 rounded-control border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-600)_80%,transparent)]">
           <Download className="size-3.5" aria-hidden="true" /> Xuất JSON
         </button>
         <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-stone-200 hover:bg-white/[0.08]">
@@ -148,16 +148,16 @@ export default function Vault() {
               <li key={h.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                 <p className="flex items-center justify-between gap-2 text-xs">
                   <span className={`truncate font-mono ${h.meta?.ok === false ? "text-red-300" : "text-stone-200"}`}>{h.input}</span>
-                  <span className="shrink-0 text-[10px] text-stone-500">{timeAgo(h.created_at)}</span>
+                  <span className="shrink-0 text-xs text-stone-500">{timeAgo(h.created_at)}</span>
                 </p>
-                {h.output && <p className="truncate text-[11px] text-stone-500">{h.output}</p>}
+                {h.output && <p className="truncate text-xs text-stone-500">{h.output}</p>}
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <p className="mt-auto text-[11px] leading-relaxed text-stone-500">
+      <p className="mt-auto text-xs leading-relaxed text-stone-500">
         Nhập file sẽ gộp theo id (bản ghi trùng id được ghi đè). Lịch sử OSINT từ bot Telegram cũng hiện ở đây khi server có Turso.
       </p>
     </div>
