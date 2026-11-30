@@ -8,6 +8,7 @@ import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
 import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
 import { isOnboarded } from "../_lib/onboarding";
+import { useE2ECrash } from "../_lib/e2e";
 
 let seq = 0;
 
@@ -27,6 +28,7 @@ function appPayload(app, params) {
  * Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP nonce).
  */
 export default function Desktop({ children }) {
+  useE2ECrash("page"); // moc kiem thu app/error.js (chi ban E2E)
   const [mounted, setMounted] = useState(false);
   const [windows, setWindows] = useState([]); // [{ app, z, x, y, minimized, maximized, mini, payload }]
   const [paletteOpen, setPaletteOpen] = useState(false);

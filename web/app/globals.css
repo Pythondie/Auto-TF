@@ -659,15 +659,11 @@ video::cue {
     :where([data-touch-scope]) :where(button:not([data-hit-ext]), [role="button"], summary) {
       min-width: 44px;
     }
-    /* checkbox / radio nhin thay duoc: to hon + vung cham bang label bao quanh */
+    /* checkbox / radio nhin thay duoc: to hon; label bao quanh dat pointer-coarse:min-h-11 truc tiep
+       (KHONG dung label:has(...) o day: selector :has lam tinh lai style ~200ms tren mobile) */
     :where([data-touch-scope]) :where(input[type="checkbox"], input[type="radio"]):not(.sr-only) {
       width: 22px;
       height: 22px;
-    }
-    :where([data-touch-scope]) :where(label:has(> input[type="checkbox"], > input[type="radio"])) {
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
     }
   }
 }

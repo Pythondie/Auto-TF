@@ -377,7 +377,7 @@ export default function Cinema({ payload, mini, onMini }) {
             <button type="button" onClick={() => step(1)} disabled={index < 0} aria-label="Tiếp" className="grid size-8 place-items-center rounded-full border border-white/[0.08] text-stone-300 hover:bg-white/10 disabled:opacity-30">
               <SkipForward className="size-3.5" aria-hidden="true" />
             </button>
-            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-stone-500">
+            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-stone-500 pointer-coarse:min-h-11">
               <input type="checkbox" checked={autoSkip} onChange={(e) => setAutoSkip(e.target.checked)} className="accent-blood-600" />
               Tự chuyển khi ngoại tuyến
             </label>
