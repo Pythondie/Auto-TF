@@ -1,47 +1,95 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Calculator, Clapperboard, CornerDownLeft, Globe, Search, Smartphone } from "lucide-react";
+import {
+  BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, Globe, House, Palette, Search, SlidersHorizontal, Smartphone, Sparkles,
+} from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
+import { fuzzyMatch } from "../_lib/fuzzy";
 import { looksLikeUrl, normalizeUrl, parseMedia } from "../_lib/media";
+import { readStore, writeStore } from "../_lib/storage";
+import { useTheme } from "../_theme/ThemeProvider";
+import Highlight from "../_ui/Highlight";
 import { fadeVariants, overlayVariants, snappySpring } from "../_components/motion";
 
-const fold = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+const DEBOUNCE_MS = 150;
+const RECENT_KEY = "palette.recent";
+const RECENT_MAX = 5;
 
-function score(cmd, q) {
-  if (!q) return 1;
-  const title = fold(cmd.title);
-  const hay = `${title} ${fold(cmd.subtitle || "")} ${fold(cmd.keywords || "")} ${fold(cmd.group)}`;
-  const words = q.split(/\s+/).filter(Boolean);
-  if (!words.every((w) => hay.includes(w))) return 0;
-  return title.startsWith(q) ? 3 : title.includes(q) ? 2 : 1;
-}
+// Trang con (route) - lenh dieu huong co mat tren moi trang
+const PAGES = [
+  { path: "/", icon: House, title: "Về sảnh chính", keywords: "trang chu home desktop man hinh chinh" },
+  { path: "/cinema", icon: Clapperboard, title: "Thư viện phim TMDB", keywords: "phim movie tv series rap chieu" },
+  { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
+  { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
+  { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
+];
 
 /**
- * Bang lenh nhanh (Ctrl/⌘ + K): tim workflow, chay / huy run, mo ung dung, mo URL,
- * phat video, tinh nhanh bieu thuc. Lenh nguy hiem (chay / huy / tat) can Enter 2 lan.
+ * Bang lenh nhanh (Ctrl/⌘ + K) - co mat tren moi trang:
+ * tim workflow, chay / huy run, mo ung dung, doi giao dien, chuyen trang, mo URL, phat video, tinh nhanh bieu thuc.
+ * Tim mo khong dau (fuzzy + sai 1 ky tu), to <mark> phan khop, debounce 150ms, nho lenh vua dung.
+ * Lenh nguy hiem (chay / huy / tat) can Enter 2 lan.
  */
-export default function CommandPalette({ open, onClose, commands, openApp }) {
+export default function CommandPalette({ open, onClose, commands = [], openApp }) {
   const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
   const [active, setActive] = useState(0);
   const [armed, setArmed] = useState(null);
+  const [recent, setRecent] = useState([]);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { theme, themes, setTheme, cycleTheme } = useTheme();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     setQuery("");
+    setDebounced("");
     setActive(0);
     setArmed(null);
+    setRecent(readStore(RECENT_KEY, []));
     const t = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(t);
   }, [open]);
 
+  // Debounce 150ms: go lien tuc khong tinh lai danh sach moi phim
+  useEffect(() => {
+    if (query === debounced) return undefined;
+    const t = setTimeout(() => setDebounced(query), query ? DEBOUNCE_MS : 0);
+    return () => clearTimeout(t);
+  }, [query, debounced]);
+
+  // Lenh co san tren moi trang: mo ung dung, doi giao dien, chuyen trang
+  const builtins = useMemo(() => {
+    const apps = APPS.map((a) => ({
+      id: `app:${a.id}`, group: "Ứng dụng", icon: a.icon, tone: a.tint, title: `Mở ${a.title}`, keywords: a.keywords,
+      run: () => openApp(a.id),
+    }));
+    const themeCmds = [
+      {
+        id: "theme:next", group: "Giao diện", icon: Palette, title: "Đổi sang giao diện kế tiếp", subtitle: "Ctrl + Shift + T",
+        keywords: "theme doi giao dien chu de mau", run: () => cycleTheme(1),
+      },
+      ...themes.map((t) => ({
+        id: `theme:${t.id}`, group: "Giao diện", icon: Sparkles, title: `Giao diện: ${t.label}`,
+        subtitle: t.id === theme ? "Đang dùng" : t.tagline, keywords: `theme chu de ${t.id.replace("-", " ")}`,
+        disabled: t.id === theme, run: () => setTheme(t.id),
+      })),
+    ];
+    const pages = PAGES.filter((pg) => pg.path !== pathname).map((pg) => ({
+      id: `page:${pg.path}`, group: "Trang", icon: pg.icon, title: pg.title, subtitle: pg.path, keywords: pg.keywords,
+      run: () => router.push(pg.path),
+    }));
+    return [...apps, ...themeCmds, ...pages];
+  }, [openApp, themes, theme, setTheme, cycleTheme, pathname, router]);
+
   const items = useMemo(() => {
-    const raw = query.trim();
-    const q = fold(raw);
+    const raw = debounced.trim();
     const dynamic = [];
     const fallback = []; // "tim tren web" -> luon dung CUOI (khong che lenh khop)
 
@@ -81,24 +129,40 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
       });
     }
 
-    const appCmds = APPS.map((a) => ({
-      id: `app:${a.id}`, group: "Ứng dụng", icon: a.icon, title: `Mở ${a.title}`, keywords: a.keywords,
-      run: () => openApp(a.id),
-    }));
+    const all = [...commands, ...builtins];
+    if (!raw) {
+      // Chua go gi: lenh vua dung len dau ("Gần đây"), sau do toan bo lenh theo nhom
+      const byId = new Map(all.map((c) => [c.id, c]));
+      const recents = recent.map((id) => byId.get(id)).filter((c) => c && !c.disabled).map((c) => ({ ...c, group: "Gần đây", _recent: true }));
+      const used = new Set(recents.map((c) => c.id));
+      return [...recents, ...all.filter((c) => !used.has(c.id)).slice(0, 40)];
+    }
 
-    const ranked = [...commands, ...appCmds]
-      .map((c) => ({ c, s: score(c, q) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.c);
-    return [...dynamic, ...ranked.slice(0, 40), ...fallback];
-  }, [query, commands, openApp]);
+    const ranked = [];
+    for (const c of all) {
+      const m = fuzzyMatch(c, raw);
+      if (m) ranked.push({ ...c, group: m.typo ? "Có phải bạn muốn" : c.group, _hl: m, _score: m.score + (recent.includes(c.id) ? 3 : 0) });
+    }
+    ranked.sort((a, b) => b._score - a._score);
+    // Ket qua khop that truoc, goi y sai chinh ta sau
+    const exact = ranked.filter((c) => !c._hl.typo).slice(0, 40);
+    const typos = ranked.filter((c) => c._hl.typo).slice(0, 5);
+    const list = [...dynamic, ...exact, ...typos, ...fallback];
+    list.noMatch = !dynamic.length && !exact.length && !typos.length;
+    return list;
+  }, [debounced, commands, builtins, recent, openApp]);
 
-  useEffect(() => { setActive(0); setArmed(null); }, [query]);
+  useEffect(() => { setActive(0); setArmed(null); }, [debounced]);
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
+
+  function remember(id) {
+    if (!id || id === "calc" || id === "search" || id === "browse" || id === "cinema" || id === "feed") return; // lenh tam thoi
+    const next = [id, ...readStore(RECENT_KEY, []).filter((x) => x !== id)].slice(0, RECENT_MAX);
+    writeStore(RECENT_KEY, next);
+  }
 
   function choose(index) {
     const cmd = items[index];
@@ -108,27 +172,43 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
       setActive(index);
       return;
     }
+    remember(cmd.id);
     onClose();
     cmd.run();
+  }
+
+  function move(next) {
+    setActive(Math.max(0, Math.min(items.length - 1, next)));
+    setArmed(null);
   }
 
   function onKeyDown(e) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => Math.min(items.length - 1, i + 1));
-      setArmed(null);
+      move(active + 1 > items.length - 1 ? 0 : active + 1); // vong ve dau
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => Math.max(0, i - 1));
-      setArmed(null);
+      move(active - 1 < 0 ? items.length - 1 : active - 1);
+    } else if (e.key === "Home" && e.ctrlKey) {
+      e.preventDefault();
+      move(0);
+    } else if (e.key === "End" && e.ctrlKey) {
+      e.preventDefault();
+      move(items.length - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
+      if (query !== debounced) { setDebounced(query); return; } // ket qua chua cap nhat -> cap nhat ngay, Enter lan nua de chay
       choose(active);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      onClose();
+      if (query) { setQuery(""); setDebounced(""); } else onClose();
+    } else if (e.key === "Tab") {
+      e.preventDefault(); // bay focus trong bang lenh: chon bang ↑↓, o nhap luon giu focus
     }
   }
+
+  const pending = query !== debounced;
+  const suggestions = builtins.filter((c) => c.group === "Ứng dụng").slice(0, 4);
 
   // Nhom theo group, giu thu tu
   let lastGroup = null;
@@ -161,7 +241,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
           >
             <div aria-hidden="true" className="glass-edge" />
             <div className="relative flex items-center gap-3 border-b border-white/[0.07] px-4">
-              <Search className="size-4 shrink-0 text-stone-500" strokeWidth={1.75} aria-hidden="true" />
+              <Search className={`size-4 shrink-0 transition-colors ${pending ? "text-accent-300" : "text-stone-500"}`} strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={inputRef}
                 value={query}
@@ -174,14 +254,27 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 aria-expanded="true"
                 aria-controls="palette-list"
                 aria-activedescendant={items[active] ? `cmd-${active}` : undefined}
+                aria-autocomplete="list"
+                aria-describedby="palette-hint"
                 className="h-14 w-full bg-transparent text-base text-stone-100 outline-none placeholder:text-stone-500"
               />
               <kbd className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-stone-500 sm:block">ESC</kbd>
             </div>
 
             <ul ref={listRef} id="palette-list" role="listbox" className="relative max-h-[min(60vh,440px)] overflow-y-auto p-2">
-              {items.length === 0 && (
-                <li className="px-3 py-10 text-center text-sm text-stone-500">Không tìm thấy lệnh phù hợp</li>
+              {items.noMatch && !pending && (
+                <li className="px-3 py-8 text-center" role="presentation">
+                  <p className="font-display text-lg text-stone-200">Không lời sấm nào khớp “{debounced.trim()}”</p>
+                  <p className="mt-1 text-sm text-stone-400">Thử gõ không dấu, ngắn hơn – hoặc mở nhanh:</p>
+                  <span className="mt-3 flex flex-wrap justify-center gap-2">
+                    {suggestions.map((c) => (
+                      <button key={c.id} type="button" onClick={() => { remember(c.id); onClose(); c.run(); }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-stone-200 transition-colors hover:border-accent-400/40 hover:text-accent-100">
+                        <c.icon className={`size-3.5 ${c.tone || ""}`} aria-hidden="true" /> {c.title.replace(/^Mở /, "")}
+                      </button>
+                    ))}
+                  </span>
+                </li>
               )}
               {items.map((cmd, i) => {
                 const header = cmd.group !== lastGroup ? cmd.group : null;
@@ -190,7 +283,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                 const isActive = i === active;
                 const isArmed = armed === cmd.id;
                 return (
-                  <li key={cmd.id} role="presentation">
+                  <li key={`${cmd._recent ? "r:" : ""}${cmd.id}`} role="presentation">
                     {header && (
                       <p className="px-3 pb-1 pt-3 font-mono text-xs uppercase tracking-[0.25em] text-stone-500 first:pt-1">{header}</p>
                     )}
@@ -213,7 +306,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                         {Icon && <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-sm ${isArmed ? "text-accent-300" : "text-stone-100"}`}>{cmd.title}</span>
+                        <span className={`block truncate text-sm ${isArmed ? "text-accent-300" : "text-stone-100"}`}><Highlight text={cmd.title} ranges={cmd._hl?.title} /></span>
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.span
                             key={isArmed ? "armed" : "sub"}
@@ -223,7 +316,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
                             exit="exit"
                             className={`block truncate text-xs ${isArmed ? "text-accent-300/90" : "text-stone-500"}`}
                           >
-                            {isArmed ? "Nhấn Enter / bấm lần nữa để xác nhận" : cmd.subtitle || " "}
+                            {isArmed ? "Nhấn Enter / bấm lần nữa để xác nhận" : cmd.subtitle ? <Highlight text={cmd.subtitle} ranges={cmd._hl?.subtitle} /> : " "}
                           </motion.span>
                         </AnimatePresence>
                       </span>
@@ -235,7 +328,7 @@ export default function CommandPalette({ open, onClose, commands, openApp }) {
             </ul>
 
             <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-xs text-stone-500">
-              <span>↑↓ chọn · Enter chạy · Esc đóng</span>
+              <span id="palette-hint">↑↓ chọn · Enter chạy · Esc xóa / đóng</span>
               <span>Ctrl / ⌘ + K</span>
             </div>
           </motion.div>

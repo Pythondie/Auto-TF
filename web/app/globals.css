@@ -286,6 +286,15 @@
     animation: ui-shimmer 1.6s var(--ease-standard) infinite;
   }
 
+  /* Phan khop tim kiem (Command Palette): nen mau nhan theme, giu mau chu de dat tuong phan */
+  .ui-mark {
+    color: inherit;
+    border-radius: var(--radius-xs, 3px);
+    padding-inline: 1px;
+    background: color-mix(in srgb, var(--glow-color, var(--color-accent-400)) 28%, transparent);
+    box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--glow-color, var(--color-accent-400)) 70%, transparent);
+  }
+
   /* Toast */
   .ui-toast { animation: ui-toast-in 220ms var(--ease-standard); }
   .ui-toast[data-leaving] { animation: ui-toast-out 180ms var(--ease-standard) forwards; }
