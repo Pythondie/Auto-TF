@@ -2,8 +2,9 @@ import { CinemaShell } from "../../cinema/_ui/ui";
 import VipLock from "../../_components/VipLock";
 import { accessFromCookies } from "@/lib/members";
 import ThemeCustomizer, { ThemePreview } from "./_ui/ThemeCustomizer";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = { title: "Tuỳ biến giao diện · Tộc vinhuni" };
+export const metadata = pageMeta({ title: "Tuỳ biến giao diện", description: "Tuỳ biến kính, màu và ánh sáng cho giao diện Tộc vinhuni (VIP).", path: "/settings/theme", index: false });
 export const dynamic = "force-dynamic";
 
 /** /settings/theme - chi VIP: chon mau kinh / vien / anh sang, luu users.theme_config (Turso). Quyen kiem tra tu server. */

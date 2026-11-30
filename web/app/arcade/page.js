@@ -2,11 +2,13 @@ import { CinemaShell } from "../cinema/_ui/ui";
 import VipLock from "../_components/VipLock";
 import { accessFromCookies } from "@/lib/members";
 import ArcadeView, { ArcadeTeaser } from "./_ui/ArcadeView";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
-  title: "Trạm Game cổ điển · Tộc vinhuni",
+export const metadata = pageMeta({
+  title: "Trạm Game cổ điển",
   description: "Chơi game NES, SNES, Game Boy, GBA, Mega Drive… ngay trên trình duyệt bằng ROM của chính bạn – đặc quyền VIP.",
-};
+  path: "/arcade",
+});
 export const dynamic = "force-dynamic";
 
 /** /arcade - VIP / admin choi duoc (kiem tra tu server); khach / thanh vien thuong thay man hinh khoa. */

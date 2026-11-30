@@ -25,7 +25,7 @@ function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-/** Goi 1 lan khi Desktop mount. Chi dang ky service worker o ban production (dev de tranh cache code cu). */
+/** Goi 1 lan (PwaBoot o layout - moi route). Chi dang ky service worker o ban production (dev de tranh cache code cu). */
 export function initPwa() {
   if (started || typeof window === "undefined") return;
   started = true;
@@ -54,7 +54,13 @@ export function initPwa() {
   const register = () => navigator.serviceWorker
     .register("/sw.js", { scope: "/" })
     .then((reg) => navigator.serviceWorker.ready.then(() => reg))
-    .then(() => update({ sw: "active" }))
+    .then((reg) => {
+      update({ sw: "active" });
+      // Lam nong cache: file JS/CSS/font trang nay da tai TRUOC khi SW kiem soat -> gui cho SW luu (offline ngay lan dau)
+      const urls = performance.getEntriesByType("resource").map((e) => e.name)
+        .filter((u) => u.startsWith(location.origin) && (u.includes("/_next/static/") || u.includes("/fonts/")));
+      (reg.active || navigator.serviceWorker.controller)?.postMessage({ type: "warm", urls });
+    })
     .catch(() => update({ sw: "error" }));
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });

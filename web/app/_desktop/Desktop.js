@@ -43,7 +43,7 @@ export default function Desktop({ children }) {
   const Onboarding = useLazy(onboardingLayer, onboarding);
 
   // Huong dan nhap mon: lan ghe dau (hoac /?onboarding=1 tu trang Gioi thieu). Bo qua khi mo thang ung dung
-  // (?app=..., loi tat PWA): nguoi dung da co muc dich -> de lan sau. Hien khi trinh duyet ranh (sau LCP).
+  // (?app=..., loi tat PWA): nguoi dung da co muc dich -> de lan sau.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const forced = params.get("onboarding") === "1";
@@ -52,9 +52,19 @@ export default function Desktop({ children }) {
       const qs = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
     } else if (params.has("app") || isOnboarded()) return undefined;
+    // De nguoi dung thay sanh truoc (~2.5s sau khi trang tai xong), roi moi chao - khong che khung hinh dau
+    let idle = 0, timer = 0;
     const show = () => setOnboarding(true);
-    const idle = window.requestIdleCallback ? window.requestIdleCallback(show, { timeout: 2500 }) : setTimeout(show, 1200);
+    const schedule = () => {
+      timer = setTimeout(() => {
+        idle = window.requestIdleCallback ? window.requestIdleCallback(show, { timeout: 2000 }) : setTimeout(show, 0);
+      }, forced ? 300 : 2500);
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
     return () => {
+      window.removeEventListener("load", schedule);
+      clearTimeout(timer);
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       clearTimeout(idle);
     };
@@ -101,10 +111,6 @@ export default function Desktop({ children }) {
 
   useEffect(() => {
     setMounted(true);
-    // Service worker / cai dat PWA: khong gap -> tai rieng khi trinh duyet ranh
-    const pwa = () => import("../_lib/pwa").then((m) => m.initPwa()).catch(() => {});
-    if (window.requestIdleCallback) window.requestIdleCallback(pwa, { timeout: 4000 });
-    else setTimeout(pwa, 1500);
     const mq = window.matchMedia("(max-width: 639px)");
     const update = () => setCompact(mq.matches);
     update();
