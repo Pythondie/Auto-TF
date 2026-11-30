@@ -80,7 +80,8 @@ export function PosterCard({ item, badge }) {
         ) : null}
       </div>
       <div className="px-3 pb-3 pt-2.5">
-        <p className="line-clamp-2 text-sm font-medium leading-snug text-stone-100 transition group-hover:text-accent-50">{item.title}</p>
+        {/* min-h 2 dong: the luon cao bang nhau va bang PosterSkeleton -> thay skeleton bang du lieu khong dich chuyen bo cuc (CLS) */}
+        <p className="line-clamp-2 min-h-[2lh] text-sm font-medium leading-snug text-stone-100 transition group-hover:text-accent-50">{item.title}</p>
         <p className="mt-0.5 font-mono text-xs text-stone-500">{item.year || "—"}</p>
       </div>
     </Link>
@@ -91,9 +92,15 @@ export function PosterSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl border border-white/[0.05] bg-white/[0.02]">
       <div className="skeleton aspect-[2/3] motion-safe:animate-shimmer" />
-      <div className="space-y-2 p-3">
-        <div className="skeleton h-3 w-4/5 rounded motion-safe:animate-shimmer" />
-        <div className="skeleton h-2.5 w-1/3 rounded motion-safe:animate-shimmer" />
+      {/* Cung kich thuoc phan chu cua PosterCard (tieu de 2 dong text-sm leading-snug + nam text-xs) */}
+      <div className="px-3 pb-3 pt-2.5">
+        <div className="flex h-[2lh] flex-col justify-center gap-1.5 text-sm leading-snug">
+          <div className="skeleton h-3 w-4/5 rounded motion-safe:animate-shimmer" />
+          <div className="skeleton h-3 w-1/2 rounded motion-safe:animate-shimmer" />
+        </div>
+        <div className="mt-0.5 flex h-[1lh] items-center text-xs">
+          <div className="skeleton h-2.5 w-1/3 rounded motion-safe:animate-shimmer" />
+        </div>
       </div>
     </div>
   );

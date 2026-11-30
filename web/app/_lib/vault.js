@@ -30,6 +30,7 @@ const EMPTY_TABLES = Object.freeze({ media_items: [], browser_bookmarks: [], too
 const SERVER_STATUS = Object.freeze({
   loaded: false, authed: false, role: "guest", configured: null, syncing: false, lastSync: null,
   pending: 0, error: "", online: true, localCount: 0, sharedCount: 0,
+  sharedReady: false, // da co danh sach dung chung (cache / tai xong / loi) -> UI biet khi nao het "dang tai"
   vipSync: false, vipSyncing: false, vipLastSync: null, vipPending: 0, vipError: "",
 });
 
@@ -168,6 +169,7 @@ export function loadVault() {
   if (Array.isArray(savedShared?.items)) shared = savedShared.items;
   status = {
     ...SERVER_STATUS, loaded: true, configured: saved?.configured ?? null, lastSync: saved?.lastSync ?? null, online: navigator.onLine,
+    sharedReady: Array.isArray(savedShared?.items) || Boolean(saved?.lastSync),
   };
   persist();
   update();
@@ -324,11 +326,11 @@ export async function syncVault() {
     let tables = { ...EMPTY_TABLES, ...res.tables };
     for (const op of queue) tables = applyOp(tables, op); // thao tac chua day kip -> giu ban cuc bo
     cloud = tables;
-    update({ configured: true, syncing: false, lastSync: res.syncedAt || Date.now(), error: "" });
+    update({ configured: true, syncing: false, lastSync: res.syncedAt || Date.now(), error: "", sharedReady: true });
     persist();
   } catch (err) {
     if (err.status === 401) update({ authed: false, role: "guest" });
-    update({ syncing: false, error: err.message || "Không đồng bộ được" });
+    update({ syncing: false, error: err.message || "Không đồng bộ được", sharedReady: true });
   }
 }
 
@@ -347,6 +349,7 @@ export async function refreshShared({ force = false } = {}) {
       if (!status.authed) update({ error: err.message || "Không tải được danh sách dùng chung" });
     } finally {
       sharedLoading = null;
+      if (!status.sharedReady) update({ sharedReady: true });
     }
   })();
   await sharedLoading;
