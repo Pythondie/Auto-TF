@@ -9,11 +9,14 @@ import {
 import { CinemaShell } from "../cinema/_ui/ui";
 import { buttonClass } from "../_ui/Button";
 import { THEMES } from "@/lib/themes";
+import { SITE_NAME, SITE_URL, pageMeta } from "@/lib/seo";
+import JsonLd from "../_components/JsonLd";
 
-export const metadata = {
-  title: "Giới thiệu · Tộc vinhuni",
+export const metadata = pageMeta({
+  title: "Giới thiệu",
   description: "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày, Rạp phim, Trình duyệt, Short Feed, Kho dữ liệu, Trạm Game và 4 giao diện Tro Tàn, Huyết Nguyệt, Băng Giá, Cổ Tự.",
-};
+  path: "/gioi-thieu",
+});
 
 const APPS = [
   { icon: Workflow, name: "Automation Control", tint: "text-violet-400", text: "Chạy và theo dõi workflow GitHub Actions, xác thực qua Telegram." },
@@ -53,6 +56,13 @@ function Section({ icon: Icon, title, id, children }) {
 export default function AboutPage() {
   return (
     <CinemaShell kicker="Tộc vinhuni · Giới thiệu" title="Ngọn lửa trong tro">
+      <JsonLd data={[
+        { "@context": "https://schema.org", "@type": "AboutPage", name: `Giới thiệu · ${SITE_NAME}`, url: `${SITE_URL}/gioi-thieu`, inLanguage: "vi", description: metadata.description, isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL } },
+        { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Sảnh", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Giới thiệu", item: `${SITE_URL}/gioi-thieu` },
+        ] },
+      ]} />
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300">
           <strong className="font-semibold text-stone-100">Tộc vinhuni</strong> là một hệ điều hành nhỏ chạy ngay trong trình duyệt,

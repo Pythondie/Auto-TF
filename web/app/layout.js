@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, normalizeTheme, themeMeta } from "@/lib/themes";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
 // Font tu host (public/fonts, chi latin + vietnamese) - khai bao @font-face trong globals.css (fonts.css)
 import "./globals.css";
 import GothicBackground from "./_components/GothicBackground";
@@ -9,11 +10,20 @@ import ThemeBoot from "./_components/ThemeBoot";
 import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
 import GlobalPalette from "./_components/GlobalPalette";
+import PwaBoot from "./_components/PwaBoot";
 
 export const metadata = {
-  title: "Tộc vinhuni · Auto-TF",
-  description: "Sảnh điều khiển automation — Next.js trên Vercel, chạy bằng GitHub Actions",
-  applicationName: "Tộc vinhuni",
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${SITE_NAME} · ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  category: "technology",
+  openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   // PWA: icon / manifest tu app/icon.svg, app/apple-icon.png, app/manifest.js
   appleWebApp: { capable: true, title: "Tộc vinhuni", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
@@ -46,6 +56,7 @@ export default async function RootLayout({ children }) {
           {children}
           <Toaster />
           <GlobalPalette />
+          <PwaBoot />
         </ThemeProvider>
       </body>
     </html>
