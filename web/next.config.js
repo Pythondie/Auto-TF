@@ -41,6 +41,8 @@ const nextConfig = {
 
   // Gia tri KHONG bi mat, duoc nhung luc build (thoi diem build hien o footer)
   env: {
+    // Moc kiem thu loi (app/_lib/e2e.js): luon nhung gia tri -> ban production loai bo hoan toan code kiem thu
+    NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === "1" ? "1" : "0",
     BUILD_TIME: new Date().toISOString(),
   },
 

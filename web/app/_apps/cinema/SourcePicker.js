@@ -62,7 +62,7 @@ export default function SourcePicker({ ch, onClose }) {
                 const r = ch.reports[s.id];
                 const checked = ch.enabled.has(s.id);
                 return (
-                  <label key={s.id} title={r?.tried?.length ? r.tried.join("\n") : s.mirrors[0]} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
+                  <label key={s.id} title={r?.tried?.length ? r.tried.join("\n") : s.mirrors[0]} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-colors pointer-coarse:min-h-11 ${checked ? "border-white/[0.1] bg-white/[0.05] text-stone-200" : "border-transparent text-stone-500 hover:bg-white/[0.03]"}`}>
                     <input type="checkbox" checked={checked} onChange={() => toggle(s.id)} className="accent-blood-600" data-source={s.id} />
                     <span className="min-w-0 flex-1 truncate">{s.label}</span>
                     {r?.pending && <Loader2 className="size-3 shrink-0 animate-spin text-stone-500" aria-label="đang tải" />}

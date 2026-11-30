@@ -5,6 +5,14 @@ import { AnimatePresence, MotionConfig } from "framer-motion";
 import { findApp, setAppFallback } from "../_apps/registry";
 import AppFallback from "./AppFallback";
 import AppWindow from "./AppWindow";
+import AppErrorBoundary from "./AppErrorBoundary";
+import { useE2ECrash } from "../_lib/e2e";
+
+// Moc kiem thu ?__crash=app:<id> (chi ban E2E)
+function CrashProbe({ scope }) {
+  useE2ECrash(scope);
+  return null;
+}
 
 setAppFallback(AppFallback); // ung dung chi render ben trong lop nay -> fallback luon san sang khi can
 
@@ -31,7 +39,10 @@ export default function WindowLayer({ windows, topApp, compact, constraintsRef, 
               onMini={() => toggleMini(w.app)}
               onMove={(pos) => patch(w.app, () => pos)}
             >
-              <App payload={w.payload} active={active} mini={w.mini && !compact} onMini={() => toggleMini(w.app)} />
+              <AppErrorBoundary appId={w.app} title={app.title} onClose={() => closeApp(w.app)}>
+                {process.env.NEXT_PUBLIC_E2E === "1" && <CrashProbe scope={`app:${w.app}`} />}
+                <App payload={w.payload} active={active} mini={w.mini && !compact} onMini={() => toggleMini(w.app)} />
+              </AppErrorBoundary>
             </AppWindow>
           );
         })}
