@@ -148,7 +148,7 @@ export default function CinemaHome() {
   const searching = Boolean(debounced);
   return (
     <>
-      <VipPromo className="mb-4" />
+      <VipPromo />
       {/* Thanh tim kiem kinh */}
       <Glass className="p-2 sm:p-2.5">
         <form onSubmit={(e) => { e.preventDefault(); setDebounced(query.trim().length >= 2 ? query.trim() : ""); }} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">
