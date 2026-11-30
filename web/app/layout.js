@@ -8,6 +8,7 @@ import GothicBackground from "./_components/GothicBackground";
 import ThemeBoot from "./_components/ThemeBoot";
 import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
+import GlobalPalette from "./_components/GlobalPalette";
 
 export const metadata = {
   title: "Tộc vinhuni · Auto-TF",
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }) {
         <ThemeProvider initialTheme={theme}>
           {children}
           <Toaster />
+          <GlobalPalette />
         </ThemeProvider>
       </body>
     </html>

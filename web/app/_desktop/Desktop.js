@@ -10,6 +10,16 @@ import { dockLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
 
 let seq = 0;
 
+/** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=browser&q=... */
+function appPayload(app, params) {
+  const q = params.get("q"), url = params.get("url"), expr = params.get("expr");
+  if (app === "browser") return q ? { search: q } : url ? { url } : undefined;
+  if (app === "calculator" && expr) return { expr };
+  if (app === "cinema" && url) return { url };
+  if (app === "feed" && url) return { urls: [url] };
+  return undefined;
+}
+
 /**
  * WebOS "Minimalist Gothic Cyberpunk": man hinh Desktop (children: mua + dong ho + quote + icon)
  * + lop cua so <AppWindow /> + Dock + Command Palette.
@@ -121,9 +131,8 @@ export default function Desktop({ children }) {
     const url = new URL(window.location.href);
     const app = url.searchParams.get("app");
     if (!url.searchParams.has("app") && !url.searchParams.has("source")) return;
-    if (app && findApp(app)) openApp(app);
-    url.searchParams.delete("app");
-    url.searchParams.delete("source");
+    if (app && findApp(app)) openApp(app, appPayload(app, url.searchParams));
+    for (const k of ["app", "source", "q", "url", "expr"]) url.searchParams.delete(k);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, [openApp]);
 
