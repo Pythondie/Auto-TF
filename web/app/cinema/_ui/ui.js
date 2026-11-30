@@ -49,13 +49,13 @@ export function PosterCard({ item, badge }) {
     <Link
       href={`/cinema/${item.id}`}
       prefetch={false}
-      className="group relative block overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[0_20px_40px_-24px_rgb(var(--shade)/0.95)] outline-none transition duration-500 ease-[var(--ease-liquid)] hover:-translate-y-1.5 hover:border-accent-200/25 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent),0_0_42px_-10px_color-mix(in_srgb,var(--color-accent-400)_50%,transparent),0_30px_60px_-28px_rgb(var(--shade)/0.95)] focus-visible:border-accent-200/50 focus-visible:shadow-[0_0_36px_-8px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
+      className="group relative block overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[0_20px_40px_-24px_rgb(var(--shade)/0.95)] outline-none transition duration-300 ease-[var(--ease-liquid)] hover:-translate-y-1.5 hover:border-accent-200/25 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent),0_0_42px_-10px_color-mix(in_srgb,var(--color-accent-400)_50%,transparent),0_30px_60px_-28px_rgb(var(--shade)/0.95)] focus-visible:border-accent-200/50 focus-visible:shadow-[0_0_36px_-8px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
     >
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.poster} alt={`Poster ${item.title}`} width={342} height={513} loading="lazy" decoding="async" onError={() => setBroken(true)}
-            className="size-full object-cover transition duration-700 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
+            className="size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />
         ) : (
           <div className="grid size-full place-items-center bg-gradient-to-br from-blood-950 via-ink-800 to-ink-950 transition group-hover:brightness-75">
@@ -63,8 +63,8 @@ export function PosterCard({ item, badge }) {
           </div>
         )}
         {/* Lop kinh bong + mo ta hien khi hover */}
-        <div aria-hidden="true" className="glass-edge opacity-0 transition duration-500 group-hover:opacity-100" />
-        <div className="absolute inset-x-0 bottom-0 translate-y-3 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-10 opacity-0 transition duration-500 ease-[var(--ease-liquid)] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+        <div aria-hidden="true" className="glass-edge opacity-0 transition duration-300 group-hover:opacity-100" />
+        <div className="absolute inset-x-0 bottom-0 translate-y-3 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-10 opacity-0 transition duration-300 ease-[var(--ease-liquid)] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
           <p className="line-clamp-5 text-xs leading-relaxed text-stone-300">{item.overview || "Chưa có mô tả."}</p>
         </div>
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">

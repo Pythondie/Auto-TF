@@ -61,7 +61,7 @@
   --animate-pulse-amethyst: pulse-amethyst 2.2s ease-in-out infinite;
   --animate-shine: shine 0.9s var(--ease-standard) 1;
   --animate-shimmer: shimmer 1.8s linear infinite;
-  --animate-dock-in: dock-in 420ms var(--ease-standard) 120ms both;
+  --animate-dock-in: dock-in 300ms var(--ease-standard) 100ms both;
   --animate-icon-in: icon-in 300ms var(--ease-standard) both;
 
   @keyframes drift-a {
@@ -320,13 +320,13 @@
 }
 /* Hover icon: phong 1.05 + glow (150-300ms) */
 @utility lift-glow {
-  transition: transform 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard), border-color 200ms var(--ease-standard);
+  transition: scale 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard), border-color 200ms var(--ease-standard);
   &:hover, &:focus-visible {
-    transform: scale(1.05);
+    scale: 1.05;
     box-shadow: var(--frame-shadow-active);
   }
   @media (prefers-reduced-motion: reduce) {
-    &:hover, &:focus-visible { transform: none; }
+    &:hover, &:focus-visible { scale: none; }
   }
 }
 

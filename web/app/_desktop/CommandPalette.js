@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, Globe, House, Palette, Search, SlidersHorizontal, Smartphone, Sparkles,
 } from "lucide-react";
@@ -214,6 +214,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   let lastGroup = null;
 
   return (
+    <MotionConfig reducedMotion="user">
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center px-3 pt-[12vh]">
@@ -232,7 +233,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             aria-label="Bảng lệnh nhanh"
             initial={{ opacity: 0, y: -12, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: snappySpring }}
-            exit={{ opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.15 } }}
+            exit={{ opacity: 0, y: -8, scale: 0.98, transition: { type: "tween", duration: 0.15, ease: [0.4, 0, 0.2, 1] } }}
             className={[
               "relative w-full max-w-[640px] overflow-hidden rounded-window border border-white/[0.12]",
               "bg-gradient-to-b from-ink-700/90 to-ink-900/95 backdrop-blur-2xl backdrop-saturate-150",
@@ -335,5 +336,6 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
         </div>
       )}
     </AnimatePresence>
+    </MotionConfig>
   );
 }

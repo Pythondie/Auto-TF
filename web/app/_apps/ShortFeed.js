@@ -13,8 +13,8 @@ import { EmptyState } from "../_ui/States";
 
 const slide = {
   enter: (dir) => ({ y: dir > 0 ? "100%" : "-100%", opacity: 0.4, scale: 0.96 }),
-  center: { y: 0, opacity: 1, scale: 1, transition: { type: "spring", stiffness: 260, damping: 32 } },
-  exit: (dir) => ({ y: dir > 0 ? "-35%" : "35%", opacity: 0, scale: 0.92, transition: { duration: 0.25 } }),
+  center: { y: 0, opacity: 1, scale: 1, transition: { type: "tween", duration: 0.3, ease: [0.4, 0, 0.2, 1] } },
+  exit: (dir) => ({ y: dir > 0 ? "-35%" : "35%", opacity: 0, scale: 0.92, transition: { type: "tween", duration: 0.22, ease: [0.4, 0, 0.2, 1] } }),
 };
 
 function Clip({ item }) {
@@ -279,8 +279,8 @@ export default function ShortFeed({ payload, active }) {
             <motion.form
               key="editor"
               initial={{ y: "100%" }}
-              animate={{ y: 0, transition: { type: "spring", stiffness: 300, damping: 34 } }}
-              exit={{ y: "100%", transition: { duration: 0.2 } }}
+              animate={{ y: 0, transition: { type: "tween", duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}
+              exit={{ y: "100%", transition: { type: "tween", duration: 0.2, ease: [0.4, 0, 0.2, 1] } }}
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!text.trim()) return;

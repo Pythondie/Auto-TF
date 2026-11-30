@@ -76,7 +76,7 @@ function RunRow({ run, maxDuration, now }) {
             className={`h-full origin-left rounded-full ${t.bar}`}
             initial={{ scaleX: 0 }}
             animate={{ scaleX: ratio }}
-            transition={{ type: "spring", stiffness: 120, damping: 22 }}
+            transition={{ type: "tween", duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
           />
         </div>
       )}
