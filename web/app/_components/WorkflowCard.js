@@ -122,15 +122,15 @@ export default function WorkflowCard({ automation, index, session, run, state, u
         className={[
           GLASS_SURFACE,
           "group flex h-full min-h-[280px] flex-col rounded-panel border border-white/[0.07]",
-          "transition-[border-color,box-shadow] duration-500 ease-liquid hover:border-white/[0.16]",
+          "transition-[border-color,box-shadow] duration-300 ease-[var(--ease-standard)] hover:border-white/[0.16]",
           "hover:shadow-[0_32px_70px_-20px_rgb(var(--shade)/0.95),0_0_60px_-24px_color-mix(in_srgb,var(--color-blood-700)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
           "has-[button[data-open]:focus-visible]:border-white/30",
         ].join(" ")}
       >
         {/* Lop kinh */}
-        <div aria-hidden="true" className="glass-specular opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-        <div aria-hidden="true" className={`pointer-events-none absolute -right-16 -top-16 size-48 rounded-full blur-3xl opacity-40 transition-opacity duration-700 group-hover:opacity-80 ${v.halo}`} />
+        <div aria-hidden="true" className="glass-specular opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+        <div aria-hidden="true" className={`pointer-events-none absolute -right-16 -top-16 size-48 rounded-full blur-3xl opacity-40 transition-opacity duration-300 group-hover:opacity-80 ${v.halo}`} />
         <GlassLayers />
 
         {/* Ca the = nut mo drawer */}

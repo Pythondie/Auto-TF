@@ -59,17 +59,15 @@ function useMagnify(containerRef, base, reduce) {
   }, [containerRef, base, reduce]);
 }
 
-const BOUNCE = [
-  { transform: "translateY(0)" }, { transform: "translateY(-18px)", offset: 0.3 }, { transform: "translateY(0)", offset: 0.55 },
-  { transform: "translateY(-8px)", offset: 0.78 }, { transform: "translateY(0)" },
-];
+// Mo ung dung tu Dock: icon nhun 1 nhip (300ms, --ease-standard)
+const BOUNCE = [{ transform: "translateY(0)" }, { transform: "translateY(-12px)", offset: 0.45 }, { transform: "translateY(0)" }];
 
 function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce, base, locked = false, testId }) {
   const bounceRef = useRef(null);
 
   const press = () => {
     // mo ung dung: nay 2 nhip nhu macOS (Web Animations API - khong remount, giu focus)
-    if (state === "closed" && !reduce) bounceRef.current?.animate?.(BOUNCE, { duration: 750, easing: "ease-out" });
+    if (state === "closed" && !reduce) bounceRef.current?.animate?.(BOUNCE, { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
     onClick();
   };
 
@@ -195,7 +193,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
         ].join(" ")}
       >
         <div aria-hidden="true" className="gold-hairline" />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover/dock:opacity-100" />
+        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/dock:opacity-100" />
         {APPS.map((a, i) => (
           <Fragment key={a.id}>
             <DockItem

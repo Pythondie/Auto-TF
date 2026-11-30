@@ -13,19 +13,18 @@ import { motion, useDragControls, useMotionValue } from "framer-motion";
 import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
 import usePointerGlow from "./usePointerGlow";
 import Tooltip from "../_ui/Tooltip";
+import { tween } from "../_components/motion";
 
-export const windowSpring = { type: "spring", stiffness: 280, damping: 26, mass: 0.9 };
+export const windowSpring = tween(0.26);
 
 // Lop ngoai chi can nhan dung ten variant de truyen xuong lop trong (AnimatePresence cho exit cua lop trong)
 const shellVariants = { hidden: {}, shown: {}, minimized: {}, exit: {} };
 const glassVariants = {
-  hidden: { opacity: 0, y: 140, scale: 0.94, filter: "blur(8px)" },
-  shown: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", visibility: "visible", transition: windowSpring },
-  minimized: {
-    opacity: 0, y: 220, scale: 0.55, filter: "blur(6px)",
-    transition: { type: "spring", stiffness: 320, damping: 32 }, transitionEnd: { visibility: "hidden" },
-  },
-  exit: { opacity: 0, y: 60, scale: 0.96, filter: "blur(8px)", transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
+  // Mo ung dung: fade + truot len 24px (260ms) · thu nho: lun ve Dock (250ms) · dong: fade + ha nhe (180ms)
+  hidden: { opacity: 0, y: 24, scale: 0.98 },
+  shown: { opacity: 1, y: 0, scale: 1, visibility: "visible", transition: windowSpring },
+  minimized: { opacity: 0, y: 160, scale: 0.6, transition: tween(0.25), transitionEnd: { visibility: "hidden" } },
+  exit: { opacity: 0, y: 16, scale: 0.98, transition: tween(0.18) },
 };
 
 function Light({ label, onClick, color, children, testId }) {
@@ -145,8 +144,8 @@ export default function AppWindow({
           glassFrame,
         ].join(" ")}
       >
-        <span aria-hidden="true" className={`gold-hairline transition-opacity duration-500 ${active ? "opacity-100" : "opacity-30"}`} />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-500 group-hover/win:opacity-60" />
+        <span aria-hidden="true" className={`gold-hairline transition-opacity duration-300 ${active ? "opacity-100" : "opacity-30"}`} />
+        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/win:opacity-60" />
 
         {/* Thanh tieu de = tay nam keo */}
         <header

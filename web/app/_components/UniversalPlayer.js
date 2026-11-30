@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   AlertTriangle, Captions, Check, ExternalLink, FileUp, FileWarning, Gauge, Loader2, Lock, Maximize, Minimize,
   Pause, PictureInPicture2, Play, RotateCcw, RotateCw, Users, Volume1, Volume2, VolumeX,
@@ -1041,8 +1041,10 @@ export default function UniversalPlayer({
   }
 
   return (
-    <PlayerErrorBoundary url={url} className={className} onReset={() => setResetKey((k) => k + 1)}>
-      {body}
-    </PlayerErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <PlayerErrorBoundary url={url} className={className} onReset={() => setResetKey((k) => k + 1)}>
+        {body}
+      </PlayerErrorBoundary>
+    </MotionConfig>
   );
 }

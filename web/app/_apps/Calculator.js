@@ -44,7 +44,7 @@ function Key({ k, kind, span, disabled, onPress, label }) {
     <motion.button
       type="button"
       whileTap={disabled ? undefined : { scale: 0.92 }}
-      transition={{ type: "spring", stiffness: 600, damping: 30 }}
+      transition={{ type: "tween", duration: 0.15, ease: [0.4, 0, 0.2, 1] }}
       onClick={onPress}
       disabled={disabled}
       aria-label={label}
