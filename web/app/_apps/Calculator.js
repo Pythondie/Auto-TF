@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, Delete, History, Trash2 } from "lucide-react";
+import { Calculator as CalcIcon, Copy, Delete, History, Trash2 } from "lucide-react";
 import { BASES, CalcError, evaluate, formatIn, toInput } from "../_lib/calc";
 import { useStoredState } from "../_lib/storage";
 import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
+import { EmptyState } from "../_ui/States";
 
 const MODES = Object.keys(BASES);
 const OPS = { "÷": "÷", "×": "×", "−": "-", "+": "+" };
@@ -279,7 +280,7 @@ export default function Calculator({ payload }) {
                 )}
               </div>
               <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
-                {history.length === 0 && <li className="py-8 text-center text-sm text-stone-500">Chưa có phép tính nào</li>}
+                {history.length === 0 && <li><EmptyState compact icon={CalcIcon} title="Sổ phép tính còn trắng" description="Gõ một biểu thức rồi nhấn Enter – kết quả sẽ được ghi lại ở đây." /></li>}
                 {history.map((h) => (
                   <li key={h.id}>
                     <button

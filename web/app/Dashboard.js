@@ -16,6 +16,8 @@ import Toolbar from "./_components/Toolbar";
 import WorkflowCard from "./_components/WorkflowCard";
 import { GlassButton } from "./_components/LiquidButton";
 import { popVariants } from "./_components/motion";
+import Button from "./_ui/Button";
+import { EmptyState, ErrorState } from "./_ui/States";
 
 const POLL_MS = 10_000; // tu lam moi khi co run queued / in_progress
 const ARM_TIMEOUT_MS = 3500; // bam lan 1 = "xac nhan", lan 2 = thuc hien
@@ -29,6 +31,7 @@ export default function Dashboard() {
   const [runs, setRuns] = useState({});
   const [fetchedAt, setFetchedAt] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [runsError, setRunsError] = useState(null); // loi tai trang thai run (hien thong bao + Thu lai)
   const [ui, setUi] = useState({}); // {id: {run, cancel, notice}}
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -96,8 +99,10 @@ export default function Dashboard() {
       if (data.stats) setRate(data.stats);
       setFetchedAt(data.fetchedAt || new Date().toISOString());
       lastFetch.current = t;
+      setRunsError(null);
     } catch (err) {
       if (err.status === 401) setSession((s) => ({ ...s, authenticated: false }));
+      else setRunsError(err);
     } finally {
       inFlight.current = false;
       setLoading(false);
@@ -402,6 +407,18 @@ export default function Dashboard() {
 
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 
+        {authed && runsError && (
+          <ErrorState
+            compact
+            className="mb-4 rounded-panel border border-blood-500/25 bg-blood-500/[0.05]"
+            title="Không đọc được trạng thái từ GitHub"
+            description="Danh sách workflow vẫn dùng được; trạng thái run sẽ cập nhật khi kết nối lại."
+            error={runsError}
+            busy={loading}
+            onRetry={loadRuns}
+          />
+        )}
+
         {visible.length > 0 ? (
           // Container query: so cot theo be rong CUA SO (khong theo man hinh)
           <ul className="grid grid-cols-1 gap-5 @3xl:grid-cols-2 @3xl:gap-6">
@@ -424,19 +441,19 @@ export default function Dashboard() {
             ))}
           </ul>
         ) : (
-          <div className="flex flex-col items-center gap-3 rounded-panel border border-dashed border-white/[0.08] px-6 py-16 text-center">
-            <SearchX className="size-7 text-stone-500" strokeWidth={1.5} aria-hidden="true" />
-            <p className="font-display text-xl text-stone-300">Không có workflow nào khớp</p>
-            <p className="text-sm text-stone-500">
-              {!authed && filter !== "all"
-                ? "Đăng nhập để lọc theo trạng thái chạy."
-                : filter === "active"
-                  ? "Hiện không có run nào đang chạy."
-                  : filter === "failed"
-                    ? "Không có workflow nào thất bại ở lần chạy gần nhất."
-                    : "Thử từ khóa khác."}
-            </p>
-          </div>
+          <EmptyState
+            icon={SearchX}
+            className="rounded-panel border border-dashed border-white/[0.08]"
+            title={filter === "active" ? "Đêm nay chưa có nghi lễ nào đang chạy" : filter === "failed" ? "Không một ngọn nến nào tắt" : "Không có workflow nào khớp"}
+            description={!authed && filter !== "all"
+              ? "Đăng nhập để lọc theo trạng thái chạy."
+              : filter === "active"
+                ? "Hiện không có run nào đang chạy."
+                : filter === "failed"
+                  ? "Không có workflow nào thất bại ở lần chạy gần nhất."
+                  : "Thử từ khóa khác."}
+            action={<Button size="sm" onClick={() => { setFilter("all"); setQuery(""); }}>Xem tất cả workflow</Button>}
+          />
         )}
       </section>
 

@@ -8,6 +8,8 @@ import { parseMedia, tiktokEmbed, tiktokId, youtubeEmbed, youtubeThumb } from ".
 import { useStoredState } from "../_lib/storage";
 import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
+import Button from "../_ui/Button";
+import { EmptyState } from "../_ui/States";
 
 const slide = {
   enter: (dir) => ({ y: dir > 0 ? "100%" : "-100%", opacity: 0.4, scale: 0.96 }),
@@ -234,13 +236,12 @@ export default function ShortFeed({ payload, active }) {
             </motion.div>
           ) : (
             <motion.div key="empty" variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="absolute inset-0 grid place-items-center p-6 text-center">
-              <div>
-                <p className="font-display text-3xl font-semibold text-stone-300">Short Feed</p>
-                <p className="mt-1 text-sm text-stone-500">Dán danh sách link TikTok / YouTube Shorts để lướt</p>
-                <button type="button" onClick={() => setEditing(true)} className="mt-4 rounded-full border-t border-rose-100/25 bg-gradient-to-b from-blood-600 to-blood-900 px-4 py-2 text-xs font-semibold text-rose-50">
-                  Thêm link
-                </button>
-              </div>
+              <EmptyState
+                icon={ListPlus}
+                title="Cuộn phim đêm nay còn trống"
+                description="Dán danh sách link TikTok / YouTube Shorts – mỗi dòng một link – rồi vuốt lên để lướt."
+                action={<Button variant="primary" icon={ListPlus} onClick={() => setEditing(true)}>Thêm link</Button>}
+              />
             </motion.div>
           )}
         </AnimatePresence>

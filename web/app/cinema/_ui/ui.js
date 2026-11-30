@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
+import { ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { ErrorState } from "../../_ui/States";
 
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 export function CinemaShell({ title, kicker, actions, children }) {
@@ -99,17 +100,26 @@ export function PosterSkeleton() {
 }
 
 /** Thong bao loi / chua cau hinh TMDB (kinh mo). */
-export function TmdbNotice({ error }) {
+export function TmdbNotice({ error, onRetry }) {
   const unconfigured = error?.configured === false;
-  const Icon = unconfigured ? KeyRound : AlertTriangle;
+  if (!unconfigured) {
+    return (
+      <Glass>
+        <ErrorState
+          title="Cuộn phim bị kẹt giữa chừng"
+          description="Không tải được dữ liệu phim từ TMDB. Kiểm tra mạng rồi thử lại."
+          error={error}
+          onRetry={onRetry}
+        />
+      </Glass>
+    );
+  }
   return (
     <Glass className="p-6 text-center">
-      <Icon className={`mx-auto size-7 ${unconfigured ? "text-violet-300" : "text-rose-300"}`} />
-      <p className="mt-3 font-display text-xl text-stone-100">{unconfigured ? "Chưa kết nối TMDB" : "Không tải được dữ liệu phim"}</p>
+      <KeyRound className="mx-auto size-7 text-violet-300" aria-hidden="true" />
+      <p className="mt-3 font-display text-xl text-stone-100">Chưa kết nối TMDB</p>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-stone-400">
-        {unconfigured
-          ? "Admin cần thêm biến môi trường TMDB_API_KEY (API Key v3 hoặc Read Access Token v4 từ themoviedb.org) vào GitHub Secrets rồi deploy lại. Thư viện đã thêm và “Phát nhanh” vẫn dùng được."
-          : error?.message}
+        Admin cần thêm biến môi trường TMDB_API_KEY (API Key v3 hoặc Read Access Token v4 từ themoviedb.org) vào GitHub Secrets rồi deploy lại. Thư viện đã thêm và “Phát nhanh” vẫn dùng được.
       </p>
     </Glass>
   );

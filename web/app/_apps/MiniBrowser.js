@@ -12,6 +12,9 @@ import { readStore, writeStore } from "../_lib/storage";
 import { putItem, removeItem, useTable } from "../_lib/vault";
 import { useDesktop } from "../_desktop/DesktopContext";
 import { fadeVariants } from "../_components/motion";
+import Button from "../_ui/Button";
+import { LoadingRegion, Skeleton, SkeletonText } from "../_ui/Skeleton";
+import { EmptyState, ErrorState } from "../_ui/States";
 
 const QUICK = [
   { title: "Wikipedia", url: "https://vi.wikipedia.org/wiki/Trang_Ch%C3%ADnh", note: "Bách khoa toàn thư" },
@@ -158,7 +161,13 @@ function Reader({ data, onLink }) {
   );
 }
 
-function SearchResults({ data, query, onOpen }) {
+const ResultSkeleton = () => (
+  <span aria-hidden="true" className="block space-y-3 p-2.5">
+    {[0, 1, 2].map((i) => <span key={i} className="block space-y-1.5"><Skeleton className="h-3.5 w-1/2" /><Skeleton className="h-3 w-full" /></span>)}
+  </span>
+);
+
+function SearchResults({ data, query, onOpen, onRetry }) {
   const wiki = data?.wiki;
   const ddg = data?.ddg;
   const instant = ddg?.data && (ddg.data.answer || ddg.data.abstract || ddg.data.definition);
@@ -184,8 +193,11 @@ function SearchResults({ data, query, onOpen }) {
         <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
           Wikipedia tiếng Việt {wiki?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
         </h3>
-        {wiki?.error && <p className="text-xs text-red-400">{wiki.error}</p>}
-        {wiki?.items?.length === 0 && <p className="text-xs text-stone-500">Không có bài viết phù hợp.</p>}
+        {wiki?.loading && <ResultSkeleton />}
+        {wiki?.error && <ErrorState compact title="Thư viện Wikipedia chưa trả lời" description="Có thể mạng chậm – thử lại sau giây lát." error={wiki.error} onRetry={onRetry} />}
+        {wiki?.items?.length === 0 && (
+          <EmptyState compact icon={Search} title="Trang sách này còn trống" description={`Không có bài viết nào về “${query}”. Thử từ khóa ngắn hơn hoặc không dấu.`} />
+        )}
         <ul className="space-y-1">
           {(wiki?.items || []).map((r) => (
             <li key={r.url}>
@@ -202,7 +214,7 @@ function SearchResults({ data, query, onOpen }) {
         <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
           DuckDuckGo {ddg?.loading && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
         </h3>
-        {ddg?.error && <p className="text-xs text-red-400">{ddg.error}</p>}
+        {ddg?.error && <ErrorState compact title="DuckDuckGo im lặng" description="Không lấy được câu trả lời nhanh." error={ddg.error} onRetry={onRetry} />}
         {ddg?.data && !instant && ddg.data.related.length === 0 && <p className="text-xs text-stone-500">Không có câu trả lời nhanh.</p>}
         <ul className="space-y-1">
           {(ddg?.data?.related || []).map((r) => (
@@ -503,10 +515,14 @@ export default function MiniBrowser({ payload }) {
             </motion.div>
           )}
           {(tab.mode === "loading" || tab.mode === "idle") && (
-            <motion.div key={`loading-${tab.id}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="grid h-full place-items-center">
-              <p className="flex items-center gap-2 text-sm text-stone-500">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Đang mở {tab.title}…
-              </p>
+            <motion.div key={`loading-${tab.id}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-hidden">
+              <LoadingRegion label={`Đang mở ${tab.title}…`} className="mx-auto max-w-2xl space-y-4 p-6">
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="h-3 w-40" />
+                <SkeletonText lines={5} />
+                <Skeleton className="aspect-video w-full" rounded="rounded-xl" />
+                <SkeletonText lines={3} />
+              </LoadingRegion>
             </motion.div>
           )}
           {tab.mode === "frame" && (
@@ -530,19 +546,21 @@ export default function MiniBrowser({ payload }) {
           )}
           {tab.mode === "search" && (
             <motion.div key={`search-${tab.id}-${tab.url}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
-              <SearchResults data={reader} query={reader?.query || tab.input} onOpen={(u) => navigate(tab.id, u)} />
+              <SearchResults data={reader} query={reader?.query || tab.input} onOpen={(u) => navigate(tab.id, u)} onRetry={() => runSearch(tab.id, tab.url, reader?.query || tab.input)} />
             </motion.div>
           )}
           {tab.mode === "reader" && (
             <motion.div key={`reader-${tab.id}-${tab.url}`} variants={fadeVariants} initial="hidden" animate="show" exit="exit" className="h-full overflow-y-auto">
               {reader?.error ? (
-                <div className="grid h-full place-items-center p-6 text-center">
-                  <div>
-                    <ShieldAlert className="mx-auto size-8 text-blood-500" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="mt-3 text-sm text-red-300">{reader.error}</p>
-                    <button type="button" onClick={() => load(tab.id, tab.url, "frame")} className="mt-3 text-xs text-stone-400 hover:text-stone-100 hover:underline">
-                      Thử mở trang gốc (iframe)
-                    </button>
+                <div className="grid h-full place-items-center p-6">
+                  <div className="flex flex-col items-center">
+                    <ErrorState
+                      title="Trang này khép cửa với lữ khách"
+                      description="Không đọc được nội dung trang. Có thể trang chặn truy cập hoặc mạng đang chập chờn."
+                      error={reader.error}
+                      onRetry={() => load(tab.id, tab.url, "reader")}
+                    />
+                    <Button variant="ghost" size="sm" icon={ShieldAlert} onClick={() => load(tab.id, tab.url, "frame")}>Thử mở trang gốc (iframe)</Button>
                   </div>
                 </div>
               ) : reader?.data ? (

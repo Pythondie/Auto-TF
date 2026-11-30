@@ -21,6 +21,9 @@ import BulkImport from "./cinema/BulkImport";
 import { useChannels } from "./cinema/useChannels";
 import { useArchive } from "./cinema/useArchive";
 import { Chip, Row, VirtualList, inputCls, selectCls, useHealthVersion } from "./cinema/ui";
+import Button from "../_ui/Button";
+import { LoadingRegion, Skeleton } from "../_ui/Skeleton";
+import { EmptyState, ErrorState } from "../_ui/States";
 
 const MAX_SKIP = 5; // tu chuyen toi da 5 kenh lien tiep khi ngoai tuyen
 const PROBE_LIMIT = 4; // so luong kiem tra dong thoi
@@ -294,7 +297,14 @@ export default function Cinema({ payload, mini, onMini }) {
   );
 
   const filterActive = filters.group || filters.origin || filters.country;
-  const emptyMsg = (text) => <p className="px-2 py-8 text-center text-xs text-stone-500">{text}</p>;
+  const emptyMsg = (text, extra = {}) => <EmptyState compact icon={Clapperboard} title={extra.title || "Màn chiếu còn tối"} description={text} action={extra.action} />;
+  const listSkeleton = (label) => (
+    <LoadingRegion label={label} className="space-y-2 px-3 py-2">
+      {Array.from({ length: 7 }, (_, i) => (
+        <span key={i} className="flex items-center gap-2.5"><Skeleton className="size-10 shrink-0" rounded="rounded-lg" /><span className="flex-1 space-y-1.5"><Skeleton className="h-3 w-3/5" /><Skeleton className="h-2.5 w-2/5" /></span></span>
+      ))}
+    </LoadingRegion>
+  );
 
   return (
     <div className={mini ? "flex flex-col" : "flex h-full flex-col md:flex-row"}>
@@ -488,8 +498,12 @@ export default function Cinema({ payload, mini, onMini }) {
                 onRange={onRange}
                 resetKey={`${tvQuery}|${filters.group}|${filters.origin}|${filters.country}`}
                 empty={ch.loading || !ch.ready
-                  ? <p className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500"><Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> Đang tải playlist {ch.progress.done}/{ch.progress.total}…</p>
-                  : emptyMsg(ch.channels.length ? "Không có kênh khớp bộ lọc" : ch.enabled.size ? "Mọi nguồn playlist đều lỗi – thử tải lại" : "Chưa bật nguồn nào – bấm “Nguồn”")}
+                  ? listSkeleton(`Đang tải playlist ${ch.progress.done}/${ch.progress.total}…`)
+                  : ch.channels.length
+                    ? emptyMsg("Không có kênh nào khớp từ khóa / bộ lọc.", { title: "Không kênh nào đáp lời", action: <Button size="sm" onClick={() => { setFilters({ group: "", origin: "", country: "" }); setQuery(""); }}>Bỏ lọc</Button> })
+                    : ch.enabled.size
+                      ? <ErrorState compact title="Mọi nguồn playlist đều im lặng" description="Không tải được nguồn nào – có thể mạng chập chờn." onRetry={ch.reload} busy={ch.loading} />
+                      : emptyMsg("Bật ít nhất một nguồn playlist để xem kênh truyền hình.", { title: "Chưa thắp nguồn nào", action: <Button size="sm" variant="primary" icon={Layers} onClick={() => setPanel("sources")}>Chọn nguồn</Button> })}
               />
             </>
           )}
@@ -510,12 +524,10 @@ export default function Cinema({ payload, mini, onMini }) {
                 </select>
               </div>
               {ia.error && (
-                <p role="alert" className="mx-3 mb-1.5 flex items-center gap-1.5 text-xs text-red-400">
-                  <TriangleAlert className="size-3 shrink-0" aria-hidden="true" /> <span className="flex-1">{ia.error}</span>
-                  <button type="button" onClick={ia.retry} className="text-stone-400 underline-offset-2 hover:underline">thử lại</button>
-                </p>
+                <ErrorState compact title="Kho lưu trữ chưa mở cửa" description="Internet Archive chưa phản hồi." error={ia.error} onRetry={ia.retry} busy={ia.loading} />
               )}
-              <VirtualList label="Kho phim mở" items={openEntries} renderRow={renderRow} onRange={onRange} resetKey={`${ia.key}`} empty={emptyMsg("Không tìm thấy phim phù hợp")} />
+              <VirtualList label="Kho phim mở" items={openEntries} renderRow={renderRow} onRange={onRange} resetKey={`${ia.key}`}
+                empty={ia.loading ? listSkeleton("Đang tìm trong kho phim mở…") : ia.error ? null : emptyMsg("Không tìm thấy phim phù hợp – thử từ khóa khác hoặc bộ sưu tập khác.", { title: "Cuộn phim này chưa có ai quay" })} />
               {ia.hasMore && (
                 <button type="button" onClick={ia.loadMore} disabled={ia.loading} className="mx-2 mb-2 rounded-lg border border-white/[0.07] py-1.5 text-xs text-stone-400 hover:bg-white/[0.04] hover:text-stone-100 disabled:opacity-40">
                   {ia.loading ? "Đang tải…" : `Tải thêm (${ia.items.length}/${ia.total.toLocaleString("vi-VN")})`}
@@ -545,7 +557,7 @@ export default function Cinema({ payload, mini, onMini }) {
                 renderRow={renderRow}
                 onRange={onRange}
                 resetKey={`${queries.saved}|${panel}|${tempList.length}`}
-                empty={emptyMsg("Chưa lưu gì. Bấm ★ ở kênh / phim, dán link rồi bấm “Lưu”, hoặc “Dán nhiều link”.")}
+                empty={emptyMsg("Bấm ★ ở kênh / phim, dán link rồi bấm “Lưu”, hoặc “Dán nhiều link”.", { title: "Rương báu còn trống" })}
               />
               <p className="px-3 pb-2 text-xs text-stone-500">{authed ? "Admin · chỉ lưu khi bạn bấm ★ / Lưu · đồng bộ Turso" : "Khách · mục bạn lưu chỉ nằm trên máy này · mục “Dùng chung” do admin quản lý"}</p>
             </>

@@ -2,8 +2,11 @@
 
 // Lop cua so ung dung (tai rieng, xem layers.js): AnimatePresence + AppWindow cho moi ung dung dang mo.
 import { AnimatePresence, MotionConfig } from "framer-motion";
-import { findApp } from "../_apps/registry";
+import { findApp, setAppFallback } from "../_apps/registry";
+import AppFallback from "./AppFallback";
 import AppWindow from "./AppWindow";
+
+setAppFallback(AppFallback); // ung dung chi render ben trong lop nay -> fallback luon san sang khi can
 
 export default function WindowLayer({ windows, topApp, compact, constraintsRef, focusApp, closeApp, minimizeApp, toggleMaximize, toggleMini, patch }) {
   return (

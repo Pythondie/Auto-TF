@@ -1,7 +1,7 @@
 "use client";
 
 // Hook dung chung cho /cinema va /cinema/[id]: phien (admin / khach) + kho media + metadata TMDB.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from "@/lib/site";
 import { api } from "../../_lib/api";
 import { loadVault, setVaultAuth, useTable } from "../../_lib/vault";
@@ -69,6 +69,7 @@ export function fetchTmdb(path) {
 
 /** -> { data, error, loading } ; path null = khong tai. */
 export function useTmdb(path) {
+  const [tick, setTick] = useState(0); // retry() -> tang tick -> tai lai
   const [state, setState] = useState({ data: null, error: null, loading: Boolean(path), path });
   if (state.path !== path) setState({ data: null, error: null, loading: Boolean(path), path });
   useEffect(() => {
@@ -79,8 +80,12 @@ export function useTmdb(path) {
       (error) => alive && setState({ data: null, error, loading: false, path }),
     );
     return () => { alive = false; };
-  }, [path]);
-  return state;
+  }, [path, tick]);
+  const retry = useCallback(() => {
+    setState((s) => ({ ...s, error: null, loading: true }));
+    setTick((t) => t + 1);
+  }, []);
+  return { ...state, retry };
 }
 
 /** Ten hien thi cua 1 nguon: "S1 · T3 · Vietsub" / "Phần 2" / nhan admin dat. */
