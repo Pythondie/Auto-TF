@@ -83,6 +83,10 @@ api GET /api/instabox 401 -H "x-requested-with: AutoTF-Dashboard"
 api POST /api/instabox 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"action":"create"}'
 code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/instabox")
 [ "$code" = 403 ] && record 0 "GET /api/instabox (UA curl)" "HTTP 403 – chặn bot" || record 1 "GET /api/instabox (UA curl)" "HTTP $code (mong đợi 403)"
+# Trinh gia lap: chi admin. Khach -> 401; POST launch / stop thieu CSRF -> 403 (khong bao gio tao / xoa may)
+api GET /api/admin/sandbox/launch 401 -H "x-requested-with: AutoTF-Dashboard"
+api POST /api/admin/sandbox/launch 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{}'
+api POST /api/admin/sandbox/stop 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"sandboxId":"m_aaaaaaaaaaaaaaaaaaaaaaaaaa"}'
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401

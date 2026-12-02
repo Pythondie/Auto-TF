@@ -16,10 +16,14 @@ import Toolbar from "./_components/Toolbar";
 import WorkflowCard from "./_components/WorkflowCard";
 import AutopilotPanel from "./_components/AutopilotPanel";
 import InstaBoxPanel from "./_components/InstaBoxPanel";
+import dynamic from "next/dynamic";
 import { GlassButton } from "./_components/LiquidButton";
 import { popVariants } from "./_components/motion";
 import Button from "./_ui/Button";
 import { EmptyState, ErrorState } from "./_ui/States";
+
+// Trinh gia lap: tai rieng chi khi phien admin (khach khong tai JS nay)
+const SandboxEmulator = dynamic(() => import("./_components/SandboxEmulator"), { ssr: false });
 
 const POLL_MS = 10_000; // tu lam moi khi co run queued / in_progress
 const ARM_TIMEOUT_MS = 3500; // bam lan 1 = "xac nhan", lan 2 = thuc hien
@@ -454,6 +458,8 @@ export default function Dashboard() {
 
         {/* InstaBox: chi phien admin (OTP Telegram). Khach / thanh vien khong thay, API cung tra 401 */}
         {session?.role === "admin" && <InstaBoxPanel />}
+        {/* Trinh gia lap (desktop tu snapshot InstaBox): chi admin; API /api/admin/sandbox/* cung tra 401 voi khach */}
+        {session?.role === "admin" && <SandboxEmulator />}
 
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 

@@ -37,6 +37,7 @@ export async function api(path, options = {}) {
     );
     err.status = res.status;
     err.code = data.code;
+    err.data = data; // vd. sandboxId khi khoi dong Trinh gia lap loi giua chung -> van ngat ket noi duoc
     throw err;
   }
   if (path === "/api/session") csrfToken = data.csrfToken || null;
