@@ -5,13 +5,15 @@
 //      khong co -> gan co meta.health.ok = false (giao dien hien "ngoai tuyen"). updated_at doi -> moi may
 //      tu dong bo lai danh sach moi qua /api/sync?scope=public (Edge Cache 30 giay).
 //   3. Tu dong hoa (lich hen + tu chay lai) va thong ke workflow 24h.
-//   4. Gui bao cao tom tat ve Telegram cua admin (ADMIN_TELEGRAM_ID).
+//   4. InstaBox (neu co INSTABOX_API_KEY): so may dang chay + luot tao trong ngay UTC.
+//   5. Gui bao cao tom tat ve Telegram cua admin (ADMIN_TELEGRAM_ID).
 import "server-only";
 import { db, dbConfigured, ensureAuthSchema, ensureSchema } from "./db";
 import { safeFetch } from "./fetcher";
 import { github, sendTelegram } from "./server";
 import { tick } from "./autopilot";
 import { discoverAutomations } from "./workflow-catalog";
+import { instaboxDigest } from "./instabox";
 
 export const CHECK_TIMEOUT_MS = 4000;
 const MAX_CHECKS = 150;
@@ -167,18 +169,24 @@ export function formatReport(r) {
   else if (o) lines.push(`🔐 Đã xóa ${o.deleted} mã OTP hết hạn`);
   if (a?.error) lines.push(`🤖 Autopilot: ${a.error}`);
   else if (a) lines.push(`🤖 Autopilot: ${a.schedules.length} lịch đến hạn · ${a.retries.length} lần tự chạy lại`);
+  const ib = r.instabox; // chi hien khi da cau hinh INSTABOX_API_KEY
+  if (ib?.error) lines.push(`🧪 InstaBox: lỗi – ${ib.error}`);
+  else if (ib && !ib.skipped) {
+    lines.push(`🧪 InstaBox: ${ib.machines} máy (${ib.running} đang chạy) · ${ib.snapshots} snapshot${ib.dayMax ? ` · lượt tạo hôm nay ${ib.dayUsed}/${ib.dayMax}` : ""}${ib.running ? " · nhớ dọn dẹp khi xong việc" : ""}`);
+  }
   return lines.join("\n");
 }
 
 export async function runMaintenance({ notify = true } = {}) {
   const now = Date.now();
-  const [otp, streams, autopilot] = await Promise.all([
+  const [otp, streams, autopilot, instabox] = await Promise.all([
     settle(() => purgeExpiredOtp(now)),
     settle(() => checkSharedStreams(now)),
     settle(() => tick({ notify: false })),
+    settle(() => instaboxDigest(now)),
   ]);
   const workflows = await settle(() => workflowStats24h(now));
-  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows };
+  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows, instabox };
   report.text = formatReport(report);
   if (notify) {
     report.telegram = await settle(async () => {

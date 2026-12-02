@@ -2,6 +2,7 @@
  * Middleware bao mat chay TRUOC moi request (tru file tinh):
  *   1. Rate limiting: toi da 20 request / phut / IP -> 429 Too Many Requests.
  *      Rieng /api/watch-party (dong bo phong xem chung 5 giay / lan) dung bo dem rieng 60 / phut / IP.
+ *      Rieng /api/instabox (chi admin: theo doi tien do tao / dung sandbox) dung bo dem rieng 40 / phut / IP.
  *   2. Ep ten mien chinh thuc (chi trong production).
  *   3. Bao ve /api/*: chan User-Agent bot, Origin / Sec-Fetch-Site la, thieu custom header.
  *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline').
@@ -28,6 +29,7 @@ export const config = {
 // ---------------------------------------------------------------------------
 const LIMIT = 20;
 const PARTY_LIMIT = 60; // host day + nguoi xem hoi 5s / lan (12 / phut moi tab) -> du cho ca nha xem chung 1 IP
+const ADMIN_TOOL_LIMIT = 40; // /api/instabox: route tu kiem tra phien admin; bo dem rieng de khong an luot 20/phut cua Sanh
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -50,6 +52,8 @@ const makeLimiter = (limit: number, prefix: string) =>
     : null;
 const upstash = makeLimiter(LIMIT, "atf:ratelimit");
 const upstashParty = makeLimiter(PARTY_LIMIT, "atf:ratelimit:party");
+const upstashAdminTool = makeLimiter(ADMIN_TOOL_LIMIT, "atf:ratelimit:admintool");
+type Bucket = "main" | "party" | "admintool";
 
 // Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
 const memoryHits = new Map<string, number[]>();
@@ -73,8 +77,8 @@ function memoryLimit(key: string, max = LIMIT): LimitResult {
 const UPSTASH_COOLDOWN_MS = 30_000;
 let upstashDownUntil = 0;
 
-async function rateLimit(ip: string, event: NextFetchEvent, party = false): Promise<LimitResult> {
-  const limiter = party ? upstashParty : upstash;
+async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "main"): Promise<LimitResult> {
+  const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : upstash;
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
       const r = await limiter.limit(ip);
@@ -88,7 +92,9 @@ async function rateLimit(ip: string, event: NextFetchEvent, party = false): Prom
     }
     upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
   }
-  return party ? memoryLimit(`party:${ip}`, PARTY_LIMIT) : memoryLimit(ip);
+  if (bucket === "party") return memoryLimit(`party:${ip}`, PARTY_LIMIT);
+  if (bucket === "admintool") return memoryLimit(`admintool:${ip}`, ADMIN_TOOL_LIMIT);
+  return memoryLimit(ip);
 }
 
 function clientIp(request: NextRequest): string {
@@ -119,6 +125,7 @@ const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
 // Endpoint may-goi-may (GitHub Actions theo lich): route tu xac thuc "Authorization: Bearer <CRON_SECRET>"
 const CRON_PREFIX = "/api/cron/";
 const WATCH_PARTY = "/api/watch-party";
+const INSTABOX = "/api/instabox";
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
 const ARCADE_FRAME = "/arcade/play";
@@ -188,7 +195,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY);
+  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX ? "admintool" : "main");
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));

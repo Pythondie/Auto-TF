@@ -31,10 +31,12 @@ export async function api(path, options = {}) {
     ({ res, data } = await request(path, options));
   }
   if (!res.ok) {
+    // 429 tu middleware (rate limit, khong co `code`) -> cau chung; 429 co `code` tu route (vd. het han ngach InstaBox) -> giu thong bao rieng
     const err = new Error(
-      res.status === 429 ? "Quá nhiều yêu cầu – đợi một chút rồi thử lại." : data.error || `HTTP ${res.status}`,
+      res.status === 429 && !data.code ? "Quá nhiều yêu cầu – đợi một chút rồi thử lại." : data.error || `HTTP ${res.status}`,
     );
     err.status = res.status;
+    err.code = data.code;
     throw err;
   }
   if (path === "/api/session") csrfToken = data.csrfToken || null;
@@ -57,8 +59,9 @@ export async function apiFresh(path) {
     data = await res.json();
   } catch { /* bo qua */ }
   if (!res.ok) {
-    const err = new Error(res.status === 429 ? "Quá nhiều yêu cầu – đợi một chút rồi thử lại." : data.error || `HTTP ${res.status}`);
+    const err = new Error(res.status === 429 && !data.code ? "Quá nhiều yêu cầu – đợi một chút rồi thử lại." : data.error || `HTTP ${res.status}`);
     err.status = res.status;
+    err.code = data.code;
     throw err;
   }
   const tag = res.headers.get("etag");
