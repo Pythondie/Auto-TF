@@ -87,6 +87,24 @@ code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/ins
 api GET /api/admin/sandbox/launch 401 -H "x-requested-with: AutoTF-Dashboard"
 api POST /api/admin/sandbox/launch 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{}'
 api POST /api/admin/sandbox/stop 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"sandboxId":"m_aaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+# Dien thoai ao -> Cloud Android: khach (khong cookie) bi chan ngay o middleware (403 vip_required), khong goi InstaBox
+api GET /api/phone/cloud 403 -H "x-requested-with: AutoTF-Dashboard"
+grep -q '"vip_required"' "$TMP/api" && record 0 "Cloud Android: mã lỗi khách" "vip_required" || record 1 "Cloud Android: mã lỗi khách" "$(head -c 160 "$TMP/api")"
+api POST /api/phone/cloud 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"action":"launch"}'
+# Webhook InstaBox: chi nhan POST da ky. Khong chu ky / chu ky gia -> 401 (secret da dat) hoac 503 (chua dat secret)
+api GET /api/webhooks/instabox 405
+wh_body='{"id":"evt_check","type":"webhook.test","data":{}}'
+for sig in "" "v1,$(printf 'gia-mao' | base64)"; do
+  code=$(fetch -o "$TMP/wh" -w '%{http_code}' -X POST -A "$UA" -H "x-real-ip: $(ip)" -H "Content-Type: application/json" \
+    -H "webhook-id: msg_http_check" -H "webhook-timestamp: $(date +%s)" ${sig:+-H "webhook-signature: $sig"} --data "$wh_body" "$BASE/api/webhooks/instabox")
+  if [ -n "$sig" ]; then name="POST /api/webhooks/instabox (chữ ký giả)"; else name="POST /api/webhooks/instabox (không chữ ký)"; fi
+  case "$code" in
+    401) record 0 "$name" "HTTP 401 – bắt buộc chữ ký Standard Webhooks" ;;
+    503) record 0 "$name" "HTTP 503 – CHƯA đặt INSTABOX_WEBHOOK_SECRET trên server (InstaBox sẽ gửi lại sau)"
+         [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning title=Webhook InstaBox chua co secret::Dat INSTABOX_WEBHOOK_SECRET (whsec_...) cho project tren Vercel / GitHub Secrets roi deploy lai" ;;
+    *) record 1 "$name" "HTTP $code (mong đợi 401) $(head -c 160 "$TMP/wh")" ;;
+  esac
+done
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401

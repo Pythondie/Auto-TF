@@ -4,7 +4,7 @@
 import Link from "next/link";
 import {
   Activity, ArrowRight, Calculator, Clapperboard, Command, Database, Flame, Gamepad2, Globe, Keyboard,
-  Palette, RotateCcw, ScrollText, ShieldCheck, Smartphone, Workflow, Zap,
+  Palette, RotateCcw, ScrollText, ShieldCheck, Smartphone, TabletSmartphone, Workflow, Zap,
 } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import { buttonClass } from "../_ui/Button";
@@ -24,6 +24,7 @@ const APPS = [
   { icon: Globe, name: "Trình duyệt", tint: "text-slate-300", text: "Nhiều tab, chế độ đọc sạch quảng cáo, dấu trang trên máy." },
   { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB." },
   { icon: Smartphone, name: "Short Feed", tint: "text-violet-300", text: "Cuộn video ngắn theo chiều dọc như mạng xã hội, không thuật toán." },
+  { icon: TabletSmartphone, name: "Điện thoại ảo", tint: "text-emerald-300", text: "Ghi chú, danh bạ, đồng hồ chạy ngay trên trình duyệt; VIP mở máy Cloud Android 14 thật." },
   { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
   { icon: Activity, name: "Hệ thống", tint: "text-sky-300", text: "Bộ nhớ, ngoại tuyến, đổi giao diện và kiểm tra sức khỏe máy chủ." },
   { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },

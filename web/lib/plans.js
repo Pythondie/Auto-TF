@@ -21,6 +21,7 @@ export const VIP_PERKS = [
   "Mở khoá 1080p / 4K và Picture-in-Picture",
   "Tạo phòng xem phim chung (Watch Party) cho bạn bè",
   "Trạm Game cổ điển: NES, SNES, GBA, Mega Drive…",
+  "Điện thoại ảo: mở máy Cloud Android 14 thật (InstaBox) khi máy rảnh",
   "Tự chỉnh màu kính & ánh sáng giao diện + theme “Hoàng kim”",
   `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark, không banner`,
 ];

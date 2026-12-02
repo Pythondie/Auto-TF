@@ -24,7 +24,7 @@ export const validMachineId = (id) => MACHINE_RE.test(String(id || ""));
 export const validSnapshotId = (id) => SNAPSHOT_RE.test(String(id || ""));
 
 const TAG = { app: "tocvinhuni", via: "emulator" };
-const isEmulator = (m) => m?.metadata?.app === TAG.app && m?.metadata?.via === TAG.via;
+export const isEmulator = (m) => m?.metadata?.app === TAG.app && m?.metadata?.via === TAG.via;
 
 // ---------------------------------------------------------------------------- snapshot
 /** Snapshot co dinh tu env (INSTABOX_SNAPSHOT_ID). Khong co -> admin chon tu danh sach snapshot that cua tai khoan. */
@@ -36,7 +36,7 @@ export function configuredSnapshot() {
 
 const NOT_READY = /fail|error|delet|creat|pend|sav/i;
 
-async function listSnapshots() {
+export async function listSnapshots() {
   const r = await ib("/v1/snapshots", { timeoutMs: 6000 });
   return (r?.snapshots || [])
     .filter((s) => validSnapshotId(s?.id))
@@ -68,12 +68,12 @@ const LEDGER_SCHEMA = [
 const LEDGER_TIMEOUT_MS = 4000;
 let ledgerReady = null;
 
-function withTimeout(promise, ms) {
+export function withTimeout(promise, ms) {
   let timer;
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), ms); })]).finally(() => clearTimeout(timer));
 }
 
-async function ledger(fn) {
+export async function ledger(fn) {
   if (!dbConfigured()) return null;
   try {
     ledgerReady ??= db().batch(LEDGER_SCHEMA, "write").catch((err) => {
@@ -86,34 +86,37 @@ async function ledger(fn) {
   }
 }
 
-/** So lan khoi tao trong 60 phut qua va trong ngay UTC hien tai (theo Turso). null khi khong dung duoc Turso. */
+/** So lan khoi tao trong 60 giay / 60 phut qua va trong ngay UTC hien tai (theo Turso). null khi khong dung duoc Turso. */
 async function ledgerCounts(now) {
   const dayStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
   return ledger(async (c) => {
     const r = await c.execute({
-      sql: "SELECT SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS hour, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS day FROM sandbox_launches WHERE created_at >= ?",
-      args: [now - 3_600_000, dayStart, Math.min(dayStart, now - 3_600_000)],
+      sql: `SELECT SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS minute, SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS hour,
+              SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS day FROM sandbox_launches WHERE created_at >= ?`,
+      args: [now - 60_000, now - 3_600_000, dayStart, Math.min(dayStart, now - 3_600_000)],
     });
     const row = r.rows[0] || {};
-    return { hour: Number(row.hour) || 0, day: Number(row.day) || 0 };
+    return { minute: Number(row.minute) || 0, hour: Number(row.hour) || 0, day: Number(row.day) || 0 };
   });
 }
 
-const recordLaunch = (machineId, snapshotId, now) => ledger((c) => c.execute({
+/** Ghi so dem rieng (dung chung cho Trinh gia lap + Dien thoai Cloud: cung tieu luot tao may cua InstaBox). */
+export const recordLaunch = (machineId, snapshotId, now) => ledger((c) => c.execute({
   sql: "INSERT OR IGNORE INTO sandbox_launches (machine_id, snapshot_id, created_at) VALUES (?, ?, ?)",
   args: [machineId, snapshotId, now],
 }));
-const recordStop = (machineId, now) => ledger((c) => c.execute({
+export const recordStop = (machineId, now) => ledger((c) => c.execute({
   sql: "UPDATE sandbox_launches SET stopped_at = ? WHERE machine_id = ? AND stopped_at IS NULL",
   args: [now, machineId],
 }));
 
 // ---------------------------------------------------------------------------- han ngach
 /**
- * Han ngach cho trinh gia lap: { tier, hour, day: { used, max, remaining }, remaining, canLaunch, source, slot, sessions }.
+ * Han ngach cho trinh gia lap: { tier, minute, hour, day: { used, max, remaining }, remaining, canLaunch, source, slot, sessions }.
+ * `match` chon may thuoc tinh nang nao (mac dinh: Trinh gia lap) de liet ke trong `sessions`; `machines` = moi may (slim).
  * Nem loi khi KHONG doc duoc ca usage lan danh sach may (mat ket noi / sai khoa) -> route tu choi khoi tao.
  */
-export async function emulatorQuota(now = Date.now()) {
+export async function emulatorQuota(now = Date.now(), match = isEmulator) {
   const [usage, list, local] = await Promise.all([
     ib("/v1/usage", { timeoutMs: 6000 }).then((v) => ({ v }), (e) => ({ e })),
     ib("/v1/machines?limit=50", { timeoutMs: 6000 }).then((v) => ({ v }), (e) => ({ e })),
@@ -129,13 +132,16 @@ export async function emulatorQuota(now = Date.now()) {
     const used = Math.max(w?.used || 0, local?.[name] || 0);
     return { used, max, remaining: max == null ? null : Math.max(0, max - used) };
   };
+  const minute = win("minute");
   const hour = win("hour");
   const day = win("day");
   const rem = [hour.remaining, day.remaining].filter((x) => x != null);
   const remaining = rem.length ? Math.min(...rem) : null; // null: goi tinh phi luot vuot (khong co tran)
-  const sessions = raw.filter(isEmulator).map(slimMachine).filter((m) => !["deleting", "deleted"].includes(m.state));
+  const alive = (m) => !["deleting", "deleted"].includes(String(m?.state || ""));
+  const sessions = raw.filter((m) => match(m) && alive(m)).map(slimMachine);
   return {
     tier: quota.tier,
+    minute,
     hour,
     day,
     remaining,
@@ -144,6 +150,7 @@ export async function emulatorQuota(now = Date.now()) {
     source: `${quota.source}${local ? "+turso" : ""}`,
     slot: quota.slots.machines,
     sessions,
+    machines: raw.filter(alive),
   };
 }
 
@@ -154,23 +161,24 @@ export async function emulatorStatus(now = Date.now()) {
     emulatorQuota(now),
     snap.locked ? Promise.resolve(null) : listSnapshots().catch(() => []),
   ]);
+  const { machines: _all, ...publicQuota } = quota; // khong gui danh sach may tho ve trinh duyet
   return {
     configured: true,
     snapshot: { id: snap.id, locked: snap.locked, invalid: Boolean(snap.invalid) },
     snapshots: snapshots ? snapshots.filter((s) => s.ready) : null,
-    quota,
+    quota: publicQuota,
     minRemaining: MIN_REMAINING,
     checkedAt: new Date(now).toISOString(),
   };
 }
 
 // ---------------------------------------------------------------------------- vong doi
-async function getMachine(id) {
+export async function getMachine(id) {
   return ib(`/v1/machines/${encodeURIComponent(id)}`, { timeoutMs: 6000 });
 }
 
 /** Cho 1 thao tac den khi xong / that bai / het ngan sach. { done } | { pending }. */
-async function waitOperation(opId, deadline) {
+export async function waitOperation(opId, deadline) {
   if (!opId) return { done: true };
   for (;;) {
     const left = deadline - Date.now();
@@ -190,12 +198,12 @@ const BUSY = new Set(["creating", "starting", "resuming", "stopping", "suspendin
 
 /**
  * Dua may toi trang thai: dang chay + desktop bat + link stream. Tra { iframeUrl, expiresAt } hoac { pending, phase }.
- * Chi lam viec voi may do trinh gia lap tao (metadata via=emulator).
+ * Chi lam viec voi may `match` chap nhan (mac dinh: may do trinh gia lap tao, metadata via=emulator).
  */
-async function bringUp(id, deadline) {
+export async function bringUp(id, deadline, { match = isEmulator, denied = "not_emulator" } = {}) {
   for (let round = 0; round < 4; round++) {
     const m = await getMachine(id);
-    if (!isEmulator(m)) throw new InstaBoxError("", { code: "not_emulator", status: 403 });
+    if (!match(m)) throw new InstaBoxError("", { code: denied, status: 403 });
     const state = String(m.state || "");
     if (["deleting", "deleted", "error"].includes(state)) throw new InstaBoxError(state, { code: "machine_gone", status: 410 });
     if (state === "running") break;
@@ -256,10 +264,7 @@ export async function launchEmulator({ sandboxId, snapshotId } = {}, now = Date.
   }
 
   const quota = await emulatorQuota(now);
-  if (!quota.canLaunch) {
-    const which = quota.day.remaining != null && quota.day.remaining === quota.remaining ? "day" : "hour";
-    throw Object.assign(new InstaBoxError("", { code: "quota_low", status: 429 }), { which, quota });
-  }
+  assertQuota(quota);
   const existing = quota.sessions[0];
   if (quota.slot?.max && quota.slot.used >= quota.slot.max) {
     throw Object.assign(new InstaBoxError("", { code: existing ? "emulator_exists" : "slot_full", status: 409 }), { sandboxId: existing?.id || null, quota });
@@ -281,8 +286,19 @@ export async function launchEmulator({ sandboxId, snapshotId } = {}, now = Date.
   })) };
 }
 
+/** L3: con < MIN_REMAINING luot (gio / ngay) -> 429 quota_low; het luot trong phut -> 429 minute_full (thu lai sau 60 giay). */
+export function assertQuota(quota) {
+  if (!quota.canLaunch) {
+    const which = quota.day.remaining != null && quota.day.remaining === quota.remaining ? "day" : "hour";
+    throw Object.assign(new InstaBoxError("", { code: "quota_low", status: 429 }), { which, quota });
+  }
+  if (quota.minute?.remaining === 0) {
+    throw Object.assign(new InstaBoxError("", { code: "minute_full", status: 429, retryAfter: 60 }), { quota });
+  }
+}
+
 /** Loi sau khi da co may -> gan sandboxId vao loi de client van hien nut "Ngat ket noi" (khong de may treo). */
-async function guarded(id, fn) {
+export async function guarded(id, fn) {
   try {
     return await fn();
   } catch (err) {
@@ -324,6 +340,7 @@ const MESSAGES = {
     const label = e.which === "day" ? "hôm nay (UTC, reset 00:00 UTC = 07:00 giờ VN)" : "trong 60 phút qua";
     return `Chỉ còn ${w?.remaining ?? "?"} lượt khởi tạo ${label} – dưới ${MIN_REMAINING} nên không khởi động để bảo vệ gói Free`;
   },
+  minute_full: (e) => `Đã dùng ${e.quota?.minute?.used ?? "?"}/${e.quota?.minute?.max ?? 3} lượt tạo máy trong phút này – thử lại sau 1 phút`,
   emulator_exists: () => "Đã có 1 phiên giả lập đang giữ máy – kết nối lại hoặc Ngắt kết nối trước khi khởi động mới",
   slot_full: (e) => `Đã đủ ${e.quota?.slot?.used}/${e.quota?.slot?.max} máy của gói – dọn dẹp máy cũ ở bảng InstaBox Sandbox trước`,
   snapshot_required: () => "Chưa chọn snapshot (hoặc đặt INSTABOX_SNAPSHOT_ID trên server)",
@@ -339,20 +356,21 @@ const MESSAGES = {
 };
 
 const STATUS = {
-  quota_low: 429, rate_limited: 429, quota_exceeded: 429, emulator_exists: 409, slot_full: 409, operation_conflict: 409, snapshot_not_ready: 409,
+  quota_low: 429, minute_full: 429, rate_limited: 429, quota_exceeded: 429, emulator_exists: 409, slot_full: 409, operation_conflict: 409, snapshot_not_ready: 409,
   bad_request: 400, snapshot_required: 400, snapshot_unknown: 400, not_emulator: 403, machine_gone: 410,
   not_configured: 503, snapshot_invalid: 503, timeout: 504, network: 502,
 };
 
-export function emulatorError(err) {
+/** Loi -> HTTP (thong bao tieng Viet, khong lo khoa). `extra` = { messages, status } rieng cua tung tinh nang. */
+export function emulatorError(err, extra = {}) {
   const known = err instanceof InstaBoxError;
   const code = known ? err.code : "internal";
-  const status = STATUS[code] || (known && err.status === 404 ? 404 : known ? 502 : 500);
-  const error = known ? (MESSAGES[code]?.(err) || describeError(err)) : "Lỗi máy chủ";
+  const status = extra.status?.[code] || STATUS[code] || (known && err.status === 404 ? 404 : known ? 502 : 500);
+  const error = known ? (extra.messages?.[code]?.(err) || MESSAGES[code]?.(err) || describeError(err)) : "Lỗi máy chủ";
   const body = { error, code };
   if (known && err.sandboxId) body.sandboxId = err.sandboxId;
   if (known && err.retryAfter) body.retryAfter = err.retryAfter;
-  if (known && err.quota) body.quota = { remaining: err.quota.remaining, hour: err.quota.hour, day: err.quota.day, resetAt: err.quota.resetAt };
+  if (known && err.quota) body.quota = { remaining: err.quota.remaining, minute: err.quota.minute, hour: err.quota.hour, day: err.quota.day, resetAt: err.quota.resetAt };
   const res = NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
   if (known && err.retryAfter) res.headers.set("Retry-After", String(Math.ceil(err.retryAfter)));
   return res;

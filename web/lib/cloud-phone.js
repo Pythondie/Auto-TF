@@ -1,0 +1,294 @@
+// Dien thoai Cloud (Cloud Android) - CHI chay phia server, CHI cho VIP con han + admin.
+// Tao may InstaBox tu template `android` (Android 14 chay trong container tren chinh kernel cua may, hien tren desktop)
+// hoac tu snapshot duoc phep, bat desktop va tra link trinh xem de nhung <iframe>. Khoa INSTABOX_API_KEY chi doc o server.
+//
+// Goi Free cua InstaBox chi co 1 may (ke ca may dang dung) -> dung chung giua admin / moi VIP:
+//  - Moi may gan metadata { app, via: "phone", owner } (owner = "admin" hoac bam cua id thanh vien, khong lo id that).
+//  - Chi chu may (hoac admin) ket noi lai / ngat. VIP khac thay "may dang ban", khong thay ID.
+//  - VIP: toi da PHONE_VIP_DAILY phien / ngay UTC va PHONE_MAX_MINUTES phut / phien (het gio -> server tu xoa may).
+//  - Luat bao ve han ngach cua Trinh gia lap van ap dung: con < 10 luot (gio / ngay) -> tu choi; het luot trong phut -> 429.
+import crypto from "node:crypto";
+import { InstaBoxError, WRITE_TIMEOUT_MS, ib, slimMachine } from "./instabox";
+import {
+  MIN_REMAINING, assertQuota, bringUp, emulatorError, emulatorQuota, getMachine, guarded, ledger, listSnapshots, recordLaunch, recordStop,
+  validMachineId, validSnapshotId, waitOperation, IDLE_SECONDS, LAUNCH_BUDGET_MS,
+} from "./sandbox-emulator";
+
+export const PHONE_TEMPLATE = "android";
+export const TEMPLATE_SOURCE = `template:${PHONE_TEMPLATE}`;
+const TAG = { app: "tocvinhuni", via: "phone" };
+export const isPhone = (m) => m?.metadata?.app === TAG.app && m?.metadata?.via === TAG.via;
+
+const intEnv = (name, def, min, max) => {
+  const n = Math.round(Number(process.env[name]));
+  return Number.isFinite(n) && n >= min && n <= max ? n : def;
+};
+/** So phien Cloud toi da / VIP / ngay UTC (mac dinh 3). */
+export const vipDaily = () => intEnv("INSTABOX_PHONE_VIP_DAILY", 3, 1, 20);
+/** Thoi luong toi da 1 phien cua VIP, phut (mac dinh 30; goi Free cat moi lan chay o 120 phut). */
+export const maxMinutes = () => intEnv("INSTABOX_PHONE_MAX_MINUTES", 30, 5, 120);
+
+// ---------------------------------------------------------------------------- quyen
+/**
+ * Ai dang goi: { role: "admin" | "vip", owner }. Khach / thanh vien thuong -> nem 403 vip_required.
+ * `access` lay tu accessOf() (lib/members) - VIP luon doc lai tu Turso, khong tin trinh duyet.
+ */
+export function phoneActor(access) {
+  if (access?.role === "admin") return { role: "admin", owner: "admin" };
+  if (access?.role === "vip" && access.vip && access.user?.id) {
+    const owner = `u_${crypto.createHash("sha256").update(`phone|${access.user.id}`).digest("hex").slice(0, 16)}`;
+    return { role: "vip", owner };
+  }
+  throw Object.assign(new InstaBoxError("", { code: "vip_required", status: 403 }), { role: access?.role || "guest" });
+}
+
+const ownerOf = (m) => String(m?.metadata?.owner || "");
+const canControl = (actor, m) => isPhone(m) && (actor.role === "admin" || ownerOf(m) === actor.owner);
+
+// ---------------------------------------------------------------------------- nguon (template / snapshot)
+/** Snapshot VIP duoc dung: INSTABOX_PHONE_SNAPSHOTS="sn_...,sn_..." (admin dat). Admin dung duoc moi snapshot san sang. */
+export function vipSnapshotIds() {
+  return String(process.env.INSTABOX_PHONE_SNAPSHOTS || "").split(/[\s,]+/).filter(validSnapshotId).slice(0, 10);
+}
+
+/** Danh sach nguon hop le cho actor. Loi doc snapshot -> chi con template android (khong chan tinh nang). */
+export async function phoneSources(actor) {
+  const sources = [{ id: TEMPLATE_SOURCE, kind: "template", label: "Android 14 (template android)" }];
+  const allow = actor.role === "admin" ? null : new Set(vipSnapshotIds());
+  if (allow && allow.size === 0) return sources;
+  const snaps = await listSnapshots().catch(() => []);
+  for (const s of snaps) {
+    if (!s.ready || (allow && !allow.has(s.id))) continue;
+    sources.push({ id: `snapshot:${s.id}`, kind: "snapshot", label: `Snapshot ${s.name}` });
+  }
+  return sources;
+}
+
+async function resolveSource(actor, source) {
+  const id = String(source || TEMPLATE_SOURCE);
+  if (id === TEMPLATE_SOURCE) return { templateId: PHONE_TEMPLATE, label: TEMPLATE_SOURCE };
+  const snap = id.startsWith("snapshot:") ? id.slice(9) : "";
+  if (!validSnapshotId(snap)) throw new InstaBoxError("", { code: "source_unknown", status: 400 });
+  const found = (await phoneSources(actor)).find((s) => s.id === id);
+  if (!found) throw new InstaBoxError("", { code: "source_unknown", status: 400 });
+  return { snapshotId: snap, label: id };
+}
+
+// ---------------------------------------------------------------------------- so phien (Turso)
+const SESSION_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS cloud_phone_sessions (
+    machine_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    stopped_at INTEGER,
+    stop_reason TEXT
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_cloud_phone_owner ON cloud_phone_sessions (owner, created_at)",
+];
+let sessionsReady = null;
+const sessions = (fn) => ledger(async (c) => {
+  sessionsReady ??= c.batch(SESSION_SCHEMA, "write").catch((err) => {
+    sessionsReady = null;
+    throw err;
+  });
+  await sessionsReady;
+  return fn(c);
+});
+
+const utcDayStart = (now) => Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+
+/** So phien VIP da mo trong ngay UTC. null = khong doc duoc Turso -> VIP bi tu choi (an toan), admin khong anh huong. */
+async function usedToday(owner, now) {
+  return sessions(async (c) => {
+    const r = await c.execute({ sql: "SELECT COUNT(*) AS n FROM cloud_phone_sessions WHERE owner = ? AND created_at >= ?", args: [owner, utcDayStart(now)] });
+    return Number(r.rows[0]?.n) || 0;
+  });
+}
+const recordSession = (id, owner, source, now) => sessions((c) => c.execute({
+  sql: "INSERT OR IGNORE INTO cloud_phone_sessions (machine_id, owner, source, created_at) VALUES (?, ?, ?, ?)",
+  args: [id, owner, source, now],
+}));
+export const recordSessionStop = (id, reason, now = Date.now()) => sessions((c) => c.execute({
+  sql: "UPDATE cloud_phone_sessions SET stopped_at = ?, stop_reason = ? WHERE machine_id = ? AND stopped_at IS NULL",
+  args: [now, String(reason || "").slice(0, 40), id],
+}));
+
+// ---------------------------------------------------------------------------- thu hoi
+/** Thu hoi link stream (dong viewer ngay) roi XOA may. 404 / dang xoa -> coi nhu da xong. */
+async function destroy(id, reason, now) {
+  await ib(`/v1/machines/${encodeURIComponent(id)}/desktop/stream`, { method: "DELETE", timeoutMs: 6000 }).catch(() => null);
+  let op = null;
+  try {
+    op = await ib(`/v1/machines/${encodeURIComponent(id)}`, { method: "DELETE", headers: { "X-Confirm-Delete": id }, timeoutMs: WRITE_TIMEOUT_MS });
+  } catch (err) {
+    if (!(err instanceof InstaBoxError && err.status === 404)) throw err;
+  }
+  await Promise.all([recordStop(id, now), recordSessionStop(id, reason, now)]);
+  return op?.id || null;
+}
+
+/** Phien VIP qua thoi luong toi da -> xoa (khong de 1 VIP giu may chung). Tra so may da xoa. Khong nem loi. */
+export async function reapExpired(machines, now = Date.now()) {
+  const limit = maxMinutes() * 60_000;
+  const expired = machines.filter((m) => isPhone(m) && ownerOf(m) !== "admin" && !["deleting", "deleted"].includes(m.state)
+    && Number.isFinite(Date.parse(m.createdAt || "")) && now - Date.parse(m.createdAt) > limit);
+  const done = await Promise.all(expired.map((m) => destroy(m.id, "expired", now).then(() => m.id, () => null)));
+  return done.filter(Boolean);
+}
+
+/** Han dung phien (ISO) cua VIP: tao luc + thoi luong toi da. Admin: null (khong gioi han, chi theo goi InstaBox). */
+const sessionEnds = (m, owner) => (owner === "admin" || !Number.isFinite(Date.parse(m?.createdAt || ""))
+  ? null : new Date(Date.parse(m.createdAt) + maxMinutes() * 60_000).toISOString());
+
+// ---------------------------------------------------------------------------- trang thai
+const slimWin = (w) => (w ? { used: w.used, max: w.max, remaining: w.remaining } : null);
+
+const holderOf = (m) => (m ? { ...slimMachine(m), phone: isPhone(m), owner: isPhone(m) ? (ownerOf(m) === "admin" ? "admin" : "vip") : null } : null);
+
+/** GET: han ngach (phut / gio / ngay UTC / may), phien cua toi, may co dang ban, nguon duoc chon, gioi han VIP. */
+export async function phoneStatus(actor, now = Date.now()) {
+  let quota = await emulatorQuota(now, isPhone);
+  const reaped = await reapExpired(quota.machines, now);
+  if (reaped.length) quota = await emulatorQuota(now, isPhone);
+  const [sources, used] = await Promise.all([phoneSources(actor), actor.role === "vip" ? usedToday(actor.owner, now) : null]);
+  const mineRaw = quota.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner) || null;
+  const busy = quota.slot?.max != null && quota.slot.used >= quota.slot.max && !mineRaw;
+  const daily = actor.role === "vip" ? { used: used ?? null, max: vipDaily() } : null;
+  return {
+    configured: true,
+    role: actor.role,
+    quota: {
+      tier: quota.tier,
+      minute: slimWin(quota.minute),
+      hour: slimWin(quota.hour),
+      day: slimWin(quota.day),
+      slot: quota.slot ? { used: quota.slot.used, max: quota.slot.max } : null,
+      remaining: quota.remaining,
+      canLaunch: quota.canLaunch,
+      resetAt: quota.resetAt,
+    },
+    minRemaining: MIN_REMAINING,
+    mine: mineRaw ? { sandboxId: mineRaw.id, state: mineRaw.state, endsAt: sessionEnds(mineRaw, actor.owner) } : null,
+    busy,
+    // Admin thay may nao dang giu slot (de giai phong); VIP chi biet "dang ban"
+    holder: busy && actor.role === "admin" ? holderOf(quota.machines[0]) : null,
+    daily,
+    maxMinutes: actor.role === "vip" ? maxMinutes() : null,
+    sources,
+    checkedAt: new Date(now).toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------- khoi dong / ngat
+/**
+ * POST launch: { sandboxId? } -> ket noi lai / tiep tuc phien cua minh (khong ton luot);
+ * khong co -> tao may moi tu `source` (mac dinh template android). Tra { iframeUrl, sandboxId, expiresAt, endsAt } | { pending, ... }.
+ */
+export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.now(), budgetMs = LAUNCH_BUDGET_MS) {
+  const deadline = Date.now() + budgetMs;
+  const match = (m) => canControl(actor, m);
+  const up = async (id) => {
+    const r = await bringUp(id, deadline, { match, denied: "not_owner" });
+    if (r.pending) return r;
+    const m = await getMachine(id).catch(() => null);
+    return { ...r, endsAt: sessionEnds(m, actor.role === "admin" ? "admin" : actor.owner) };
+  };
+  if (sandboxId !== undefined && sandboxId !== null && sandboxId !== "") {
+    if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
+    return { sandboxId, ...(await guarded(sandboxId, () => up(sandboxId))) };
+  }
+
+  let quota = await emulatorQuota(now, isPhone);
+  if ((await reapExpired(quota.machines, now)).length) quota = await emulatorQuota(now, isPhone);
+  assertQuota(quota);
+  const mine = quota.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner);
+  if (mine) throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine.id });
+  if (quota.slot?.max && quota.slot.used >= quota.slot.max) {
+    throw Object.assign(new InstaBoxError("", { code: actor.role === "admin" ? "slot_full" : "slot_busy", status: 409 }), { quota });
+  }
+  if (actor.role === "vip") {
+    const used = await usedToday(actor.owner, now);
+    if (used === null) throw new InstaBoxError("", { code: "ledger_unavailable", status: 503 });
+    if (used >= vipDaily()) throw Object.assign(new InstaBoxError("", { code: "vip_daily", status: 429 }), { used, max: vipDaily() });
+  }
+  const src = await resolveSource(actor, source);
+
+  const body = { name: `phone-${now.toString(36)}`, failFast: true, vault: false, metadata: { ...TAG, owner: actor.owner } };
+  if (src.snapshotId) body.snapshotId = src.snapshotId;
+  else body.templateId = src.templateId;
+  if (quota.tier && quota.tier !== "free") body.autoSuspendAfterSeconds = IDLE_SECONDS;
+  const op = await ib("/v1/machines", { method: "POST", body, timeoutMs: WRITE_TIMEOUT_MS });
+  const id = op?.machineId;
+  if (!validMachineId(id)) throw new InstaBoxError("", { code: "invalid_response", status: 502 });
+  await Promise.all([recordLaunch(id, src.label, now), recordSession(id, actor.owner, src.label, now)]);
+
+  return { sandboxId: id, created: true, source: src.label, ...(await guarded(id, async () => {
+    const r = await waitOperation(op.id, deadline);
+    if (r.pending) return { pending: true, phase: "creating" };
+    return up(id);
+  })) };
+}
+
+/** POST stop: chu may (hoac admin) thu hoi link + xoa may. */
+export async function stopPhone(actor, sandboxId, now = Date.now()) {
+  if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
+  let m;
+  try {
+    m = await getMachine(sandboxId);
+  } catch (err) {
+    if (err instanceof InstaBoxError && err.status === 404) {
+      await Promise.all([recordStop(sandboxId, now), recordSessionStop(sandboxId, "gone", now)]);
+      return { success: true, alreadyGone: true };
+    }
+    throw err;
+  }
+  if (!isPhone(m)) throw new InstaBoxError("", { code: "not_phone", status: 403 });
+  if (!canControl(actor, m)) throw new InstaBoxError("", { code: "not_owner", status: 403 });
+  if (["deleting", "deleted"].includes(m.state)) {
+    await Promise.all([recordStop(sandboxId, now), recordSessionStop(sandboxId, "gone", now)]);
+    return { success: true, alreadyGone: true };
+  }
+  const operationId = await destroy(sandboxId, actor.role === "admin" && ownerOf(m) !== "admin" ? "admin" : "user", now);
+  return { success: true, operationId };
+}
+
+/** Xoa may phien VIP theo webhook (vd. bi tam dung vi ranh) - giai phong slot chung. Khong nem loi. */
+export async function releaseFromWebhook(machine, reason, now = Date.now()) {
+  if (!isPhone(machine) || ownerOf(machine) === "admin" || !validMachineId(machine.id)) return false;
+  try {
+    await destroy(machine.id, reason, now);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------- loi -> HTTP
+const MESSAGES = {
+  vip_required: (e) => (e.role === "user"
+    ? "Cloud Android dành cho VIP – tài khoản của bạn đang ở gói Free. Nâng cấp tại /pricing."
+    : "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing. Điện thoại ảo trên trình duyệt vẫn dùng miễn phí."),
+  phone_exists: () => "Bạn đang có 1 phiên Cloud Android – bấm Kết nối lại hoặc Ngắt kết nối trước khi mở phiên mới",
+  slot_busy: () => "Máy Cloud Android đang được người khác dùng (gói hiện tại chỉ có 1 máy) – thử lại sau ít phút",
+  slot_full: (e) => `Đã đủ ${e.quota?.slot?.used}/${e.quota?.slot?.max} máy của gói – giải phóng máy đang giữ slot trước`,
+  vip_daily: (e) => `Bạn đã dùng ${e.used}/${e.max} phiên Cloud Android hôm nay – reset 00:00 UTC (07:00 giờ VN)`,
+  ledger_unavailable: () => "Không kiểm tra được lượt dùng VIP (cơ sở dữ liệu lỗi) – thử lại sau",
+  source_unknown: () => "Nguồn khởi tạo không hợp lệ hoặc chưa được admin cho phép",
+  not_owner: () => "Phiên này không phải của bạn",
+  not_phone: () => "Máy này không thuộc Điện thoại Cloud – không thao tác được ở đây",
+  machine_gone: () => "Máy đã bị xóa (hết giờ / bị thu hồi) – mở phiên mới",
+};
+const STATUS = { vip_required: 403, phone_exists: 409, slot_busy: 409, vip_daily: 429, ledger_unavailable: 503, source_unknown: 400, not_owner: 403, not_phone: 403 };
+
+// Loi cau hinh phia server (khoa sai / thieu quyen / chua dat) -> VIP chi thay thong bao chung, admin thay chi tiet
+const CONFIG_ERROR = /_key$|^missing_scope$|^permission_denied$|^not_configured$|^snapshot_invalid$|^stream_url_invalid$/;
+
+export function phoneError(err, role = "vip") {
+  if (role !== "admin" && err instanceof InstaBoxError && CONFIG_ERROR.test(err.code)) {
+    const safe = new InstaBoxError("", { code: "unavailable", status: 503 });
+    if (err.sandboxId) safe.sandboxId = err.sandboxId;
+    return emulatorError(safe, { messages: { ...MESSAGES, unavailable: () => "Cloud Android tạm thời không khả dụng – admin đã được báo, thử lại sau" }, status: { ...STATUS, unavailable: 503 } });
+  }
+  return emulatorError(err, { messages: MESSAGES, status: STATUS });
+}
