@@ -82,10 +82,11 @@ jobs:
           OPENROUTER_API_KEY: leak-canary-openrouter-8e4b
           TELEGRAM_WEBHOOK_SECRET: leak-canary-webhook-3a1f
           CRON_SECRET: leak-canary-cron-5d7c
+          INSTABOX_API_KEY: ibk_leakcanary_instabox_7f2e
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
-          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai' .next/static; then
+          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|api\.instabox\.sh|X-Confirm-Delete' .next/static; then
             echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
             exit 1
           fi
@@ -210,6 +211,9 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           # Tuy chon: token Bearer cho /api/cron/* (bao tri Zero-Touch). Khong dat -> suy ra tu GH_PAT (sha256)
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # Tuy chon: InstaBox Sandbox trong Sanh Automation (chi admin). Khoa chi dung phia server
+          INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          INSTABOX_TEMPLATE: ${{ vars.INSTABOX_TEMPLATE }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -220,7 +224,8 @@ jobs:
           runtime_env=(); missing=(); optional_missing=()
           vip_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
-                      OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET; do
+                      OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET \
+                      INSTABOX_API_KEY INSTABOX_TEMPLATE; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -233,6 +238,8 @@ jobs:
               vip_missing+=("$name")
             elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET ]]; then
               :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
+            elif [[ "$name" == INSTABOX_* ]]; then
+              :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
             elif [[ "$name" == OPENROUTER_MODEL ]]; then
               :  # tuy chon, mac dinh meta-llama/llama-3-8b-instruct:free
             elif [[ "$name" == OPENROUTER_API_KEY ]]; then

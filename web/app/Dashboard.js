@@ -15,6 +15,7 @@ import RunDrawer from "./_components/RunDrawer";
 import Toolbar from "./_components/Toolbar";
 import WorkflowCard from "./_components/WorkflowCard";
 import AutopilotPanel from "./_components/AutopilotPanel";
+import InstaBoxPanel from "./_components/InstaBoxPanel";
 import { GlassButton } from "./_components/LiquidButton";
 import { popVariants } from "./_components/motion";
 import Button from "./_ui/Button";
@@ -450,6 +451,9 @@ export default function Dashboard() {
             onBatchDone={() => { forgetEtag("/api/workflows"); setTimeout(loadRuns, 3000); }}
           />
         )}
+
+        {/* InstaBox: chi phien admin (OTP Telegram). Khach / thanh vien khong thay, API cung tra 401 */}
+        {session?.role === "admin" && <InstaBoxPanel />}
 
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 

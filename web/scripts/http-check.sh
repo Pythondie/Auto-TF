@@ -78,6 +78,11 @@ api GET /manifest.webmanifest 200
 # API: bot (curl UA) bi chan; cron khong token -> 401
 code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/workflows")
 [ "$code" = 403 ] && record 0 "GET /api/workflows (UA curl)" "HTTP 403 – chặn bot" || record 1 "GET /api/workflows (UA curl)" "HTTP $code (mong đợi 403)"
+# InstaBox: chi admin. Khach (du header hop le) -> 401; POST thieu CSRF -> 403; bot -> 403
+api GET /api/instabox 401 -H "x-requested-with: AutoTF-Dashboard"
+api POST /api/instabox 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"action":"create"}'
+code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/instabox")
+[ "$code" = 403 ] && record 0 "GET /api/instabox (UA curl)" "HTTP 403 – chặn bot" || record 1 "GET /api/instabox (UA curl)" "HTTP $code (mong đợi 403)"
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
