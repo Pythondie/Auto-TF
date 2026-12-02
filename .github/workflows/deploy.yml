@@ -214,6 +214,7 @@ jobs:
           # Tuy chon: InstaBox Sandbox trong Sanh Automation (chi admin). Khoa chi dung phia server
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
           INSTABOX_TEMPLATE: ${{ vars.INSTABOX_TEMPLATE }}
+          INSTABOX_SNAPSHOT_ID: ${{ vars.INSTABOX_SNAPSHOT_ID }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -225,7 +226,7 @@ jobs:
           vip_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
                       OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET \
-                      INSTABOX_API_KEY INSTABOX_TEMPLATE; do
+                      INSTABOX_API_KEY INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
