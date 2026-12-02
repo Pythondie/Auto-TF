@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, Workflow } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, TabletSmartphone, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -86,6 +86,15 @@ export const APPS = [
     size: "w-[440px] h-[780px]",
     keywords: "short feed tiktok shorts video ngan luot",
     component: lazyApp(() => import("./ShortFeed")),
+  },
+  {
+    id: "phone",
+    title: "Điện thoại ảo",
+    icon: TabletSmartphone,
+    tint: "text-emerald-300",
+    size: "w-[980px] h-[760px]",
+    keywords: "dien thoai ao phone android simulator gia lap cloud instabox ghi chu danh ba dong ho vip",
+    component: lazyApp(() => import("./Phone")),
   },
   {
     id: "vault",

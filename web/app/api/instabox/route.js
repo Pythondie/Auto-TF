@@ -3,6 +3,7 @@ import {
   ACTIONS, InstaBoxError, computeQuota, createGate, createSandbox, describeError, formatRunSummary, getOperation, ib,
   instaboxConfigured, instaboxStatus, machineAction, presets, runInSandbox, slimMachine, validId,
 } from "@/lib/instabox";
+import { recentEvents, webhookConfigured } from "@/lib/instabox-webhook";
 import { clientIp, guardMutation, guardRead, requireAdmin, sendTelegram } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -54,8 +55,10 @@ export async function GET(request) {
       return fail(err);
     }
   }
-  const status = await instaboxStatus();
-  return json({ ...status, presets: Object.entries(presets()).map(([id, p]) => ({ id, label: p.label })) });
+  const [status, events] = await Promise.all([instaboxStatus(), recentEvents(8)]);
+  // Webhook: chi bao co / chua co secret (khong bao gio tra gia tri) + su kien gan nhat da xac thuc chu ky
+  const webhook = { configured: webhookConfigured(), path: "/api/webhooks/instabox", events };
+  return json({ ...status, webhook, presets: Object.entries(presets()).map(([id, p]) => ({ id, label: p.label })) });
 }
 
 /**

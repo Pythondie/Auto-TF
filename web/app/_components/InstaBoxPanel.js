@@ -5,7 +5,7 @@
 // Zero-Bandwidth: chi tai khi mo bang; chi hoi tien do khi co thao tac dang chay va tab dang hien; nhat ky luu localStorage.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Box, Camera, CirclePlay, Gauge, Link2, Pause, Play, PlugZap, RefreshCw, Send, Server, Square, SquareTerminal, Trash2, TriangleAlert, Unplug,
+  Box, Camera, CirclePlay, Gauge, Link2, Pause, Play, PlugZap, RefreshCw, Send, Server, Square, SquareTerminal, Trash2, TriangleAlert, Unplug, Webhook,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { readStore, writeStore } from "../_lib/storage";
@@ -28,7 +28,13 @@ const STATE_VI = {
   deleting: ["Đang xóa", "text-red-200 border-blood-500/30 bg-blood-500/10"],
   error: ["Lỗi", "text-red-200 border-blood-500/40 bg-blood-500/15"],
 };
-const WINDOW_VI = { minute: "Mỗi phút", hour: "Mỗi giờ", day: "Mỗi ngày (UTC)" };
+const WINDOW_VI = { minute: "Mỗi phút", hour: "Mỗi giờ (trượt)", day: "Mỗi ngày (UTC)" };
+const EVENT_VI = {
+  "webhook.test": "Webhook thử", "sandbox.created": "Tạo máy", "sandbox.started": "Sẵn sàng", "sandbox.stopped": "Đã dừng",
+  "sandbox.suspended": "Tạm dừng", "sandbox.error": "Lỗi", "sandbox.deleted": "Đã xóa", "snapshot.created": "Snapshot xong",
+  "snapshot.failed": "Snapshot lỗi", "snapshot.deleted": "Xóa snapshot",
+};
+const VIA_VI = { phone: "Điện thoại Cloud", emulator: "Trình giả lập", admin: "Bảng InstaBox" };
 const ACTION_VI = { start: "Khởi động", resume: "Tiếp tục", suspend: "Tạm dừng", stop: "Dừng", delete: "Dọn dẹp" };
 const BUSY_STATES = new Set(["creating", "starting", "stopping", "suspending", "resuming", "deleting"]);
 
@@ -53,7 +59,17 @@ function Section({ icon: Icon, title, hint, children, className = "" }) {
   );
 }
 
-function Meter({ label, used, max, level, sub }) {
+// Thong bao tieng Viet khi 1 han ngach sap het (>= 80%) / da het - hien ngay duoi thanh do
+const WINDOW_ALERT = {
+  minute: { warn: "Sắp hết lượt trong phút này – đợi vài giây trước khi tạo tiếp.", full: "Hết lượt tạo máy trong phút này – thử lại sau khoảng 60 giây." },
+  hour: { warn: "Sắp chạm giới hạn 60 phút (trượt) – hạn chế tạo / xóa máy liên tục.", full: "Hết lượt trong 60 phút qua – lượt cũ nhất hết hạn sẽ trả lại dần." },
+  day: { warn: "Sắp hết lượt hôm nay – Trình giả lập & Cloud Android tự khóa khi còn dưới 10 lượt.", full: "Hết lượt tạo máy hôm nay – mở lại lúc 00:00 UTC (07:00 giờ VN)." },
+  machines: { warn: null, full: "Đã đủ máy của gói (máy đã dừng vẫn tính) – xóa máy cũ trước khi tạo mới." },
+  snapshots: { warn: "Sắp đầy chỗ lưu snapshot.", full: "Hết chỗ lưu snapshot – xóa bớt snapshot cũ." },
+};
+export const meterAlert = (kind, level) => (level === "warn" || level === "full" ? WINDOW_ALERT[kind]?.[level] || null : null);
+
+function Meter({ label, used, max, level, sub, alert }) {
   const pct = max ? Math.min(100, Math.round((used / max) * 100)) : 0;
   const bar = level === "full" ? "bg-blood-500" : level === "warn" ? "bg-amber-400" : "bg-accent-400";
   return (
@@ -71,6 +87,7 @@ function Meter({ label, used, max, level, sub }) {
         <div className={`h-full rounded-full transition-[width] duration-500 ${bar}`} style={{ width: `${pct}%` }} />
       </div>
       {sub && <p className="mt-1 text-[11px] text-stone-500">{sub}</p>}
+      {alert && <p role="status" className={`mt-1 text-[11px] ${level === "full" ? "text-red-300" : "text-amber-200"}`}>{alert}</p>}
     </div>
   );
 }
@@ -352,11 +369,12 @@ export default function InstaBoxPanel() {
                         max={w.max}
                         level={w.level}
                         sub={w.window === "day" ? `Reset 00:00 UTC (07:00 giờ VN) · còn ${countdown(resetIn)}` : w.window === "hour" ? "Cửa sổ trượt 60 phút" : null}
+                        alert={w.charge ? null : meterAlert(w.window, w.level)}
                       />
                     ))}
                     <div className="grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-3">
-                      <Meter label="Máy" used={quota.slots.machines.used} max={quota.slots.machines.max} level={quota.slots.machines.level} sub="kể cả máy đã dừng" />
-                      <Meter label="Snapshot" used={quota.slots.snapshots.used} max={quota.slots.snapshots.max} level={quota.slots.snapshots.level} />
+                      <Meter label="Máy" used={quota.slots.machines.used} max={quota.slots.machines.max} level={quota.slots.machines.level} sub="kể cả máy đã dừng" alert={meterAlert("machines", quota.slots.machines.level)} />
+                      <Meter label="Snapshot" used={quota.slots.snapshots.used} max={quota.slots.snapshots.max} level={quota.slots.snapshots.level} alert={meterAlert("snapshots", quota.slots.snapshots.level)} />
                     </div>
                     {quota.enforced === false && <p className="text-[11px] text-stone-500">InstaBox mới hiển thị hạn ngạch, chưa áp dụng cho gói này.</p>}
                   </div>
@@ -523,6 +541,33 @@ export default function InstaBoxPanel() {
                       </li>
                     ))}
                   </ul>
+                )}
+              </Section>
+              <Section
+                icon={Webhook}
+                title="Webhook"
+                className="@3xl:order-last @3xl:col-span-2"
+                hint={data.webhook?.configured
+                  ? `Đã đặt INSTABOX_WEBHOOK_SECRET · URL nhận: ${typeof window === "undefined" ? "" : window.location.origin}${data.webhook.path} (chữ ký Standard Webhooks, lệch giờ tối đa 5 phút).`
+                  : "Chưa đặt INSTABOX_WEBHOOK_SECRET (whsec_…) trên server – webhook trả 503 và InstaBox sẽ gửi lại."}
+              >
+                {(data.webhook?.events || []).length === 0 ? (
+                  <p className="text-xs text-stone-500" data-testid="instabox-webhook-empty">
+                    Chưa nhận sự kiện nào. Trên dashboard InstaBox → Webhooks, bấm “Send test” để kiểm tra (Telegram sẽ báo “Webhook thử”).
+                  </p>
+                ) : (
+                  <ol className="max-h-48 space-y-1 overflow-auto text-xs" data-testid="instabox-webhook-events">
+                    {data.webhook.events.map((e) => (
+                      <li key={`${e.receivedAt}-${e.type}-${e.machineId}`} className="flex flex-wrap gap-x-2">
+                        <span className="shrink-0 font-mono text-stone-500">{fmtTime(new Date(e.receivedAt).toISOString())}</span>
+                        <span className={/error|failed/.test(e.type) ? "text-red-300" : "text-stone-200"}>{EVENT_VI[e.type] || e.type}</span>
+                        {e.machineId && <code className="text-stone-500">{e.machineId}</code>}
+                        {e.via && <span className="text-stone-400">· {VIA_VI[e.via] || e.via}</span>}
+                        {e.reason && <span className="text-stone-500">· {e.reason}</span>}
+                        {e.notified && <span className="text-emerald-300/80">· đã báo Telegram</span>}
+                      </li>
+                    ))}
+                  </ol>
                 )}
               </Section>
               <Section icon={PlugZap} title="Nhật ký InstaBox" hint="Chỉ lưu trên trình duyệt này (20 mục gần nhất).">

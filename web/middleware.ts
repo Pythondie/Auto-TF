@@ -122,11 +122,14 @@ const BOT_UA =
   /(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|java\/|okhttp|libwww-perl|lwp::|scrapy|httpclient|node-fetch|undici|axios|postman|insomnia|nikto|sqlmap|nmap|masscan|zgrab|nuclei|dirbuster|gobuster|ffuf|wpscan|acunetix|nessus|openvas|burp|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|ccbot|claudebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|facebookexternalhit|spider|crawler)/i;
 
 const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
+// Webhook InstaBox (Standard Webhooks): request tu server InstaBox -> route tu xac thuc chu ky HMAC (INSTABOX_WEBHOOK_SECRET)
+const INSTABOX_WEBHOOK = "/api/webhooks/instabox";
 // Endpoint may-goi-may (GitHub Actions theo lich): route tu xac thuc "Authorization: Bearer <CRON_SECRET>"
 const CRON_PREFIX = "/api/cron/";
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
+const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi VIP / admin) - cung bucket admintool
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
 const ARCADE_FRAME = "/arcade/play";
@@ -198,7 +201,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) ? "admintool" : "main");
+  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD ? "admintool" : "main");
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));
@@ -225,13 +228,22 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // bo qua kiem tra trinh duyet; route tu xac thuc header X-Telegram-Bot-Api-Secret-Token.
     // Cron (/api/cron/*): goi tu GitHub Actions bang curl -> cung bo qua kiem tra trinh duyet; thieu / sai
     // token Bearer -> route tra 401 (so sanh hang thoi gian). Van chiu rate limit theo IP o buoc 1.
-    const machine = pathname === TELEGRAM_WEBHOOK || pathname.startsWith(CRON_PREFIX);
+    // Webhook InstaBox: tuong tu - route kiem chu ky webhook-signature (sai / thieu / qua 5 phut -> 401).
+    const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname.startsWith(CRON_PREFIX);
     let denied = machine ? null : checkApiRequest(request);
     // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
     // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
     // Quyen that (VIP con han / admin) duoc route kiem tra lai tu Turso.
     if (!denied && pathname === SYNC && request.nextUrl.searchParams.get("scope") !== "public" && !request.cookies.get(SESSION_COOKIE)?.value) {
       denied = denyApi(403, "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.");
+    }
+    // Cloud Android: khach (khong cookie phien) -> 403 ngay tai edge, khong ton function / goi InstaBox.
+    // VIP con han / admin duoc route kiem tra lai (Turso + cookie ky HMAC).
+    if (!denied && pathname === PHONE_CLOUD && !request.cookies.get(SESSION_COOKIE)?.value) {
+      denied = NextResponse.json(
+        { error: "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing.", code: "vip_required" },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
     }
     if (denied) {
       for (const [k, v] of Object.entries(rlHeaders)) denied.headers.set(k, v);
