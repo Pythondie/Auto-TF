@@ -20,7 +20,8 @@ export const categoryLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label 
 export const VIP_MODES = Object.freeze(["normal", "compact", "hidden"]);
 export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, vipMode: "normal" });
 
-export const LIMITS = Object.freeze({ title: 120, description: 240, price: 40, url: 2048, deals: 200, publicDeals: 60, sort: 9999 });
+// paste: o "Dan nhanh thong tin" (chi gui len de tu dien, khong luu)
+export const LIMITS = Object.freeze({ title: 120, description: 240, price: 40, url: 2048, deals: 200, publicDeals: 60, sort: 9999, paste: 4000 });
 
 // Link rut gon / trang san pham Shopee Viet Nam (bo sung bang env AFFILIATE_LINK_HOSTS tren server)
 export const DEFAULT_LINK_HOSTS = Object.freeze(["shopee.vn", "shope.ee", "shp.ee"]);

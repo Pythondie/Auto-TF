@@ -23,8 +23,18 @@ const send = (method, body) => api(API, { method, body: JSON.stringify(body) });
 // Tu dien bang AI: server doc metadata link + AI (key chi o server) -> goi y; KHONG luu deal
 const AUTOFILL_API = "/api/admin/affiliate/autofill";
 const FIELD_VI = { title: "Tên", price_label: "Giá", category: "Danh mục", image_url: "Ảnh", description: "Mô tả" };
+const shortUrl = (u) => String(u || "").replace(/^https:\/\//, "");
+// Nguon goi y hien canh "Da dien goi y": AI + metadata trang + van ban dan + duong dan dich
+const sourceLabel = (src) => [
+  src.ai && "AI",
+  src.fetched && "metadata trang",
+  src.pasted && "văn bản dán",
+  !src.fetched && src.resolved && "đường dẫn đích",
+].filter(Boolean).join(" + ") || "suy đoán từ link";
 
 const FIELD = "h-10 w-full min-w-0 rounded-control border border-white/12 bg-black/30 px-3 text-sm text-stone-100 outline-offset-2 placeholder:text-stone-600 hover:border-white/25 focus:border-accent-400/50 aria-[invalid=true]:border-blood-500/70";
+
+const TEXTAREA = `${FIELD.replace("h-10 ", "")} min-h-[4.5rem] resize-y py-2 leading-relaxed`;
 
 function Field({ label, hint, error, children, className = "" }) {
   return (
@@ -52,6 +62,9 @@ export default function AffiliatePanel() {
   const [armed, setArmed] = useState(null); // id cho xac nhan xoa
   // { busy, url, result: { filled, warnings, source }, error, prev (form truoc khi dien -> Hoan tac) }
   const [auto, setAuto] = useState(null);
+  // O "Dan nhanh thong tin": text copy tu Shopee -> chi gui len khi tu dien (khong luu vao deal)
+  const [paste, setPaste] = useState("");
+  const pasteRef = useRef(null);
   const formRef = useRef(form);
   useEffect(() => { formRef.current = form; }, [form]);
 
@@ -99,14 +112,26 @@ export default function AffiliatePanel() {
     setEditing(null);
     setErrors({});
     setAuto(null);
+    setPaste("");
   };
+
+  function onPaste(e) {
+    const v = e.target.value.slice(0, LIMITS.paste);
+    setPaste(v);
+    setErrors((x) => ({ ...x, paste_text: undefined }));
+    // Text dan co kem link Shopee ma o link con trong -> dien san link (van phai qua kiem tra ten mien)
+    if (!formRef.current.affiliate_url.trim() && data?.hosts) {
+      const found = (v.match(/https:\/\/[^\s"'<>()]+/g) || []).map((u) => u.replace(/[.,;:!?]+$/, "")).find((u) => !checkHttpsUrl(u, data.hosts.link).error);
+      if (found) setForm((f) => ({ ...f, affiliate_url: found }));
+    }
+  }
 
   async function runAutofill() {
     const url = form.affiliate_url.trim();
     setAuto({ busy: true, url });
-    setErrors((x) => ({ ...x, affiliate_url: undefined }));
+    setErrors((x) => ({ ...x, affiliate_url: undefined, paste_text: undefined }));
     try {
-      const r = await api(AUTOFILL_API, { method: "POST", body: JSON.stringify({ url }) });
+      const r = await api(AUTOFILL_API, { method: "POST", body: JSON.stringify({ url, text: paste.trim() }) });
       const cur = formRef.current;
       // Admin da doi link trong luc cho -> bo ket qua cu
       if (cur.affiliate_url.trim() !== url) {
@@ -121,9 +146,11 @@ export default function AffiliatePanel() {
       setForm(next);
       setErrors({});
       setAuto({ busy: false, url, result: r, prev: cur });
+      // Khong dien duoc gi + chua dan text -> dua con tro toi o "Dan nhanh" (phuong an du phong)
+      if (!r.filled?.includes("title") && !paste.trim()) requestAnimationFrame(() => pasteRef.current?.focus());
     } catch (err) {
-      if (err.data?.field === "affiliate_url") {
-        setErrors({ affiliate_url: err.message });
+      if (err.data?.field === "affiliate_url" || err.data?.field === "paste_text") {
+        setErrors({ [err.data.field]: err.message });
         setAuto(null);
       } else {
         setAuto({ busy: false, url, error: err.message || "Không tự điền được – hãy nhập tay." });
@@ -217,6 +244,7 @@ export default function AffiliatePanel() {
     setEditing(deal.id);
     setErrors({});
     setAuto(null);
+    setPaste("");
     setForm({
       title: deal.title, price_label: deal.price_label, description: deal.description, image_url: deal.image_url,
       affiliate_url: deal.affiliate_url, category: deal.category, sort_order: deal.sort_order, is_active: deal.is_active,
@@ -292,8 +320,13 @@ export default function AffiliatePanel() {
                   </Button>
                 </div>
                 {!auto && linkOk && !data.ai && (
-                  <p className="-mt-1 text-[11px] text-stone-500 @lg:col-span-2">AI chưa cấu hình trên server (OPENROUTER_API_KEY) – nút sẽ chỉ điền từ metadata của link.</p>
+                  <p className="-mt-1 text-[11px] text-stone-500 @lg:col-span-2">AI chưa cấu hình trên server (OPENROUTER_API_KEY) – nút sẽ chỉ điền từ link / văn bản dán.</p>
                 )}
+                <Field label="Dán nhanh thông tin / text sản phẩm (tùy chọn)" hint={`${paste.length}/${LIMITS.paste}`} error={errors.paste_text} className="@lg:col-span-2">
+                  <textarea ref={pasteRef} value={paste} onChange={onPaste} maxLength={LIMITS.paste} rows={2} aria-invalid={Boolean(errors.paste_text)}
+                    placeholder="Dự phòng khi link rút gọn bị Shopee chặn: copy tên, giá, mô tả… từ trang Shopee / Shopee Affiliate rồi dán vào đây và bấm Tự điền. Chỉ dùng để điền, không lưu."
+                    className={TEXTAREA} data-testid="affiliate-paste" />
+                </Field>
                 {auto && !auto.busy && (
                   <div role="status" aria-live="polite" data-testid="affiliate-autofill-status"
                     className={`rounded-xl border px-3 py-2.5 text-xs @lg:col-span-2 ${auto.error ? "border-blood-500/30 bg-blood-500/[0.07] text-red-200" : "border-accent-400/25 bg-accent-400/[0.06] text-stone-300"}`}>
@@ -305,11 +338,14 @@ export default function AffiliatePanel() {
                             <p className="text-stone-200">
                               {auto.result.filled.length
                                 ? <>Đã điền gợi ý: <b className="font-medium">{auto.result.filled.map((k) => FIELD_VI[k]).join(", ")}</b></>
-                                : "Chưa điền được ô nào từ link này."}
-                              {auto.result.filled.length > 0 && (
-                                <span className="text-stone-500"> · {auto.result.source.ai ? "AI + metadata" : auto.result.source.fetched ? "metadata trang" : "suy đoán từ đường dẫn"}</span>
-                              )}
+                                : auto.result.source.pasted ? "Chưa điền được ô nào từ link / văn bản dán." : "Chưa điền được ô nào từ link này."}
+                              {auto.result.filled.length > 0 && <span className="text-stone-500"> · {sourceLabel(auto.result.source)}</span>}
                             </p>
+                            {auto.result.source.resolved && auto.result.source.resolved !== auto.url && (
+                              <p className="truncate text-stone-500" title={auto.result.source.resolved} data-testid="affiliate-autofill-resolved">
+                                Link đích: <span className="text-stone-400">{shortUrl(auto.result.source.resolved)}</span>
+                              </p>
+                            )}
                             {auto.result.warnings.length > 0 && (
                               <ul className="space-y-0.5 text-amber-200/90" data-testid="affiliate-autofill-warnings">
                                 {auto.result.warnings.map((w) => <li key={w}>• {w}</li>)}
@@ -353,7 +389,7 @@ export default function AffiliatePanel() {
                 {errors._ && <p role="alert" className="text-xs text-red-300 @lg:col-span-2">{errors._}</p>}
                 <div className="flex flex-wrap gap-2 @lg:col-span-2">
                   <Button type="submit" variant="primary" size="sm" icon={editing ? Save : Plus} busy={saving} data-testid="affiliate-submit">{editing ? "Lưu thay đổi" : "Thêm deal"}</Button>
-                  {(editing || form !== EMPTY) && <Button size="sm" variant="ghost" icon={X} onClick={resetForm} disabled={saving}>{editing ? "Hủy sửa" : "Xóa form"}</Button>}
+                  {(editing || form !== EMPTY || paste) && <Button size="sm" variant="ghost" icon={X} onClick={resetForm} disabled={saving}>{editing ? "Hủy sửa" : "Xóa form"}</Button>}
                 </div>
               </div>
             </form>

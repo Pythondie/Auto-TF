@@ -14,6 +14,11 @@ const MAX_REDIRECTS = 5;
 const MAX_BYTES = 3 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 TocVinhuniReader/1.0";
+// UA trinh duyet thuong (khong hau to bot) - chi dung khi can (giai ma link rut gon affiliate cua chinh admin).
+export const BROWSER_UA = Object.freeze({
+  desktop: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+  mobile: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+});
 
 // ---------------------------------------------------------------------------
 // Dai IP bi chan
@@ -151,22 +156,28 @@ function decode(buf, contentType) {
  *   timeoutMs: tong thoi gian toi da (ca redirect + doc body) - AbortController huy ket noi khi qua han
  *   maxBytes: gioi han kich thuoc body (doc dang stream, cat ngay khi vuot)
  *   json: chap nhan application/json (API tim kiem)
+ *   userAgent / acceptLanguage: ghi de header (mac dinh UA co hau to TocVinhuniReader)
+ * Ket qua (va ca FetchError khi loi giua chung) co `hops`: moi URL da di qua theo thu tu (URL dau + tung Location)
+ * -> van biet URL dich cua link rut gon ke ca khi trang dich chan / loi mang o buoc cuoi.
  */
-export async function safeFetch(input, { body = true, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, json = false } = {}) {
-  let url = checkUrl(input);
+export async function safeFetch(input, { body = true, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, json = false, userAgent = UA, acceptLanguage = "vi,en;q=0.8" } = {}) {
+  const url = checkUrl(input);
+  const hops = [url.href];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new DOMException("timeout", "TimeoutError")), timeoutMs);
   try {
-    return await fetchHops(url, { body, maxBytes, json, signal: controller.signal });
+    const res = await fetchHops(url, { body, maxBytes, json, signal: controller.signal, hops, userAgent, acceptLanguage });
+    return { ...res, hops };
   } catch (err) {
-    if (controller.signal.aborted && !(err instanceof FetchError)) throw new FetchError("Hết thời gian chờ trang phản hồi", 504);
-    throw err;
+    const e = controller.signal.aborted && !(err instanceof FetchError) ? new FetchError("Hết thời gian chờ trang phản hồi", 504) : err;
+    if (e && typeof e === "object") e.hops = hops;
+    throw e;
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchHops(url, { body, maxBytes, json, signal }) {
+async function fetchHops(url, { body, maxBytes, json, signal, hops, userAgent, acceptLanguage }) {
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let res;
     try {
@@ -175,9 +186,9 @@ async function fetchHops(url, { body, maxBytes, json, signal }) {
         method: "GET",
         signal,
         headers: {
-          "user-agent": UA,
+          "user-agent": userAgent,
           accept: json ? "application/json,text/javascript;q=0.9,*/*;q=0.5" : "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
-          "accept-language": "vi,en;q=0.8",
+          "accept-language": acceptLanguage,
         },
       });
     } catch (err) {
@@ -190,8 +201,15 @@ async function fetchHops(url, { body, maxBytes, json, signal }) {
     const { statusCode, headers } = res;
     if (statusCode >= 300 && statusCode < 400 && headers.location) {
       discard(res.body);
+      let next;
+      try {
+        next = new URL(header(headers, "location"), url).href;
+      } catch {
+        throw new FetchError("Chuyển hướng tới URL không hợp lệ", 502);
+      }
+      hops.push(next); // ghi lai TRUOC khi kiem tra -> biet duoc dich ke ca khi bi chan
       if (hop === MAX_REDIRECTS) throw new FetchError("Quá nhiều lần chuyển hướng", 508);
-      url = checkUrl(new URL(header(headers, "location"), url).href);
+      url = checkUrl(next);
       continue;
     }
 
