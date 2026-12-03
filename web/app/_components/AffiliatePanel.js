@@ -26,7 +26,7 @@ const FIELD_VI = { title: "Tên", price_label: "Giá", category: "Danh mục", i
 const shortUrl = (u) => String(u || "").replace(/^https:\/\//, "");
 // Nguon goi y hien canh "Da dien goi y": AI + metadata trang + van ban dan + duong dan dich
 const sourceLabel = (src) => [
-  src.ai && "AI",
+  src.ai && (src.aiKey ? `AI (${src.aiKey}${src.model ? ` · ${src.model}` : ""})` : "AI"),
   src.fetched && "metadata trang",
   src.pasted && "văn bản dán",
   !src.fetched && src.resolved && "đường dẫn đích",
@@ -319,8 +319,12 @@ export default function AffiliatePanel() {
                     {auto?.busy ? "Đang đọc link…" : "Tự điền bằng AI"}
                   </Button>
                 </div>
-                {!auto && linkOk && !data.ai && (
-                  <p className="-mt-1 text-[11px] text-stone-500 @lg:col-span-2">AI chưa cấu hình trên server (OPENROUTER_API_KEY) – nút sẽ chỉ điền từ link / văn bản dán.</p>
+                {!auto && linkOk && (!data.ai || data.aiStatus?.issues?.length > 0) && (
+                  <div className="-mt-1 space-y-0.5 text-[11px] text-stone-500 @lg:col-span-2" data-testid="affiliate-ai-status">
+                    {!data.ai && <p>AI chưa cấu hình trên server – nút sẽ chỉ điền từ link / văn bản dán.</p>}
+                    {/* Chan doan tu server (chi admin): ten bien + trang thai, khong bao gio co gia tri key */}
+                    {(data.aiStatus?.issues || []).slice(0, 3).map((t) => <p key={t} className="text-amber-200/70">• {t}</p>)}
+                  </div>
                 )}
                 <Field label="Dán nhanh thông tin / text sản phẩm (tùy chọn)" hint={`${paste.length}/${LIMITS.paste}`} error={errors.paste_text} className="@lg:col-span-2">
                   <textarea ref={pasteRef} value={paste} onChange={onPaste} maxLength={LIMITS.paste} rows={2} aria-invalid={Boolean(errors.paste_text)}
@@ -350,6 +354,9 @@ export default function AffiliatePanel() {
                               <ul className="space-y-0.5 text-amber-200/90" data-testid="affiliate-autofill-warnings">
                                 {auto.result.warnings.map((w) => <li key={w}>• {w}</li>)}
                               </ul>
+                            )}
+                            {auto.result.source.aiHint && (
+                              <p className="break-words text-stone-500" data-testid="affiliate-autofill-aihint">Chẩn đoán AI: {auto.result.source.aiHint}</p>
                             )}
                             <p className="text-stone-500">Chưa lưu gì – kiểm tra lại rồi bấm <b className="font-medium text-stone-300">{editing ? "Lưu thay đổi" : "Thêm deal"}</b>.</p>
                           </>

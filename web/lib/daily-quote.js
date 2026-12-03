@@ -1,15 +1,14 @@
-// Daily Quote: 1 cau trich dan Dark Gothic moi ngay (gio Viet Nam), sinh bang OpenRouter va cache tren Turso.
-//  - CHI chay phia server: OPENROUTER_API_KEY khong bao gio roi khoi server (import "server-only").
-//  - Moi ngay goi OpenRouter toi da ~1 lan: doc cache Turso -> neu chua co moi sinh -> INSERT OR IGNORE
+// Daily Quote: 1 cau trich dan Dark Gothic moi ngay (gio Viet Nam), sinh bang lop AI (lib/ai: Gemini KEY1..KEY4 ->
+// OpenRouter du phong) va cache tren Turso.
+//  - CHI chay phia server: KEY1..KEY4 / OPENROUTER_API_KEY khong bao gio roi khoi server (import "server-only").
+//  - Moi ngay goi AI toi da ~1 lan: doc cache Turso -> neu chua co moi sinh -> INSERT OR IGNORE
 //    (UNIQUE date_string: nhieu instance sinh cung luc thi ban ghi dau tien thang, moi nguoi thay cung 1 cau).
 //  - Loi API / thieu key / Turso loi -> tra quote mac dinh (khong luu, de lan sau thu lai) + nghi 10 phut
-//    tren instance do de khong goi OpenRouter lien tuc khi dich vu dang loi.
+//    tren instance do de khong goi AI lien tuc khi dich vu dang loi.
 import "server-only";
 import { db, dbConfigured } from "./db";
-import { siteOrigin } from "./site";
+import { aiText } from "./ai";
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "meta-llama/llama-3-8b-instruct:free";
 const TIMEOUT_MS = 12_000;
 const RETRY_AFTER_FAIL_MS = 10 * 60 * 1000;
 const MAX_WORDS = 40; // prompt yeu cau < 30 chu; chua them chut khoang an toan
@@ -98,43 +97,20 @@ export function parseQuote(content) {
   return { quote, author };
 }
 
-// Cho phep tro toi server gia lap khi chay thu cuc bo (khong ap dung tren production)
-function endpoint() {
-  const custom = String(process.env.OPENROUTER_API_URL || "").trim();
-  if (custom && process.env.VERCEL_ENV !== "production") return custom;
-  return OPENROUTER_URL;
-}
-
-const apiKey = () => String(process.env.OPENROUTER_API_KEY || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "").replace(/^Bearer/i, "");
-
-/** Goi OpenRouter sinh quote. Nem loi neu that bai (route se dung quote mac dinh). */
+/** Sinh quote qua lop AI (Gemini KEY1..KEY4 -> OpenRouter, lib/ai). Nem loi neu that bai. */
 async function generateQuote() {
-  const key = apiKey();
-  if (!key) throw new Error("Chưa cấu hình OPENROUTER_API_KEY");
-  const res = await fetch(endpoint(), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": siteOrigin(),
-      "X-Title": "Toc vinhuni WebOS",
-    },
-    body: JSON.stringify({
-      model: String(process.env.OPENROUTER_MODEL || "").trim() || DEFAULT_MODEL,
-      messages: [
-        { role: "system", content: "Bạn là thi sĩ Dark Gothic. Chỉ trả về đúng một đối tượng JSON {\"quote\": \"...\", \"author\": \"...\"}, không giải thích." },
-        { role: "user", content: QUOTE_PROMPT },
-      ],
-      temperature: 0.9,
-      max_tokens: 160,
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    cache: "no-store",
+  const content = await aiText({
+    messages: [
+      { role: "system", content: "Bạn là thi sĩ Dark Gothic. Chỉ trả về đúng một đối tượng JSON {\"quote\": \"...\", \"author\": \"...\"}, không giải thích." },
+      { role: "user", content: QUOTE_PROMPT },
+    ],
+    temperature: 0.9,
+    maxTokens: 300,
+    json: true,
+    timeoutMs: TIMEOUT_MS,
   });
-  if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
-  const data = await res.json().catch(() => null);
-  const parsed = parseQuote(data?.choices?.[0]?.message?.content);
-  if (!parsed) throw new Error("OpenRouter trả về nội dung không hợp lệ");
+  const parsed = parseQuote(content);
+  if (!parsed) throw new Error("AI trả về nội dung không hợp lệ");
   return parsed;
 }
 
@@ -163,7 +139,7 @@ async function resolve(date) {
     generated = await generateQuote();
   } catch (err) {
     failedAt = Date.now();
-    console.error(`[daily-quote] ${err?.message || err}`);
+    console.error(`[daily-quote] ${err?.message || err}${err?.hint ? ` – ${err.hint}` : ""}`);
     return { ...fallbackQuote(date), date, source: "fallback" };
   }
 

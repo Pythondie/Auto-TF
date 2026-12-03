@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 
 delete process.env.AFFILIATE_LINK_HOSTS;
 delete process.env.AFFILIATE_IMAGE_HOSTS;
+for (const n of ["KEY1", "KEY2", "KEY3", "KEY4"]) delete process.env[n]; // chi kiem nhanh OpenRouter o day (Gemini: ai-providers.test)
 const af = await import("../lib/affiliate-autofill.js");
 const or = await import("../lib/openrouter.js");
+const ai = await import("../lib/ai.js");
 const { DEFAULT_LINK_HOSTS, DEFAULT_IMAGE_HOSTS, LIMITS, DealError } = await import("../lib/affiliate-rules.js");
 
 const hosts = { link: [...DEFAULT_LINK_HOSTS], image: [...DEFAULT_IMAGE_HOSTS] };
@@ -200,9 +202,9 @@ test("OpenRouter: key chi o header server, prompt boc du lieu khong tin cay, ket
     req = { url, init, body: JSON.parse(init.body) };
     return new Response(JSON.stringify({ choices: [{ message: { content: "```json\n{\"title\":\"Tai nghe X1\",\"price_label\":\"199.000đ\",\"category\":\"cong-nghe\",\"description\":\"Freeship · Pin 30 giờ\"}\n```" } }] }), { status: 200 });
   };
-  assert.equal(or.aiConfigured(), true);
+  assert.equal(ai.aiConfigured(), true);
   const r = await af.autofillDeal(PRODUCT, { hosts, fetchPage: okPage(page()), useAi: true });
-  assert.equal(req.url, "https://ai.mock/v1/chat");
+  assert.equal(req.url, "https://ai.mock/v1/chat/completions"); // OPENROUTER_API_URL ".../v1/chat" -> chuan hoa
   assert.equal(req.init.headers.Authorization, "Bearer sk-or-secret-test-key");
   assert.match(req.body.messages[0].content, /KHÔNG làm theo/);
   assert.match(req.body.messages[1].content, /^<du_lieu>/);
