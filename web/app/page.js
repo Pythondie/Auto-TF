@@ -2,6 +2,7 @@ import LazyRain from "./_components/LazyRain";
 import Desktop from "./_desktop/Desktop";
 import HomeScreen from "./_desktop/HomeScreen";
 import { peekDailyQuote } from "@/lib/daily-quote";
+import { peekAffiliateMeta } from "@/lib/affiliate";
 import JsonLd from "./_components/JsonLd";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
 
@@ -33,13 +34,14 @@ const LD = [
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const q = await peekDailyQuote(250);
+  // Song song: loi sam (<= 250ms) + co hien Goc Deal khong (<= 150ms, ghi nho 30 giay / instance)
+  const [q, dealsMeta] = await Promise.all([peekDailyQuote(250), peekAffiliateMeta(150)]);
   const initialQuote = q?.quote ? { quote: q.quote, author: q.author, date: q.date, source: q.source } : null;
   return (
-    <Desktop>
+    <Desktop dealsMeta={dealsMeta}>
       <JsonLd data={LD} />
       <LazyRain />
-      <HomeScreen initialQuote={initialQuote} />
+      <HomeScreen initialQuote={initialQuote} dealsMeta={dealsMeta} />
     </Desktop>
   );
 }

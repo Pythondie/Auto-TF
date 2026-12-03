@@ -24,6 +24,8 @@ import { EmptyState, ErrorState } from "./_ui/States";
 
 // Trinh gia lap: tai rieng chi khi phien admin (khach khong tai JS nay)
 const SandboxEmulator = dynamic(() => import("./_components/SandboxEmulator"), { ssr: false });
+// Quan ly Affiliate (Goc Deal): cung chi tai khi phien admin
+const AffiliatePanel = dynamic(() => import("./_components/AffiliatePanel"), { ssr: false });
 
 const POLL_MS = 10_000; // tu lam moi khi co run queued / in_progress
 const ARM_TIMEOUT_MS = 3500; // bam lan 1 = "xac nhan", lan 2 = thuc hien
@@ -460,6 +462,8 @@ export default function Dashboard() {
         {session?.role === "admin" && <InstaBoxPanel />}
         {/* Trinh gia lap (desktop tu snapshot InstaBox): chi admin; API /api/admin/sandbox/* cung tra 401 voi khach */}
         {session?.role === "admin" && <SandboxEmulator />}
+        {/* Goc Deal / Shopee Affiliate: chi admin; /api/admin/affiliate tra 401 voi khach */}
+        {session?.role === "admin" && <AffiliatePanel />}
 
         <Toolbar filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
 

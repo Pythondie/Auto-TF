@@ -8,6 +8,7 @@ import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
 import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
 import { isOnboarded } from "../_lib/onboarding";
+import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
 
 let seq = 0;
@@ -29,7 +30,7 @@ function appPayload(app, params) {
  * + lop cua so <AppWindow /> + Dock + Command Palette.
  * Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP nonce).
  */
-export default function Desktop({ children }) {
+export default function Desktop({ children, dealsMeta = null }) {
   useE2ECrash("page"); // moc kiem thu app/error.js (chi ban E2E)
   const [mounted, setMounted] = useState(false);
   const [windows, setWindows] = useState([]); // [{ app, z, x, y, minimized, maximized, mini, payload }]
@@ -112,6 +113,9 @@ export default function Desktop({ children }) {
       .catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // Goc Deal: meta server vua render (hoac ban nho lan truoc) -> Dock / bang lenh biet co hien icon khong
+  useEffect(() => initDealsMeta(dealsMeta), [dealsMeta]);
 
   useEffect(() => {
     setMounted(true);

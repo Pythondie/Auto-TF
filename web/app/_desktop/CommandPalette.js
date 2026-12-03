@@ -9,6 +9,7 @@ import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
 import { looksLikeUrl, normalizeUrl, parseMedia } from "../_lib/media";
 import { readStore, writeStore } from "../_lib/storage";
+import { useDealsHidden } from "../_lib/deals";
 import { useTheme } from "../_theme/ThemeProvider";
 import Highlight from "../_ui/Highlight";
 import { fadeVariants, overlayVariants, snappySpring } from "../_components/motion";
@@ -40,6 +41,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   const [armed, setArmed] = useState(null);
   const [recent, setRecent] = useState([]);
   const inputRef = useRef(null);
+  const dealsHidden = useDealsHidden();
   const listRef = useRef(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -65,7 +67,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
 
   // Lenh co san tren moi trang: mo ung dung, doi giao dien, chuyen trang
   const builtins = useMemo(() => {
-    const apps = APPS.map((a) => ({
+    const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden)).map((a) => ({
       id: `app:${a.id}`, group: "Ứng dụng", icon: a.icon, tone: a.tint, title: `Mở ${a.title}`, keywords: a.keywords,
       run: () => openApp(a.id),
     }));
@@ -85,7 +87,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
       run: () => router.push(pg.path),
     }));
     return [...apps, ...themeCmds, ...pages];
-  }, [openApp, themes, theme, setTheme, cycleTheme, pathname, router]);
+  }, [openApp, themes, theme, setTheme, cycleTheme, pathname, router, dealsHidden]);
 
   const items = useMemo(() => {
     const raw = debounced.trim();

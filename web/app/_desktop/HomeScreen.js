@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Gamepad2 } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { useDesktop } from "./DesktopContext";
+import { useDealsHidden } from "../_lib/deals";
 import Clock from "./Clock";
 import DailyQuote from "./DailyQuote";
 
@@ -34,12 +35,13 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
   );
 }
 
-export default function HomeScreen({ initialQuote = null }) {
+export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
   const { openApp, prefetchApp } = useDesktop();
   const router = useRouter();
+  const dealsHidden = useDealsHidden(dealsMeta);
 
   const icons = [
-    ...APPS.map((a) => ({ id: a.id, label: a.title, icon: a.icon, tint: a.tint, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
+    ...APPS.filter((a) => !(a.id === "deals" && dealsHidden)).map((a) => ({ id: a.id, label: a.title, icon: a.icon, tint: a.tint, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
     { id: "arcade", label: "Trạm Game", icon: Gamepad2, tint: "text-accent-300", onClick: () => router.push("/arcade"), onPrefetch: () => router.prefetch("/arcade") },
   ];
 

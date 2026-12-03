@@ -1,0 +1,318 @@
+"use client";
+
+// Quan ly Affiliate (Shopee) - CHI admin (tai rieng, khach khong tai JS nay; API /api/admin/affiliate tra 401 voi khach).
+// Dan nhanh: ten, gia / khuyen mai, link anh, link Shopee Affiliate, danh muc, bat / tat -> hien tren Goc Deal ngay
+// (toi da ~2 phut do cache CDN), khong sua code / deploy lai. Kiem tra URL o trinh duyet + kiem lai o server.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, ExternalLink, Eye, EyeOff, Gem, Pencil, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { CATEGORIES, DealError, LIMITS, categoryLabel, cleanDeal, safeHref } from "@/lib/affiliate-rules";
+import { api } from "../_lib/api";
+import { setDealsMeta } from "../_lib/deals";
+import DealImage from "./DealImage";
+import Button from "../_ui/Button";
+import { toast } from "../_ui/toast";
+
+const API = "/api/admin/affiliate";
+const EMPTY = { title: "", price_label: "", description: "", image_url: "", affiliate_url: "", category: "khac", sort_order: 0, is_active: true };
+const VIP_MODE_VI = {
+  normal: "Như mọi người",
+  compact: "Gọn hơn (danh sách nhỏ, không ảnh lớn)",
+  hidden: "Ẩn hẳn Góc Deal với VIP",
+};
+const send = (method, body) => api(API, { method, body: JSON.stringify(body) });
+
+const FIELD = "h-10 w-full min-w-0 rounded-control border border-white/12 bg-black/30 px-3 text-sm text-stone-100 outline-offset-2 placeholder:text-stone-600 hover:border-white/25 focus:border-accent-400/50 aria-[invalid=true]:border-blood-500/70";
+
+function Field({ label, hint, error, children, className = "" }) {
+  return (
+    <label className={`block min-w-0 text-xs text-stone-400 ${className}`}>
+      <span className="mb-1 flex items-baseline justify-between gap-2">
+        <span>{label}</span>
+        {hint && <span className="text-[11px] text-stone-600">{hint}</span>}
+      </span>
+      {children}
+      {error && <span role="alert" className="mt-1 block text-[11px] text-red-300">{error}</span>}
+    </label>
+  );
+}
+
+export default function AffiliatePanel() {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(null); // { deals, settings, hosts }
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [form, setForm] = useState(EMPTY);
+  const [editing, setEditing] = useState(null); // id dang sua | null = them moi
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [armed, setArmed] = useState(null); // id cho xac nhan xoa
+
+  const syncMeta = (deals, settings) => setDealsMeta({ enabled: settings.enabled, vipMode: settings.vipMode, count: deals.filter((d) => d.is_active).length });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const d = await api(API);
+      setData(d);
+      syncMeta(d.deals, d.settings);
+    } catch (err) {
+      setLoadError(err.message || "Không tải được danh sách deal");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && !data && !loading) load();
+  }, [open, data, loading, load]);
+
+  useEffect(() => {
+    if (!armed) return undefined;
+    const t = setTimeout(() => setArmed(null), 3500);
+    return () => clearTimeout(t);
+  }, [armed]);
+
+  const set = (k) => (e) => {
+    const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setForm((f) => ({ ...f, [k]: v }));
+    setErrors((x) => ({ ...x, [k]: undefined }));
+  };
+
+  const replaceDeal = (deal) => setData((d) => {
+    const deals = d.deals.some((x) => x.id === deal.id) ? d.deals.map((x) => (x.id === deal.id ? deal : x)) : [deal, ...d.deals];
+    deals.sort((a, b) => a.sort_order - b.sort_order || b.created_at - a.created_at);
+    syncMeta(deals, d.settings);
+    return { ...d, deals };
+  });
+
+  const resetForm = () => {
+    setForm(EMPTY);
+    setEditing(null);
+    setErrors({});
+  };
+
+  async function submit(e) {
+    e.preventDefault();
+    // Kiem tra truoc o trinh duyet (cung quy tac voi server) -> bao loi ngay canh o nhap
+    try {
+      cleanDeal(form, { linkHosts: data?.hosts?.link, imageHosts: data?.hosts?.image });
+    } catch (err) {
+      if (err instanceof DealError) {
+        setErrors({ [err.field || "_"]: err.message });
+        return;
+      }
+      throw err;
+    }
+    setSaving(true);
+    try {
+      const body = { ...form, sort_order: Number(form.sort_order) || 0 };
+      const r = editing ? await send("PATCH", { id: editing, ...body }) : await send("POST", body);
+      replaceDeal(r.deal);
+      toast.success(editing ? "Đã lưu deal" : "Đã thêm deal", { description: r.deal.is_active ? "Hiện trên Góc Deal trong ~2 phút." : "Deal đang tắt – bật khi muốn hiển thị." });
+      resetForm();
+    } catch (err) {
+      if (err.data?.field) setErrors({ [err.data.field]: err.message });
+      else toast.error("Không lưu được deal", { description: err.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggle(deal) {
+    setBusyId(deal.id);
+    try {
+      const r = await send("PATCH", { id: deal.id, is_active: !deal.is_active });
+      replaceDeal(r.deal);
+    } catch (err) {
+      toast.error("Không đổi được trạng thái", { description: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(deal) {
+    if (armed !== deal.id) {
+      setArmed(deal.id);
+      return;
+    }
+    setArmed(null);
+    setBusyId(deal.id);
+    try {
+      await send("DELETE", { id: deal.id });
+      setData((d) => {
+        const deals = d.deals.filter((x) => x.id !== deal.id);
+        syncMeta(deals, d.settings);
+        return { ...d, deals };
+      });
+      if (editing === deal.id) resetForm();
+      toast.success("Đã xóa deal");
+    } catch (err) {
+      toast.error("Không xóa được deal", { description: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveSettings(patch) {
+    setBusyId("settings");
+    try {
+      const r = await send("PATCH", { settings: patch });
+      setData((d) => {
+        syncMeta(d.deals, r.settings);
+        return { ...d, settings: r.settings };
+      });
+    } catch (err) {
+      toast.error("Không lưu được cấu hình", { description: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function edit(deal) {
+    setEditing(deal.id);
+    setErrors({});
+    setForm({
+      title: deal.title, price_label: deal.price_label, description: deal.description, image_url: deal.image_url,
+      affiliate_url: deal.affiliate_url, category: deal.category, sort_order: deal.sort_order, is_active: deal.is_active,
+    });
+  }
+
+  const deals = useMemo(() => data?.deals || [], [data]);
+  const activeCount = deals.filter((d) => d.is_active).length;
+  const settings = data?.settings;
+  const summary = !data ? "Chỉ admin"
+    : !settings.enabled ? "Đang tắt trên web"
+    : `${activeCount} đang bật / ${deals.length} deal`;
+
+  return (
+    <details
+      className="group rounded-panel border border-white/[0.08] bg-white/[0.02] backdrop-blur-md open:bg-white/[0.03]"
+      data-testid="affiliate-panel"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-panel px-4 py-3 outline-offset-2 [&::-webkit-details-marker]:hidden">
+        <Gem className="size-5 shrink-0 text-amber-300/80" strokeWidth={1.75} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-stone-100">Quản lý Affiliate (Shopee)</span>
+          <span className="block truncate text-xs text-stone-500">Góc Deal trên WebOS · <span className={settings && !settings.enabled ? "text-amber-200" : "text-stone-400"}>{summary}</span></span>
+        </span>
+        <span aria-hidden="true" className="text-xs text-stone-500 transition-transform duration-200 group-open:rotate-180">▾</span>
+      </summary>
+
+      <div className="@container space-y-4 px-4 pb-4">
+        {loadError && (
+          <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-blood-500/30 bg-blood-500/[0.07] px-3 py-2 text-xs text-red-200">
+            <span className="flex-1">{loadError}</span>
+            <Button size="sm" icon={RefreshCw} busy={loading} onClick={load}>Thử lại</Button>
+          </p>
+        )}
+        {!data && loading && <p className="text-xs text-stone-500" role="status">Đang tải danh sách deal…</p>}
+
+        {data && (
+          <>
+            {/* ------------------------------------------------ cau hinh widget */}
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/20 p-3" data-testid="affiliate-settings">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-stone-200">
+                <input type="checkbox" checked={settings.enabled} disabled={busyId === "settings"} onChange={(e) => saveSettings({ enabled: e.target.checked })}
+                  className="size-4 accent-[var(--color-accent-400)]" data-testid="affiliate-enabled" />
+                Hiện Góc Deal trên web
+              </label>
+              <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-stone-400">
+                Ưu tiên VIP
+                <select value={settings.vipMode} disabled={busyId === "settings"} onChange={(e) => saveSettings({ vipMode: e.target.value })}
+                  className="h-9 min-w-0 flex-1 rounded-control border border-white/12 bg-black/30 px-2.5 text-sm text-stone-200 outline-offset-2 hover:border-white/25" data-testid="affiliate-vipmode">
+                  {Object.entries(VIP_MODE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              <Button size="sm" variant="ghost" icon={RefreshCw} busy={loading} onClick={load}>Làm mới</Button>
+            </div>
+
+            {/* ------------------------------------------------ form them / sua */}
+            <form onSubmit={submit} noValidate className="grid gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3 @2xl:grid-cols-[112px_1fr]" data-testid="affiliate-form">
+              <div className="flex flex-col items-center gap-1.5">
+                <DealImage src={form.image_url} alt="Xem trước" className="size-28 rounded-xl border border-white/10" iconClass="size-8" testId="affiliate-preview" />
+                <span className="text-[11px] text-stone-500">Xem trước ảnh</span>
+              </div>
+              <div className="grid min-w-0 gap-3 @lg:grid-cols-2">
+                <Field label="Tên sản phẩm *" hint={`${form.title.length}/${LIMITS.title}`} error={errors.title} className="@lg:col-span-2">
+                  <input value={form.title} onChange={set("title")} maxLength={LIMITS.title} placeholder="Tai nghe Bluetooth chống ồn…" aria-invalid={Boolean(errors.title)} className={FIELD} data-testid="affiliate-title" />
+                </Field>
+                <Field label="Link Shopee Affiliate *" error={errors.affiliate_url} className="@lg:col-span-2">
+                  <input value={form.affiliate_url} onChange={set("affiliate_url")} inputMode="url" placeholder="https://s.shopee.vn/…" aria-invalid={Boolean(errors.affiliate_url)} className={FIELD} data-testid="affiliate-url" />
+                </Field>
+                <Field label="Giá / khuyến mãi" hint={`${form.price_label.length}/${LIMITS.price}`} error={errors.price_label}>
+                  <input value={form.price_label} onChange={set("price_label")} maxLength={LIMITS.price} placeholder="199.000đ · -35%" className={FIELD} data-testid="affiliate-price" />
+                </Field>
+                <Field label="Danh mục" error={errors.category}>
+                  <select value={form.category} onChange={set("category")} className={FIELD} data-testid="affiliate-category">
+                    {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Link ảnh sản phẩm" hint="https, CDN Shopee / Lazada / TikTok…" error={errors.image_url} className="@lg:col-span-2">
+                  <input value={form.image_url} onChange={set("image_url")} inputMode="url" placeholder="https://down-vn.img.susercontent.com/file/…" aria-invalid={Boolean(errors.image_url)} className={FIELD} data-testid="affiliate-image" />
+                </Field>
+                <Field label="Mô tả ngắn / tag nổi bật" hint={`${form.description.length}/${LIMITS.description}`} error={errors.description} className="@lg:col-span-2">
+                  <input value={form.description} onChange={set("description")} maxLength={LIMITS.description} placeholder="Freeship · Mall chính hãng · pin 30 giờ" className={FIELD} data-testid="affiliate-desc" />
+                </Field>
+                <Field label="Thứ tự (nhỏ lên trước)" error={errors.sort_order}>
+                  <input type="number" value={form.sort_order} onChange={set("sort_order")} min={-LIMITS.sort} max={LIMITS.sort} step={1} aria-invalid={Boolean(errors.sort_order)} className={FIELD} data-testid="affiliate-sort" />
+                </Field>
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 self-end text-sm text-stone-200">
+                  <input type="checkbox" checked={form.is_active} onChange={set("is_active")} className="size-4 accent-[var(--color-accent-400)]" data-testid="affiliate-active" />
+                  Hiển thị ngay
+                </label>
+                {errors._ && <p role="alert" className="text-xs text-red-300 @lg:col-span-2">{errors._}</p>}
+                <div className="flex flex-wrap gap-2 @lg:col-span-2">
+                  <Button type="submit" variant="primary" size="sm" icon={editing ? Save : Plus} busy={saving} data-testid="affiliate-submit">{editing ? "Lưu thay đổi" : "Thêm deal"}</Button>
+                  {(editing || form !== EMPTY) && <Button size="sm" variant="ghost" icon={X} onClick={resetForm} disabled={saving}>{editing ? "Hủy sửa" : "Xóa form"}</Button>}
+                </div>
+              </div>
+            </form>
+
+            {/* ------------------------------------------------ danh sach */}
+            {deals.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-white/10 px-3 py-6 text-center text-xs text-stone-500" data-testid="affiliate-empty">
+                Chưa có deal nào. Dán thông tin sản phẩm ở form trên – Góc Deal chỉ hiện trên Dock khi có ít nhất 1 deal đang bật.
+              </p>
+            ) : (
+              <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.07]" data-testid="affiliate-list">
+                {deals.map((d) => {
+                  const href = safeHref(d.affiliate_url);
+                  return (
+                    <li key={d.id} className={`flex flex-wrap items-center gap-3 p-2.5 ${d.is_active ? "" : "opacity-60"} ${editing === d.id ? "bg-accent-400/[0.06]" : ""}`} data-testid="affiliate-item">
+                      <DealImage src={d.image_url} alt="" className="size-12 shrink-0 rounded-lg" iconClass="size-4" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-stone-100">{d.title}</span>
+                        <span className="block truncate text-[11px] text-stone-500">
+                          {categoryLabel(d.category)}{d.price_label && <> · <span className="text-gold">{d.price_label}</span></>} · #{d.sort_order} · {d.is_active ? <span className="text-emerald-300">đang hiện</span> : "đang tắt"}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {href && (
+                          <a href={href} target="_blank" rel="noopener noreferrer sponsored" aria-label={`Mở link affiliate: ${d.title}`}
+                            className="grid size-9 place-items-center rounded-full text-stone-400 outline-offset-2 hover:bg-white/10 hover:text-stone-100">
+                            <ExternalLink className="size-4" aria-hidden="true" />
+                          </a>
+                        )}
+                        <Button size="icon" variant="ghost" className="!size-9" icon={d.is_active ? EyeOff : Eye} busy={busyId === d.id} aria-label={d.is_active ? `Tắt hiển thị: ${d.title}` : `Bật hiển thị: ${d.title}`} onClick={() => toggle(d)} data-testid="affiliate-toggle" />
+                        <Button size="icon" variant="ghost" className="!size-9" icon={Pencil} aria-label={`Sửa: ${d.title}`} onClick={() => edit(d)} data-testid="affiliate-edit" />
+                        <Button size="icon" variant={armed === d.id ? "danger" : "ghost"} className="!size-9" icon={armed === d.id ? Check : Trash2} disabled={busyId === d.id}
+                          aria-label={armed === d.id ? `Bấm lần nữa để xóa: ${d.title}` : `Xóa: ${d.title}`} onClick={() => remove(d)} data-testid="affiliate-delete" />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="text-[11px] leading-relaxed text-stone-600">
+              Link affiliate chỉ nhận https và tên miền {data.hosts.link.join(", ")}. Ảnh chỉ nhận https từ CDN quen thuộc (Shopee susercontent, Lazada, TikTok…).
+              Thay đổi hiện trên web sau tối đa ~2 phút (cache CDN), không cần deploy.
+            </p>
+          </>
+        )}
+      </div>
+    </details>
+  );
+}

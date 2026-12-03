@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Command, Crown, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
+import { useDealsHidden } from "../_lib/deals";
 import usePointerGlow from "./usePointerGlow";
 import useReducedMotion from "../_lib/useReducedMotion";
 import Tooltip from "../_ui/Tooltip";
@@ -162,6 +163,8 @@ function ProfileChip({ plan, compact, floating = false }) {
 export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const router = useRouter();
   const plan = usePlan();
+  const dealsHidden = useDealsHidden();
+  const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden));
   const reduce = useReducedMotion();
   const { ref, onPointerMove } = usePointerGlow();
   const [base, setBase] = useState(46);
@@ -198,7 +201,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
         <div aria-hidden="true" className="gold-hairline" />
         <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/dock:opacity-100" />
         <div data-testid="dock-scroller" className="contents max-sm:-mt-3 max-sm:flex max-sm:min-w-0 max-sm:snap-x max-sm:items-end max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:pt-3 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start">
-        {APPS.map((a, i) => (
+        {apps.map((a, i) => (
           <Fragment key={a.id}>
             <DockItem
               reduce={reduce}
