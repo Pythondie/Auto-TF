@@ -12,7 +12,7 @@ import {
   affiliateConfigured, allowedHosts, createDeal, deleteDeal, DealError, listAllDeals, saveSettings, updateDeal,
 } from "@/lib/affiliate";
 import { CATEGORIES, LIMITS, VIP_MODES } from "@/lib/affiliate-rules";
-import { aiConfigured } from "@/lib/openrouter";
+import { aiDiagnostics } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,9 @@ export async function GET(request) {
   if (blocked) return blocked;
   try {
     const { deals, settings } = await listAllDeals();
-    return json({ deals, settings, categories: CATEGORIES, vipModes: VIP_MODES, hosts: allowedHosts(), limits: LIMITS, ai: aiConfigured() });
+    // Chan doan cau hinh AI (chi admin): co key / endpoint / chuoi model / van de - KHONG chua key
+    const ai = aiDiagnostics(process.env.AFFILIATE_AI_MODEL);
+    return json({ deals, settings, categories: CATEGORIES, vipModes: VIP_MODES, hosts: allowedHosts(), limits: LIMITS, ai: ai.configured, aiStatus: ai });
   } catch (err) {
     return fail(err);
   }

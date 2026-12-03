@@ -19,12 +19,12 @@ import { allowedHosts } from "./affiliate";
 import {
   CATEGORIES, CATEGORY_IDS, DEFAULT_IMAGE_HOSTS, DEFAULT_LINK_HOSTS, DealError, LIMITS, checkHttpsUrl, cleanText, hostAllowed,
 } from "./affiliate-rules";
-import { AiError, aiConfigured, chat, parseJsonObject, pickModel } from "./openrouter";
+import { AiError, aiChat, aiConfigured, parseJsonObject } from "./ai";
 
 const FETCH_TIMEOUT_MS = 7_000; // moi lan tai
 const RESOLVE_BUDGET_MS = 12_000; // tong thoi gian giai ma link (<= 3 lan tai)
 const FETCH_MAX_BYTES = 1_500_000;
-const AI_TIMEOUT_MS = 15_000;
+const AI_TIMEOUT_MS = 16_000; // KEY1..KEY4 (Gemini) -> OpenRouter, trong ngan sach route (maxDuration)
 const SCAN_CHARS = 600_000; // chi quet phan dau trang (meta / JSON-LD nam o <head>)
 const cut = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -410,10 +410,11 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 async function defaultAi(context) {
-  const content = await chat({
-    model: pickModel(process.env.AFFILIATE_AI_MODEL),
+  const { content, model, key } = await aiChat({
+    model: process.env.AFFILIATE_AI_MODEL, // model OpenRouter rieng (nhanh du phong); Gemini dung GEMINI_MODEL
+    json: true,
     temperature: 0.2,
-    maxTokens: 400,
+    maxTokens: 700, // du cho model suy luan (router free) van con cho JSON
     timeoutMs: AI_TIMEOUT_MS,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
@@ -421,8 +422,8 @@ async function defaultAi(context) {
     ],
   });
   const data = parseJsonObject(content);
-  if (!data) throw new AiError("AI trả về không đúng định dạng JSON", "ai_bad_json");
-  return data;
+  if (!data) throw new AiError("AI trả về không đúng định dạng JSON", "ai_bad_json", { hint: `${key}: model ${model} không trả JSON – thử đổi GEMINI_MODEL / AFFILIATE_AI_MODEL / OPENROUTER_MODEL.` });
+  return { ...data, __model: model, __key: key };
 }
 
 // ---------------------------------------------------------------------------- luong chinh
@@ -430,7 +431,7 @@ async function defaultAi(context) {
 /**
  * Goi y thong tin deal cho 1 link affiliate (+ van ban dan tuy chon). KHONG ghi Turso.
  * @returns {Promise<{ suggestion: {title, price_label, category, image_url, description}, filled: string[],
- *   warnings: string[], source: { fetched, host, ai, aiError, resolved, pasted, fetches } }>}
+ *   warnings: string[], source: { fetched, host, ai, aiError, aiHint, aiKey, model, resolved, pasted, fetches } }>}
  */
 export async function autofillDeal(input, { text = "", fetchPage = safeFetch, callAi = defaultAi, hosts = allowedHosts(), useAi = aiConfigured(), budgetMs = RESOLVE_BUDGET_MS } = {}) {
   const checked = checkHttpsUrl(input, hosts.link, { label: "Link affiliate" });
@@ -486,7 +487,7 @@ export async function autofillDeal(input, { text = "", fetchPage = safeFetch, ca
       return null;
     }
   })();
-  const source = { fetched: realPage, host, ai: false, aiError: null, resolved: product?.clean || null, pasted: Boolean(pasted.text), fetches: resolved.fetches };
+  const source = { fetched: realPage, host, ai: false, aiError: null, aiHint: null, aiKey: null, model: null, resolved: product?.clean || null, pasted: Boolean(pasted.text), fetches: resolved.fetches };
 
   // 3. Khong co du lieu -> khong goi AI (tranh bia ten)
   if (!baseTitle && !pasted.text) {
@@ -517,6 +518,8 @@ export async function autofillDeal(input, { text = "", fetchPage = safeFetch, ca
   try {
     const ai = await callAi(context);
     source.ai = true;
+    if (typeof ai?.__model === "string") source.model = cut(ai.__model, 120);
+    if (typeof ai?.__key === "string" && /^(KEY[1-4]|OPENROUTER_API_KEY)$/.test(ai.__key)) source.aiKey = ai.__key; // chi TEN bien
     // Nguon doi chieu gia: KHONG gom dong hoa hong / voucher / phi ship cua van ban dan
     const sourceText = [slug, metaTitle, metaDesc, metaPrice, pasted.priceSource].filter(Boolean).join(" ");
     const title = cleanTitle(ai?.title);
@@ -530,7 +533,9 @@ export async function autofillDeal(input, { text = "", fetchPage = safeFetch, ca
     if (!suggestion.title) warnings.push("Không nhận ra tên sản phẩm trong dữ liệu – hãy nhập tay.");
   } catch (err) {
     source.aiError = err instanceof AiError ? err.code : "ai_error";
-    warnings.push(`AI chưa xử lý được (${cut(err?.message || "lỗi", 60)}) – dùng gợi ý cơ bản từ link / văn bản dán.`);
+    // Goi y cau hinh cho admin (thieu bien / sai duong dan / model 404) - AiError khong bao gio chua key
+    source.aiHint = err instanceof AiError && err.hint ? cut(err.hint, 600) : null;
+    warnings.push(`AI chưa xử lý được (${cut(err?.message || "lỗi", 80)}) – dùng gợi ý cơ bản từ link / văn bản dán.`);
   }
   return finish(suggestion, warnings, source);
 }

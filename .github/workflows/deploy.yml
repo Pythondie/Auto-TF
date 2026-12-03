@@ -80,13 +80,17 @@ jobs:
           TURSO_AUTH_TOKEN: leak-canary-turso-token-7d3e
           TMDB_API_KEY: leak-canary-tmdb-2c8f
           OPENROUTER_API_KEY: leak-canary-openrouter-8e4b
+          KEY1: leak-canary-gemini-key1-1a2b
+          KEY2: leak-canary-gemini-key2-3c4d
+          KEY3: leak-canary-gemini-key3-5e6f
+          KEY4: leak-canary-gemini-key4-7a8b
           TELEGRAM_WEBHOOK_SECRET: leak-canary-webhook-3a1f
           CRON_SECRET: leak-canary-cron-5d7c
           INSTABOX_API_KEY: ibk_leakcanary_instabox_7f2e
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
-          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|api\.instabox\.sh|X-Confirm-Delete' .next/static; then
+          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|generativelanguage\.googleapis|x-goog-api-key|OPENROUTER_API_KEY|api\.instabox\.sh|X-Confirm-Delete' .next/static; then
             echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
             exit 1
           fi
@@ -201,6 +205,16 @@ jobs:
           # Daily Quote tren Desktop: OpenRouter (model free) - chi dung phia server. Khong co -> quote mac dinh
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+          OPENROUTER_FALLBACK_MODELS: ${{ vars.OPENROUTER_FALLBACK_MODELS }}
+          OPENROUTER_API_URL: ${{ vars.OPENROUTER_API_URL }}
+          AFFILIATE_AI_MODEL: ${{ vars.AFFILIATE_AI_MODEL }}
+          # AI chinh: Gemini (Google AI Studio) - thu lan luot KEY1 -> KEY4, roi moi toi OPENROUTER_API_KEY (lib/ai.js)
+          KEY1: ${{ secrets.KEY1 }}
+          KEY2: ${{ secrets.KEY2 }}
+          KEY3: ${{ secrets.KEY3 }}
+          KEY4: ${{ secrets.KEY4 }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_FALLBACK_MODELS: ${{ vars.GEMINI_FALLBACK_MODELS }}
           # Nang cap VIP (chuyen khoan VietQR, admin duyet qua Telegram). So tai khoan / ten chu TK: Secret hoac Variable
           BANK_ACCOUNT_NO: ${{ secrets.BANK_ACCOUNT_NO || vars.BANK_ACCOUNT_NO }}
           BANK_ACCOUNT_NAME: ${{ secrets.BANK_ACCOUNT_NAME || vars.BANK_ACCOUNT_NAME }}
@@ -229,9 +243,10 @@ jobs:
           }
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
           runtime_env=(); missing=(); optional_missing=()
-          vip_missing=()
+          vip_missing=(); ai_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
-                      OPENROUTER_API_KEY OPENROUTER_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET \
+                      KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
+                      OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET \
                       INSTABOX_API_KEY INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
                       INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES; do
             if [ -n "${!name}" ]; then
@@ -248,10 +263,12 @@ jobs:
               :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
             elif [[ "$name" == INSTABOX_* ]]; then
               :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
-            elif [[ "$name" == OPENROUTER_MODEL ]]; then
-              :  # tuy chon, mac dinh meta-llama/llama-3-8b-instruct:free
+            elif [[ "$name" == KEY[234] || "$name" == GEMINI_* || "$name" == AFFILIATE_AI_MODEL || "$name" == OPENROUTER_MODEL || "$name" == OPENROUTER_FALLBACK_MODELS || "$name" == OPENROUTER_API_URL ]]; then
+              :  # tuy chon: key Gemini du phong / model (mac dinh gemini-flash-lite-latest, openrouter/free) / endpoint
+            elif [[ "$name" == KEY1 ]]; then
+              if [ -z "$KEY2$KEY3$KEY4" ]; then ai_missing+=("KEY1..KEY4 (Gemini)"); fi
             elif [[ "$name" == OPENROUTER_API_KEY ]]; then
-              annotate notice "Daily Quote chua co OpenRouter" "Chua co secret OPENROUTER_API_KEY -> Desktop hien quote Gothic mac dinh (xoay vong theo ngay). Tao key mien phi tai openrouter.ai/keys roi them vao GitHub Secrets"
+              ai_missing+=("OPENROUTER_API_KEY (du phong)")
             elif [[ "$name" == TMDB_* ]]; then
               annotate notice "Rap phim chua co TMDB" "Chua co secret TMDB_API_KEY -> /cinema van chay (thu vien + phat nhanh) nhung khong tim / hien metadata phim. Lay key tai themoviedb.org/settings/api"
             else
@@ -264,6 +281,9 @@ jobs:
           fi
           if [ ${#vip_missing[@]} -gt 0 ]; then
             annotate notice "VIP chua nhan thanh toan" "Chua co ${vip_missing[*]} (GitHub Secrets hoac Variables) -> /pricing hien 'Tam ngung nhan thanh toan'. Dat so tai khoan BIDV + ten chu tai khoan roi chay lai workflow."
+          fi
+          if [ ${#ai_missing[@]} -gt 0 ]; then
+            annotate notice "AI chua du key" "Chua co secret: ${ai_missing[*]}. Thu tu goi AI: KEY1 -> KEY2 -> KEY3 -> KEY4 (Gemini, aistudio.google.com/apikey) -> OPENROUTER_API_KEY (openrouter.ai/keys) -> goi y co ban. Thieu het -> Daily Quote dung quote mac dinh, Tu dien bang AI chi doc link / van ban dan."
           fi
           if [ ${#optional_missing[@]} -gt 0 ]; then
             annotate notice "Rate limit dung bo nho tam" "Chua co ${optional_missing[*]} -> rate limit theo tung instance. Them Upstash Redis de dung chung."

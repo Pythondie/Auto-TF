@@ -1,6 +1,6 @@
 "use client";
 
-// Khoi Daily Quote tren Desktop: quote Dark Gothic cua hom nay tu /api/daily-quote (OpenRouter + cache Turso).
+// Khoi Daily Quote tren Desktop: quote Dark Gothic cua hom nay tu /api/daily-quote (AI phia server + cache Turso).
 //  - Luu ban sao theo ngay trong localStorage -> mo lai trang trong ngay hien ngay, khong goi API.
 //  - Server render san quote (initialQuote) neu co ngay -> hien o lan ve dau tien (LCP), khong fade.
 //  - Quote tai phia client: fade 200ms bang CSS (khong framer-motion).
