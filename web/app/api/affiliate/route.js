@@ -13,19 +13,23 @@ const CACHE = "public, max-age=60, s-maxage=120, stale-while-revalidate=600";
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  if (!affiliateConfigured()) {
-    return NextResponse.json({ enabled: false, vipMode: "normal", deals: [], configured: false }, { headers: { "Cache-Control": "public, max-age=300" } });
-  }
   let payload;
-  try {
-    payload = await publicDeals();
-  } catch (err) {
-    console.error(`[affiliate] ${err?.message || err}`);
-    return NextResponse.json({ error: "Chưa tải được Góc Deal – thử lại sau ít phút.", code: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  let cache = CACHE;
+  if (!affiliateConfigured()) {
+    // Chua cau hinh Turso: Goc Deal tat (van co ETag -> trinh duyet nhan 304 rong)
+    payload = { enabled: false, vipMode: "normal", deals: [], configured: false };
+    cache = "public, max-age=300";
+  } else {
+    try {
+      payload = await publicDeals();
+    } catch (err) {
+      console.error(`[affiliate] ${err?.message || err}`);
+      return NextResponse.json({ error: "Chưa tải được Góc Deal – thử lại sau ít phút.", code: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
   }
   const body = JSON.stringify(payload);
   const etag = `W/"${crypto.createHash("sha1").update(body).digest("base64url").slice(0, 27)}"`;
-  const headers = { ETag: etag, "Cache-Control": CACHE, "Content-Type": "application/json" };
+  const headers = { ETag: etag, "Cache-Control": cache, "Content-Type": "application/json" };
   if ((request.headers.get("if-none-match") || "").split(/\s*,\s*/).includes(etag)) {
     return new NextResponse(null, { status: 304, headers });
   }
