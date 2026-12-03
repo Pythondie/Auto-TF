@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Globe, Smartphone, TabletSmartphone, Workflow } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Database, Gem, Globe, Smartphone, TabletSmartphone, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -95,6 +95,18 @@ export const APPS = [
     size: "w-[980px] h-[760px]",
     keywords: "dien thoai ao phone android simulator gia lap cloud instabox ghi chu danh ba dong ho vip",
     component: lazyApp(() => import("./Phone")),
+  },
+  {
+    // Goc Deal / Shopee Affiliate: an khoi Dock / man hinh chinh / bang lenh khi admin tat, chua co deal
+    // hoac VIP + che do "an" (optional -> loc bang useDealsHidden). Mo bang ?app=deals van hien thong bao ro rang.
+    id: "deals",
+    title: "Góc Deal",
+    icon: Gem,
+    tint: "text-amber-300",
+    size: "w-[920px] h-[680px]",
+    optional: true,
+    keywords: "goc deal goi y shopee affiliate san pham khuyen mai giam gia mua sam",
+    component: lazyApp(() => import("./Deals")),
   },
   {
     id: "vault",

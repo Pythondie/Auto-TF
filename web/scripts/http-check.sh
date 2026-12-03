@@ -66,7 +66,7 @@ api() {
 
 echo "== Kiểm tra HTTP: $BASE"
 # Trang chinh -> 200 (kem CSP / nonce)
-for p in / /cinema /pricing /arcade /gioi-thieu /settings/theme "/?app=automation"; do page "$p" 200; done
+for p in / /cinema /pricing /arcade /gioi-thieu /settings/theme "/?app=automation" "/?app=deals"; do page "$p" 200; done
 # Soft-404 da sua: id sai dinh dang / khong ton tai -> 404 THAT (khong phai 200 + "khong tim thay")
 page /cinema/abc 404
 page /cinema/movie-abc 404
@@ -105,6 +105,17 @@ for sig in "" "v1,$(printf 'gia-mao' | base64)"; do
     *) record 1 "$name" "HTTP $code (mong đợi 401) $(head -c 160 "$TMP/wh")" ;;
   esac
 done
+# Goc Deal: GET cong khai (chi deal dang bat, cache CDN ngan) -> 200 + ETag; gui lai If-None-Match -> 304.
+# Quan ly Affiliate: chi admin -> khach 401, POST thieu CSRF -> 403 (khong bao gio ghi duoc deal)
+api GET /api/affiliate 200 -H "x-requested-with: AutoTF-Dashboard"
+grep -q '"deals":\[' "$TMP/api" && record 0 "Góc Deal: JSON" "có mảng deals" || record 1 "Góc Deal: JSON" "$(head -c 160 "$TMP/api")"
+etag=$(fetch -o /dev/null -D - -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" "$BASE/api/affiliate" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag"{print $2}')
+if [ -n "$etag" ]; then api GET /api/affiliate 304 -H "x-requested-with: AutoTF-Dashboard" -H "If-None-Match: $etag"
+else record 1 "GET /api/affiliate (ETag)" "thiếu ETag"; fi
+api GET /api/admin/affiliate 401 -H "x-requested-with: AutoTF-Dashboard"
+api POST /api/admin/affiliate 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" \
+  --data '{"title":"x","affiliate_url":"https://shopee.vn/x"}'
+api DELETE /api/admin/affiliate 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"id":"d_aaaaaaaaaaaa"}'
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
