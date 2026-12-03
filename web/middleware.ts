@@ -130,7 +130,7 @@ const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
 const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi VIP / admin) - cung bucket admintool
-const AFFILIATE_ADMIN = "/api/admin/affiliate"; // Quan ly Goc Deal (chi admin) - cung bucket admintool
+const AFFILIATE_ADMIN = "/api/admin/affiliate"; // Quan ly Goc Deal + /autofill (chi admin) - cung bucket admintool
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
 const ARCADE_FRAME = "/arcade/play";
@@ -202,7 +202,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN ? "admintool" : "main");
+  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool" : "main");
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));

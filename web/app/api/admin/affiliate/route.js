@@ -1,5 +1,6 @@
 // Quan ly Goc Deal / Shopee Affiliate - CHI admin (cookie phien sau OTP Telegram) + chong CSRF.
-//  GET                         -> { deals (ca deal tat), settings, categories, hosts, limits }
+//  GET                         -> { deals (ca deal tat), settings, categories, hosts, limits, ai (da cau hinh AI chua) }
+//  (Tu dien bang AI: POST /api/admin/affiliate/autofill - route rieng)
 //  POST   { title, affiliate_url, ... }          -> them deal (201)
 //  PATCH  { id, ...truong can sua }               -> sua / bat-tat deal
 //  PATCH  { settings: { enabled, vipMode } }      -> cau hinh widget
@@ -11,6 +12,7 @@ import {
   affiliateConfigured, allowedHosts, createDeal, deleteDeal, DealError, listAllDeals, saveSettings, updateDeal,
 } from "@/lib/affiliate";
 import { CATEGORIES, LIMITS, VIP_MODES } from "@/lib/affiliate-rules";
+import { aiConfigured } from "@/lib/openrouter";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,7 @@ export async function GET(request) {
   if (blocked) return blocked;
   try {
     const { deals, settings } = await listAllDeals();
-    return json({ deals, settings, categories: CATEGORIES, vipModes: VIP_MODES, hosts: allowedHosts(), limits: LIMITS });
+    return json({ deals, settings, categories: CATEGORIES, vipModes: VIP_MODES, hosts: allowedHosts(), limits: LIMITS, ai: aiConfigured() });
   } catch (err) {
     return fail(err);
   }

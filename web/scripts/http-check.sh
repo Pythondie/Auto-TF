@@ -119,6 +119,8 @@ api GET /api/admin/affiliate 401 -H "x-requested-with: AutoTF-Dashboard"
 api POST /api/admin/affiliate 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" \
   --data '{"title":"x","affiliate_url":"https://shopee.vn/x"}'
 api DELETE /api/admin/affiliate 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"id":"d_aaaaaaaaaaaa"}'
+# Tu dien bang AI: chi admin + CSRF -> khach thieu CSRF 403 (khong bao gio doc link / goi AI). Bucket admintool.
+api POST /api/admin/affiliate/autofill 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"url":"https://s.shopee.vn/x"}'
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
