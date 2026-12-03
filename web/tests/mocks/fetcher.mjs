@@ -7,3 +7,4 @@ export async function safeFetch(url) {
   if (typeof v === "object") return { status: 200, text: v.text, contentType: "text/xml" };
   return { status: v, text: "", contentType: "text/plain" };
 }
+export const BROWSER_UA = Object.freeze({ desktop: "test-desktop-ua", mobile: "test-mobile-ua" });
