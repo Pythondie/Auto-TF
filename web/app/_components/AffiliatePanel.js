@@ -3,9 +3,9 @@
 // Quan ly Affiliate (Shopee) - CHI admin (tai rieng, khach khong tai JS nay; API /api/admin/affiliate tra 401 voi khach).
 // Dan nhanh: ten, gia / khuyen mai, link anh, link Shopee Affiliate, danh muc, bat / tat -> hien tren Goc Deal ngay
 // (toi da ~2 phut do cache CDN), khong sua code / deploy lai. Kiem tra URL o trinh duyet + kiem lai o server.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, Eye, EyeOff, Gem, Pencil, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { CATEGORIES, DealError, LIMITS, categoryLabel, cleanDeal, safeHref } from "@/lib/affiliate-rules";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, ExternalLink, Eye, EyeOff, Gem, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { CATEGORIES, DealError, LIMITS, categoryLabel, checkHttpsUrl, cleanDeal, safeHref } from "@/lib/affiliate-rules";
 import { api } from "../_lib/api";
 import { setDealsMeta } from "../_lib/deals";
 import DealImage from "./DealImage";
@@ -20,6 +20,9 @@ const VIP_MODE_VI = {
   hidden: "Ẩn hẳn Góc Deal với VIP",
 };
 const send = (method, body) => api(API, { method, body: JSON.stringify(body) });
+// Tu dien bang AI: server doc metadata link + AI (key chi o server) -> goi y; KHONG luu deal
+const AUTOFILL_API = "/api/admin/affiliate/autofill";
+const FIELD_VI = { title: "Tên", price_label: "Giá", category: "Danh mục", image_url: "Ảnh", description: "Mô tả" };
 
 const FIELD = "h-10 w-full min-w-0 rounded-control border border-white/12 bg-black/30 px-3 text-sm text-stone-100 outline-offset-2 placeholder:text-stone-600 hover:border-white/25 focus:border-accent-400/50 aria-[invalid=true]:border-blood-500/70";
 
@@ -47,6 +50,10 @@ export default function AffiliatePanel() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [armed, setArmed] = useState(null); // id cho xac nhan xoa
+  // { busy, url, result: { filled, warnings, source }, error, prev (form truoc khi dien -> Hoan tac) }
+  const [auto, setAuto] = useState(null);
+  const formRef = useRef(form);
+  useEffect(() => { formRef.current = form; }, [form]);
 
   const syncMeta = (deals, settings) => setDealsMeta({ enabled: settings.enabled, vipMode: settings.vipMode, count: deals.filter((d) => d.is_active).length });
 
@@ -91,7 +98,43 @@ export default function AffiliatePanel() {
     setForm(EMPTY);
     setEditing(null);
     setErrors({});
+    setAuto(null);
   };
+
+  async function runAutofill() {
+    const url = form.affiliate_url.trim();
+    setAuto({ busy: true, url });
+    setErrors((x) => ({ ...x, affiliate_url: undefined }));
+    try {
+      const r = await api(AUTOFILL_API, { method: "POST", body: JSON.stringify({ url }) });
+      const cur = formRef.current;
+      // Admin da doi link trong luc cho -> bo ket qua cu
+      if (cur.affiliate_url.trim() !== url) {
+        setAuto(null);
+        return;
+      }
+      const s = r.suggestion || {};
+      const next = { ...cur };
+      // Chi ghi de o co goi y (o trong / khong chac -> giu nguyen gia tri admin da nhap)
+      for (const k of ["title", "price_label", "description", "image_url"]) if (s[k]) next[k] = s[k];
+      if (s.category && (s.category !== "khac" || cur.category === "khac")) next.category = s.category;
+      setForm(next);
+      setErrors({});
+      setAuto({ busy: false, url, result: r, prev: cur });
+    } catch (err) {
+      if (err.data?.field === "affiliate_url") {
+        setErrors({ affiliate_url: err.message });
+        setAuto(null);
+      } else {
+        setAuto({ busy: false, url, error: err.message || "Không tự điền được – hãy nhập tay." });
+      }
+    }
+  }
+
+  function undoAutofill() {
+    if (auto?.prev) setForm(auto.prev);
+    setAuto(null);
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -173,6 +216,7 @@ export default function AffiliatePanel() {
   function edit(deal) {
     setEditing(deal.id);
     setErrors({});
+    setAuto(null);
     setForm({
       title: deal.title, price_label: deal.price_label, description: deal.description, image_url: deal.image_url,
       affiliate_url: deal.affiliate_url, category: deal.category, sort_order: deal.sort_order, is_active: deal.is_active,
@@ -180,6 +224,7 @@ export default function AffiliatePanel() {
   }
 
   const deals = useMemo(() => data?.deals || [], [data]);
+  const linkOk = Boolean(data && !checkHttpsUrl(form.affiliate_url, data.hosts.link).error);
   const activeCount = deals.filter((d) => d.is_active).length;
   const settings = data?.settings;
   const summary = !data ? "Chỉ admin"
@@ -236,11 +281,53 @@ export default function AffiliatePanel() {
                 <span className="text-[11px] text-stone-500">Xem trước ảnh</span>
               </div>
               <div className="grid min-w-0 gap-3 @lg:grid-cols-2">
+                <div className="grid min-w-0 items-start gap-2 @md:grid-cols-[1fr_auto] @lg:col-span-2">
+                  <Field label="Link Shopee Affiliate *" error={errors.affiliate_url}>
+                    <input value={form.affiliate_url} onChange={set("affiliate_url")} inputMode="url" placeholder="https://s.shopee.vn/…" aria-invalid={Boolean(errors.affiliate_url)} className={FIELD} data-testid="affiliate-url" />
+                  </Field>
+                  <Button type="button" size="sm" icon={Sparkles} busy={Boolean(auto?.busy)} disabled={!linkOk || saving}
+                    onClick={runAutofill} className="!h-10 @md:mt-5" data-testid="affiliate-autofill"
+                    title={linkOk ? "Đọc thông tin từ link và điền gợi ý vào form (chưa lưu)" : "Dán link Shopee hợp lệ (https://s.shopee.vn/…) trước"}>
+                    {auto?.busy ? "Đang đọc link…" : "Tự điền bằng AI"}
+                  </Button>
+                </div>
+                {!auto && linkOk && !data.ai && (
+                  <p className="-mt-1 text-[11px] text-stone-500 @lg:col-span-2">AI chưa cấu hình trên server (OPENROUTER_API_KEY) – nút sẽ chỉ điền từ metadata của link.</p>
+                )}
+                {auto && !auto.busy && (
+                  <div role="status" aria-live="polite" data-testid="affiliate-autofill-status"
+                    className={`rounded-xl border px-3 py-2.5 text-xs @lg:col-span-2 ${auto.error ? "border-blood-500/30 bg-blood-500/[0.07] text-red-200" : "border-accent-400/25 bg-accent-400/[0.06] text-stone-300"}`}>
+                    <div className="flex items-start gap-2">
+                      {auto.error ? <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" /> : <Sparkles className="mt-px size-3.5 shrink-0 text-accent-300" aria-hidden="true" />}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        {auto.error ? <p>{auto.error}</p> : (
+                          <>
+                            <p className="text-stone-200">
+                              {auto.result.filled.length
+                                ? <>Đã điền gợi ý: <b className="font-medium">{auto.result.filled.map((k) => FIELD_VI[k]).join(", ")}</b></>
+                                : "Chưa điền được ô nào từ link này."}
+                              {auto.result.filled.length > 0 && (
+                                <span className="text-stone-500"> · {auto.result.source.ai ? "AI + metadata" : auto.result.source.fetched ? "metadata trang" : "suy đoán từ đường dẫn"}</span>
+                              )}
+                            </p>
+                            {auto.result.warnings.length > 0 && (
+                              <ul className="space-y-0.5 text-amber-200/90" data-testid="affiliate-autofill-warnings">
+                                {auto.result.warnings.map((w) => <li key={w}>• {w}</li>)}
+                              </ul>
+                            )}
+                            <p className="text-stone-500">Chưa lưu gì – kiểm tra lại rồi bấm <b className="font-medium text-stone-300">{editing ? "Lưu thay đổi" : "Thêm deal"}</b>.</p>
+                          </>
+                        )}
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {auto.prev && <Button size="sm" variant="ghost" icon={Undo2} onClick={undoAutofill} data-testid="affiliate-autofill-undo">Hoàn tác</Button>}
+                        <Button size="icon" variant="ghost" className="!size-8" icon={X} aria-label="Ẩn thông báo tự điền" onClick={() => setAuto(null)} />
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <Field label="Tên sản phẩm *" hint={`${form.title.length}/${LIMITS.title}`} error={errors.title} className="@lg:col-span-2">
                   <input value={form.title} onChange={set("title")} maxLength={LIMITS.title} placeholder="Tai nghe Bluetooth chống ồn…" aria-invalid={Boolean(errors.title)} className={FIELD} data-testid="affiliate-title" />
-                </Field>
-                <Field label="Link Shopee Affiliate *" error={errors.affiliate_url} className="@lg:col-span-2">
-                  <input value={form.affiliate_url} onChange={set("affiliate_url")} inputMode="url" placeholder="https://s.shopee.vn/…" aria-invalid={Boolean(errors.affiliate_url)} className={FIELD} data-testid="affiliate-url" />
                 </Field>
                 <Field label="Giá / khuyến mãi" hint={`${form.price_label.length}/${LIMITS.price}`} error={errors.price_label}>
                   <input value={form.price_label} onChange={set("price_label")} maxLength={LIMITS.price} placeholder="199.000đ · -35%" className={FIELD} data-testid="affiliate-price" />
