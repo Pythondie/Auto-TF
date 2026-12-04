@@ -6,6 +6,10 @@ const run = (stmt) => {
   const { sql, args = [] } = typeof stmt === "string" ? { sql: stmt } : stmt;
   const p = sqlite.prepare(sql);
   if (/^\s*(select|with)/i.test(sql)) return { rows: p.all(...args), rowsAffected: 0 };
+  if (/\breturning\b/i.test(sql)) {
+    const rows = p.all(...args);
+    return { rows, rowsAffected: rows.length };
+  }
   const r = p.run(...args);
   return { rows: [], rowsAffected: Number(r.changes) };
 };

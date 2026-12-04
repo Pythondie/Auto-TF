@@ -18,7 +18,7 @@ const MAX_BODY = 24 * 1024; // url + van ban dan (4000 ky tu tieng Viet ~ 12 KB 
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
 
   // Moi lan goi ton 1 luot AI -> them gioi han rieng (ngoai bucket admintool 40/phut cua middleware)

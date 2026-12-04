@@ -108,3 +108,12 @@ export async function requestPersist() {
 export function usePwa() {
   return useSyncExternalStore(subscribe, () => state, () => SERVER_STATE);
 }
+
+/** Dang xuat: bao Service Worker xoa trang HTML da luu offline (may dung chung khong lo du lieu tai khoan). */
+export function purgePrivateCache() {
+  try {
+    navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
+  } catch {
+    /* khong co SW: khong co gi de xoa */
+  }
+}

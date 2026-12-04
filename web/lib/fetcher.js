@@ -32,18 +32,40 @@ for (const [ip, prefix] of [
 for (const [ip, prefix] of [
   ["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
   ["2001:db8::", 32], ["2001::", 32], ["2002::", 16], ["100::", 64],
+  ["64:ff9b:1::", 48], // NAT64 noi bo (RFC 8215) - chi dung trong mang rieng
 ]) blocked.addSubnet(ip, prefix, "ipv6");
 
-/** IPv6 nhung IPv4 (::ffff:a.b.c.d, 64:ff9b::a.b.c.d) -> tach ra de kiem tra theo IPv4. */
-function embeddedV4(ip) {
-  const m = /^(?:::ffff:|64:ff9b::)(?:0:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (m) return m[1];
-  const hex = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(ip);
-  if (hex) {
-    const a = parseInt(hex[1], 16);
-    const b = parseInt(hex[2], 16);
-    return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`;
+/** "::ffff:1.2.3.4" / "0:0:0:0:0:ffff:102:304" -> 8 nhom 16 bit (null neu khong hop le). */
+function ipv6Groups(ip) {
+  let s = String(ip).toLowerCase().split("%")[0];
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number);
+    s = `${s.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+  const groups = [...head, ...Array(fill).fill("0"), ...tail].map((h) => parseInt(h, 16));
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
+}
+
+/**
+ * IPv6 mang theo IPv4 -> tach IPv4 ra de kiem tra theo dai IPv4 (chong vuot SSRF bang "::127.0.0.1" ...):
+ *   ::a.b.c.d (::/96, IPv4-compatible) · ::ffff:a.b.c.d (mapped) · ::ffff:0:a.b.c.d (SIIT)
+ *   64:ff9b::/96 (NAT64 cong khai). (64:ff9b:1::/48 - NAT64 noi bo - bi chan han trong danh sach IPv6.)
+ */
+function embeddedV4(ip) {
+  const g = ipv6Groups(ip);
+  if (!g) return null;
+  const zero = (from, to) => g.slice(from, to).every((x) => x === 0);
+  const v4 = `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
+  if (zero(0, 5) && (g[5] === 0 || g[5] === 0xffff)) return v4; // "::" -> 0.0.0.0, "::1" -> 0.0.0.1: deu nam trong 0/8
+  if (zero(0, 4) && g[4] === 0xffff && g[5] === 0) return v4;
+  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return v4;
   return null;
 }
 
@@ -51,9 +73,9 @@ export function isBlockedIp(ip) {
   const family = net.isIP(ip);
   if (family === 4) return blocked.check(ip, "ipv4");
   if (family === 6) {
+    if (blocked.check(ip, "ipv6")) return true;
     const v4 = embeddedV4(ip);
-    if (v4) return blocked.check(v4, "ipv4");
-    return blocked.check(ip, "ipv6");
+    return v4 ? blocked.check(v4, "ipv4") : false;
   }
   return true;
 }

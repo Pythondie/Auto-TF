@@ -20,7 +20,7 @@ const notConfigured = () => json({ error: "Chưa cấu hình INSTABOX_API_KEY tr
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
   if (!instaboxConfigured()) return json({ configured: false });
   try {
@@ -33,7 +33,7 @@ export async function GET(request) {
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
   if (!instaboxConfigured()) return notConfigured();
 

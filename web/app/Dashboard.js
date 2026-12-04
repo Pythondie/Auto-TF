@@ -10,6 +10,7 @@ import { useDesktop } from "./_desktop/DesktopContext";
 import LoginPanel from "./_components/LoginPanel";
 import { refreshPlan } from "./_lib/plan";
 import { forgetCloud } from "./_lib/vault";
+import { purgePrivateCache } from "./_lib/pwa";
 import OverviewBar from "./_components/OverviewBar";
 import RunDrawer from "./_components/RunDrawer";
 import Toolbar from "./_components/Toolbar";
@@ -201,9 +202,11 @@ export default function Dashboard() {
     refreshPlan().catch(() => {}); // quyen admin -> mo khoa trinh phat / Dock ngay
   }
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+  async function logout(all = false) {
+    // all = true: thu hoi MOI phien admin (may khac / cookie bi sao chep) tren server
+    await api("/api/auth/logout", { method: "POST", body: JSON.stringify({ all }) }).catch(() => {});
     forgetCloud(); // xoa ban sao Turso tren may, quay ve che do khach
+    purgePrivateCache(); // trang HTML luu offline co the chua du lieu admin
     refreshPlan().catch(() => {});
     setRuns({});
     setStates({});
@@ -363,6 +366,11 @@ export default function Dashboard() {
         { id: "refresh", group: "Bảng điều khiển", icon: RefreshCw, title: "Làm mới trạng thái", keywords: "refresh lam moi reload", run: () => actions.current.loadRuns() },
         { id: "failed", group: "Bảng điều khiển", icon: SearchX, title: "Lọc workflow thất bại", keywords: "loc filter that bai failed", run: () => actions.current.setFilter("failed") },
         { id: "logout", group: "Bảng điều khiển", icon: LogOut, title: "Đăng xuất", keywords: "dang xuat logout", run: () => actions.current.logout() },
+        {
+          id: "logout-all", group: "Bảng điều khiển", icon: LogOut, title: "Đăng xuất mọi thiết bị",
+          subtitle: "Thu hồi mọi phiên admin – dùng khi nghi lộ cookie / quên đăng xuất máy lạ",
+          keywords: "dang xuat moi thiet bi logout all sessions revoke thu hoi", run: () => actions.current.logout(true),
+        },
       );
     }
     return list;
@@ -422,7 +430,7 @@ export default function Dashboard() {
             <AnimatePresence>
               {authed && (
                 <motion.div key="logout" variants={popVariants} initial="hidden" animate="show" exit="exit">
-                  <GlassButton icon={LogOut} onClick={logout}>Đăng xuất</GlassButton>
+                  <GlassButton icon={LogOut} onClick={() => logout()}>Đăng xuất</GlassButton>
                 </motion.div>
               )}
             </AnimatePresence>

@@ -12,7 +12,7 @@ export async function GET(request) {
   let csrf = null;
   if (config.github && config.telegram) csrf = csrfToken(request);
 
-  const role = roleOf(request);
+  const role = await roleOf(request);
   const res = NextResponse.json({
     role,
     authenticated: role === "admin",

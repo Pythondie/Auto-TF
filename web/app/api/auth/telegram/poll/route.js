@@ -10,7 +10,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
  * Trinh duyet hoi: nguoi dung da bam Start trong bot chua? { challenge } ->
- *  - { status: "pending" }            : chua
+ *  - { status: "pending" }            : chua (chua bam Start / chua chon ma so)
+ *  - 410                              : het han / nguoi dung chon sai ma / bam "Khong phai toi" (link da huy)
  *  - { status: "done", user } + cookie: da xac nhan -> dang nhap thanh vien (cookie HttpOnly)
  */
 export async function POST(request) {
@@ -27,7 +28,7 @@ export async function POST(request) {
     const result = await claimLogin(body?.challenge);
     if (result.status !== "done") return NextResponse.json({ status: "pending" }, { headers: NO_STORE });
     const res = NextResponse.json({ status: "done", user: publicUser(result.user) }, { headers: NO_STORE });
-    setMemberSession(res, result.user);
+    setMemberSession(res, result.user, request);
     return res;
   } catch (err) {
     if (err instanceof MemberError) return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });

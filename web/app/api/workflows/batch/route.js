@@ -11,7 +11,7 @@ export const maxDuration = 30;
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
 
   let body;

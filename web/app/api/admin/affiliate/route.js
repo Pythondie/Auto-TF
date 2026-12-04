@@ -39,17 +39,17 @@ async function readBody(request) {
 }
 
 /** Kiem tra chung: Origin / CSRF (ghi) hoac header (doc) + phien admin + Turso. null = hop le. */
-function gate(request, write) {
+async function gate(request, write) {
   const denied = write ? guardMutation(request) : guardRead(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
   if (!affiliateConfigured()) return json({ error: "Chưa cấu hình Turso (TURSO_DATABASE_URL / TURSO_AUTH_TOKEN)", code: "not_configured" }, 503);
   return null;
 }
 
 export async function GET(request) {
-  const blocked = gate(request, false);
+  const blocked = await gate(request, false);
   if (blocked) return blocked;
   try {
     const { deals, settings } = await listAllDeals();
@@ -62,7 +62,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const blocked = gate(request, true);
+  const blocked = await gate(request, true);
   if (blocked) return blocked;
   try {
     const deal = await createDeal(await readBody(request));
@@ -73,7 +73,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
-  const blocked = gate(request, true);
+  const blocked = await gate(request, true);
   if (blocked) return blocked;
   try {
     const body = await readBody(request);
@@ -89,7 +89,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
-  const blocked = gate(request, true);
+  const blocked = await gate(request, true);
   if (blocked) return blocked;
   try {
     const body = await readBody(request);

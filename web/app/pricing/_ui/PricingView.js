@@ -8,6 +8,7 @@ import { FREE_PERKS, VIP_PERKS } from "@/lib/plans";
 import { api } from "../../_lib/api";
 import { refreshPlan, setPlan, setThemePref, usePlan } from "../../_lib/plan";
 import { exportVault, importVault, loadVault } from "../../_lib/vault";
+import { purgePrivateCache } from "../../_lib/pwa";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { GlassButton, LiquidButton } from "../../_components/LiquidButton";
 
@@ -119,9 +120,16 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
         </div>
         <button type="button" onClick={onCancel} aria-label="Huỷ đăng nhập" className="text-stone-500 hover:text-white"><X className="size-5" /></button>
       </div>
+      {login.match && (
+        <div className="mt-4 flex items-center gap-4 rounded-2xl border border-white/10 bg-black/25 px-4 py-3" data-testid="login-match">
+          <span className="font-display text-4xl tabular-nums tracking-[0.15em] text-accent-200" aria-label={`Mã xác nhận ${login.match.split("").join(" ")}`}>{login.match}</span>
+          <span className="text-xs leading-relaxed text-stone-400">Mã xác nhận – trong bot hãy chọn <b className="text-stone-200">đúng số này</b>. Mã chỉ hiện trên trình duyệt của bạn, chống kẻ gian gửi link đăng nhập hộ.</span>
+        </div>
+      )}
       <ol className="mt-4 space-y-2 text-sm text-stone-300">
         <li>1. Bấm <b>Mở Telegram</b> → trong bot bấm <b>Start</b> (Bắt đầu).</li>
-        <li>2. Quay lại trang này – trang tự đăng nhập sau vài giây.</li>
+        <li>2. {login.match ? <>Bot hỏi mã số → chọn <b>{login.match}</b>.</> : "Xác nhận trong bot."}</li>
+        <li>3. Quay lại trang này – trang tự đăng nhập sau vài giây.</li>
       </ol>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <a href={login.link} target="_blank" rel="noopener noreferrer"
@@ -129,7 +137,7 @@ function LoginBox({ login, onCheck, onCancel, checking }) {
           <Send className="size-4" aria-hidden="true" /> Mở Telegram
         </a>
         <GlassButton icon={checking ? Loader2 : CheckCircle2} iconClassName={checking ? "animate-spin" : ""} onClick={onCheck} disabled={checking}>
-          Tôi đã bấm Start
+          Tôi đã xác nhận
         </GlassButton>
       </div>
       <p className="mt-4 flex items-center gap-2 text-xs text-stone-500">
@@ -264,7 +272,7 @@ export default function PricingView() {
   const [me, setMe] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);
-  const [login, setLogin] = useState(null); // { link, bot, challenge, expiresAt }
+  const [login, setLogin] = useState(null); // { link, bot, challenge, match, expiresAt }
   const [busy, setBusy] = useState(""); // login | pay | check | logout
   const pendingSince = useRef(0);
   const visible = useVisible();
@@ -293,7 +301,7 @@ export default function PricingView() {
     setError("");
     try {
       const res = await api("/api/auth/telegram/start", { method: "POST" });
-      setLogin({ link: res.link, bot: res.bot, challenge: res.challenge, expiresAt: Date.now() + res.expiresIn * 1000 });
+      setLogin({ link: res.link, bot: res.bot, challenge: res.challenge, match: res.match, expiresAt: Date.now() + res.expiresIn * 1000 });
       window.open(res.link, "_blank", "noopener,noreferrer");
     } catch (err) {
       setError(err.message);
@@ -313,7 +321,7 @@ export default function PricingView() {
         await api("/api/session").catch(() => {});
         await loadMe();
       } else if (manual) {
-        setNotice({ tone: "warn", text: "Chưa nhận được xác nhận – hãy bấm Start trong bot rồi thử lại." });
+        setNotice({ tone: "warn", text: "Chưa nhận được xác nhận – trong bot hãy bấm Start rồi chọn đúng mã số, sau đó thử lại." });
       }
     } catch (err) {
       if (err.status === 410) {
@@ -384,9 +392,11 @@ export default function PricingView() {
     setBusy("");
   }
 
-  async function logout() {
+  async function logout(all = false) {
+    // all = true: thu hoi moi phien cua tai khoan tren server (dien thoai / may khac / cookie bi sao chep)
     setBusy("logout");
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await api("/api/auth/logout", { method: "POST", body: JSON.stringify({ all }) }).catch(() => {});
+    purgePrivateCache();
     setPlan({ role: "guest", vip: false });
     setLogin(null);
     setNotice(null);
@@ -424,9 +434,10 @@ export default function PricingView() {
           Ủng hộ Tộc vinhuni bằng gói VIP: thanh toán một lần qua chuyển khoản VietQR, admin xác nhận trên Telegram,
           không tự động gia hạn, không lưu thông tin thẻ.
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <TierChip me={me} />
-          {member && <GlassButton icon={busy === "logout" ? Loader2 : LogOut} iconClassName={busy === "logout" ? "animate-spin" : ""} onClick={logout} disabled={busy === "logout"} className="px-3 py-1.5 text-xs">Đăng xuất</GlassButton>}
+          {member && <GlassButton icon={busy === "logout" ? Loader2 : LogOut} iconClassName={busy === "logout" ? "animate-spin" : ""} onClick={() => logout()} disabled={busy === "logout"} className="px-3 py-1.5 text-xs">Đăng xuất</GlassButton>}
+          {member && <GlassButton icon={ShieldCheck} onClick={() => logout(true)} disabled={busy === "logout"} className="px-3 py-1.5 text-xs" title="Thu hồi mọi phiên đăng nhập (điện thoại, máy khác, cookie bị sao chép)">Đăng xuất mọi thiết bị</GlassButton>}
         </div>
       </div>
 

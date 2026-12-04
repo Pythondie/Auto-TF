@@ -56,3 +56,15 @@ export function isTrustedSource(headers) {
   if (origin) return isAllowedOrigin(origin);
   return headers.get("sec-fetch-site") === "same-origin";
 }
+
+/**
+ * URL chuyen huong ve ten mien chinh thuc. Gan pathname qua thuoc tinh (KHONG ghep chuoi kieu new URL(path, base)):
+ * ghep chuoi voi "//evil.com" hay "/\\evil.com" se ra URL tuyet doi toi evil.com (open redirect).
+ * @param {URL} official @param {string} pathname @param {string} search
+ */
+export function officialRedirectUrl(official, pathname, search = "") {
+  const target = new URL(official.origin);
+  target.pathname = String(pathname || "/").replace(/^[/\\]+/, "/");
+  target.search = search;
+  return target;
+}

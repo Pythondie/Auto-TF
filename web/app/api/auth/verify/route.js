@@ -28,6 +28,6 @@ export async function POST(request) {
     return NextResponse.json({ error: "Không kiểm tra được mã (Turso lỗi) – thử lại sau." }, { status: 503, headers: NO_STORE });
   }
   const res = NextResponse.json({ ok: true, role: "admin" }, { headers: NO_STORE });
-  setAdminSession(res);
+  setAdminSession(res, request);
   return res;
 }

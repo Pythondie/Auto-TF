@@ -86,6 +86,7 @@ jobs:
           KEY4: leak-canary-gemini-key4-7a8b
           TELEGRAM_WEBHOOK_SECRET: leak-canary-webhook-3a1f
           CRON_SECRET: leak-canary-cron-5d7c
+          SESSION_SECRET: leak-canary-session-secret-0123456789abcdef
           INSTABOX_API_KEY: ibk_leakcanary_instabox_7f2e
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
@@ -225,6 +226,8 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           # Tuy chon: token Bearer cho /api/cron/* (bao tri Zero-Touch). Khong dat -> suy ra tu GH_PAT (sha256)
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # Tuy chon: khoa ky cookie phien rieng (>= 32 ky tu ngau nhien). Khong dat -> suy ra tu GH_PAT + bot token
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           # Tuy chon: InstaBox Sandbox trong Sanh Automation (chi admin). Khoa chi dung phia server
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
           INSTABOX_TEMPLATE: ${{ vars.INSTABOX_TEMPLATE }}
@@ -246,7 +249,7 @@ jobs:
           vip_missing=(); ai_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
                       KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
-                      OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET \
+                      OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
                       INSTABOX_API_KEY INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
                       INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES; do
             if [ -n "${!name}" ]; then
@@ -259,7 +262,7 @@ jobs:
               optional_missing+=("$name")
             elif [[ "$name" == BANK_ACCOUNT_* ]]; then
               vip_missing+=("$name")
-            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET ]]; then
+            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET || "$name" == SESSION_SECRET ]]; then
               :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
             elif [[ "$name" == INSTABOX_* ]]; then
               :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
