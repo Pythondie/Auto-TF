@@ -17,9 +17,13 @@ const KEEP_DAYS = 30;
 const TELEGRAM_TIMEOUT_MS = 5000;
 
 // ---------------------------------------------------------------------------- secret + chu ky
-/** Cac khoa HMAC hop le tu INSTABOX_WEBHOOK_SECRET (whsec_<base64>). Secret sai dinh dang bi bo qua. */
+/**
+ * Cac khoa HMAC hop le (whsec_<base64>) tu INSTABOX_WEBHOOK_SECRET va INSTABOX_WEBHOOK_SECRET_2..._5 (moi tai khoan InstaBox
+ * co endpoint webhook + secret rieng, cung tro ve /api/webhooks/instabox). Secret sai dinh dang bi bo qua.
+ */
 export function webhookKeys() {
-  return String(process.env.INSTABOX_WEBHOOK_SECRET || "")
+  const raw = [1, 2, 3, 4, 5].map((n) => process.env[n === 1 ? "INSTABOX_WEBHOOK_SECRET" : `INSTABOX_WEBHOOK_SECRET_${n}`] || "").join(" ");
+  return raw
     .split(/[\s,]+/)
     .filter((s) => s.startsWith("whsec_"))
     .map((s) => {

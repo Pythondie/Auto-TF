@@ -1,0 +1,193 @@
+// Kiem thu NHIEU TAI KHOAN InstaBox (INSTABOX_API_KEY + INSTABOX_API_KEY_2): moi tai khoan Free = 1 may.
+// May moi tao o tai khoan con cho, thao tac theo ID may dung dung khoa cua tai khoan so huu, so dem Turso tach rieng.
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+
+const K1 = "ibk_account_one_key";
+const K2 = "ibk_account_two_key";
+process.env.INSTABOX_API_KEY = K1;
+process.env.INSTABOX_API_KEY_2 = K2;
+delete process.env.INSTABOX_SNAPSHOT_ID;
+delete process.env.INSTABOX_PHONE_SNAPSHOTS;
+const ibx = await import("../lib/instabox.js");
+const emu = await import("../lib/sandbox-emulator.js");
+const phone = await import("../lib/cloud-phone.js");
+const hook = await import("../lib/instabox-webhook.js");
+const { sqlite } = await import("./mocks/db.mjs");
+
+const NOW = Date.UTC(2026, 11, 2, 10, 0);
+const iso = (t) => new Date(t).toISOString();
+const ID = (c) => `m_${c.repeat(26)}`;
+const SNAP2 = "sn_ssssssssssssssssssssssssss";
+
+const usage = (machines, { day = 20, hour = 2, minute = 0 } = {}) => [200, {
+  org: { tier: "free" }, machines, snapshots: 0, limits: { maxMachines: 1, maxSnapshots: 5 },
+  cost: { starts: { enforced: true, windows: [
+    { window: "day", included: 100, used: day, max: 100 },
+    { window: "hour", included: 50, used: hour, max: 50 },
+    { window: "minute", included: 3, used: minute, max: 3 },
+  ] } },
+}];
+
+/** Tai khoan gia: moi tai khoan co danh sach may / snapshot / luot rieng; route chon theo header X-API-Key. */
+function accounts(state) {
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const method = (init.method || "GET").toUpperCase();
+    const key = init.headers?.["X-API-Key"];
+    const acct = key === K1 ? 1 : key === K2 ? 2 : 0;
+    const s = state[acct];
+    const path = u.pathname;
+    calls.push({ acct, key: `${method} ${path}`, body: init.body ? JSON.parse(init.body) : undefined });
+    const res = (status, body) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    if (!s) return res(401, { error: { code: "invalid_key", message: "bad key" } });
+    if (method === "GET" && path === "/v1/usage") return res(...usage(s.machines.length, s.usage));
+    if (method === "GET" && path === "/v1/machines") return res(200, { machines: s.machines });
+    if (method === "GET" && path === "/v1/snapshots") return res(200, { snapshots: s.snapshots || [] });
+    if (method === "POST" && path === "/v1/machines") {
+      const body = JSON.parse(init.body);
+      const m = { id: s.newId, name: body.name, state: "running", createdAt: iso(NOW), runtime: { ready: true }, metadata: body.metadata };
+      s.machines.push(m);
+      return res(202, { id: `op_${acct}`, machineId: m.id, state: "queued" });
+    }
+    if (method === "GET" && path === `/v1/operations/op_${acct}`) return res(200, { id: `op_${acct}`, state: "succeeded" });
+    const mm = path.match(/^\/v1\/machines\/(m_[a-z2-7]{26})(\/.*)?$/);
+    const m = mm && s.machines.find((x) => x.id === mm[1]);
+    if (!m) return res(404, { error: { code: "not_found", message: "no machine" } });
+    const rest = mm[2] || "";
+    if (method === "GET" && !rest) return res(200, m);
+    if (method === "POST" && rest === "/desktop") return res(200, { installed: true, running: true });
+    if (method === "POST" && rest === "/desktop/stream") return res(200, { url: `https://dashboard.instabox.sh/desktop/${m.id}#token=t${acct}`, expiresAt: iso(NOW + 3_600_000) });
+    if (method === "DELETE" && rest === "/desktop/stream") return res(204, null);
+    if (method === "DELETE" && !rest) {
+      s.machines = s.machines.filter((x) => x !== m);
+      return res(202, { id: `op_del_${acct}`, state: "queued" });
+    }
+    return res(404, { error: { code: "not_found", message: "no route" } });
+  };
+  return { calls, restore: () => { globalThis.fetch = realFetch; } };
+}
+
+const VIP = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-1" } });
+const VIP2 = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-2" } });
+const VIP3 = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-3" } });
+const phoneOf = (id, owner) => ({ id, name: "phone-x", state: "running", createdAt: iso(NOW - 60_000), runtime: { ready: true }, metadata: { app: "tocvinhuni", via: "phone", owner } });
+
+let mock;
+beforeEach(() => {
+  for (const t of ["sandbox_launches", "cloud_phone_sessions"]) {
+    try { sqlite.exec(`DELETE FROM ${t}`); } catch { /* chua co bang */ }
+  }
+});
+afterEach(() => mock?.restore());
+
+test("accounts: doc INSTABOX_API_KEY + _2.._5, bo 'Bearer', bo khoa trung; chi co _2 van tinh la da cau hinh", () => {
+  assert.deepEqual(ibx.accountNumbers(), [1, 2]);
+  process.env.INSTABOX_API_KEY_3 = `Bearer ${K1}`; // trung tai khoan 1 -> bo
+  process.env.INSTABOX_API_KEY_4 = "ibk_four";
+  try {
+    assert.deepEqual(ibx.accountNumbers(), [1, 2, 4]);
+    delete process.env.INSTABOX_API_KEY;
+    assert.equal(ibx.instaboxConfigured(), true);
+    assert.equal(ibx.currentAccount(), 2);
+  } finally {
+    process.env.INSTABOX_API_KEY = K1;
+    delete process.env.INSTABOX_API_KEY_3;
+    delete process.env.INSTABOX_API_KEY_4;
+  }
+});
+
+test("phone: TK 1 da co nguoi dung -> VIP moi duoc tao may o TK 2 (dung khoa TK 2), so dem Turso ghi account = 2", async () => {
+  const busy = ID("a");
+  mock = accounts({ 1: { machines: [phoneOf(busy, VIP2.owner)] }, 2: { machines: [], newId: ID("b") } });
+  const st = await phone.phoneStatus(VIP, NOW);
+  assert.equal(st.busy, false, "con TK 2 -> khong bao 'dang ban'");
+  assert.deepEqual(st.quota.slot, { used: 1, max: 2 });
+  assert.equal(st.accounts, undefined, "VIP khong thay chi tiet tai khoan");
+
+  const r = await phone.launchPhone(VIP, {}, NOW);
+  assert.equal(r.sandboxId, ID("b"));
+  assert.match(r.iframeUrl, /#token=t2$/);
+  const create = mock.calls.find((c) => c.key === "POST /v1/machines");
+  assert.equal(create.acct, 2);
+  assert.ok(mock.calls.filter((c) => c.key.startsWith(`POST /v1/machines/${ID("b")}`)).every((c) => c.acct === 2));
+  assert.equal(sqlite.prepare("SELECT account FROM sandbox_launches WHERE machine_id = ?").get(ID("b")).account, 2);
+});
+
+test("phone: ngat ket noi may o TK 2 -> tu tim tai khoan, DELETE bang khoa TK 2 (khong dung TK 1)", async () => {
+  const mine = ID("c");
+  mock = accounts({ 1: { machines: [] }, 2: { machines: [phoneOf(mine, VIP.owner)] } });
+  const r = await phone.stopPhone(VIP, mine, NOW);
+  assert.equal(r.success, true);
+  const del = mock.calls.filter((c) => c.key === `DELETE /v1/machines/${mine}`);
+  assert.equal(del.length, 1);
+  assert.equal(del[0].acct, 2);
+});
+
+test("phone: ca 2 tai khoan deu co nguoi dung -> 409 slot_busy; phien cua minh o TK 2 -> 409 phone_exists", async () => {
+  mock = accounts({ 1: { machines: [phoneOf(ID("d"), VIP2.owner)] }, 2: { machines: [phoneOf(ID("e"), VIP3.owner)] } });
+  await assert.rejects(phone.launchPhone(VIP, {}, NOW), (e) => e.code === "slot_busy");
+  const st = await phone.phoneStatus(VIP, NOW);
+  assert.equal(st.busy, true);
+  mock.restore();
+  mock = accounts({ 1: { machines: [phoneOf(ID("f"), VIP2.owner)] }, 2: { machines: [phoneOf(ID("g"), VIP.owner)] } });
+  await assert.rejects(phone.launchPhone(VIP, {}, NOW), (e) => e.code === "phone_exists" && e.sandboxId === ID("g"));
+});
+
+test("phone: TK 2 con may nhung het luot (con 9/ngay) va TK 1 da day -> 429 quota_low (khong tao)", async () => {
+  mock = accounts({ 1: { machines: [phoneOf(ID("h"), VIP2.owner)] }, 2: { machines: [], usage: { day: 91 } } });
+  await assert.rejects(phone.launchPhone(VIP, {}, NOW), (e) => e.code === "quota_low");
+  assert.equal(mock.calls.filter((c) => c.key === "POST /v1/machines").length, 0);
+});
+
+test("emulator: snapshot chi co o TK 2 -> tao o TK 2 du TK 1 dang trong", async () => {
+  mock = accounts({
+    1: { machines: [], snapshots: [] },
+    2: { machines: [], newId: ID("i"), snapshots: [{ id: SNAP2, name: "emu", status: "ready" }] },
+  });
+  const r = await emu.launchEmulator({ snapshotId: SNAP2 }, NOW);
+  assert.equal(r.sandboxId, ID("i"));
+  assert.equal(mock.calls.find((c) => c.key === "POST /v1/machines").acct, 2);
+  const st = await emu.emulatorStatus(NOW);
+  assert.deepEqual(st.snapshots.map((s) => s.id), [SNAP2]);
+  assert.equal(st.quota.accounts.length, 2);
+});
+
+test("admin: trang thai gop may 2 tai khoan (co so TK), khong lo khoa", async () => {
+  mock = accounts({ 1: { machines: [phoneOf(ID("j"), "admin")] }, 2: { machines: [phoneOf(ID("k"), VIP.owner)] } });
+  const s = await ibx.instaboxStatus(NOW);
+  assert.deepEqual(s.machines.map((m) => [m.id, m.account]), [[ID("j"), 1], [ID("k"), 2]]);
+  assert.deepEqual(s.accounts.map((a) => [a.n, a.machines.used, a.machines.max]), [[1, 1, 1], [2, 1, 1]]);
+  const text = JSON.stringify(s);
+  assert.ok(!text.includes(K1) && !text.includes(K2));
+});
+
+test("admin create: tu chon tai khoan con cho; machineAction theo ID dung khoa tai khoan so huu", async () => {
+  mock = accounts({ 1: { machines: [phoneOf(ID("l"), "admin")] }, 2: { machines: [], newId: ID("m") } });
+  const pick = await ibx.pickCreateAccount({}, NOW);
+  assert.equal(pick.account, 2);
+  assert.equal(pick.gate.blocked, undefined);
+  const created = await ibx.withAccount(pick.account, () => ibx.createSandbox({ name: "thu" }));
+  assert.equal(created.account, 2);
+  await ibx.machineAction(ID("l"), "stop").catch(() => null);
+  const stop = mock.calls.find((c) => c.key === `POST /v1/machines/${ID("l")}/stop`);
+  assert.equal(stop?.acct, 1);
+});
+
+test("webhook: chap nhan secret cua TK 2 (INSTABOX_WEBHOOK_SECRET_2)", () => {
+  const s1 = `whsec_${Buffer.from("secret-for-account-one!").toString("base64")}`;
+  const s2 = `whsec_${Buffer.from("secret-for-account-two!").toString("base64")}`;
+  process.env.INSTABOX_WEBHOOK_SECRET = s1;
+  process.env.INSTABOX_WEBHOOK_SECRET_2 = s2;
+  try {
+    assert.equal(hook.webhookKeys().length, 2);
+    const ts = String(Math.floor(NOW / 1000));
+    const sig = hook.signPayload(s2, "msg_1", ts, "{}");
+    assert.equal(hook.verifySignature({ id: "msg_1", timestamp: ts, signature: sig, body: "{}" }, hook.webhookKeys(), Number(ts)).ok, true);
+  } finally {
+    delete process.env.INSTABOX_WEBHOOK_SECRET;
+    delete process.env.INSTABOX_WEBHOOK_SECRET_2;
+  }
+});

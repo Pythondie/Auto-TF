@@ -7,10 +7,12 @@
 //  - Chi chu may (hoac admin) ket noi lai / ngat. VIP khac thay "may dang ban", khong thay ID.
 //  - VIP: toi da PHONE_VIP_DAILY phien / ngay UTC va PHONE_MAX_MINUTES phut / phien (het gio -> server tu xoa may).
 //  - Luat bao ve han ngach cua Trinh gia lap van ap dung: con < 10 luot (gio / ngay) -> tu choi; het luot trong phut -> 429.
+//  - Nhieu tai khoan InstaBox (INSTABOX_API_KEY_2...): moi tai khoan them 1 may -> nhieu VIP dung cung luc. May moi tao o
+//    tai khoan dau tien con cho + du luot; ket noi lai / ngat tu tim dung tai khoan theo ID may.
 import crypto from "node:crypto";
-import { InstaBoxError, WRITE_TIMEOUT_MS, ib, slimMachine } from "./instabox";
+import { InstaBoxError, WRITE_TIMEOUT_MS, currentAccount, ib, onMachine, slimMachine, withAccount } from "./instabox";
 import {
-  MIN_REMAINING, assertQuota, bringUp, emulatorError, emulatorQuota, getMachine, guarded, ledger, listSnapshots, recordLaunch, recordStop,
+  MIN_REMAINING, bringUp, chooseAccount, emulatorError, getMachine, guarded, ledger, listAllSnapshots, poolQuota, recordLaunch, recordStop,
   validMachineId, validSnapshotId, waitOperation, IDLE_SECONDS, LAUNCH_BUDGET_MS,
 } from "./sandbox-emulator";
 
@@ -56,10 +58,15 @@ export async function phoneSources(actor) {
   const sources = [{ id: TEMPLATE_SOURCE, kind: "template", label: "Android 14 (template android)" }];
   const allow = actor.role === "admin" ? null : new Set(vipSnapshotIds());
   if (allow && allow.size === 0) return sources;
-  const snaps = await listSnapshots().catch(() => []);
+  const snaps = await listAllSnapshots().catch(() => []);
+  const byId = new Map();
   for (const s of snaps) {
     if (!s.ready || (allow && !allow.has(s.id))) continue;
-    sources.push({ id: `snapshot:${s.id}`, kind: "snapshot", label: `Snapshot ${s.name}` });
+    const seen = byId.get(s.id);
+    if (seen) { seen.accounts.push(s.account); continue; }
+    const src = { id: `snapshot:${s.id}`, kind: "snapshot", label: `Snapshot ${s.name}`, accounts: [s.account] };
+    byId.set(s.id, src);
+    sources.push(src);
   }
   return sources;
 }
@@ -71,7 +78,7 @@ async function resolveSource(actor, source) {
   if (!validSnapshotId(snap)) throw new InstaBoxError("", { code: "source_unknown", status: 400 });
   const found = (await phoneSources(actor)).find((s) => s.id === id);
   if (!found) throw new InstaBoxError("", { code: "source_unknown", status: 400 });
-  return { snapshotId: snap, label: id };
+  return { snapshotId: snap, label: id, accounts: found.accounts }; // snapshot chi dung duoc trong tai khoan chua no
 }
 
 // ---------------------------------------------------------------------------- so phien (Turso)
@@ -133,7 +140,7 @@ export async function reapExpired(machines, now = Date.now()) {
   const limit = maxMinutes() * 60_000;
   const expired = machines.filter((m) => isPhone(m) && ownerOf(m) !== "admin" && !["deleting", "deleted"].includes(m.state)
     && Number.isFinite(Date.parse(m.createdAt || "")) && now - Date.parse(m.createdAt) > limit);
-  const done = await Promise.all(expired.map((m) => destroy(m.id, "expired", now).then(() => m.id, () => null)));
+  const done = await Promise.all(expired.map((m) => withAccount(m.account ?? currentAccount(), () => destroy(m.id, "expired", now)).then(() => m.id, () => null)));
   return done.filter(Boolean);
 }
 
@@ -148,9 +155,9 @@ const holderOf = (m) => (m ? { ...slimMachine(m), phone: isPhone(m), owner: isPh
 
 /** GET: han ngach (phut / gio / ngay UTC / may), phien cua toi, may co dang ban, nguon duoc chon, gioi han VIP. */
 export async function phoneStatus(actor, now = Date.now()) {
-  let quota = await emulatorQuota(now, isPhone);
+  let quota = await poolQuota(now, isPhone);
   const reaped = await reapExpired(quota.machines, now);
-  if (reaped.length) quota = await emulatorQuota(now, isPhone);
+  if (reaped.length) quota = await poolQuota(now, isPhone);
   const [sources, used] = await Promise.all([phoneSources(actor), actor.role === "vip" ? usedToday(actor.owner, now) : null]);
   const mineRaw = quota.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner) || null;
   const busy = quota.slot?.max != null && quota.slot.used >= quota.slot.max && !mineRaw;
@@ -175,7 +182,8 @@ export async function phoneStatus(actor, now = Date.now()) {
     holder: busy && actor.role === "admin" ? holderOf(quota.machines[0]) : null,
     daily,
     maxMinutes: actor.role === "vip" ? maxMinutes() : null,
-    sources,
+    sources: sources.map(({ accounts: _a, ...src }) => src), // khong lo tai khoan nao chua snapshot
+    accounts: actor.role === "admin" && quota.accounts.length > 1 ? quota.accounts.map((p) => ({ n: p.n, ok: Boolean(p.quota), slot: p.quota?.slot || null })) : undefined,
     checkedAt: new Date(now).toISOString(),
   };
 }
@@ -196,24 +204,36 @@ export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.
   };
   if (sandboxId !== undefined && sandboxId !== null && sandboxId !== "") {
     if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
-    return { sandboxId, ...(await guarded(sandboxId, () => up(sandboxId))) };
+    return { sandboxId, ...(await onMachine(sandboxId, () => guarded(sandboxId, () => up(sandboxId)))) };
   }
 
-  let quota = await emulatorQuota(now, isPhone);
-  if ((await reapExpired(quota.machines, now)).length) quota = await emulatorQuota(now, isPhone);
-  assertQuota(quota);
-  const mine = quota.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner);
-  if (mine) throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine.id });
-  if (quota.slot?.max && quota.slot.used >= quota.slot.max) {
-    throw Object.assign(new InstaBoxError("", { code: actor.role === "admin" ? "slot_full" : "slot_busy", status: 409 }), { quota });
+  let pool = await poolQuota(now, isPhone);
+  if ((await reapExpired(pool.machines, now)).length) pool = await poolQuota(now, isPhone);
+  // Thu tu loi giu nhu ban 1 tai khoan: het luot -> phien cua minh dang mo -> het may
+  const fullCode = actor.role === "admin" ? "slot_full" : "slot_busy";
+  let account = null;
+  let full = null;
+  try {
+    account = chooseAccount(pool, { fullCode });
+  } catch (err) {
+    if (err?.code !== fullCode) throw err;
+    full = err;
   }
+  const mine = pool.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner);
+  if (mine) throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine.id });
+  if (full) throw full;
   if (actor.role === "vip") {
     const used = await usedToday(actor.owner, now);
     if (used === null) throw new InstaBoxError("", { code: "ledger_unavailable", status: 503 });
     if (used >= vipDaily()) throw Object.assign(new InstaBoxError("", { code: "vip_daily", status: 429 }), { used, max: vipDaily() });
   }
   const src = await resolveSource(actor, source);
+  if (src.accounts && !src.accounts.includes(account)) account = chooseAccount(pool, { fullCode, allowed: src.accounts });
+  const quota = pool.accounts.find((p) => p.n === account).quota;
+  return withAccount(account, () => createPhone(actor, src, quota, now, deadline, up));
+}
 
+async function createPhone(actor, src, quota, now, deadline, up) {
   const body = { name: `phone-${now.toString(36)}`, failFast: true, vault: false, metadata: { ...TAG, owner: actor.owner } };
   if (src.snapshotId) body.snapshotId = src.snapshotId;
   else body.templateId = src.templateId;
@@ -233,6 +253,10 @@ export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.
 /** POST stop: chu may (hoac admin) thu hoi link + xoa may. */
 export async function stopPhone(actor, sandboxId, now = Date.now()) {
   if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
+  return onMachine(sandboxId, () => stopPhoneHere(actor, sandboxId, now));
+}
+
+async function stopPhoneHere(actor, sandboxId, now) {
   let m;
   try {
     m = await getMachine(sandboxId);
@@ -257,7 +281,7 @@ export async function stopPhone(actor, sandboxId, now = Date.now()) {
 export async function releaseFromWebhook(machine, reason, now = Date.now()) {
   if (!isPhone(machine) || ownerOf(machine) === "admin" || !validMachineId(machine.id)) return false;
   try {
-    await destroy(machine.id, reason, now);
+    await onMachine(machine.id, () => destroy(machine.id, reason, now));
     return true;
   } catch {
     return false;
@@ -270,7 +294,7 @@ const MESSAGES = {
     ? "Cloud Android dành cho VIP – tài khoản của bạn đang ở gói Free. Nâng cấp tại /pricing."
     : "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing. Điện thoại ảo trên trình duyệt vẫn dùng miễn phí."),
   phone_exists: () => "Bạn đang có 1 phiên Cloud Android – bấm Kết nối lại hoặc Ngắt kết nối trước khi mở phiên mới",
-  slot_busy: () => "Máy Cloud Android đang được người khác dùng (gói hiện tại chỉ có 1 máy) – thử lại sau ít phút",
+  slot_busy: () => "Tất cả máy Cloud Android đang có người dùng – thử lại sau ít phút",
   slot_full: (e) => `Đã đủ ${e.quota?.slot?.used}/${e.quota?.slot?.max} máy của gói – giải phóng máy đang giữ slot trước`,
   vip_daily: (e) => `Bạn đã dùng ${e.used}/${e.max} phiên Cloud Android hôm nay – reset 00:00 UTC (07:00 giờ VN)`,
   ledger_unavailable: () => "Không kiểm tra được lượt dùng VIP (cơ sở dữ liệu lỗi) – thử lại sau",

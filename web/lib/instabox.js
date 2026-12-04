@@ -7,8 +7,14 @@
 //  - Xoa may can X-Confirm-Delete = ID may. Loi: { error: { code, message, retryable, retryAfterSeconds, reason } }.
 //  - Han ngach luot tao may (start quota): GET /v1/usage -> cost.starts.windows [{ window, included, used, max, freesAt }];
 //    goi Free: 3/phut, 50/gio (cua so truot), 100/ngay (lich UTC, reset 00:00 UTC); 1 may (ke ca may dang dung), 5 snapshot.
+//
+// NHIEU TAI KHOAN (moi tai khoan Free = 1 may): INSTABOX_API_KEY (tai khoan 1), INSTABOX_API_KEY_2 ... _5.
+//  - Moi lenh ib() dung khoa cua "tai khoan hien tai" (AsyncLocalStorage, dat bang withAccount(n, fn)); mac dinh tai khoan dau.
+//  - Thao tac theo ID may / thao tac: onMachine(id, fn) / onOperation(id, fn) tu tim tai khoan so huu (nho trong bo nho,
+//    khong co thi hoi song song moi tai khoan) -> client / API giu nguyen, khong can biet may thuoc tai khoan nao.
 import "server-only";
 import crypto from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 export const DEFAULT_API = "https://api.instabox.sh";
 export const DEFAULT_TEMPLATE = "agent-browser";
@@ -27,10 +33,72 @@ export const PLAN_STARTS = {
   team: { minute: 100, hour: 1200, day: 6000 },
 };
 
-// ---------------------------------------------------------------------------- cau hinh
-function apiKey() {
-  return String(process.env.INSTABOX_API_KEY || "").replace(/^Bearer\s+/i, "").trim();
+// ---------------------------------------------------------------------------- cau hinh + nhieu tai khoan
+export const MAX_ACCOUNTS = 5;
+const cleanKey = (v) => String(v || "").replace(/^Bearer\s+/i, "").trim();
+export const accountEnvName = (n) => (n === 1 ? "INSTABOX_API_KEY" : `INSTABOX_API_KEY_${n}`);
+
+/** Tai khoan da cau hinh: [{ n, key }] theo thu tu so. Khoa trung nhau -> chi tinh 1 lan. KHONG gui ra ngoai server. */
+export function instaboxAccounts() {
+  const out = [];
+  const seen = new Set();
+  for (let n = 1; n <= MAX_ACCOUNTS; n++) {
+    const key = cleanKey(process.env[accountEnvName(n)]);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ n, key });
+  }
+  return out;
 }
+/** So thu tu cac tai khoan (an toan de hien cho admin: "TK 1", "TK 2"). */
+export const accountNumbers = () => instaboxAccounts().map((a) => a.n);
+
+const scope = new AsyncLocalStorage();
+/** Chay fn voi tai khoan so n: moi ib() ben trong (ke ca qua await) dung khoa cua tai khoan nay. */
+export const withAccount = (n, fn) => scope.run(n, fn);
+/** Tai khoan dang dung (mac dinh: tai khoan dau tien da cau hinh). */
+export const currentAccount = () => scope.getStore() ?? instaboxAccounts()[0]?.n ?? 1;
+
+function apiKey() {
+  const list = instaboxAccounts();
+  const n = scope.getStore();
+  return (n == null ? list[0] : list.find((a) => a.n === n))?.key || "";
+}
+
+// May / thao tac -> tai khoan so huu (nho gan day nhat, toi da 500 muc; mat khi instance serverless khoi dong lai)
+const owners = new Map();
+export function rememberAccount(id, n = currentAccount()) {
+  if (!id) return;
+  owners.delete(id);
+  owners.set(String(id), n);
+  if (owners.size > 500) owners.delete(owners.keys().next().value);
+}
+
+/**
+ * Tai khoan so huu may (kind "machines") / thao tac ("operations"). 1 tai khoan -> tra luon, khong goi mang.
+ * Nhieu tai khoan: bo nho -> hoi song song GET /v1/{kind}/{id} o moi tai khoan; khong dau co -> tai khoan dau
+ * (lenh tiep theo tu tra 404 nhu binh thuong). Moi tai khoan deu loi mang -> nem loi do.
+ */
+export async function accountOf(id, kind = "machines") {
+  const list = instaboxAccounts();
+  if (list.length <= 1) return list[0]?.n ?? 1;
+  const hit = owners.get(String(id));
+  if (hit && list.some((a) => a.n === hit)) return hit;
+  const path = `/v1/${kind}/${encodeURIComponent(id)}`;
+  const found = await Promise.all(list.map((a) => withAccount(a.n, () => ib(path, { timeoutMs: 6000 }))
+    .then(() => a.n, (err) => (err instanceof InstaBoxError && err.status === 404 ? null : { err }))));
+  const n = found.find((x) => typeof x === "number");
+  if (n) {
+    rememberAccount(id, n);
+    return n;
+  }
+  if (found.every((x) => x && x.err)) throw found[0].err;
+  return list[0].n;
+}
+/** Chay fn trong tai khoan so huu may `id`. */
+export const onMachine = async (id, fn) => withAccount(await accountOf(id, "machines"), fn);
+/** Chay fn trong tai khoan so huu thao tac `id`. */
+export const onOperation = async (id, fn) => withAccount(await accountOf(id, "operations"), fn);
 
 /** Base URL (chi https, khong path) - tranh bi tro sang may chu khac lam lo khoa. */
 export function apiBase() {
@@ -46,7 +114,7 @@ export function apiBase() {
 }
 
 export function instaboxConfigured() {
-  return apiKey().length > 0;
+  return instaboxAccounts().length > 0;
 }
 
 export function defaultTemplate() {
@@ -145,6 +213,13 @@ export async function ib(path, { method = "GET", body, timeoutMs = READ_TIMEOUT_
       status: res.status, code: String(e.code || `http_${res.status}`), reason: e.reason, retryable: Boolean(e.retryable), retryAfter, hint: e.hint,
     });
   }
+  // Nho tai khoan so huu may / thao tac vua thay -> lan sau onMachine / onOperation khong phai hoi lai
+  if (data && typeof data === "object") {
+    const n = currentAccount();
+    if (data.machineId) rememberAccount(data.machineId, n);
+    if (write && data.id) rememberAccount(data.id, n);
+    if (Array.isArray(data.machines)) for (const m of data.machines.slice(0, 100)) if (m?.id) rememberAccount(m.id, n);
+  }
   return data;
 }
 
@@ -167,6 +242,7 @@ export function slimMachine(m) {
     lastError: m.lastError ? { code: m.lastError.code, message: String(m.lastError.message || "").slice(0, 160) } : null,
     oomKills: m.oomKills || 0,
     ours: m.metadata?.app === "tocvinhuni",
+    account: Number.isInteger(m.account) ? m.account : null,
     createdAt: m.createdAt || null,
     updatedAt: m.updatedAt || null,
   };
@@ -175,6 +251,7 @@ export function slimMachine(m) {
 export function slimSnapshot(s) {
   return {
     id: String(s.id || ""),
+    account: Number.isInteger(s.account) ? s.account : null,
     name: String(s.name || s.id || ""),
     status: s.status || "ready",
     template: s.template?.id || null,
@@ -287,9 +364,9 @@ const settle = async (fn) => {
   }
 };
 
-/** Trang thai tong hop cho bang admin. Khong nem loi: tung phan co the loi rieng. */
-export async function instaboxStatus(now = Date.now()) {
-  if (!instaboxConfigured()) return { configured: false };
+/** Trang thai 1 tai khoan (tai khoan hien tai). Khong nem loi: tung phan co the loi rieng. */
+async function accountStatus(now) {
+  const n = currentAccount();
   const t0 = Date.now();
   const [usage, machines, snapshots] = await Promise.all([
     settle(() => ib("/v1/usage")),
@@ -297,7 +374,7 @@ export async function instaboxStatus(now = Date.now()) {
     settle(() => ib("/v1/snapshots")),
   ]);
   const latencyMs = Date.now() - t0;
-  const list = (machines.value?.machines || []).map(slimMachine).filter(Boolean);
+  const list = (machines.value?.machines || []).map((m) => slimMachine({ ...m, account: n })).filter(Boolean);
   // Endpoint cong khai (cong HTTP da publish) cua toi da 5 may dang chay
   await Promise.all(list.filter((m) => m.state === "running").slice(0, 5).map(async (m) => {
     const r = await settle(() => ib(`/v1/machines/${encodeURIComponent(m.id)}/ports`, { timeoutMs: 5000 }));
@@ -307,6 +384,7 @@ export async function instaboxStatus(now = Date.now()) {
   const authFail = [usage, machines].some((r) => /_key$|missing_scope/.test(r.code || ""));
   const connected = !usage.error || !machines.error;
   return {
+    account: n,
     configured: true,
     connected,
     authFail,
@@ -315,10 +393,37 @@ export async function instaboxStatus(now = Date.now()) {
     org: usage.value?.org ? { name: usage.value.org.name || null, tier: usage.value.org.tier || null } : null,
     quota: usage.error && machines.error ? null : computeQuota(usage.value || {}, machines.value?.machines || [], now),
     machines: list,
-    snapshots: (snapshots.value?.snapshots || []).map(slimSnapshot),
+    snapshots: (snapshots.value?.snapshots || []).map((x) => slimSnapshot({ ...x, account: n })),
     templates: TEMPLATES,
     defaultTemplate: defaultTemplate(),
     errors,
+  };
+}
+
+/**
+ * Trang thai tong hop cho bang admin (moi tai khoan). 1 tai khoan -> y het truoc. Nhieu tai khoan: may / snapshot gop lai
+ * (moi muc co `account`), han ngach + loi o cap cao nhat = tai khoan dau, `accounts` = tom tat tung tai khoan.
+ */
+export async function instaboxStatus(now = Date.now()) {
+  const list = instaboxAccounts();
+  if (!list.length) return { configured: false };
+  const all = await Promise.all(list.map((a) => withAccount(a.n, () => accountStatus(now))));
+  const [first] = all;
+  if (all.length === 1) return first;
+  return {
+    ...first,
+    connected: all.some((x) => x.connected),
+    authFail: all.some((x) => x.authFail),
+    latencyMs: Math.max(...all.map((x) => x.latencyMs)),
+    machines: all.flatMap((x) => x.machines),
+    snapshots: all.flatMap((x) => x.snapshots),
+    errors: Object.fromEntries(all.flatMap((x) => Object.entries(x.errors || {}).map(([k, v]) => [`${k} (TK ${x.account})`, v]))),
+    accounts: all.map((x) => ({
+      n: x.account, connected: x.connected, authFail: x.authFail, tier: x.quota?.tier || null,
+      machines: x.quota?.slots?.machines || null,
+      day: x.quota?.windows?.find((w) => w.window === "day") || null,
+      error: Object.values(x.errors || {})[0] || null,
+    })),
   };
 }
 
@@ -343,7 +448,37 @@ export async function createSandbox({ name, template, snapshotId } = {}) {
     body.templateId = TEMPLATES.includes(template) ? template : defaultTemplate();
   }
   const op = await ib("/v1/machines", { method: "POST", body, timeoutMs: WRITE_TIMEOUT_MS });
-  return { operation: slimOperation(op), machineId: op?.machineId || null, name: body.name };
+  return { operation: slimOperation(op), machineId: op?.machineId || null, name: body.name, account: currentAccount() };
+}
+
+/** Han ngach cua tai khoan hien tai (null khi khong doc duoc ca usage lan danh sach may). */
+export async function accountQuota(now = Date.now()) {
+  const [usage, list] = await Promise.all([
+    ib("/v1/usage", { timeoutMs: 6000 }).catch(() => null),
+    ib("/v1/machines?limit=50", { timeoutMs: 6000 }).catch(() => null),
+  ]);
+  return usage || list ? computeQuota(usage || {}, list?.machines || [], now) : null;
+}
+
+/**
+ * Chon tai khoan de admin tao may: `account` chi dinh (neu hop le) > tai khoan co snapshot (khi tao tu snapshot)
+ * > tai khoan dau tien con cho (createGate khong chan). Khong tai khoan nao con cho -> tai khoan ung vien dau (de bao loi).
+ * Tra { account, quota, gate }.
+ */
+export async function pickCreateAccount({ account, snapshotId } = {}, now = Date.now()) {
+  const all = accountNumbers();
+  let candidates = all.includes(Number(account)) ? [Number(account)] : all;
+  if (candidates.length > 1 && snapshotId) {
+    const has = await Promise.all(candidates.map((n) => withAccount(n, () => ib("/v1/snapshots", { timeoutMs: 6000 }))
+      .then((r) => (r?.snapshots || []).some((x) => x?.id === snapshotId), () => false)));
+    const owned = candidates.filter((_, i) => has[i]);
+    if (owned.length) candidates = owned;
+  }
+  const checked = await Promise.all(candidates.map((n) => withAccount(n, async () => {
+    const quota = await accountQuota(now);
+    return { account: n, quota, gate: createGate(quota) };
+  })));
+  return checked.find((c) => !c.gate.blocked) || checked[0];
 }
 
 export const ACTIONS = ["start", "stop", "suspend", "resume", "delete"];
@@ -353,9 +488,9 @@ export async function machineAction(id, action) {
   if (!validId(id)) throw new InstaBoxError("ID máy không hợp lệ", { code: "bad_request", status: 400 });
   if (!ACTIONS.includes(action)) throw new InstaBoxError("Thao tác không hợp lệ", { code: "bad_request", status: 400 });
   const path = `/v1/machines/${encodeURIComponent(id)}`;
-  const op = action === "delete"
-    ? await ib(path, { method: "DELETE", headers: { "X-Confirm-Delete": id }, timeoutMs: WRITE_TIMEOUT_MS })
-    : await ib(`${path}/${action}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
+  const op = await onMachine(id, () => (action === "delete"
+    ? ib(path, { method: "DELETE", headers: { "X-Confirm-Delete": id }, timeoutMs: WRITE_TIMEOUT_MS })
+    : ib(`${path}/${action}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS })));
   return slimOperation(op);
 }
 
@@ -363,8 +498,10 @@ export async function machineAction(id, action) {
 export async function getOperation(opId, waitSeconds = 0) {
   if (!validId(opId)) throw new InstaBoxError("ID thao tác không hợp lệ", { code: "bad_request", status: 400 });
   const w = Math.max(0, Math.min(8, Math.floor(waitSeconds)));
-  const op = await ib(`/v1/operations/${encodeURIComponent(opId)}${w ? `?wait=${w}s` : ""}`, { timeoutMs: (w + 6) * 1000 });
-  return { ...slimOperation(op), machine: slimMachine(op?.machine) };
+  return onOperation(opId, async () => {
+    const op = await ib(`/v1/operations/${encodeURIComponent(opId)}${w ? `?wait=${w}s` : ""}`, { timeoutMs: (w + 6) * 1000 });
+    return { ...slimOperation(op), machine: slimMachine(op?.machine ? { ...op.machine, account: currentAccount() } : null) };
+  });
 }
 
 // ---------------------------------------------------------------------------- chay thu nghiem
@@ -411,9 +548,9 @@ export async function runInSandbox(id, { preset, cmd, timeoutSeconds = 30 } = {}
   if (command.length > MAX_CMD) throw new InstaBoxError(`Lệnh dài quá ${MAX_CMD} ký tự`, { code: "bad_request", status: 400 });
   const secs = Math.max(5, Math.min(EXEC_MAX_SECONDS, Math.round(Number(timeoutSeconds) || 30)));
   const t0 = Date.now();
-  const r = await ib(`/v1/machines/${encodeURIComponent(id)}/exec`, {
+  const r = await onMachine(id, () => ib(`/v1/machines/${encodeURIComponent(id)}/exec`, {
     method: "POST", idempotent: false, body: { cmd: command, timeoutSeconds: secs }, timeoutMs: (secs + 10) * 1000,
-  });
+  }));
   const cut = (s) => {
     const t = String(s || "");
     return t.length > MAX_OUT ? `${t.slice(0, MAX_OUT)}\n… (cắt bớt ${t.length - MAX_OUT} ký tự)` : t;

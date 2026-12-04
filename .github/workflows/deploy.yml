@@ -88,6 +88,7 @@ jobs:
           CRON_SECRET: leak-canary-cron-5d7c
           SESSION_SECRET: leak-canary-session-secret-0123456789abcdef
           INSTABOX_API_KEY: ibk_leakcanary_instabox_7f2e
+          INSTABOX_API_KEY_2: ibk_leakcanary_instabox2_9c1d
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
@@ -230,10 +231,19 @@ jobs:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           # Tuy chon: InstaBox Sandbox trong Sanh Automation (chi admin). Khoa chi dung phia server
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          # Tuy chon: them tai khoan InstaBox (moi tai khoan Free = them 1 may cho Cloud Android / Trinh gia lap)
+          INSTABOX_API_KEY_2: ${{ secrets.INSTABOX_API_KEY_2 }}
+          INSTABOX_API_KEY_3: ${{ secrets.INSTABOX_API_KEY_3 }}
+          INSTABOX_API_KEY_4: ${{ secrets.INSTABOX_API_KEY_4 }}
+          INSTABOX_API_KEY_5: ${{ secrets.INSTABOX_API_KEY_5 }}
           INSTABOX_TEMPLATE: ${{ vars.INSTABOX_TEMPLATE }}
           INSTABOX_SNAPSHOT_ID: ${{ vars.INSTABOX_SNAPSHOT_ID }}
           # Webhook InstaBox (whsec_...): xac thuc chu ky Standard Webhooks tai /api/webhooks/instabox
           INSTABOX_WEBHOOK_SECRET: ${{ secrets.INSTABOX_WEBHOOK_SECRET }}
+          INSTABOX_WEBHOOK_SECRET_2: ${{ secrets.INSTABOX_WEBHOOK_SECRET_2 }}
+          INSTABOX_WEBHOOK_SECRET_3: ${{ secrets.INSTABOX_WEBHOOK_SECRET_3 }}
+          INSTABOX_WEBHOOK_SECRET_4: ${{ secrets.INSTABOX_WEBHOOK_SECRET_4 }}
+          INSTABOX_WEBHOOK_SECRET_5: ${{ secrets.INSTABOX_WEBHOOK_SECRET_5 }}
           # Dien thoai ao -> Cloud Android (VIP): snapshot VIP duoc chon, so phien / ngay, phut / phien
           INSTABOX_PHONE_SNAPSHOTS: ${{ vars.INSTABOX_PHONE_SNAPSHOTS }}
           INSTABOX_PHONE_VIP_DAILY: ${{ vars.INSTABOX_PHONE_VIP_DAILY }}
@@ -250,7 +260,9 @@ jobs:
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
                       KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
                       OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
-                      INSTABOX_API_KEY INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
+                      INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5 \
+                      INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
+                      INSTABOX_WEBHOOK_SECRET_2 INSTABOX_WEBHOOK_SECRET_3 INSTABOX_WEBHOOK_SECRET_4 INSTABOX_WEBHOOK_SECRET_5 \
                       INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
@@ -279,6 +291,22 @@ jobs:
             fi
           done
           [ -z "$ADMIN_TELEGRAM_ID$ADMIN_CHAT_ID" ] && missing+=("ADMIN_TELEGRAM_ID")
+          # InstaBox nhieu tai khoan: dem so khoa (KHONG in gia tri), bao khoa sai dang / trung nhau
+          ib_count=0; ib_bad=(); ib_seen=""
+          for name in INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5; do
+            v="${!name}"; [ -z "$v" ] && continue
+            v="${v#Bearer }"; v="$(printf '%s' "$v" | tr -d '[:space:]')"
+            h="$(printf '%s' "$v" | sha256sum | cut -c1-16)"
+            if [[ " $ib_seen " == *" $h "* ]]; then ib_bad+=("$name (trung khoa voi tai khoan khac)"); continue; fi
+            ib_seen="$ib_seen $h"; ib_count=$((ib_count+1))
+            [[ "$v" =~ ^[A-Za-z0-9_-]{16,200}$ ]] || ib_bad+=("$name (sai dinh dang: co ky tu la / qua ngan)")
+          done
+          if [ $ib_count -gt 0 ]; then
+            annotate notice "InstaBox" "Dang dung $ib_count tai khoan InstaBox (goi Free: moi tai khoan 1 may)"
+          fi
+          if [ ${#ib_bad[@]} -gt 0 ]; then
+            annotate warning "InstaBox key can kiem tra" "${ib_bad[*]}"
+          fi
           if [ ${#missing[@]} -gt 0 ]; then
             annotate warning "Thieu secret cho nut Chay Ngay" "Chua co: ${missing[*]} (dat trong GitHub Secrets hoac Vercel Environment Variables)"
           fi

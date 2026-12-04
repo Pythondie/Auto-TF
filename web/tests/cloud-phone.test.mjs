@@ -167,7 +167,7 @@ test("phone launch: may 1/1 bi giu -> VIP 409 slot_busy, admin 409 slot_full; ph
   await assert.rejects(phone.launchPhone(adminActor, {}, NOW), (e) => e.code === "slot_full");
   assert.ok(!calls.some((c) => c.key === "POST /v1/machines"));
   const busy = await phone.phoneError(new InstaBoxError("", { code: "slot_busy" })).json();
-  assert.match(busy.error, /người khác dùng.*1 máy/);
+  assert.match(busy.error, /Tất cả máy Cloud Android đang có người dùng/);
 
   mockFetch(routes({}, [phoneMachine(vipActor.owner)]));
   await assert.rejects(phone.launchPhone(vipActor, {}, NOW), (e) => e.code === "phone_exists" && e.sandboxId === MID);
