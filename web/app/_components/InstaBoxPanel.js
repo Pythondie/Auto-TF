@@ -337,7 +337,7 @@ export default function InstaBoxPanel() {
             <p className="flex items-center gap-2 font-semibold text-accent-200"><Unplug className="size-4" aria-hidden="true" /> Chưa kết nối InstaBox</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed text-stone-400">
               <li>Tạo API key tại trang <b>API keys</b> trên dashboard InstaBox (quyền machines:write, machines:delete, images:read).</li>
-              <li>Thêm vào GitHub Secrets (hoặc Vercel Environment Variables) với tên <code className="text-accent-200">INSTABOX_API_KEY</code>.</li>
+              <li>Thêm vào GitHub Secrets (hoặc Vercel Environment Variables) với tên <code className="text-accent-200">INSTABOX_API_KEY</code>. Có thêm tài khoản → <code className="text-accent-200">INSTABOX_API_KEY_2</code> … <code className="text-accent-200">_5</code> (mỗi tài khoản Free thêm 1 máy).</li>
               <li>Chạy lại workflow Deploy – bảng này sẽ tự hiện trạng thái và hạn ngạch.</li>
             </ol>
           </div>
@@ -377,6 +377,21 @@ export default function InstaBoxPanel() {
                       <Meter label="Snapshot" used={quota.slots.snapshots.used} max={quota.slots.snapshots.max} level={quota.slots.snapshots.level} alert={meterAlert("snapshots", quota.slots.snapshots.level)} />
                     </div>
                     {quota.enforced === false && <p className="text-[11px] text-stone-500">InstaBox mới hiển thị hạn ngạch, chưa áp dụng cho gói này.</p>}
+                    {data.accounts?.length > 1 && (
+                      <div className="border-t border-white/[0.06] pt-3" data-testid="instabox-accounts">
+                        <p className="mb-1.5 text-[11px] text-stone-500">Số liệu phía trên là của TK {data.accounts[0].n}. Từng tài khoản:</p>
+                        <ul className="space-y-1 text-xs">
+                          {data.accounts.map((a) => (
+                            <li key={a.n} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5">
+                              <span className="font-medium text-stone-200">TK {a.n}{a.tier ? <span className="ml-1 font-normal text-stone-500">· {a.tier}</span> : null}</span>
+                              {a.connected
+                                ? <span className="tabular-nums text-stone-400">máy {a.machines?.used ?? "?"}/{a.machines?.max ?? "∞"} · lượt hôm nay {a.day?.used ?? "?"}/{a.day?.max ?? "∞"}</span>
+                                : <span className="truncate text-red-300" title={a.error || ""}>{a.authFail ? "sai API key" : "mất kết nối"}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 ) : <p className="text-xs text-stone-500">Không đọc được hạn ngạch.</p>}
               </Section>
@@ -498,6 +513,7 @@ export default function InstaBoxPanel() {
                             <span className="truncate font-medium">{m.name}</span>
                             <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>{opBusy ? `${label} · ${op.phase || op.state}` : label}</span>
                             {m.ours && <span className="text-[11px] text-stone-500">tạo từ website</span>}
+                            {data.accounts?.length > 1 && m.account && <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-stone-400">TK {m.account}</span>}
                           </p>
                           <p className="mt-0.5 truncate text-xs text-stone-500">
                             {m.template || (m.snapshot ? `snapshot ${m.snapshot}` : "—")} · {m.vcpus ?? "?"} vCPU / {m.memMiB ? Math.round(m.memMiB / 1024) : "?"} GiB · tạo {fmtTime(m.createdAt)}

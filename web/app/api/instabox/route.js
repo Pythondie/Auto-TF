@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
-  ACTIONS, InstaBoxError, computeQuota, createGate, createSandbox, describeError, formatRunSummary, getOperation, ib,
-  instaboxConfigured, instaboxStatus, machineAction, presets, runInSandbox, slimMachine, validId,
+  ACTIONS, InstaBoxError, createSandbox, describeError, formatRunSummary, getOperation, ib,
+  instaboxConfigured, instaboxStatus, machineAction, onMachine, pickCreateAccount, presets, runInSandbox, slimMachine, validId, withAccount,
 } from "@/lib/instabox";
 import { recentEvents, webhookConfigured } from "@/lib/instabox-webhook";
 import { clientIp, guardMutation, guardRead, requireAdmin, sendTelegram } from "@/lib/server";
@@ -63,7 +63,8 @@ export async function GET(request) {
 
 /**
  * POST { action, ... }:
- *  - create { name?, template?, snapshotId?, confirm? } : kiem tra han ngach truoc; het luot -> 429; gan cham gioi han -> { needConfirm }
+ *  - create { name?, template?, snapshotId?, account?, confirm? } : chon tai khoan con cho (nhieu tai khoan InstaBox), kiem tra
+ *    han ngach truoc; het luot -> 429; gan cham gioi han -> { needConfirm }
  *  - start | stop | suspend | resume | delete { id }
  *  - exec { id, preset? | cmd?, timeoutSeconds?, notify? }
  */
@@ -85,19 +86,15 @@ export async function POST(request) {
 
   try {
     if (action === "create") {
-      // Doc han ngach + so may ngay truoc khi tao (timeout ngan) -> chan som / canh bao
-      const [usage, list] = await Promise.all([
-        ib("/v1/usage", { timeoutMs: 6000 }).catch(() => null),
-        ib("/v1/machines?limit=50", { timeoutMs: 6000 }).catch(() => null),
-      ]);
-      const quota = usage || list ? computeQuota(usage || {}, list?.machines || []) : null;
-      const gate = createGate(quota);
-      if (gate.blocked) return json({ error: gate.blocked, code: "quota_blocked", quota }, 429);
+      // Doc han ngach + so may ngay truoc khi tao (timeout ngan) -> chan som / canh bao. Nhieu tai khoan: lay tai khoan con cho
+      const snapshotId = body.snapshotId ? String(body.snapshotId) : undefined;
+      const { account, quota, gate } = await pickCreateAccount({ account: body.account, snapshotId });
+      if (gate.blocked) return json({ error: gate.blocked, code: "quota_blocked", quota, account }, 429);
       const serious = gate.warnings.filter((w) => !w.startsWith("Hạn ngạch đang là ước tính"));
       // Chua tao gi: tra 200 + canh bao de admin xac nhan (bam "Van tao" -> gui lai voi confirm: true)
-      if (serious.length && body.confirm !== true) return json({ needConfirm: true, warnings: gate.warnings, quota });
-      const created = await createSandbox({ name: body.name, template: body.template, snapshotId: body.snapshotId });
-      await notify(`🧪 InstaBox: admin tạo sandbox "${created.name}" (IP: ${ip})${serious.length ? `\n⚠️ ${serious.join(" · ")}` : ""}`);
+      if (serious.length && body.confirm !== true) return json({ needConfirm: true, warnings: gate.warnings, quota, account });
+      const created = await withAccount(account, () => createSandbox({ name: body.name, template: body.template, snapshotId }));
+      await notify(`🧪 InstaBox: admin tạo sandbox "${created.name}" (TK ${account}, IP: ${ip})${serious.length ? `\n⚠️ ${serious.join(" · ")}` : ""}`);
       return json({ ok: true, ...created, warnings: gate.warnings }, 202);
     }
 
@@ -113,7 +110,7 @@ export async function POST(request) {
       const id = String(body.id || "");
       if (!validId(id)) return json({ error: "ID máy không hợp lệ" }, 400);
       // May phai dang chay: bao som thay vi cho exec het gio
-      const m = slimMachine(await ib(`/v1/machines/${encodeURIComponent(id)}`, { timeoutMs: 6000 }));
+      const m = slimMachine(await onMachine(id, () => ib(`/v1/machines/${encodeURIComponent(id)}`, { timeoutMs: 6000 })));
       if (m?.state !== "running") {
         return json({ error: `Máy đang ở trạng thái "${m?.state || "?"}" – khởi động / tiếp tục máy trước khi chạy`, code: "machine_not_running" }, 409);
       }
