@@ -5,6 +5,8 @@
 //   - SVG filter rieng cho phan tu: feImage = ban do dich chuyen (displacement map) ve bang canvas dung kich thuoc
 //     + bo goc cua phan tu -> chi vung VIEN (bezel) bi be cong vao trong, giua trong suot nhu giot nuoc;
 //   - tach 3 kenh R/G/B voi do lech hoi khac nhau -> vien co sac cau vong rat nhe (tan sac nhu kinh that).
+// CHI dung cho phan tu nho, khong cuon, khong chua iframe/video (Dock): Chrome GPU co the lam mo ca noi dung con
+// cua phan tu (da gap o cua so Dien thoai ao) -> tu tat neu phat hien iframe / video ben trong.
 // Chi bat tren Chromium (xem refractSupported) + khi nguoi dung de bat (He thong > Hinh nen & kinh).
 // CSP: style ghi qua CSSOM (el.style.setProperty), SVG tao bang DOM API -> hop nonce, khong can 'unsafe-inline'.
 // Hieu nang: ban do ve o 1/2 do phan giai (gradient muot), cache theo kich thuoc; khi phan tu doi co lien tuc
@@ -149,6 +151,7 @@ export default function useLiquidRefraction(ref, { blur = 3, saturate = 1.8, str
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled || !refract || !refractSupported()) return undefined;
+    if (el.querySelector("iframe, video")) return undefined;
     const id = `lg-refract-${++seq}`;
     const { f, map, disps } = buildFilter(id);
     defs().appendChild(f);
