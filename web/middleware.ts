@@ -5,7 +5,8 @@
  *      Rieng /api/instabox (chi admin: theo doi tien do tao / dung sandbox) dung bo dem rieng 40 / phut / IP.
  *   2. Ep ten mien chinh thuc (chi trong production).
  *   3. Bao ve /api/*: chan User-Agent bot, Origin / Sec-Fetch-Site la, thieu custom header.
- *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline').
+ *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline') + bao cao vi pham
+ *      (/api/csp-report) + Trusted Types o che do CHI BAO CAO (do truoc khi bat that).
  *
  * Kho luu tru rate limit:
  *   - Upstash Redis (dung chung moi instance) neu co UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
@@ -15,7 +16,7 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, siteOrigin } from "./lib/site";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, officialRedirectUrl, siteOrigin } from "./lib/site";
 
 export const config = {
   runtime: "nodejs",
@@ -30,6 +31,7 @@ export const config = {
 const LIMIT = 20;
 const PARTY_LIMIT = 60; // host day + nguoi xem hoi 5s / lan (12 / phut moi tab) -> du cho ca nha xem chung 1 IP
 const ADMIN_TOOL_LIMIT = 40; // /api/instabox: route tu kiem tra phien admin; bo dem rieng de khong an luot 20/phut cua Sanh
+const REPORT_LIMIT = 30; // /api/csp-report: trinh duyet tu gui bao cao vi pham CSP -> bo dem rieng (bo nho), khong an luot 20/phut
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -53,7 +55,7 @@ const makeLimiter = (limit: number, prefix: string) =>
 const upstash = makeLimiter(LIMIT, "atf:ratelimit");
 const upstashParty = makeLimiter(PARTY_LIMIT, "atf:ratelimit:party");
 const upstashAdminTool = makeLimiter(ADMIN_TOOL_LIMIT, "atf:ratelimit:admintool");
-type Bucket = "main" | "party" | "admintool";
+type Bucket = "main" | "party" | "admintool" | "report";
 
 // Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
 const memoryHits = new Map<string, number[]>();
@@ -78,6 +80,7 @@ const UPSTASH_COOLDOWN_MS = 30_000;
 let upstashDownUntil = 0;
 
 async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "main"): Promise<LimitResult> {
+  if (bucket === "report") return memoryLimit(`report:${ip}`, REPORT_LIMIT); // khong ton lenh Redis cho bao cao
   const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : upstash;
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
@@ -126,6 +129,8 @@ const TELEGRAM_WEBHOOK = "/api/telegram/webhook";
 const INSTABOX_WEBHOOK = "/api/webhooks/instabox";
 // Endpoint may-goi-may (GitHub Actions theo lich): route tu xac thuc "Authorization: Bearer <CRON_SECRET>"
 const CRON_PREFIX = "/api/cron/";
+// Bao cao vi pham CSP: trinh duyet tu gui (khong co header tuy bien / CSRF) -> route chi ghi log, gioi han kich thuoc
+const CSP_REPORT = "/api/csp-report";
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
@@ -193,8 +198,15 @@ function buildCsp(nonce: string): string {
     "form-action 'self'",
     "frame-ancestors 'none'",
     ...(dev ? [] : ["upgrade-insecure-requests"]),
+    // Bao cao vi pham ve /api/csp-report: phat hien som XSS / script la bi chan (report-uri cho trinh duyet cu)
+    `report-uri ${CSP_REPORT}`,
+    "report-to csp-endpoint",
   ].join("; ");
 }
+
+// Trusted Types o che do CHI BAO CAO: ghi nhan moi cho gan chuoi vao "sink" DOM nguy hiem (innerHTML, script.src...)
+// ma khong chan gi -> du lieu de bat require-trusted-types-for that su sau nay ma khong lam vo trang.
+const TRUSTED_TYPES_REPORT_ONLY = `require-trusted-types-for 'script'; report-uri ${CSP_REPORT}; report-to csp-endpoint`;
 
 // ---------------------------------------------------------------------------
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -202,7 +214,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event, pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool" : "main");
+  const limit = await rateLimit(clientIp(request), event, pathname === CSP_REPORT ? "report" : pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool" : "main");
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));
@@ -218,7 +230,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   if (!isApi && process.env.VERCEL_ENV === "production") {
     const official = new URL(siteOrigin());
     if (request.nextUrl.host !== official.host) {
-      return NextResponse.redirect(new URL(`${pathname}${search}`, official), 308);
+      return NextResponse.redirect(officialRedirectUrl(official, pathname, search), 308);
     }
   }
 
@@ -230,7 +242,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Cron (/api/cron/*): goi tu GitHub Actions bang curl -> cung bo qua kiem tra trinh duyet; thieu / sai
     // token Bearer -> route tra 401 (so sanh hang thoi gian). Van chiu rate limit theo IP o buoc 1.
     // Webhook InstaBox: tuong tu - route kiem chu ky webhook-signature (sai / thieu / qua 5 phut -> 401).
-    const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname.startsWith(CRON_PREFIX);
+    const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname === CSP_REPORT || pathname.startsWith(CRON_PREFIX);
     let denied = machine ? null : checkApiRequest(request);
     // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
     // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
@@ -271,6 +283,8 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("Content-Security-Policy", csp);
+  res.headers.set("Content-Security-Policy-Report-Only", TRUSTED_TYPES_REPORT_ONLY);
+  res.headers.set("Reporting-Endpoints", `csp-endpoint="${request.nextUrl.origin}${CSP_REPORT}"`);
   for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
   return res;
 }

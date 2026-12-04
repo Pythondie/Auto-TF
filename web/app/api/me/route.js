@@ -22,7 +22,7 @@ export async function GET(request) {
   const base = { plan, loginAvailable: Boolean(botToken() && dbConfigured()), freeLimits: FREE_LIMITS, vipLimits: VIP_LIMITS };
 
   if (!dbConfigured()) {
-    const admin = roleOf(request) === "admin";
+    const admin = await roleOf(request) === "admin";
     return NextResponse.json({ ...base, role: admin ? "admin" : "guest", vip: admin, user: null, payment: null }, { headers: NO_STORE });
   }
   try {

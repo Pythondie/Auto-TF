@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import {
   CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, CSRF_HEADER, isAllowedOrigin, isTrustedSource,
 } from "./site";
+import { isSessionRevoked } from "./session-store";
 
 export const GH_PAT = process.env.GH_PAT || "";
 export const GH_REPO = process.env.GH_REPO || "Pythondie/Auto-TF";
@@ -34,8 +35,12 @@ export function configStatus() {
 // ---------------------------------------------------------------------------
 // Ky / xac thuc token (HMAC-SHA256). Khoa bi mat suy ra tu GH_PAT + bot token,
 // nen khong can them secret moi; doi GH_PAT -> moi phien cu tu het hieu luc.
+// Tuy chon SESSION_SECRET (>= 32 ky tu, ngau nhien): khoa ky RIENG, doc lap voi GH_PAT / bot token
+// -> xoay vong token GitHub / bot khong dang xuat moi nguoi; doi SESSION_SECRET = vo hieu moi phien ngay lap tuc.
 // ---------------------------------------------------------------------------
+const SESSION_SECRET = (process.env.SESSION_SECRET || "").trim();
 function secretKey() {
+  if (SESSION_SECRET.length >= 32) return crypto.createHash("sha256").update(`auto-tf-session|${SESSION_SECRET}`).digest();
   if (!GH_PAT || !TELEGRAM_BOT_TOKEN) throw new Error("Server chua cau hinh GH_PAT / TELEGRAM_BOT_TOKEN");
   return crypto.createHash("sha256").update(`auto-tf-dashboard|${GH_PAT}|${TELEGRAM_BOT_TOKEN}`).digest();
 }
@@ -69,30 +74,64 @@ export function verify(token) {
 }
 
 /**
- * Quyen cua request: "admin" (cookie phien HttpOnly hop le, cap sau khi nhap dung OTP Telegram)
+ * Quyen cua request: "admin" (cookie phien HttpOnly hop le, cap sau khi nhap dung OTP Telegram, chua bi thu hoi)
  * hoac "guest" (khach vang lai - dung tu do cac ung dung, du lieu chi luu tren trinh duyet).
  */
-export function roleOf(request) {
-  return readSession(request)?.role === ROLE_ADMIN ? ROLE_ADMIN : "guest";
+export async function roleOf(request) {
+  return (await activeSession(request))?.role === ROLE_ADMIN ? ROLE_ADMIN : "guest";
+}
+
+// ---------------------------------------------------------------------------
+// Gan phien voi "ho" trinh duyet + he dieu hanh (khong gom so phien ban -> cap nhat trinh duyet khong bi dang xuat).
+// Cookie bi trom (malware danh cap cookie, file "log" ban tren dien dan...) dem sang trinh duyet / may khac
+// -> chu ky van dung nhung khac ho UA -> phien bi tu choi.
+// ---------------------------------------------------------------------------
+export function uaFamily(ua) {
+  const s = String(ua || "");
+  const browser = /Edg(e|A|iOS)?\//.test(s) ? "edge" : /OPR\/|Opera/.test(s) ? "opera" : /SamsungBrowser/.test(s) ? "samsung"
+    : /YaBrowser/.test(s) ? "yandex" : /CriOS|Chrome\/|Chromium\//.test(s) ? "chrome" : /FxiOS|Firefox\//.test(s) ? "firefox"
+      : /Safari\//.test(s) ? "safari" : "other";
+  // Gop nhom: "Yeu cau trang web may tinh" doi Android -> Linux, iPad -> Macintosh
+  const os = /Windows/.test(s) ? "windows" : /iPhone|iPad|iPod|Mac OS X|Macintosh/.test(s) ? "apple"
+    : /Android|Linux|CrOS|X11/.test(s) ? "unix" : "other";
+  return `${browser}/${os}`;
+}
+export const uaTag = (ua) => crypto.createHash("sha256").update(`ua|${uaFamily(ua)}`).digest("base64url").slice(0, 12);
+
+/** Claim chung cho cookie phien moi: sid ngau nhien, ia (mili giay - moc thu hoi), ua (ho trinh duyet). */
+export function sessionClaims(request, maxAge) {
+  const ua = request?.headers?.get?.("user-agent");
+  return { sid: randomNonce(), ia: Date.now(), ua: uaTag(ua || ""), exp: Math.floor(Date.now() / 1000) + maxAge };
 }
 
 /**
- * Noi dung cookie phien da xac thuc chu ky + han dung, hoac null.
+ * Noi dung cookie phien da xac thuc chu ky + han dung + ho trinh duyet, hoac null. CHUA kiem tra thu hoi
+ * (dung activeSession / requireAdmin cho quyet dinh phan quyen).
  *  - { role: "admin" }            : sau OTP Telegram cua admin
  *  - { role: "user", uid: "..." } : thanh vien dang nhap bang Telegram (xem lib/members.js)
  */
 export function readSession(request) {
   const s = safeVerify(request.cookies.get(SESSION_COOKIE)?.value);
-  return s?.t === "session" && (s.role === ROLE_ADMIN || s.role === ROLE_USER) ? s : null;
+  if (s?.t !== "session" || (s.role !== ROLE_ADMIN && s.role !== ROLE_USER)) return null;
+  // Cookie co gan ho UA: thieu header User-Agent cung tinh la khac (khong cho bo header de lach)
+  if (s.ua && uaTag(request.headers?.get?.("user-agent") || "") !== s.ua) return null;
+  return s;
 }
 
-export function isAdmin(request) {
-  return roleOf(request) === ROLE_ADMIN;
+/** Phien hop le VA chua bi thu hoi (dang xuat / dang xuat moi thiet bi), hoac null. */
+export async function activeSession(request) {
+  const s = readSession(request);
+  if (!s) return null;
+  return (await isSessionRevoked(s)) ? null : s;
 }
 
-/** Tra 401 cho route chi danh cho admin (GitHub Actions, ghi Turso...). null = hop le. */
-export function requireAdmin(request) {
-  if (isAdmin(request)) return null;
+export async function isAdmin(request) {
+  return (await roleOf(request)) === ROLE_ADMIN;
+}
+
+/** Tra 401 cho route chi danh cho admin (GitHub Actions, ghi Turso...). null = hop le. LUON `await`. */
+export async function requireAdmin(request) {
+  if (await isAdmin(request)) return null;
   return NextResponse.json(
     { error: "Cần đăng nhập admin (mã OTP Telegram)" },
     { status: 401, headers: { "Cache-Control": "no-store" } },
@@ -100,13 +139,9 @@ export function requireAdmin(request) {
 }
 
 /** Cookie phien admin (HttpOnly, SameSite=Strict, Secure tren production). */
-export function setAdminSession(response) {
+export function setAdminSession(response, request) {
   const maxAge = SESSION_DAYS * 86400;
-  response.cookies.set(
-    SESSION_COOKIE,
-    sign({ t: "session", role: ROLE_ADMIN, sid: randomNonce(), exp: Math.floor(Date.now() / 1000) + maxAge }),
-    cookieOptions(maxAge),
-  );
+  response.cookies.set(SESSION_COOKIE, sign({ t: "session", role: ROLE_ADMIN, ...sessionClaims(request, maxAge) }), cookieOptions(maxAge));
 }
 
 export function randomNonce() {
@@ -251,5 +286,8 @@ export async function github(path, init = {}) {
 }
 
 export function clientIp(request) {
-  return (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
+  // Cung thu tu voi middleware (x-real-ip truoc): bo dem chong spam o route va o edge tinh cung 1 IP.
+  // Tren Vercel ca 2 header do edge dat lai (client khong gia mao duoc). Cat 64 ky tu: khoa throttle / log gon.
+  const ip = request.headers.get("x-real-ip") || (request.headers.get("x-forwarded-for") || "").split(",")[0];
+  return String(ip || "").trim().slice(0, 64) || "?";
 }

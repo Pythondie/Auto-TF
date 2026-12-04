@@ -17,7 +17,7 @@ export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
   // Chi admin (cookie phien sau OTP Telegram) - kiem tra o server, khong tin giao dien
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
 
   // Admin dang mo Sanh -> nhip autopilot nhe (toi da 1 lan / phut / instance): lich den han chay ngay ca khi

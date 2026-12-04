@@ -24,7 +24,7 @@ const fail = (status, error, extra = {}) => {
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  if (isAdmin(request)) return fail(400, "Tài khoản admin đã có toàn quyền – không cần mua VIP.");
+  if (await isAdmin(request)) return fail(400, "Tài khoản admin đã có toàn quyền – không cần mua VIP.");
   if (!dbConfigured()) return fail(503, "Chưa cấu hình Turso");
 
   const ip = clientIp(request);

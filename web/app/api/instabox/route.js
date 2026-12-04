@@ -43,7 +43,7 @@ const notify = async (text) => {
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
 
   const op = request.nextUrl.searchParams.get("op");
@@ -70,7 +70,7 @@ export async function GET(request) {
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
   if (!instaboxConfigured()) return fail(new InstaBoxError("", { code: "not_configured" }));
 

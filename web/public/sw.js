@@ -67,6 +67,12 @@ self.addEventListener("message", (event) => {
       await Promise.all((await caches.keys()).filter((k) => k.startsWith("atf-")).map((k) => caches.delete(k)));
       event.source?.postMessage({ type: "cache-cleared" });
     })());
+  } else if (msg.type === "logout") {
+    // Dang xuat: xoa trang HTML da luu offline (co the chua thong tin tai khoan) - giu JS/CSS/font de tai nhanh
+    event.waitUntil((async () => {
+      await Promise.all((await caches.keys()).filter((k) => k.startsWith("atf-pages-")).map((k) => caches.delete(k)));
+      await putAll(PAGE_CACHE, SHELL_PAGES);
+    })());
   } else if (msg.type === "warm" && Array.isArray(msg.urls)) {
     // Trang vua mo gui danh sach file tinh no da tai (truoc khi SW kiem soat) -> luu de dung offline
     const urls = msg.urls.filter((u) => typeof u === "string" && sameOrigin(u)).slice(0, 120);

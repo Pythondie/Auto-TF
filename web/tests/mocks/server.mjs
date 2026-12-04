@@ -1,4 +1,6 @@
 // lib/server gia: github() tra JSON theo bang globalThis.__gh ({ "METHOD path": [status, body] }), ghi lai moi lan goi.
+// sign / verify / sessionClaims toi gian (HMAC khoa co dinh) cho lib/members.js.
+import crypto from "node:crypto";
 export const GH_REF = "main";
 export const GH_PAT = "test-pat";
 export const GH_REPO = "o/r";
@@ -13,3 +15,22 @@ export async function github(path, init = {}) {
   const [status, body] = key ? table[key] : [404, { message: "Not Found" }];
   return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
+
+export const SESSION_COOKIE = "atf_session";
+export const SESSION_DAYS = 7;
+export const ROLE_ADMIN = "admin";
+export const ROLE_USER = "user";
+const mac = (body) => crypto.createHmac("sha256", "test-key").update(body).digest("base64url");
+export function sign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${body}.${mac(body)}`;
+}
+export function verify(token) {
+  const [body, sig] = String(token || "").split(".");
+  if (!body || sig !== mac(body)) return null;
+  const p = JSON.parse(Buffer.from(body, "base64url").toString());
+  return p.exp && p.exp >= Date.now() / 1000 ? p : null;
+}
+export const cookieOptions = (maxAge) => ({ httpOnly: true, secure: false, sameSite: "strict", path: "/", maxAge });
+export const sessionClaims = (_request, maxAge) => ({ sid: crypto.randomUUID(), ia: Date.now(), exp: Math.floor(Date.now() / 1000) + maxAge });
+export async function activeSession() { return null; }

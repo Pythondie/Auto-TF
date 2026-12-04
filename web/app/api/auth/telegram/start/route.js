@@ -11,7 +11,7 @@ export const maxDuration = 15;
 const NO_STORE = { "Cache-Control": "no-store" };
 const fail = (status, error, extra = {}) => NextResponse.json({ error, ...extra }, { status, headers: NO_STORE });
 
-/** Tao link dang nhap thanh vien: t.me/<bot>?start=<token>. Tra { link, challenge, expiresIn }. */
+/** Tao link dang nhap thanh vien: t.me/<bot>?start=<token>. Tra { link, challenge, match, expiresIn }. */
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
@@ -30,9 +30,10 @@ export async function POST(request) {
   if (!username) return fail(503, "Bot Telegram chưa có username.");
 
   try {
-    const { token, challenge } = await createLoginToken();
+    const { token, challenge, match } = await createLoginToken({ ip: clientIp(request), ua: request.headers.get("user-agent") });
     return NextResponse.json(
-      { link: `https://t.me/${username}?start=${token}`, bot: username, challenge, expiresIn: LOGIN_TTL_SECONDS },
+      // match: ma so 2 chu so - nguoi dung chon dung ma nay trong bot (chong lua gui link dang nhap ho)
+      { link: `https://t.me/${username}?start=${token}`, bot: username, challenge, match, expiresIn: LOGIN_TTL_SECONDS },
       { headers: NO_STORE },
     );
   } catch (err) {

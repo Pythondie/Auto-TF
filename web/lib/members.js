@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
 import { db, dbConfigured } from "./db";
 import { parseThemeConfig, sanitizeThemeConfig } from "./theme";
 import { TABLES, TABLE_NAMES, cleanOps } from "./vault-schema";
-import { ROLE_ADMIN, ROLE_USER, SESSION_COOKIE, SESSION_DAYS, cookieOptions, randomNonce, readSession, sign, verify } from "./server";
+import { ROLE_ADMIN, ROLE_USER, SESSION_COOKIE, SESSION_DAYS, activeSession, cookieOptions, sessionClaims, sign, verify } from "./server";
 
 export const LOGIN_TTL_SECONDS = 600;
 const DAY_MS = 86_400_000;
@@ -83,6 +83,11 @@ const MEMBER_MIGRATIONS = [
   "ALTER TABLE users ADD COLUMN theme_config TEXT",
   // Ban truoc chi bat is_vip -> dong bo sang cot role
   "UPDATE users SET role = 'vip' WHERE is_vip = 1 AND role = 'user'",
+  // Dang nhap Telegram co "khop ma so" (chong lua gui link dang nhap ho)
+  "ALTER TABLE tg_login ADD COLUMN match_code TEXT",
+  "ALTER TABLE tg_login ADD COLUMN req_info TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE tg_login ADD COLUMN pending_tg TEXT",
+  "ALTER TABLE tg_login ADD COLUMN outcome TEXT",
 ];
 
 async function migrateMembers() {
@@ -209,13 +214,9 @@ export async function upsertTelegramUser(telegramId, username) {
 
 // ---------------------------------------------------------------------------- session / quyen
 /** Cookie phien thanh vien (HttpOnly, SameSite=Strict). Trang thai VIP luon doc lai tu Turso (khong luu trong cookie). */
-export function setMemberSession(response, user) {
+export function setMemberSession(response, user, request) {
   const maxAge = SESSION_DAYS * 86400;
-  response.cookies.set(
-    SESSION_COOKIE,
-    sign({ t: "session", role: ROLE_USER, uid: user.id, sid: randomNonce(), exp: Math.floor(Date.now() / 1000) + maxAge }),
-    cookieOptions(maxAge),
-  );
+  response.cookies.set(SESSION_COOKIE, sign({ t: "session", role: ROLE_USER, uid: user.id, ...sessionClaims(request, maxAge) }), cookieOptions(maxAge));
 }
 
 /**
@@ -226,7 +227,7 @@ export function setMemberSession(response, user) {
  *  - guest : khach (du lieu chi luu localStorage)
  */
 export async function accessOf(request) {
-  const s = readSession(request);
+  const s = await activeSession(request); // chu ky + han + ho trinh duyet + chua bi thu hoi
   if (s?.role === ROLE_ADMIN) return { role: "admin", vip: true, user: null };
   if (s?.role === ROLE_USER && s.uid && dbConfigured()) {
     const user = await getUser(s.uid);
@@ -257,10 +258,10 @@ export async function requireVip(request) {
 
 /** Server Component (khong co Request): doc quyen tu cookie cua request hien tai. */
 export async function accessFromCookies() {
-  const { cookies } = await import("next/headers");
+  const { cookies, headers } = await import("next/headers");
   const store = await cookies();
   try {
-    return await accessOf({ cookies: store });
+    return await accessOf({ cookies: store, headers: await headers() });
   } catch (err) {
     console.error(`[members] access: ${err?.message || err}`);
     return { role: "guest", vip: false, user: null, error: true };
@@ -293,15 +294,41 @@ export async function saveThemeConfig(userId, input) {
 
 // ---------------------------------------------------------------------------- dang nhap Telegram (deep link)
 const TOKEN_RE = /^[A-Za-z0-9_-]{24,64}$/;
+const REF_RE = /^[a-f0-9]{32}$/;
 const hashToken = (token) => crypto.createHash("sha256").update(`tg-login|${token}`).digest("hex");
 const LOGIN_GLOBAL_CAP = 300; // so link dang nhap toi da / 10 phut (chong spam lam day bang)
+
+/** "Chrome · Windows" tu User-Agent (chi de nguoi dung nhan ra thiet bi cua minh). */
+export function describeDevice(ua) {
+  const s = String(ua || "");
+  const browser = /Edg(e|A|iOS)?\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet"
+    : /CriOS|Chrome\//.test(s) ? "Chrome" : /FxiOS|Firefox\//.test(s) ? "Firefox" : /Safari\//.test(s) ? "Safari" : "Trình duyệt lạ";
+  const os = /Windows/.test(s) ? "Windows" : /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Android/.test(s) ? "Android"
+    : /Mac OS X|Macintosh/.test(s) ? "macOS" : /CrOS/.test(s) ? "ChromeOS" : /Linux/.test(s) ? "Linux" : "không rõ";
+  return `${browser} · ${os}`;
+}
+
+/** IP rut gon cho tin nhan xac nhan: 113.161.x.x / 2001:ee0:… (du nhan ra mang, khong lo IP day du). */
+export function maskIp(ip) {
+  const s = String(ip || "").trim();
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(s);
+  if (v4) return `${v4[1]}.${v4[2]}.x.x`;
+  if (s.includes(":")) return `${s.split(":").slice(0, 3).join(":")}:…`;
+  return "không rõ";
+}
+
+const twoDigits = () => String(crypto.randomInt(10, 100));
 
 /**
  * Tao link dang nhap: token ngau nhien nam trong link t.me/<bot>?start=<token> (bot nhan qua webhook),
  * Turso chi luu HASH. Trinh duyet giu "challenge" (ky HMAC, gan voi hash) -> chi trinh duyet da tao link
- * moi doi duoc ra phien dang nhap, ke ca khi nguoi khac thay link.
+ * moi doi duoc ra phien dang nhap.
+ * Chong "lua gui link dang nhap ho" (ke gian tao link roi du nan nhan bam Start -> trinh duyet ke gian vao tai
+ * khoan nan nhan): trinh duyet hien MA SO 2 chu so, bot hoi nan nhan chon dung ma do (kem thiet bi / IP / gio tao
+ * link). Nan nhan khong thay ma tren trinh duyet cua ke gian -> chon sai / bam "Khong phai toi" -> link bi huy.
+ * @param {{ ip?: string, ua?: string }} meta
  */
-export async function createLoginToken() {
+export async function createLoginToken(meta = {}) {
   await ensureMemberSchema();
   const now = Date.now();
   const recent = await db().execute({ sql: "SELECT COUNT(*) AS n FROM tg_login WHERE created_at > ?", args: [now - LOGIN_TTL_SECONDS * 1000] });
@@ -309,24 +336,75 @@ export async function createLoginToken() {
   const token = crypto.randomBytes(24).toString("base64url");
   const id = hashToken(token);
   const exp = now + LOGIN_TTL_SECONDS * 1000;
+  const match = twoDigits();
+  const info = JSON.stringify({ device: describeDevice(meta.ua), ip: maskIp(meta.ip), at: now });
   await db().batch([
-    { sql: "INSERT INTO tg_login (id, created_at, expires_at) VALUES (?, ?, ?)", args: [id, now, exp] },
+    { sql: "INSERT INTO tg_login (id, created_at, expires_at, match_code, req_info) VALUES (?, ?, ?, ?, ?)", args: [id, now, exp, match, info] },
     { sql: "DELETE FROM tg_login WHERE created_at < ?", args: [now - DAY_MS] },
   ], "write");
-  return { token, challenge: sign({ t: "tglogin", h: id, exp: Math.floor(exp / 1000) }) };
+  return { token, match, challenge: sign({ t: "tglogin", h: id, exp: Math.floor(exp / 1000) }) };
 }
 
-/** Webhook: nguoi dung bam Start trong bot voi token -> gan tai khoan Telegram vao link. */
-export async function linkLoginToken(token, from) {
-  if (!TOKEN_RE.test(String(token || ""))) return false;
+/**
+ * Webhook: nguoi dung bam Start voi token -> CHUA dang nhap; tra thong tin de bot hoi xac nhan bang ma so.
+ * Chi nguoi bam Start dau tien (pending_tg) moi xac nhan duoc. null = link het han / da dung / sai.
+ * @returns {Promise<null | { ref: string, choices: string[], info: { device, ip, at }, legacy: boolean }>}
+ */
+export async function beginLoginConfirm(token, from) {
+  if (!TOKEN_RE.test(String(token || "")) || !from?.id) return null;
   await ensureMemberSchema();
   const now = Date.now();
+  const id = hashToken(token);
   const r = await db().execute({
-    sql: `UPDATE tg_login SET telegram_id = ?, username = ?, linked_at = ?
-          WHERE id = ? AND telegram_id IS NULL AND used_at IS NULL AND expires_at > ?`,
-    args: [String(from.id), String(from.username || from.first_name || "").slice(0, 64), now, hashToken(token), now],
+    sql: `UPDATE tg_login SET pending_tg = ?
+          WHERE id = ? AND telegram_id IS NULL AND used_at IS NULL AND expires_at > ? AND (pending_tg IS NULL OR pending_tg = ?)`,
+    args: [String(from.id), id, now, String(from.id)],
   });
-  return r.rowsAffected > 0;
+  if (!r.rowsAffected) return null;
+  const row = (await db().execute({ sql: "SELECT match_code, req_info FROM tg_login WHERE id = ?", args: [id] })).rows[0] || {};
+  let info = {};
+  try {
+    info = JSON.parse(String(row.req_info || "{}"));
+  } catch { /* ban ghi cu */ }
+  const match = row.match_code ? String(row.match_code) : "";
+  const choices = new Set(match ? [match] : []);
+  while (match && choices.size < 3) choices.add(twoDigits());
+  const list = [...choices];
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(0, i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return { ref: id.slice(0, 32), choices: list, info, legacy: !match };
+}
+
+/**
+ * Webhook: nguoi dung bam 1 nut trong tin xac nhan. pick = "dd" (ma so) | "x" (Khong phai toi) | "ok" (link cu, khong ma).
+ * Dung ma -> gan tai khoan Telegram vao link (trinh duyet se dang nhap). Sai ma / tu choi -> HUY link ngay (1 lan chon).
+ * @returns {Promise<"ok" | "mismatch" | "denied" | "expired">}
+ */
+export async function finishLoginConfirm(ref, pick, from) {
+  if (!REF_RE.test(String(ref || "")) || !from?.id) return "expired";
+  await ensureMemberSchema();
+  const now = Date.now();
+  const row = (await db().execute({
+    sql: `SELECT id, match_code FROM tg_login
+          WHERE substr(id, 1, 32) = ? AND pending_tg = ? AND telegram_id IS NULL AND used_at IS NULL AND expires_at > ?`,
+    args: [ref, String(from.id), now],
+  })).rows[0];
+  if (!row) return "expired";
+  const match = row.match_code == null ? "" : String(row.match_code);
+  const good = pick !== "x" && (match ? pick === match : pick === "ok");
+  if (good) {
+    const r = await db().execute({
+      sql: `UPDATE tg_login SET telegram_id = ?, username = ?, linked_at = ?, outcome = 'ok'
+            WHERE id = ? AND telegram_id IS NULL AND used_at IS NULL AND expires_at > ?`,
+      args: [String(from.id), String(from.username || from.first_name || "").slice(0, 64), now, row.id, now],
+    });
+    return r.rowsAffected ? "ok" : "expired";
+  }
+  const outcome = pick === "x" ? "denied" : "mismatch";
+  await db().execute({ sql: "UPDATE tg_login SET used_at = ?, outcome = ? WHERE id = ? AND used_at IS NULL", args: [now, outcome, row.id] });
+  return outcome;
 }
 
 /**
@@ -351,7 +429,12 @@ export async function claimLogin(challengeToken) {
   });
   const row = r.rows[0];
   if (!row) {
-    const cur = (await db().execute({ sql: "SELECT telegram_id, used_at, expires_at FROM tg_login WHERE id = ?", args: [ch.h] })).rows[0];
+    const cur = (await db().execute({ sql: "SELECT telegram_id, used_at, expires_at, outcome FROM tg_login WHERE id = ?", args: [ch.h] })).rows[0];
+    if (cur && (cur.outcome === "denied" || cur.outcome === "mismatch")) {
+      throw new MemberError(410, cur.outcome === "denied"
+        ? "Đăng nhập bị từ chối trong Telegram (“Không phải tôi”) – link đã bị huỷ."
+        : "Chọn sai mã số trong Telegram – link đã bị huỷ để bảo vệ tài khoản. Tạo link mới nếu đó là bạn.");
+    }
     if (!cur || cur.used_at != null || Number(cur.expires_at) <= now) throw new MemberError(410, "Link đăng nhập đã hết hạn hoặc đã dùng – tạo link mới.");
     return { status: "pending" };
   }

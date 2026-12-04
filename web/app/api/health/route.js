@@ -10,7 +10,7 @@ export const maxDuration = 15;
  * GitHub (quyen repo, rate limit), bot Telegram (getMe - khong gui tin), thong tin runtime Vercel.
  */
 export async function GET(request) {
-  const denied = guardRead(request) || requireAdmin(request);
+  const denied = guardRead(request) || await requireAdmin(request);
   if (denied) return denied;
   return NextResponse.json(await healthReport(), { headers: { "Cache-Control": "no-store" } });
 }

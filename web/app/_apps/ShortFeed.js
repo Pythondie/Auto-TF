@@ -42,7 +42,9 @@ function useClipEnded(frameRef, item, enabled, onEnded) {
     const hello = () => {
       if (item.kind !== "youtube") return;
       try {
-        frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: item.key, channel: "widget" }), "*");
+        // Gui dung origin cua player YouTube (khong "*"): iframe bi dieu huong sang trang khac thi khong nhan duoc tin
+        const origin = new URL(frame?.src || "").origin;
+        if (YT_ORIGINS.has(origin)) frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: item.key, channel: "widget" }), origin);
       } catch { /* iframe chua san sang */ }
     };
     function onMessage(e) {

@@ -13,7 +13,7 @@ const json = (data, status = 200) => NextResponse.json(data, { status, headers: 
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
-  const notAdmin = requireAdmin(request);
+  const notAdmin = await requireAdmin(request);
   if (notAdmin) return notAdmin;
   if (!instaboxConfigured()) return json({ error: "Chưa cấu hình INSTABOX_API_KEY trên server", code: "not_configured" }, 503);
 
