@@ -88,7 +88,7 @@ export function GlassButton({ children, icon: Icon, iconClassName = "", classNam
       className={[
         "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/10 bg-white/[0.04] px-4 py-2",
         "text-sm font-medium text-stone-300/80 backdrop-blur-md",
-        "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_9%,transparent),0_8px_20px_-10px_rgb(var(--shade)/0.8)]",
+        "shadow-[var(--lg-inset),0_8px_20px_-10px_rgb(var(--shade)/0.8)] backdrop-saturate-[1.8]",
         "transition-[transform,background-color,border-color,color] duration-200 ease-[var(--ease-standard)] hover:border-white/20 hover:bg-white/[0.08] hover:text-white",
         MOTION,
         "disabled:cursor-not-allowed disabled:opacity-50",

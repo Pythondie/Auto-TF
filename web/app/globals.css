@@ -48,21 +48,25 @@
   --text-display--line-height: 1;
 
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-liquid: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Liquid Glass (kieu macOS): lo xo that bang linear() - vuot nhe ~8% roi lang (spring) / ~2% (spring-soft).
+     Trinh duyet cu khong hieu linear() -> bo qua khai bao -> ve ease mac dinh, khong vo giao dien. */
+  --ease-liquid: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(0, 0.073, 0.241, 0.443, 0.638, 0.803, 0.927, 1.011, 1.06, 1.081, 1.082, 1.072, 1.057, 1.04, 1.024, 1.012, 1.003, 0.997, 0.994, 0.993, 0.993, 0.994, 0.996, 0.997, 1);
+  --ease-spring-soft: linear(0, 0.064, 0.208, 0.378, 0.541, 0.683, 0.796, 0.88, 0.94, 0.979, 1.002, 1.014, 1.019, 1.02, 1.018, 1.014, 1.011, 1.008, 1.005, 1.003, 1);
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 
   --animate-drift-a: drift-a 70s ease-in-out infinite alternate;
   --animate-drift-b: drift-b 85s ease-in-out infinite alternate;
   --animate-drift-c: drift-c 95s ease-in-out infinite alternate;
-  --animate-rise: rise 280ms var(--ease-standard) both;
+  --animate-rise: rise 420ms var(--ease-spring-soft) both;
   --animate-fade-in: fade-in 200ms var(--ease-standard) both;
   --animate-pulse-brass: pulse-brass 1.6s ease-in-out infinite;
   --animate-pulse-amethyst: pulse-amethyst 2.2s ease-in-out infinite;
   --animate-shine: shine 0.9s var(--ease-standard) 1;
   --animate-shimmer: shimmer 1.8s linear infinite;
-  --animate-dock-in: dock-in 300ms var(--ease-standard) 100ms both;
-  --animate-icon-in: icon-in 300ms var(--ease-standard) both;
+  --animate-dock-in: dock-in 620ms var(--ease-spring) 120ms both;
+  --animate-icon-in: icon-in 520ms var(--ease-spring-soft) both;
 
   @keyframes drift-a {
     from { transform: translate3d(0, 0, 0) scale(1); }
@@ -189,10 +193,11 @@
 }
 
 @keyframes ui-modal-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  from { opacity: 0; transform: translateY(10px) scale(0.92); }
+  40% { opacity: 1; }
 }
 @keyframes ui-modal-out {
-  to { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 0; transform: translateY(4px) scale(0.95); }
 }
 @keyframes ui-fade-out {
   to { opacity: 0; }
@@ -217,19 +222,23 @@
     padding: 0;
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-panel);
-    background: color-mix(in srgb, var(--color-ink-900) 92%, transparent);
+    /* Kinh long: lop sang mep tren + nen mo (giu du dac de chu doc ro tren moi nen) */
+    background:
+      linear-gradient(180deg, rgb(var(--lg-spec) / var(--lg-sheen)), transparent 120px),
+      color-mix(in srgb, var(--color-ink-900) 84%, transparent);
     color: var(--color-stone-200);
-    box-shadow: var(--shadow-float);
-    backdrop-filter: blur(var(--blur-2xl)) saturate(1.3);
+    box-shadow: var(--lg-inset), var(--shadow-float);
+    backdrop-filter: blur(var(--blur-2xl)) saturate(1.8);
     overflow: hidden;
+    transform-origin: 50% 60%;
   }
   .ui-dialog[data-size="sm"] { --ui-dialog-w: 24rem; }
   .ui-dialog[data-size="lg"] { --ui-dialog-w: 40rem; }
-  .ui-dialog[open] { animation: ui-modal-in 220ms var(--ease-standard); }
+  .ui-dialog[open] { animation: ui-modal-in 460ms var(--ease-spring); }
   .ui-dialog[data-closing] { animation: ui-modal-out 160ms var(--ease-standard) forwards; }
   .ui-dialog::backdrop {
-    background: rgb(var(--shade) / 0.55);
-    backdrop-filter: blur(6px);
+    background: rgb(var(--shade) / 0.45);
+    backdrop-filter: blur(4px) saturate(1.2);
     animation: fade-in 200ms var(--ease-standard);
   }
   .ui-dialog[data-closing]::backdrop { animation: ui-fade-out 160ms var(--ease-standard) forwards; }
@@ -243,14 +252,15 @@
     max-width: 16rem;
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--glass-border);
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--color-ink-950) 94%, transparent);
+    border-radius: calc(var(--radius-lg) + 4px);
+    background: color-mix(in srgb, var(--color-ink-950) 86%, transparent);
+    backdrop-filter: blur(12px) saturate(1.8);
     color: var(--color-stone-100);
     font-size: var(--text-xs);
     line-height: 1.5;
     white-space: pre-line; /* noi dung nhieu dong (\n) - vd. danh sach mirror da thu */
     overflow-wrap: anywhere; /* URL dai khong tran khung */
-    box-shadow: var(--shadow-soft);
+    box-shadow: var(--lg-inset), var(--shadow-soft);
     opacity: 0;
     visibility: hidden;
     transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard), visibility 0s linear 150ms;
@@ -316,7 +326,7 @@
   }
 
   /* Toast */
-  .ui-toast { animation: ui-toast-in 220ms var(--ease-standard); }
+  .ui-toast { animation: ui-toast-in 440ms var(--ease-spring); }
   .ui-toast[data-leaving] { animation: ui-toast-out 180ms var(--ease-standard) forwards; }
 }
 
@@ -331,16 +341,31 @@
   animation-timing-function: var(--ease-standard);
 }
 
-/* Vien phat sang mong (thay bong do) - theo theme. @utility -> dung duoc hover: / group-hover: */
+/* ==========================================================================
+   Liquid Glass (cam hung macOS 26 / iOS 26): kinh trong, bat sang mep tren (specular), vien khuc xa sang o
+   2 goc doi dien, bong trong mem -> cam giac "giot kinh" day. Mau sac van theo theme (--lg-spec = mau anh
+   sang phan chieu cua theme; --lg-sheen = do bong lop phu tren). Khai bao tren MOI phan tu co data-theme ->
+   the xem truoc theme (ThemeSwitcher, /gioi-thieu) tinh dung mau cua chinh no.
+   ========================================================================== */
+:root, [data-theme] {
+  --lg-inset:
+    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.26),
+    inset 0 -1px 0 0 rgb(var(--lg-spec) / 0.06),
+    inset 0 0 0 1px rgb(var(--lg-spec) / 0.035),
+    inset 0 14px 24px -18px rgb(var(--lg-spec) / 0.16);
+  --lg-drop: 0 18px 50px -22px rgb(var(--shade) / 0.85), 0 2px 6px -2px rgb(var(--shade) / 0.35);
+}
+
+/* Vien phat sang mong + kinh long - theo theme. @utility -> dung duoc hover: / group-hover: */
 @utility neon-frame {
-  box-shadow: var(--frame-shadow);
+  box-shadow: var(--lg-inset), var(--frame-shadow);
 }
 @utility neon-frame-active {
-  box-shadow: var(--frame-shadow-active);
+  box-shadow: var(--lg-inset), var(--frame-shadow-active);
 }
-/* Hover icon: phong 1.05 + glow (150-300ms) */
+/* Hover icon: phong 1.05 + glow, nay nhe kieu lo xo (macOS) */
 @utility lift-glow {
-  transition: scale 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard), border-color 200ms var(--ease-standard);
+  transition: scale 420ms var(--ease-spring), box-shadow 220ms var(--ease-standard), border-color 220ms var(--ease-standard);
   &:hover, &:focus-visible {
     scale: 1.05;
     box-shadow: var(--frame-shadow-active);
@@ -402,13 +427,18 @@
   }
 
   /* Kinh: nen theo --glass-bg (theme / VIP), lop duoi theo "den" cua theme (giay sang o Co Tu) */
+  /* Kinh long: lop bong tren (sheen) mo dan + sac theme rat nhe + lop toi phia duoi giu tuong phan chu */
   .glass-fill {
-    background: linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 45%, transparent));
+    background:
+      linear-gradient(180deg, rgb(var(--lg-spec) / var(--lg-sheen)), transparent 46%),
+      linear-gradient(var(--lg-tint), var(--lg-tint)),
+      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 40%, transparent));
   }
   .glass-fill-strong {
     background:
-      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 80%, transparent)),
-      linear-gradient(color-mix(in srgb, var(--color-ink-950) 55%, transparent), color-mix(in srgb, var(--color-ink-950) 55%, transparent));
+      linear-gradient(180deg, rgb(var(--lg-spec) / calc(var(--lg-sheen) * 0.8)), transparent 140px),
+      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 76%, transparent)),
+      linear-gradient(color-mix(in srgb, var(--color-ink-950) 50%, transparent), color-mix(in srgb, var(--color-ink-950) 50%, transparent));
   }
 
   .gold-hairline {
@@ -465,14 +495,15 @@
   .pad-arrow-left { border-right-color: var(--color-stone-100); margin-right: 6px; }
   .pad-arrow-right { border-left-color: var(--color-stone-100); margin-left: 6px; }
 
+  /* Specular: vet sang manh sac net o mep tren + vom sang cong (anh sang di qua mat kinh cong) */
   .glass-edge {
     position: absolute;
     inset: 0 0 auto 0;
-    height: 64px;
+    height: 72px;
     border-radius: inherit;
     background:
-      linear-gradient(90deg, transparent 6%, color-mix(in srgb, var(--color-white) 40%, transparent) 50%, transparent 94%) top / 100% 1px no-repeat,
-      linear-gradient(180deg, color-mix(in srgb, var(--color-white) 4.5%, transparent), transparent);
+      linear-gradient(90deg, transparent 4%, rgb(var(--lg-spec) / 0.5) 28%, rgb(var(--lg-spec) / 0.75) 50%, rgb(var(--lg-spec) / 0.5) 72%, transparent 96%) top / 100% 1px no-repeat,
+      radial-gradient(130% 100% at 50% -38%, rgb(var(--lg-spec) / 0.11), transparent 62%);
     pointer-events: none;
   }
 
@@ -481,7 +512,10 @@
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(180deg, var(--glass-border), color-mix(in srgb, var(--color-white) 4%, transparent) 35%, color-mix(in srgb, var(--color-white) 2%, transparent) 70%, color-mix(in srgb, var(--color-white) 6%, transparent));
+    /* Vien khuc xa: sang o goc tren-trai + duoi-phai (nhu kinh day bat anh sang), mo o giua */
+    background:
+      linear-gradient(135deg, rgb(var(--lg-spec) / 0.55), rgb(var(--lg-spec) / 0.1) 24%, transparent 46%, transparent 62%, rgb(var(--lg-spec) / 0.08) 80%, rgb(var(--lg-spec) / 0.34)),
+      linear-gradient(180deg, var(--glass-border), color-mix(in srgb, var(--glass-border) 45%, transparent));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -544,6 +578,15 @@
   }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* "Giam do trong suot" (macOS / iOS / Windows): kinh gan nhu dac, bo sheen -> chu va vien ro nhat */
+@media (prefers-reduced-transparency: reduce) {
+  :root, [data-theme] {
+    --glass-bg: color-mix(in srgb, var(--bg) 92%, var(--color-white));
+    --lg-sheen: 0.03;
+    --lg-tint: transparent;
   }
 }
 
