@@ -42,7 +42,6 @@ export default function Vault() {
   const [msg, setMsg] = useState(null); // { ok, text }
 
   const count = (kind) => media.filter((m) => m.kind === kind).length;
-  const scans = history.filter((h) => h.tool === "osint").slice(0, 8);
   const { openApp } = useDesktop();
   const isEmpty = status.loaded && media.length + bookmarks.length + history.length === 0;
   const resync = () => (status.authed ? syncVault() : refreshShared({ force: true }));
@@ -168,25 +167,8 @@ export default function Vault() {
         )}
       </AnimatePresence>
 
-      {scans.length > 0 && (
-        <section>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">Lượt quét OSINT gần đây</p>
-          <ul className="space-y-1">
-            {scans.map((h) => (
-              <li key={h.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                <p className="flex items-center justify-between gap-2 text-xs">
-                  <span className={`truncate font-mono ${h.meta?.ok === false ? "text-red-300" : "text-stone-200"}`}>{h.input}</span>
-                  <span className="shrink-0 text-xs text-stone-500">{timeAgo(h.created_at)}</span>
-                </p>
-                {h.output && <p className="truncate text-xs text-stone-500">{h.output}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <p className="mt-auto text-xs leading-relaxed text-stone-500">
-        Nhập file sẽ gộp theo id (bản ghi trùng id được ghi đè). Lịch sử OSINT từ bot Telegram cũng hiện ở đây khi server có Turso.
+        Nhập file sẽ gộp theo id (bản ghi trùng id được ghi đè).
       </p>
     </div>
   );

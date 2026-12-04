@@ -1,33 +1,7 @@
-// Danh sach workflow DUOC PHEP dieu khien tu website (whitelist).
-// `file` la ten file trong .github/workflows/ - chi nhung file nay moi duoc goi API.
-// `cron` la lich theo UTC (giong file workflow); giao dien tu doi sang GMT+7.
+// Mo ta tieng Viet + thu tu hien thi cho cac workflow quen thuoc (cung la danh sach du phong khi GitHub loi).
+// Danh sach that duoc quet tu .github/workflows (lib/workflow-catalog.js): workflow moi them vao repo tu xuat hien,
+// workflow bi xoa tu bien mat. `cron` la lich theo UTC (giong file workflow); giao dien tu doi sang GMT+7.
 export const AUTOMATIONS = [
-  {
-    id: "rewards",
-    name: "Microsoft Rewards Checker",
-    description: "Kiểm tra điểm Microsoft Rewards của tất cả tài khoản và gửi báo cáo về Telegram.",
-    trigger: "cron",
-    cron: "7 15 * * *",
-    source: "check_points.py",
-    file: "rewards_checker.yml",
-  },
-  {
-    id: "shopee",
-    name: "Shopee Xu Check-in",
-    description: "Điểm danh nhận Xu Shopee mỗi ngày bằng phiên đăng nhập đã lưu.",
-    trigger: "cron",
-    cron: "23 1 * * *",
-    source: "shopee/checkin.py",
-    file: "shopee_checkin.yml",
-  },
-  {
-    id: "osint",
-    name: "OSINT Telegram Bot",
-    description: "Bot Telegram quét thông tin domain / IP theo lệnh /scan của admin (poll 60 phút).",
-    trigger: "manual",
-    source: "osint_bot.py",
-    file: "osint_bot.yml",
-  },
   {
     id: "deploy",
     name: "Website (trang này)",
@@ -35,6 +9,31 @@ export const AUTOMATIONS = [
     trigger: "push",
     source: "web/",
     file: "deploy.yml",
+  },
+  {
+    id: "automation",
+    name: "Bảo trì tự động (Zero-Touch)",
+    description: "Dọn OTP hết hạn, kiểm tra luồng phát, chạy lịch hẹn / tự chạy lại job lỗi và gửi báo cáo Telegram mỗi sáng.",
+    trigger: "cron",
+    cron: "0 0 * * *",
+    source: "web/app/api/cron/",
+    file: "automation.yml",
+  },
+  {
+    id: "ci",
+    name: "Kiểm thử website (CI)",
+    description: "Lint, unit test, build và kiểm tra HTTP mỗi khi code website thay đổi.",
+    trigger: "push",
+    source: "web/",
+    file: "ci.yml",
+  },
+  {
+    id: "lighthouse",
+    name: "Đo hiệu năng Lighthouse",
+    description: "Đo điểm Lighthouse (mobile) của bản production, lấy trung vị nhiều lần đo.",
+    trigger: "manual",
+    source: ".github/workflows/lighthouse.yml",
+    file: "lighthouse.yml",
   },
 ];
 

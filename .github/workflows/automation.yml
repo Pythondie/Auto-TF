@@ -16,7 +16,7 @@ on:
     - cron: "0 0 * * *"
     - cron: "5 * * * *"
   workflow_run:
-    workflows: ["Microsoft Rewards Checker", "Shopee Coins Check-in", "OSINT Telegram Bot", "Deploy to Vercel", "Lighthouse (production)", "CI"]
+    workflows: ["Deploy to Vercel", "Lighthouse (production)", "CI"]
     types: [completed]
   workflow_dispatch:
     inputs:

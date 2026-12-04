@@ -5,6 +5,7 @@
 export const TABLES = {
   media_items: { limit: 1000, kinds: ["channel", "movie", "short", "episode"] },
   browser_bookmarks: { limit: 500 },
+  // "osint": ban ghi cu cua bot OSINT (da go) - van nhan de file sao luu / du lieu Turso cu khong bi tu choi
   tool_history: { limit: 500, tools: ["calc", "osint"] },
 };
 export const TABLE_NAMES = Object.keys(TABLES);

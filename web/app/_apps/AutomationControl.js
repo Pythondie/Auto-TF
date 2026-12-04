@@ -1,6 +1,6 @@
 "use client";
 
-// Ung dung "Automation Control": toan bo the workflow GitHub Actions (Microsoft Rewards, Shopee, OSINT Bot...)
+// Ung dung "Automation Control": toan bo the workflow GitHub Actions (deploy, CI, bao tri tu dong, Lighthouse...)
 // chuyen tu man hinh chinh vao cua so rieng. Giu nguyen logic cu (Dashboard: dang nhap OTP Telegram,
 // chay / huy run, lich tu dong, smart polling) - chi doi vo boc.
 import Dashboard from "../Dashboard";

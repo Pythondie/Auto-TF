@@ -9,7 +9,7 @@ import { cached, githubError } from "./github";
 const LIST_TTL_MS = 60_000; // danh sach workflow
 const YAML_TTL_MS = 10 * 60_000; // noi dung file (trigger / cron) - ETag cua github() giu request re
 
-/** "osint_bot.yml" -> "osint-bot" (id dung trong URL /api/workflows/[id]) */
+/** "nightly_backup.yml" -> "nightly-backup" (id dung trong URL /api/workflows/[id]) */
 export const slugOf = (file) => file.replace(/\.ya?ml$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /**
