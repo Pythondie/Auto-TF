@@ -20,6 +20,7 @@ export const MIN_REMAINING = 10; // L3: con duoi 10 luot -> khong khoi tao
 export const IDLE_SECONDS = 300; // tu tam dung sau 5 phut ranh (goi tra phi; goi Free co dinh 30 phut)
 export const STREAM_TTL_SECONDS = 3600; // link het han sau 1 gio (chi chan ket noi moi)
 export const LAUNCH_BUDGET_MS = 42_000; // < maxDuration 60s cua route
+const DESKTOP_POLL_MS = 2500; // nhip hoi trang thai desktop trong 1 request khoi dong
 export const SCREEN = { width: 1280, height: 800 };
 
 const MACHINE_RE = /^m_[a-z2-7]{26}$/;
@@ -214,11 +215,12 @@ export async function poolQuota(now = Date.now(), match = isEmulator) {
  * Tai khoan de tao may moi: con slot + qua duoc assertQuota (+ chua snapshot neu `allowed` != null).
  * Khong co -> nem dung loi nhu khi chi co 1 tai khoan: het luot (quota_low / minute_full) hoac het may (`fullCode`).
  */
-export function chooseAccount(pool, { allowed = null, fullCode = "slot_full", extra = {} } = {}) {
+export function chooseAccount(pool, { allowed = null, fullCode = "slot_full", extra = {}, lane = 0 } = {}) {
   const ok = pool.accounts.filter((p) => p.quota && (!allowed || allowed.includes(p.n)));
   const free = ok.filter((p) => slotFree(p.quota));
-  const usable = free.find((p) => launchable(p.quota));
-  if (usable) return usable.n;
+  // lane: mo nhieu may CUNG LUC (vd. "Bat 2 may") -> moi request lay 1 tai khoan con trong khac nhau, khong tranh nhau 1 slot
+  const usable = free.filter((p) => launchable(p.quota));
+  if (usable.length) return usable[Math.max(0, Math.trunc(lane) || 0) % usable.length].n;
   if (free.length) assertQuota(free[0].quota); // nem quota_low / minute_full cua tai khoan con slot
   assertQuota(ok[0]?.quota || pool);
   throw Object.assign(new InstaBoxError("", { code: fullCode, status: 409 }), { quota: pool, ...extra });
@@ -294,14 +296,25 @@ export async function bringUp(id, deadline, { match = isEmulator, denied = "not_
   }
   if (deadline - Date.now() < 4000) return { pending: true, phase: "desktop" };
 
-  // Desktop: start khong cai dat qua HTTP -> neu chua cai (snapshot khong co desktop) thi gui install va cho lan sau
-  const d = await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "start", ...SCREEN }, timeoutMs: 30_000 });
-  if (!d?.installed) {
-    if (d?.failed) throw new InstaBoxError(String(d.log || "").slice(-160), { code: "desktop_install_failed", status: 502 });
-    if (!d?.installing) await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "install" }, timeoutMs: 30_000 });
-    return { pending: true, phase: "desktop_install" };
+  // Desktop: start khong cai dat qua HTTP -> neu chua cai (snapshot khong co desktop) thi gui install.
+  // Cho NGAY TRONG request nay (hoi lai moi ~2,5 giay toi khi het ngan sach) thay vi tra pending ngay -> trinh duyet
+  // khong phai gui hang loat request ngan, Android hien ngay khi desktop bat (thuong ~20 giay).
+  let installAsked = false;
+  for (;;) {
+    const d = await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "start", ...SCREEN }, timeoutMs: 30_000 });
+    let phase = null;
+    if (!d?.installed) {
+      if (d?.failed) throw new InstaBoxError(String(d.log || "").slice(-160), { code: "desktop_install_failed", status: 502 });
+      if (!d?.installing && !installAsked) {
+        installAsked = true;
+        await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "install" }, timeoutMs: 30_000 });
+      }
+      phase = "desktop_install";
+    } else if (!d.running) phase = "desktop";
+    if (!phase) break;
+    if (deadline - Date.now() < DESKTOP_POLL_MS + 6000) return { pending: true, phase };
+    await new Promise((ok) => setTimeout(ok, DESKTOP_POLL_MS));
   }
-  if (!d.running) return { pending: true, phase: "desktop" };
 
   const s = await ib(`/v1/machines/${encodeURIComponent(id)}/desktop/stream`, {
     method: "POST", body: { viewOnly: false, ttlSeconds: STREAM_TTL_SECONDS }, timeoutMs: WRITE_TIMEOUT_MS,
