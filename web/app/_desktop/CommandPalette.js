@@ -12,7 +12,6 @@ import { readStore, writeStore } from "../_lib/storage";
 import { useDealsHidden } from "../_lib/deals";
 import { useTheme } from "../_theme/ThemeProvider";
 import Highlight from "../_ui/Highlight";
-import useLiquidRefraction from "../_components/useLiquidRefraction";
 import { fadeVariants, overlayVariants, snappySpring } from "../_components/motion";
 
 const DEBOUNCE_MS = 150;
@@ -44,8 +43,6 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   const inputRef = useRef(null);
   const dealsHidden = useDealsHidden();
   const listRef = useRef(null);
-  const panelRef = useRef(null);
-  useLiquidRefraction(panelRef, { blur: 22, saturate: 1.8, strength: 0.9, clear: false, enabled: open });
   const router = useRouter();
   const pathname = usePathname();
   const { theme, themes, setTheme, cycleTheme } = useTheme();
@@ -232,7 +229,6 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
           />
           <motion.div
-            ref={panelRef}
             role="dialog" data-touch-scope=""
             aria-modal="true"
             aria-label="Bảng lệnh nhanh"
