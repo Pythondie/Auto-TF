@@ -9,6 +9,10 @@
 //  - Luat bao ve han ngach cua Trinh gia lap van ap dung: con < 10 luot (gio / ngay) -> tu choi; het luot trong phut -> 429.
 //  - Nhieu tai khoan InstaBox (INSTABOX_API_KEY_2...): moi tai khoan them 1 may -> nhieu VIP dung cung luc. May moi tao o
 //    tai khoan dau tien con cho + du luot; ket noi lai / ngat tu tim dung tai khoan theo ID may.
+//  - Chay SONG SONG: admin mo duoc nhieu may cung luc (toi da so may con trong); VIP mac dinh 1 (INSTABOX_PHONE_VIP_PARALLEL).
+//  - Nhip tim (ping) moi ~45 giay khi dang xem; dong tab / tai lai -> "detach" (KHONG xoa ngay): mo lai trong 45 giay ->
+//    ket noi lai dung may cu (khong ton luot, vai giay). Route detach cho het 45 giay roi tu xoa neu khong ai quay lai
+//    (reapDetached); du phong: 4 phut mat nhip tim / detach qua han -> thu hoi o lan doc trang thai / khoi dong ke tiep.
 import crypto from "node:crypto";
 import { InstaBoxError, WRITE_TIMEOUT_MS, currentAccount, ib, onMachine, slimMachine, withAccount } from "./instabox";
 import {
@@ -29,6 +33,13 @@ const intEnv = (name, def, min, max) => {
 export const vipDaily = () => intEnv("INSTABOX_PHONE_VIP_DAILY", 3, 1, 20);
 /** Thoi luong toi da 1 phien cua VIP, phut (mac dinh 30; goi Free cat moi lan chay o 120 phut). */
 export const maxMinutes = () => intEnv("INSTABOX_PHONE_MAX_MINUTES", 30, 5, 120);
+/** So may 1 VIP duoc giu CUNG LUC (mac dinh 1 - cong bang khi may it). Admin: khong gioi han (chi theo so may con trong). */
+export const vipParallel = () => intEnv("INSTABOX_PHONE_VIP_PARALLEL", 1, 1, 5);
+export const parallelLimit = (actor) => (actor.role === "admin" ? Infinity : vipParallel());
+/** Mo lai trang trong khoang nay sau khi dong / tai lai -> giu may cu. */
+export const DETACH_GRACE_MS = 45_000;
+/** Mat nhip tim lau hon -> coi nhu tab da chet (mat mang / treo may). */
+export const HEARTBEAT_STALE_MS = 4 * 60_000;
 
 // ---------------------------------------------------------------------------- quyen
 /**
@@ -93,9 +104,11 @@ const SESSION_SCHEMA = [
   )`,
   "CREATE INDEX IF NOT EXISTS idx_cloud_phone_owner ON cloud_phone_sessions (owner, created_at)",
 ];
+// Cot nhip tim (them sau): bang cu -> ALTER; da co -> SQLite bao "duplicate column" -> bo qua
+const SESSION_MIGRATIONS = ["ALTER TABLE cloud_phone_sessions ADD COLUMN last_seen INTEGER", "ALTER TABLE cloud_phone_sessions ADD COLUMN detached_at INTEGER"];
 let sessionsReady = null;
 const sessions = (fn) => ledger(async (c) => {
-  sessionsReady ??= c.batch(SESSION_SCHEMA, "write").catch((err) => {
+  sessionsReady ??= c.batch(SESSION_SCHEMA, "write").then(() => Promise.all(SESSION_MIGRATIONS.map((q) => c.execute(q).catch(() => null)))).catch((err) => {
     sessionsReady = null;
     throw err;
   });
@@ -113,9 +126,55 @@ async function usedToday(owner, now) {
   });
 }
 const recordSession = (id, owner, source, now) => sessions((c) => c.execute({
-  sql: "INSERT OR IGNORE INTO cloud_phone_sessions (machine_id, owner, source, created_at) VALUES (?, ?, ?, ?)",
-  args: [id, owner, source, now],
+  sql: "INSERT OR IGNORE INTO cloud_phone_sessions (machine_id, owner, source, created_at, last_seen) VALUES (?, ?, ?, ?, ?)",
+  args: [id, owner, source, now, now],
 }));
+
+/** Nhip tim: tab con mo -> cap nhat last_seen, xoa dau detach. Chi phien cua chinh minh (admin: moi phien). Khong goi InstaBox. */
+export async function touchSessions(actor, ids, now = Date.now()) {
+  const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
+  if (!list.length) return 0;
+  const r = await sessions((c) => c.batch(list.map((id) => (actor.role === "admin"
+    ? { sql: "UPDATE cloud_phone_sessions SET last_seen = ?, detached_at = NULL WHERE machine_id = ? AND stopped_at IS NULL", args: [now, id] }
+    : { sql: "UPDATE cloud_phone_sessions SET last_seen = ?, detached_at = NULL WHERE machine_id = ? AND owner = ? AND stopped_at IS NULL", args: [now, id, actor.owner] })), "write"));
+  return (r || []).reduce((t, x) => t + (Number(x?.rowsAffected) || 0), 0);
+}
+
+/** Dong tab / tai lai / dong cua so: danh dau detach (may con giu DETACH_GRACE_MS de ket noi lai). */
+export async function detachSessions(actor, ids, now = Date.now()) {
+  const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
+  if (!list.length) return 0;
+  const r = await sessions((c) => c.batch(list.map((id) => (actor.role === "admin"
+    ? { sql: "UPDATE cloud_phone_sessions SET detached_at = ? WHERE machine_id = ? AND stopped_at IS NULL", args: [now, id] }
+    : { sql: "UPDATE cloud_phone_sessions SET detached_at = ? WHERE machine_id = ? AND owner = ? AND stopped_at IS NULL", args: [now, id, actor.owner] })), "write"));
+  return (r || []).reduce((t, x) => t + (Number(x?.rowsAffected) || 0), 0);
+}
+
+/**
+ * Sau detach + DETACH_GRACE_MS: may nao van bi bo (khong co nhip tim / ket noi lai moi) -> xoa. Tra ID da xoa. Khong nem loi.
+ * Goi tu after() cua route detach -> may khong chay khong khi nguoi dung da dong tab.
+ */
+export async function reapDetached(ids, now = Date.now()) {
+  const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
+  const gone = await abandonedIds(list, now).catch(() => []);
+  const done = await Promise.all(gone.map((id) => onMachine(id, () => destroy(id, "abandoned", now)).then(() => id, () => null)));
+  return done.filter(Boolean);
+}
+
+/**
+ * ID may bi bo roi: detach qua DETACH_GRACE_MS ma khong co nhip tim moi, hoac nhip tim cu hon HEARTBEAT_STALE_MS.
+ * Chi xet phien co last_seen (phien tao truoc khi co nhip tim -> giu nguyen). Loi Turso -> [] (khong xoa nham).
+ */
+async function abandonedIds(ids, now) {
+  if (!ids.length) return [];
+  const r = await sessions((c) => c.execute({
+    sql: `SELECT machine_id FROM cloud_phone_sessions WHERE stopped_at IS NULL AND last_seen IS NOT NULL
+          AND machine_id IN (${ids.map(() => "?").join(",")})
+          AND ((detached_at IS NOT NULL AND detached_at >= last_seen AND detached_at < ?) OR last_seen < ?)`,
+    args: [...ids, now - DETACH_GRACE_MS, now - HEARTBEAT_STALE_MS],
+  }));
+  return (r?.rows || []).map((x) => String(x.machine_id));
+}
 export const recordSessionStop = (id, reason, now = Date.now()) => sessions((c) => c.execute({
   sql: "UPDATE cloud_phone_sessions SET stopped_at = ?, stop_reason = ? WHERE machine_id = ? AND stopped_at IS NULL",
   args: [now, String(reason || "").slice(0, 40), id],
@@ -135,12 +194,18 @@ async function destroy(id, reason, now) {
   return op?.id || null;
 }
 
-/** Phien VIP qua thoi luong toi da -> xoa (khong de 1 VIP giu may chung). Tra so may da xoa. Khong nem loi. */
+/**
+ * Thu hoi may Cloud: phien VIP qua thoi luong toi da ("expired") + phien bi bo roi (tab dong qua 45 giay / mat nhip tim,
+ * "abandoned" - ca admin). Tra ID may da xoa. Khong nem loi.
+ */
 export async function reapExpired(machines, now = Date.now()) {
   const limit = maxMinutes() * 60_000;
-  const expired = machines.filter((m) => isPhone(m) && ownerOf(m) !== "admin" && !["deleting", "deleted"].includes(m.state)
-    && Number.isFinite(Date.parse(m.createdAt || "")) && now - Date.parse(m.createdAt) > limit);
-  const done = await Promise.all(expired.map((m) => withAccount(m.account ?? currentAccount(), () => destroy(m.id, "expired", now)).then(() => m.id, () => null)));
+  const alive = machines.filter((m) => isPhone(m) && !["deleting", "deleted"].includes(m.state));
+  const expired = alive.filter((m) => ownerOf(m) !== "admin" && Number.isFinite(Date.parse(m.createdAt || "")) && now - Date.parse(m.createdAt) > limit);
+  const gone = new Set(expired.map((m) => m.id));
+  const left = new Set(await abandonedIds(alive.filter((m) => !gone.has(m.id)).map((m) => m.id), now).catch(() => []));
+  const jobs = [...expired.map((m) => [m, "expired"]), ...alive.filter((m) => left.has(m.id)).map((m) => [m, "abandoned"])];
+  const done = await Promise.all(jobs.map(([m, why]) => withAccount(m.account ?? currentAccount(), () => destroy(m.id, why, now)).then(() => m.id, () => null)));
   return done.filter(Boolean);
 }
 
@@ -159,8 +224,11 @@ export async function phoneStatus(actor, now = Date.now()) {
   const reaped = await reapExpired(quota.machines, now);
   if (reaped.length) quota = await poolQuota(now, isPhone);
   const [sources, used] = await Promise.all([phoneSources(actor), actor.role === "vip" ? usedToday(actor.owner, now) : null]);
-  const mineRaw = quota.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner) || null;
-  const busy = quota.slot?.max != null && quota.slot.used >= quota.slot.max && !mineRaw;
+  const mineAll = quota.machines.filter((m) => isPhone(m) && ownerOf(m) === actor.owner);
+  const mineRaw = mineAll[0] || null;
+  const slotFull = quota.slot?.max != null && quota.slot.used >= quota.slot.max;
+  const busy = slotFull && !mineRaw;
+  const limit = parallelLimit(actor);
   const daily = actor.role === "vip" ? { used: used ?? null, max: vipDaily() } : null;
   return {
     configured: true,
@@ -177,6 +245,10 @@ export async function phoneStatus(actor, now = Date.now()) {
     },
     minRemaining: MIN_REMAINING,
     mine: mineRaw ? { sandboxId: mineRaw.id, state: mineRaw.state, endsAt: sessionEnds(mineRaw, actor.owner) } : null,
+    // Moi phien dang giu cua toi (chay song song) + co mo them may duoc khong
+    sessions: mineAll.map((m) => ({ sandboxId: m.id, state: m.state, endsAt: sessionEnds(m, actor.owner) })),
+    parallel: Number.isFinite(limit) ? limit : null,
+    canAddMore: !slotFull && mineAll.length < limit,
     busy,
     // Admin thay may nao dang giu slot (de giai phong); VIP chi biet "dang ban"
     holder: busy && actor.role === "admin" ? holderOf(quota.machines[0]) : null,
@@ -193,7 +265,7 @@ export async function phoneStatus(actor, now = Date.now()) {
  * POST launch: { sandboxId? } -> ket noi lai / tiep tuc phien cua minh (khong ton luot);
  * khong co -> tao may moi tu `source` (mac dinh template android). Tra { iframeUrl, sandboxId, expiresAt, endsAt } | { pending, ... }.
  */
-export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.now(), budgetMs = LAUNCH_BUDGET_MS) {
+export async function launchPhone(actor, { sandboxId, source, lane = 0 } = {}, now = Date.now(), budgetMs = LAUNCH_BUDGET_MS) {
   const deadline = Date.now() + budgetMs;
   const match = (m) => canControl(actor, m);
   const up = async (id) => {
@@ -204,6 +276,7 @@ export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.
   };
   if (sandboxId !== undefined && sandboxId !== null && sandboxId !== "") {
     if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
+    await touchSessions(actor, [sandboxId], now).catch(() => null); // dang ket noi lai -> khong bi thu hoi giua chung
     return { sandboxId, ...(await onMachine(sandboxId, () => guarded(sandboxId, () => up(sandboxId)))) };
   }
 
@@ -214,13 +287,15 @@ export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.
   let account = null;
   let full = null;
   try {
-    account = chooseAccount(pool, { fullCode });
+    account = chooseAccount(pool, { fullCode, lane });
   } catch (err) {
     if (err?.code !== fullCode) throw err;
     full = err;
   }
-  const mine = pool.machines.find((m) => isPhone(m) && ownerOf(m) === actor.owner);
-  if (mine) throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine.id });
+  const mine = pool.machines.filter((m) => isPhone(m) && ownerOf(m) === actor.owner);
+  if (mine.length >= parallelLimit(actor)) {
+    throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine[0].id, count: mine.length, max: parallelLimit(actor) });
+  }
   if (full) throw full;
   if (actor.role === "vip") {
     const used = await usedToday(actor.owner, now);
@@ -228,7 +303,7 @@ export async function launchPhone(actor, { sandboxId, source } = {}, now = Date.
     if (used >= vipDaily()) throw Object.assign(new InstaBoxError("", { code: "vip_daily", status: 429 }), { used, max: vipDaily() });
   }
   const src = await resolveSource(actor, source);
-  if (src.accounts && !src.accounts.includes(account)) account = chooseAccount(pool, { fullCode, allowed: src.accounts });
+  if (src.accounts && !src.accounts.includes(account)) account = chooseAccount(pool, { fullCode, allowed: src.accounts, lane });
   const quota = pool.accounts.find((p) => p.n === account).quota;
   return withAccount(account, () => createPhone(actor, src, quota, now, deadline, up));
 }
@@ -293,7 +368,9 @@ const MESSAGES = {
   vip_required: (e) => (e.role === "user"
     ? "Cloud Android dành cho VIP – tài khoản của bạn đang ở gói Free. Nâng cấp tại /pricing."
     : "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing. Điện thoại ảo trên trình duyệt vẫn dùng miễn phí."),
-  phone_exists: () => "Bạn đang có 1 phiên Cloud Android – bấm Kết nối lại hoặc Ngắt kết nối trước khi mở phiên mới",
+  phone_exists: (e) => (e.max > 1
+    ? `Bạn đang giữ ${e.count}/${e.max} máy Cloud Android cùng lúc – ngắt bớt 1 máy trước khi mở thêm`
+    : "Bạn đang có 1 phiên Cloud Android – bấm Kết nối lại hoặc Ngắt kết nối trước khi mở phiên mới"),
   slot_busy: () => "Tất cả máy Cloud Android đang có người dùng – thử lại sau ít phút",
   slot_full: (e) => `Đã đủ ${e.quota?.slot?.used}/${e.quota?.slot?.max} máy của gói – giải phóng máy đang giữ slot trước`,
   vip_daily: (e) => `Bạn đã dùng ${e.used}/${e.max} phiên Cloud Android hôm nay – reset 00:00 UTC (07:00 giờ VN)`,

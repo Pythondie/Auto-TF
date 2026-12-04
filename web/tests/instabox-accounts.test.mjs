@@ -191,3 +191,65 @@ test("webhook: chap nhan secret cua TK 2 (INSTABOX_WEBHOOK_SECRET_2)", () => {
     delete process.env.INSTABOX_WEBHOOK_SECRET_2;
   }
 });
+
+// ---------------------------------------------------------------------------- chay song song + nhip tim
+const ADMIN = phone.phoneActor({ role: "admin", admin: true });
+
+test("song song: admin mo 2 may cung luc (lane 0/1) -> moi may 1 tai khoan; may thu 3 -> slot_full; VIP van gioi han 1", async () => {
+  mock = accounts({ 1: { machines: [], newId: ID("d") }, 2: { machines: [], newId: ID("e") } });
+  const [a, b] = await Promise.all([phone.launchPhone(ADMIN, { lane: 0 }, NOW), phone.launchPhone(ADMIN, { lane: 1 }, NOW)]);
+  assert.deepEqual([a.sandboxId, b.sandboxId].sort(), [ID("d"), ID("e")]);
+  assert.deepEqual(mock.calls.filter((c) => c.key === "POST /v1/machines").map((c) => c.acct).sort(), [1, 2]);
+  const st = await phone.phoneStatus(ADMIN, NOW);
+  assert.equal(st.sessions.length, 2);
+  assert.equal(st.canAddMore, false);
+  assert.equal(st.parallel, null, "admin khong gioi han so may (chi theo slot)");
+  await assert.rejects(phone.launchPhone(ADMIN, {}, NOW), (e) => e.code === "slot_full");
+
+  mock.restore();
+  mock = accounts({ 1: { machines: [phoneOf(ID("f"), VIP.owner)] }, 2: { machines: [], newId: ID("g") } });
+  const vs = await phone.phoneStatus(VIP, NOW);
+  assert.equal(vs.parallel, 1);
+  assert.equal(vs.canAddMore, false, "VIP da giu 1 may -> khong mo them");
+  await assert.rejects(phone.launchPhone(VIP, {}, NOW), (e) => e.code === "phone_exists" && e.max === 1);
+});
+
+test("song song: INSTABOX_PHONE_VIP_PARALLEL=2 -> VIP mo duoc may thu 2 o TK con trong", async () => {
+  process.env.INSTABOX_PHONE_VIP_PARALLEL = "2";
+  try {
+    mock = accounts({ 1: { machines: [phoneOf(ID("h"), VIP.owner)] }, 2: { machines: [], newId: ID("i") } });
+    assert.equal((await phone.phoneStatus(VIP, NOW)).canAddMore, true);
+    const r = await phone.launchPhone(VIP, {}, NOW);
+    assert.equal(r.sandboxId, ID("i"));
+  } finally {
+    delete process.env.INSTABOX_PHONE_VIP_PARALLEL;
+  }
+});
+
+test("nhip tim: detach -> trong 45 giay khong xoa; ping/ket noi lai xoa dau detach; qua han -> reapDetached xoa may", async () => {
+  mock = accounts({ 1: { machines: [], newId: ID("j") }, 2: { machines: [], newId: ID("k") } });
+  const r = await phone.launchPhone(VIP, {}, NOW);
+  const id = r.sandboxId;
+  assert.equal(await phone.detachSessions(VIP2, [id], NOW + 1000), 0, "VIP khac khong detach duoc may cua minh");
+  assert.equal(await phone.detachSessions(VIP, [id], NOW + 1000), 1);
+  assert.deepEqual(await phone.reapDetached([id], NOW + 20_000), [], "con trong 45 giay -> giu may");
+  assert.equal(await phone.touchSessions(VIP, [id], NOW + 30_000), 1, "tab moi ping -> xoa dau detach");
+  assert.deepEqual(await phone.reapDetached([id], NOW + 120_000), [], "da quay lai -> khong xoa");
+
+  await phone.detachSessions(VIP, [id], NOW + 130_000);
+  const gone = await phone.reapDetached([id], NOW + 130_000 + phone.DETACH_GRACE_MS + 1000);
+  assert.deepEqual(gone, [id]);
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}`));
+  assert.equal(sqlite.prepare("SELECT stop_reason FROM cloud_phone_sessions WHERE machine_id = ?").get(id).stop_reason, "abandoned");
+});
+
+test("nhip tim: mat nhip tim > 4 phut -> phoneStatus thu hoi may (ca admin); phien cu chua co last_seen -> giu", async () => {
+  const fresh = ID("l");
+  mock = accounts({ 1: { machines: [phoneOf(fresh, "admin")] }, 2: { machines: [phoneOf(ID("m"), VIP.owner)] } });
+  sqlite.prepare("INSERT INTO cloud_phone_sessions (machine_id, owner, source, created_at) VALUES (?, 'admin', 'x', ?)").run(fresh, NOW - 600_000);
+  await phone.touchSessions(ADMIN, [fresh], NOW - 300_000);
+  const st = await phone.phoneStatus(ADMIN, NOW);
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${fresh}`), "admin mat nhip tim 5 phut -> xoa");
+  assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${ID("m")}`), "khong co ban ghi nhip tim -> khong dong vao");
+  assert.ok(st);
+});
