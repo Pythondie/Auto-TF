@@ -181,7 +181,11 @@ export async function runBatch(automations) {
   return results;
 }
 
-async function runDueSchedules(byId, now) {
+/**
+ * @param {Map} byId danh muc workflow hien tai
+ * @param {boolean} live danh muc doc THAT tu GitHub (khong phai danh sach du phong khi GitHub loi)
+ */
+async function runDueSchedules(byId, now, live = true) {
   const due = rowsOf(await db().execute({
     sql: "SELECT id, workflow, run_at, repeat FROM automation_schedules WHERE status = 'pending' AND run_at <= ? ORDER BY run_at ASC LIMIT 20",
     args: [now],
@@ -189,9 +193,13 @@ async function runDueSchedules(byId, now) {
   const results = [];
   for (const s of due) {
     const automation = byId.get(s.workflow);
-    const r = automation ? await dispatchWorkflow(automation).catch((err) => ({ ok: false, error: err.message })) : { ok: false, error: "Workflow không còn trong repo" };
+    // Workflow da bi xoa khoi repo (biet chac nho danh muc doc that tu GitHub) -> huy lich, ke ca lich lap hang ngay:
+    // tranh lich "pending" vinh vien bao loi moi ngay va giu bien ATF_TICK=1 (ton phut Actions moi gio).
+    const removed = !automation && live;
+    const r = automation ? await dispatchWorkflow(automation).catch((err) => ({ ok: false, error: err.message }))
+      : { ok: false, error: removed ? "Workflow đã bị xoá khỏi repo – lịch hẹn đã huỷ" : "Không đọc được danh sách workflow" };
     let next = null;
-    if (s.repeat === "daily") {
+    if (s.repeat === "daily" && !removed) {
       next = Number(s.run_at);
       while (next <= now) next += DAY_MS; // bo qua cac lan da lo (vd. may chu tick tre) -> lan ke tiep trong tuong lai
     }
@@ -238,10 +246,10 @@ export async function tick({ lazy = false, notify = true } = {}) {
     lastLazyTick = now;
   }
   await ensure();
-  const { automations } = await discoverAutomations();
+  const { automations, fallback } = await discoverAutomations();
   const byId = new Map(automations.map((a) => [a.id, a]));
   const { settings } = await readAutopilot();
-  const schedules = await runDueSchedules(byId, now);
+  const schedules = await runDueSchedules(byId, now, !fallback);
   const retries = await autoRetry(byId, settings, now);
   const tickVar = await syncTickVariable((await pendingCount()) ? "1" : "0").catch((err) => ({ ok: false, error: err.message }));
 

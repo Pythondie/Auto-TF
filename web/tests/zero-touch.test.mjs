@@ -15,7 +15,7 @@ const now = Date.now();
 const yaml = (s) => ({ encoding: "base64", content: Buffer.from(s).toString("base64") });
 const WORKFLOWS = {
   workflows: [
-    { name: "Microsoft Rewards Checker", path: ".github/workflows/rewards_checker.yml", state: "active" },
+    { name: "Lighthouse (production)", path: ".github/workflows/lighthouse.yml", state: "active" },
     { name: "Deploy to Vercel", path: ".github/workflows/deploy.yml", state: "active" },
     { name: "Nightly Backup", path: ".github/workflows/nightly_backup.yml", state: "active" },
     { name: "Only Push", path: ".github/workflows/only-push.yaml", state: "active" },
@@ -25,7 +25,7 @@ const WORKFLOWS = {
 function githubTable(extra = {}) {
   globalThis.__gh = {
     "GET /actions/workflows?per_page=100": [200, WORKFLOWS],
-    "GET /contents/.github/workflows/rewards_checker.yml?ref=main": [200, yaml("on:\n  schedule:\n    - cron: '7 15 * * *'\n  workflow_dispatch:\n")],
+    "GET /contents/.github/workflows/lighthouse.yml?ref=main": [200, yaml("on:\n  schedule:\n    - cron: '7 15 * * *'\n  workflow_dispatch:\n")],
     "GET /contents/.github/workflows/deploy.yml?ref=main": [200, yaml("on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n")],
     "GET /contents/.github/workflows/nightly_backup.yml?ref=main": [200, yaml("on:\n  schedule:\n    - cron: \"30 2 * * *\"\n  workflow_dispatch: {}\n")],
     "GET /contents/.github/workflows/only-push.yaml?ref=main": [200, yaml("on: [push, pull_request]\n# workflow_dispatch trong comment khong tinh\n")],
@@ -53,10 +53,10 @@ test("discoverAutomations: tu kham pha MOI workflow trong repo, giu mo ta tieng 
   githubTable();
   const { automations, fallback } = await discoverAutomations();
   assert.equal(fallback, false);
-  assert.deepEqual(automations.map((a) => a.id), ["rewards", "deploy", "nightly-backup", "only-push"]); // bo workflow "dynamic/"
-  const rewards = automations.find((a) => a.id === "rewards");
-  assert.equal(rewards.name, "Microsoft Rewards Checker");
-  assert.equal(rewards.discovered, false);
+  assert.deepEqual(automations.map((a) => a.id), ["deploy", "lighthouse", "nightly-backup", "only-push"]); // bo workflow "dynamic/"
+  const lighthouse = automations.find((a) => a.id === "lighthouse");
+  assert.equal(lighthouse.name, "Đo hiệu năng Lighthouse");
+  assert.equal(lighthouse.discovered, false);
   const backup = automations.find((a) => a.id === "nightly-backup");
   assert.equal(backup.discovered, true);
   assert.equal(backup.trigger, "cron");
@@ -140,13 +140,13 @@ test("checkSharedStreams: song / chet / tu chuyen nguon du phong / chan dia ly /
 test("autopilot: hen gio 1 lan + hang ngay -> den han thi kich hoat, lap lai sang ngay ke tiep", async () => {
   githubTable({
     "POST /actions/workflows/nightly_backup.yml/dispatches": [200, { workflow_run_id: 99, html_url: "https://x" }],
-    "POST /actions/workflows/rewards_checker.yml/dispatches": [204, null],
-    "GET /actions/workflows/rewards_checker.yml/runs?per_page=1": [200, { workflow_runs: [] }],
+    "POST /actions/workflows/lighthouse.yml/dispatches": [204, null],
+    "GET /actions/workflows/lighthouse.yml/runs?per_page=1": [200, { workflow_runs: [] }],
     "GET /actions/workflows/nightly_backup.yml/runs?per_page=1": [200, { workflow_runs: [] }],
   });
   await assert.rejects(addSchedule("nightly-backup", now - 3_600_000), /tương lai/);
   const once = await addSchedule("nightly-backup", now + 60_000, "once");
-  const daily = await addSchedule("rewards", now + 120_000, "daily");
+  const daily = await addSchedule("lighthouse", now + 120_000, "daily");
   assert.ok(globalThis.__ghCalls.includes("PATCH /actions/variables/ATF_TICK")); // bat nhip moi gio
   // gia lap: da den han
   sqlite.prepare("UPDATE automation_schedules SET run_at = ? WHERE id IN (?, ?)").run(now - 1000, once.id, daily.id);
@@ -155,7 +155,7 @@ test("autopilot: hen gio 1 lan + hang ngay -> den han thi kich hoat, lap lai san
   assert.equal(r.schedules.length, 2);
   assert.ok(r.schedules.every((s) => s.ok));
   assert.ok(globalThis.__ghCalls.includes("POST /actions/workflows/nightly_backup.yml/dispatches"));
-  assert.ok(globalThis.__ghCalls.includes("POST /actions/workflows/rewards_checker.yml/dispatches"));
+  assert.ok(globalThis.__ghCalls.includes("POST /actions/workflows/lighthouse.yml/dispatches"));
   const { schedules } = await readAutopilot();
   assert.equal(schedules.find((s) => s.id === once.id).status, "done");
   const d = schedules.find((s) => s.id === daily.id);
@@ -166,15 +166,44 @@ test("autopilot: hen gio 1 lan + hang ngay -> den han thi kich hoat, lap lai san
   assert.equal((await readAutopilot()).schedules.filter((s) => s.status === "pending").length, 0);
 });
 
+test("autopilot: lich hang ngay cua workflow DA BI XOA khoi repo -> tu huy (khong treo pending, khong giu nhip moi gio)", async () => {
+  githubTable({ "GET /actions/workflows/nightly_backup.yml/runs?per_page=1": [200, { workflow_runs: [] }] });
+  const daily = await addSchedule("nightly-backup", now + 60_000, "daily");
+  // workflow bi xoa: danh muc that tu GitHub khong con nightly_backup.yml
+  globalThis.__gh["GET /actions/workflows?per_page=100"] = [200, { workflows: WORKFLOWS.workflows.filter((w) => !w.path.includes("nightly_backup")) }];
+  invalidate("wf-catalog");
+  sqlite.prepare("UPDATE automation_schedules SET run_at = ? WHERE id = ?").run(now - 1000, daily.id);
+  const r = await tick({ notify: false });
+  assert.equal(r.schedules.length, 1);
+  assert.equal(r.schedules[0].ok, false);
+  assert.equal(r.schedules[0].next, null);
+  assert.match(r.schedules[0].error, /đã bị xoá/);
+  const s = (await readAutopilot()).schedules.find((x) => x.id === daily.id);
+  assert.notEqual(s.status, "pending");
+});
+
+test("autopilot: GitHub loi (danh sach du phong) -> KHONG huy lich hang ngay cua workflow la", async () => {
+  githubTable({ "GET /actions/workflows/nightly_backup.yml/runs?per_page=1": [200, { workflow_runs: [] }] });
+  const daily = await addSchedule("nightly-backup", now + 60_000, "daily");
+  globalThis.__gh["GET /actions/workflows?per_page=100"] = [500, { message: "boom" }];
+  invalidate("wf-catalog");
+  sqlite.prepare("UPDATE automation_schedules SET run_at = ? WHERE id = ?").run(now - 1000, daily.id);
+  const r = await tick({ notify: false });
+  assert.equal(r.schedules[0].ok, false);
+  assert.ok(r.schedules[0].next > now, "giu lich, thu lai ngay mai");
+  assert.equal((await readAutopilot()).schedules.find((x) => x.id === daily.id).status, "pending");
+  await cancelSchedule(daily.id);
+});
+
 test("autopilot: tu chay lai job loi theo gioi han so lan", async () => {
   const failed = (attempt) => ({ workflow_runs: [{ id: 7, run_number: 12, run_attempt: attempt, status: "completed", conclusion: "failure", updated_at: new Date(now - 60_000).toISOString(), created_at: new Date(now - 120_000).toISOString() }] });
   githubTable({
     "GET /actions/workflows/nightly_backup.yml/runs?per_page=1": [200, failed(1)],
-    "GET /actions/workflows/rewards_checker.yml/runs?per_page=1": [200, failed(1)],
+    "GET /actions/workflows/lighthouse.yml/runs?per_page=1": [200, failed(1)],
     "POST /actions/runs/7/rerun-failed-jobs": [201, {}],
   });
   await setRetry("nightly-backup", true, 1);
-  await setRetry("rewards", false, 1);
+  await setRetry("lighthouse", false, 1);
   let r = await tick({ notify: false });
   assert.equal(r.retries.length, 1);
   assert.equal(r.retries[0].workflow, "nightly-backup");
@@ -191,8 +220,8 @@ test("autopilot: tu chay lai job loi theo gioi han so lan", async () => {
 test("runMaintenance: gop OTP + luong + workflow 24h -> 1 tin Telegram", async () => {
   githubTable({
     "GET /actions/runs?per_page=100&created=*": [200, { workflow_runs: [
-      { path: ".github/workflows/rewards_checker.yml", status: "completed", conclusion: "success" },
-      { path: ".github/workflows/rewards_checker.yml", status: "completed", conclusion: "failure" },
+      { path: ".github/workflows/lighthouse.yml", status: "completed", conclusion: "success" },
+      { path: ".github/workflows/lighthouse.yml", status: "completed", conclusion: "failure" },
       { path: ".github/workflows/deploy.yml", status: "completed", conclusion: "success" },
       { path: ".github/workflows/deploy.yml", status: "in_progress", conclusion: null },
     ] }],
@@ -204,7 +233,7 @@ test("runMaintenance: gop OTP + luong + workflow 24h -> 1 tin Telegram", async (
   assert.equal(report.workflows.running, 1);
   assert.equal(telegram.length, 1);
   assert.match(telegram[0], /Workflow 24h: ✅ 2 thành công · ❌ 1 thất bại · ⏳ 1 đang chạy/);
-  assert.match(telegram[0], /Microsoft Rewards Checker: 1 lần lỗi/);
+  assert.match(telegram[0], /Đo hiệu năng Lighthouse: 1 lần lỗi/);
   assert.match(telegram[0], /Luồng mở: 🟢 \d+ sống/);
   assert.match(telegram[0], /mã OTP hết hạn/);
   assert.equal(report.telegram.sent, true);

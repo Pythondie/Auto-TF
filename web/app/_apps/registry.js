@@ -47,7 +47,7 @@ export const APPS = [
     icon: Workflow,
     tint: "text-violet-400",
     size: "w-[1040px] h-[720px]",
-    keywords: "automation control github actions workflow microsoft rewards shopee osint bot chay ngay lich",
+    keywords: "automation control github actions workflow deploy ci lighthouse bao tri chay ngay lich",
     component: lazyApp(() => import("./AutomationControl")),
   },
   {

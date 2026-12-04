@@ -28,7 +28,7 @@ const LD = [
 ];
 
 // Trang chu = Desktop cua WebOS: mua roi, dong ho, Loi sam hom nay va icon ung dung. Bang GitHub Actions
-// (Microsoft Rewards, Shopee, OSINT Bot) nam trong ung dung "Automation Control" (icon / Dock / Ctrl K).
+// (deploy, CI, bao tri, Lighthouse...) nam trong ung dung "Automation Control" (icon / Dock / Ctrl K).
 // Loi sam render san tu server neu co ngay (LCP khong phai cho JS + fetch), qua 250ms -> client tu tai.
 // Luon render theo request: dong ho + loi sam phai dung thoi diem (layout cung doc cookie theme).
 export const dynamic = "force-dynamic";

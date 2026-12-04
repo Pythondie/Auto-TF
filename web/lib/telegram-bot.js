@@ -142,7 +142,6 @@ async function onMessage(msg) {
   if (msg.chat?.type !== "private" || !msg.from || msg.from.is_bot) return;
   const text = String(msg.text || "").trim();
   const chatId = msg.chat.id;
-  const isAdmin = adminTelegramId() && String(msg.from.id) === adminTelegramId();
 
   if (text.startsWith("/start")) {
     const payload = text.split(/\s+/)[1] || "";
@@ -173,11 +172,6 @@ async function onMessage(msg) {
         ? `💎 Bạn đang là VIP tới <b>${html(vipUntilText(user))}</b> (User ID <code>${html(user.id)}</code>).`
         : `Tài khoản <code>${html(user.id)}</code> chưa có VIP. Nâng cấp tại ${html(pricingUrl())}.`);
     return;
-  }
-
-  // Bot dang o che do webhook: lenh /scan cua bot OSINT chi chay khi workflow "OSINT Telegram Bot" dang poll
-  if (isAdmin && text.startsWith("/scan")) {
-    await trySend(chatId, "🛡️ Bot OSINT chỉ nhận /scan khi workflow <b>OSINT Telegram Bot</b> đang chạy (Actions → Run workflow, chế độ poll). Chạy workflow rồi gửi lại lệnh; webhook thanh toán tự khôi phục khi bot OSINT dừng.");
   }
 }
 

@@ -15,7 +15,7 @@ export const adminTelegramId = () =>
 /**
  * Secret cho header X-Telegram-Bot-Api-Secret-Token (Telegram gui kem MOI update toi webhook).
  * Uu tien TELEGRAM_WEBHOOK_SECRET; neu khong dat thi suy ra tu bot token (HMAC) -> khong can them secret,
- * va workflow deploy / osint_bot.py tinh ra dung gia tri nay khi goi setWebhook.
+ * va workflow deploy tinh ra dung gia tri nay khi goi setWebhook.
  * Chi gom [A-Za-z0-9_-] (yeu cau cua Telegram).
  */
 export function webhookSecret() {
