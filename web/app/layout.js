@@ -11,6 +11,7 @@ import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
 import GlobalPalette from "./_components/GlobalPalette";
 import PwaBoot from "./_components/PwaBoot";
+import SpaceWallpaper from "./_components/SpaceWallpaper";
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }) {
         <GothicBackground />
         <ThemeBoot />
         <ThemeProvider initialTheme={theme}>
+          <SpaceWallpaper />
           {children}
           <Toaster />
           <GlobalPalette />

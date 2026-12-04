@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { motion, useDragControls, useMotionValue } from "framer-motion";
 import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
 import usePointerGlow from "./usePointerGlow";
+import useLiquidRefraction from "../_components/useLiquidRefraction";
 import Tooltip from "../_ui/Tooltip";
 import { liquidSpring, tween } from "../_components/motion";
 
@@ -65,6 +66,8 @@ export default function AppWindow({
   const { ref: glowRef, onPointerMove } = usePointerGlow();
   const shellRef = useRef(null);
   const glassRef = useRef(null);
+  // Cua so chua chu -> van mo manh (doc duoc), chi vien khuc xa nhu mep giot nuoc day
+  useLiquidRefraction(glassRef, { blur: active ? 26 : 16, saturate: 1.8, strength: 0.8, clear: false });
   const Icon = app.icon;
   const max = win.maximized || compact;
   const mini = win.mini && !compact;

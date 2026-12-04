@@ -349,10 +349,12 @@
    ========================================================================== */
 :root, [data-theme] {
   --lg-inset:
-    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.26),
-    inset 0 -1px 0 0 rgb(var(--lg-spec) / 0.06),
-    inset 0 0 0 1px rgb(var(--lg-spec) / 0.035),
-    inset 0 14px 24px -18px rgb(var(--lg-spec) / 0.16);
+    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.32),
+    inset 0 -1px 0 0 rgb(var(--lg-spec) / 0.09),
+    inset 0 0 0 1px rgb(var(--lg-spec) / 0.04),
+    inset 0 14px 24px -18px rgb(var(--lg-spec) / 0.2),
+    /* hoi tu anh sang o day (caustic) - nhu giot nuoc gom sang xuong duoi */
+    inset 0 -14px 22px -18px rgb(var(--lg-spec) / 0.12);
   --lg-drop: 0 18px 50px -22px rgb(var(--shade) / 0.85), 0 2px 6px -2px rgb(var(--shade) / 0.35);
 }
 
@@ -580,6 +582,27 @@
     animation: none !important;
   }
 }
+
+/* Kinh khuc xa "giot nuoc" (useLiquidRefraction - chi Chromium): nen gan trong suot de thay ro anh be cong
+   o vien, bong trong day hon (mep tren sang, day toi nhe) nhu mot giot nuoc lon. */
+.lg-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.lg-clear {
+  --lg-inset:
+    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.5),
+    inset 0 -1px 1px 0 rgb(var(--lg-spec) / 0.16),
+    inset 0 0 0 1px rgb(var(--lg-spec) / 0.07),
+    inset 0 12px 20px -14px rgb(var(--lg-spec) / 0.38),
+    inset 0 -12px 22px -16px rgb(var(--lg-spec) / 0.22);
+}
+.lg-clear.glass-fill {
+  background:
+    linear-gradient(180deg, rgb(var(--lg-spec) / calc(var(--lg-sheen) * 1.1)), transparent 48%),
+    linear-gradient(var(--lg-tint), var(--lg-tint)),
+    rgb(var(--shade) / 0.28); /* du toi de icon van ro khi Trai Dat sang nam ngay sau */
+}
+
+/* Hinh nen vu tru (SpaceBackground, WebGL) dang chay: tat cac lop nen CSS ben duoi (bi che het) cho do ton GPU */
+:root[data-wallpaper="space"] .app-bg > * { display: none; }
 
 /* "Giam do trong suot" (macOS / iOS / Windows): kinh gan nhu dac, bo sheen -> chu va vien ro nhat */
 @media (prefers-reduced-transparency: reduce) {

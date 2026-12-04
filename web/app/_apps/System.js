@@ -8,6 +8,7 @@ import { api } from "../_lib/api";
 import { clearOfflineCache, promptInstall, requestPersist, storageEstimate, usePwa } from "../_lib/pwa";
 import { useDesktop } from "../_desktop/DesktopContext";
 import ThemeSwitcher from "../_theme/ThemeSwitcher";
+import WallpaperSettings from "../_theme/WallpaperSettings";
 import Button from "../_ui/Button";
 import Modal from "../_ui/Modal";
 import { LoadingRegion, Skeleton, SkeletonCard } from "../_ui/Skeleton";
@@ -164,6 +165,7 @@ export default function System({ active, payload }) {
           <h3 id="sys-theme" className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-200">Giao diện</h3>
         </div>
         <ThemeSwitcher />
+        <WallpaperSettings />
       </section>
 
       <Card
