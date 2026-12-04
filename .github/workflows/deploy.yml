@@ -337,7 +337,20 @@ jobs:
           if [ "$(jq -r '.ok' <<< "$set_res" 2>/dev/null)" = true ]; then
             echo "::notice title=Telegram webhook OK::$desc · $summary"
           else
-            echo "::warning title=Telegram webhook loi::${desc:-khong goi duoc Telegram} · $summary"
+            # Chan doan DINH DANG token (KHONG in token): do dai, so dau ':', phan ID / phan bi mat, tien to / ky tu la.
+            # Telegram tra "Not Found" khi chuoi khong phai token hop le, "Unauthorized" khi token da bi thu hoi.
+            raw="$TELEGRAM_BOT_TOKEN"
+            id_part="${token%%:*}"; key_part="${token#*:}"
+            colons="$(tr -cd ':' <<< "$token" | wc -c | tr -d ' ')"
+            hints=""
+            [[ "$token" =~ ^[0-9]{5,15}:[A-Za-z0-9_-]{30,50}$ ]] && hints+="dung mau so:chuoi; " || hints+="SAI mau so:chuoi; "
+            [[ "$token" == bot* || "$token" == *api.telegram.org* ]] && hints+="co tien to 'bot'/link thua; "
+            [[ "$token" == *\"* || "$token" == *\'* ]] && hints+="co dau ngoac kep; "
+            [[ "$token" =~ [^A-Za-z0-9:_-] ]] && hints+="co ky tu la (vd. dau cham / chu tieng Viet); "
+            [ "$raw" != "$token" ] && hints+="co khoang trang / xuong dong (da tu bo); "
+            [[ "$id_part" =~ ^[0-9]+$ ]] || hints+="phan truoc ':' khong phai so; "
+            me_desc="$(curl -s -m 15 "https://api.telegram.org/bot$token/getMe" | jq -r 'if .ok then "getMe OK @\(.result.username)" else "getMe: \(.description)" end' 2>/dev/null || true)"
+            echo "::warning title=Telegram webhook loi::${desc:-khong goi duoc Telegram} · $summary · token: ${#token} ky tu, ${colons} dau ':', phan ID ${#id_part} ky tu, phan khoa ${#key_part} ky tu · ${hints}${me_desc}"
           fi
 
       # Kiem tra bao mat tren ban production vua deploy
