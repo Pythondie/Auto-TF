@@ -6,10 +6,10 @@
  *  - Vo ung dung (shell): "/" + "/gioi-thieu" luu san khi cai dat; file JS/CSS cua trang dang mo duoc "lam nong"
  *    (trang gui danh sach qua postMessage) -> lan dau cai da mo duoc offline, khong can tai lai.
  *  - /_next/static/* (ten file hash, bat bien): cache-first, gioi han so muc.
- *  - /fonts/* : cache-first (cache rieng, it file, doi ten khi doi font).
+ *  - /fonts/* + /space/* (texture hinh nen vu tru): cache-first (cache rieng, it file, doi ten khi doi noi dung).
  *  - Icon / manifest / anh OG: stale-while-revalidate.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `atf-static-${VERSION}`;
 const FONT_CACHE = `atf-fonts-${VERSION}`;
 const PAGE_CACHE = `atf-pages-${VERSION}`;
@@ -166,7 +166,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(pageNetworkFirst(event));
   } else if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(event, STATIC_CACHE, MAX_STATIC));
-  } else if (url.pathname.startsWith("/fonts/")) {
+  } else if (url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/space/")) {
     event.respondWith(cacheFirst(event, FONT_CACHE, 0));
   } else if (url.pathname.startsWith("/icons/") || url.pathname === "/icon.svg" || url.pathname === "/apple-icon.png" || url.pathname === "/manifest.webmanifest") {
     event.respondWith(staleWhileRevalidate(event, ASSET_CACHE));

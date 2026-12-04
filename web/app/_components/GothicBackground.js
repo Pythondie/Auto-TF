@@ -1,5 +1,6 @@
 // Nen dong theo theme: mau nen --bg + vai quang sang rat nhat troi cham (--glow-a..d), duong chan troi
 // (--horizon), vignette va nhieu hat (--noise-opacity; Co Tu: texture giay). Server component thuan CSS.
+// Hinh nen vu tru (SpaceWallpaper, WebGL) phu len lop nay o cac theme toi khi nguoi dung bat.
 // Mua / tuyet / bui (RainEffect, canvas) ve phia tren lop nay tren man hinh Desktop.
 //
 // Hieu nang: quang sang ve bang radial-gradient (closest-side) thay cho filter: blur(120px) tren khoi tron
@@ -16,7 +17,7 @@ const GLOWS = [
 export default function GothicBackground() {
   return (
     <>
-      <div aria-hidden="true" className="theme-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--bg)]">
+      <div aria-hidden="true" className="theme-bg app-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--bg)]">
         {GLOWS.map((cls) => (
           <div key={cls} className={`absolute scale-150 will-change-transform ${cls}`} />
         ))}

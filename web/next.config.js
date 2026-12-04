@@ -65,6 +65,8 @@ const nextConfig = {
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
       // Font tu host (ten file khong hash -> 30 ngay + SWR thay vi immutable)
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
+      // Texture hinh nen vu tru (Trai Dat NASA Blue / Black Marble) - doi noi dung thi doi ten file
+      { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Moi API mac dinh no-store; RIENG reader/search, metadata phim (movies/*), daily-quote va /api/sync?scope=public
       // tu dat Cache-Control (CDN cache noi dung cong khai)
       {

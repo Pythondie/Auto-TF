@@ -7,6 +7,7 @@ import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import { useDealsHidden } from "../_lib/deals";
 import usePointerGlow from "./usePointerGlow";
+import useLiquidRefraction from "../_components/useLiquidRefraction";
 import useReducedMotion from "../_lib/useReducedMotion";
 import Tooltip from "../_ui/Tooltip";
 
@@ -191,6 +192,8 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const { ref, onPointerMove } = usePointerGlow();
   const [base, setBase] = useState(46);
   useMagnify(ref, base, reduce);
+  // Giot nuoc trong: vien be cong anh nen (Trai Dat / sao) - icon da du tuong phan nen chi mo rat nhe
+  useLiquidRefraction(ref, { blur: 2.5, saturate: 1.9, strength: 1.1 });
 
     useEffect(() => {
     // >= 44px de cham (WCAG 2.5.5); man hinh hep: hang icon cuon ngang ben trong Dock (trang khong cuon ngang)
