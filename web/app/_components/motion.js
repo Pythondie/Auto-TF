@@ -7,16 +7,20 @@
 //     (Framer Motion ghi style qua CSSOM - CSP cho phep).
 //   - KHONG dung <AnimatePresence mode="popLayout">: no chen the <style> dong -> bi CSP style-src chan.
 
-// Chuyen dong chuan cua he thong: 150-300ms, cubic-bezier(0.4, 0, 0.2, 1) (= --ease-standard trong globals.css).
-// Ten *Spring giu lai cho tuong thich, nhung deu la tween (khong nay / vuot qua dich).
+// Chuyen dong chuan: tween 150-300ms cubic-bezier(0.4, 0, 0.2, 1) (= --ease-standard) cho fade / bien mat;
+// Liquid Glass (kieu macOS 26): lo xo THAT cho phan tu xuat hien / phong to - vuot nhe (~5-8%) roi lang,
+// khop --ease-spring trong globals.css. prefers-reduced-motion: globals.css + MotionConfig rut ve ~0.
 export const EASE = [0.4, 0, 0.2, 1];
 export const DUR = { fast: 0.15, base: 0.22, slow: 0.3 };
 export const tween = (duration = DUR.base, extra = {}) => ({ type: "tween", duration, ease: EASE, ...extra });
+const spring = (stiffness, damping, mass = 1) => ({ type: "spring", stiffness, damping, mass, restDelta: 0.001 });
 
-export const glassSpring = tween(DUR.base);
-export const snappySpring = tween(0.18);
-export const softSpring = tween(DUR.slow);
-export const drawerSpring = tween(DUR.slow);
+/** Cua so / bang lon: zeta ~0.82 -> nay rat nhe, chac tay. */
+export const liquidSpring = spring(420, 32, 0.9);
+export const glassSpring = spring(380, 30);
+export const snappySpring = spring(560, 34);
+export const softSpring = spring(260, 28);
+export const drawerSpring = spring(340, 36);
 export const pointerSpring = { stiffness: 140, damping: 20, mass: 0.6 }; // useSpring bam con tro (khong phai transition)
 
 /** The workflow: nhac nhe khi hover. */

@@ -232,15 +232,17 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             role="dialog" data-touch-scope=""
             aria-modal="true"
             aria-label="Bảng lệnh nhanh"
-            initial={{ opacity: 0, y: -12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: snappySpring }}
+            initial={{ opacity: 0, y: -14, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: { default: snappySpring, opacity: { duration: 0.16 } } }}
             exit={{ opacity: 0, y: -8, scale: 0.98, transition: { type: "tween", duration: 0.15, ease: [0.4, 0, 0.2, 1] } }}
             className={[
-              "relative w-full max-w-[640px] overflow-hidden rounded-window border border-white/[0.12]",
-              "bg-gradient-to-b from-ink-700/90 to-ink-900/95 backdrop-blur-2xl backdrop-saturate-150",
-              "shadow-[0_40px_100px_-20px_rgb(var(--shade)/0.95),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
+              // Spotlight kieu macOS Liquid Glass: kinh day, sang mep tren, vien khuc xa
+              "relative w-full max-w-[640px] overflow-hidden rounded-window border border-[rgb(var(--lg-fill)/0.14)]",
+              "bg-gradient-to-b from-ink-700/80 to-ink-900/90 backdrop-blur-2xl backdrop-saturate-[1.8]",
+              "shadow-[var(--lg-inset),0_40px_100px_-20px_rgb(var(--shade)/0.95)]",
             ].join(" ")}
           >
+            <div aria-hidden="true" className="glass-rim" />
             <div aria-hidden="true" className="glass-edge" />
             <div className="relative flex items-center gap-3 border-b border-white/[0.07] px-4 transition-colors focus-within:border-[var(--ring)]">
               <Search className={`size-4 shrink-0 transition-colors ${pending ? "text-accent-300" : "text-stone-500"}`} strokeWidth={1.75} aria-hidden="true" />

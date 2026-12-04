@@ -1,7 +1,8 @@
 "use client";
 
 // <AppWindow />: cua so ung dung kieu macOS cho WebOS.
-//  - Mo: truot tu duoi len (slide-up) + lo xo (spring); thu gon: tut xuong ve phia Dock; dong: mo dan.
+//  - Mo: phong to tu 90% + lo xo that (vuot nhe roi lang, kieu macOS Liquid Glass); thu gon: "Genie" - co hep
+//    ngang, ep doc, hut xuong Dock; dong: thu nho + mo dan nhanh.
 //  - Keo tha bang thanh tieu de (Framer Motion drag, transform ghi qua CSSOM -> hop CSP nonce).
 //  - 3 nut "den giao thong" (dong / thu gon / phong to), double-click thanh tieu de = phong to,
 //    keo goc duoi phai de doi kich thuoc, che do mini (goc man hinh) cho ung dung ho tro.
@@ -13,18 +14,26 @@ import { motion, useDragControls, useMotionValue } from "framer-motion";
 import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
 import usePointerGlow from "./usePointerGlow";
 import Tooltip from "../_ui/Tooltip";
-import { tween } from "../_components/motion";
+import { liquidSpring, tween } from "../_components/motion";
 
-export const windowSpring = tween(0.26);
+export const windowSpring = liquidSpring;
 
 // Lop ngoai chi can nhan dung ten variant de truyen xuong lop trong (AnimatePresence cho exit cua lop trong)
 const shellVariants = { hidden: {}, shown: {}, minimized: {}, exit: {} };
+// Dung scaleX / scaleY rieng (khong "scale") de Genie co the ep 2 truc khac nhau va khoi phuc dung ve 1.
 const glassVariants = {
-  // Mo ung dung: fade + truot len 24px (260ms) · thu nho: lun ve Dock (250ms) · dong: fade + ha nhe (180ms)
-  hidden: { opacity: 0, y: 24, scale: 0.98 },
-  shown: { opacity: 1, y: 0, scale: 1, visibility: "visible", transition: windowSpring },
-  minimized: { opacity: 0, y: 160, scale: 0.6, transition: tween(0.25), transitionEnd: { visibility: "hidden" } },
-  exit: { opacity: 0, y: 16, scale: 0.98, transition: tween(0.18) },
+  // Mo: phong tu 0.9 + lo xo (opacity tween nhanh 180ms) · thu gon: Genie ve Dock (380ms) · dong: thu nho 160ms
+  hidden: { opacity: 0, y: 18, scaleX: 0.9, scaleY: 0.9 },
+  shown: {
+    opacity: 1, y: 0, scaleX: 1, scaleY: 1, visibility: "visible",
+    transition: { default: windowSpring, opacity: tween(0.18) },
+  },
+  minimized: {
+    opacity: 0, y: 240, scaleX: 0.32, scaleY: 0.1,
+    transition: { default: tween(0.38, { ease: [0.55, 0, 0.75, 0.2] }), opacity: tween(0.3, { delay: 0.08 }) },
+    transitionEnd: { visibility: "hidden" },
+  },
+  exit: { opacity: 0, y: 6, scaleX: 0.94, scaleY: 0.94, transition: tween(0.16) },
 };
 
 function Light({ label, onClick, color, children, testId }) {
@@ -162,12 +171,16 @@ export default function AppWindow({
         variants={glassVariants}
         onPointerMove={onPointerMove}
         className={[
-          "group/win relative isolate flex flex-col overflow-hidden rounded-window",
-          "glass-fill-strong backdrop-blur-3xl backdrop-saturate-150",
+          "group/win relative isolate flex origin-[50%_85%] flex-col overflow-hidden rounded-window",
+          "glass-fill-strong backdrop-saturate-[1.8]",
+          // Cua so phia sau: blur nhe hon (bi che phan lon) -> bot chi phi GPU khi nhieu cua so chong nhau
+          active ? "backdrop-blur-3xl" : "backdrop-blur-xl",
           active ? "neon-frame-active" : "neon-frame",
           glassFrame,
         ].join(" ")}
       >
+        <div aria-hidden="true" className="glass-rim" />
+        <div aria-hidden="true" className={`glass-edge transition-opacity duration-300 ${active ? "opacity-100" : "opacity-50"}`} />
         <span aria-hidden="true" className={`gold-hairline transition-opacity duration-300 ${active ? "opacity-100" : "opacity-30"}`} />
         <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/win:opacity-60" />
 
@@ -177,7 +190,7 @@ export default function AppWindow({
           onDoubleClick={() => !compact && !mini && onMaximize()}
           data-testid={`window-titlebar-${app.id}`}
           className={[
-            "relative z-10 grid shrink-0 select-none grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-white/[0.06] px-3.5 py-2.5",
+            "relative z-10 grid shrink-0 select-none grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-[rgb(var(--lg-fill)/0.08)] px-3.5 py-2.5",
             !max && !mini ? "cursor-grab active:cursor-grabbing" : "",
           ].join(" ")}
         >

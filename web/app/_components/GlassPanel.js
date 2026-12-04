@@ -1,10 +1,11 @@
-// Kinh toi cao cap: nen trong suot sam, backdrop-blur muot, vien mong sac net, bat sang mep tren.
+// Liquid Glass: nen trong (sac theme), backdrop-blur + bao hoa mau cao (saturate 180% nhu macOS), vien khuc xa
+// sang 2 goc, vet specular mep tren, bong trong mem (--lg-inset) + bong do noi.
 // Component thuan (khong state, khong motion) -> dung duoc o ca server lan client.
 
 export const GLASS_SURFACE = [
   "relative isolate overflow-hidden",
-  "glass-fill backdrop-blur-2xl backdrop-saturate-[1.4]", // nen theo bien --glass-bg (VIP tu chinh duoc)
-  "shadow-[0_24px_60px_-20px_rgb(var(--shade)/0.9),0_2px_0_-1px_color-mix(in_srgb,var(--color-white)_3%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]",
+  "glass-fill backdrop-blur-2xl backdrop-saturate-[1.8]", // nen theo bien --glass-bg (VIP tu chinh duoc)
+  "shadow-[var(--lg-inset),var(--lg-drop)]",
 ].join(" ");
 
 /** Cac lop trang tri: vien kinh + bat sang mep tren. Dat ngay trong phan tu co GLASS_SURFACE. */

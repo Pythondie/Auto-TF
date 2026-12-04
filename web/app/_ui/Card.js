@@ -3,7 +3,8 @@
 //   CardHeader: icon + tieu de (h2/h3 tuy `level`) + mo ta + vung hanh dong ben phai.
 // Thuan CSS -> server component duoc.
 
-export const CARD_SURFACE = "relative isolate rounded-panel border border-[var(--glass-border)] bg-[var(--glass-bg)] shadow-raised backdrop-blur-xl";
+// Liquid Glass: lop bong mep tren (--lg-sheen) + bong trong (--lg-inset) + bao hoa mau phia sau 180%
+export const CARD_SURFACE = "relative isolate rounded-panel border border-[var(--glass-border)] bg-[var(--glass-bg)] bg-[linear-gradient(180deg,rgb(var(--lg-spec)/var(--lg-sheen)),transparent_45%)] shadow-[var(--lg-inset),var(--shadow-raised)] backdrop-blur-xl backdrop-saturate-[1.8]";
 
 export default function Card({ as: Tag = "section", interactive = false, padding = "p-4", className = "", children, ...props }) {
   return (

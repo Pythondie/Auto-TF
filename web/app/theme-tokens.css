@@ -34,8 +34,8 @@
   --color-ink-900: oklch(17.9% 0.0052 67.5);
   --color-ink-950: oklch(14.6% 0.0028 68.6);
   --font-display: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
-  --radius-tile: 18px;
-  --radius-panel: 24px;
-  --radius-window: 20px;
+  --radius-tile: 22px;
+  --radius-panel: 28px;
+  --radius-window: 22px;
   --radius-control: 9999px;
 }
