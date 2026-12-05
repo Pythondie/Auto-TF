@@ -46,7 +46,8 @@ export function Glass({ as: Tag = "section", className = "", children, ...props 
 
 /**
  * The poster: kinh toi, hover nang nhe + quang vang mo + lo mo ta.
- * priority: poster nam trong man hinh dau (LCP) -> tai ngay + uu tien cao, khong lazy.
+ * priority: poster nam trong man hinh dau (LCP) -> tai ngay + uu tien cao, khong lazy. Chi dung src (w342, khong srcset):
+ * React tu dua anh fetchPriority="high" khong srcset vao header HTTP Link (preload) -> trinh duyet tai ngay khi nhan header.
  */
 export function PosterCard({ item, badge, priority = false }) {
   const TypeIcon = item.type === "tv" ? Tv : Film;
@@ -60,7 +61,7 @@ export function PosterCard({ item, badge, priority = false }) {
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img {...posterSources(item.poster)} alt={`Poster ${item.title}`} width={342} height={513}
+          <img {...(priority ? { src: posterSources(item.poster).src } : posterSources(item.poster))} alt={`Poster ${item.title}`} width={342} height={513}
             loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setBroken(true)}
             className="size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />
