@@ -123,7 +123,10 @@ jobs:
             const deps = (a["network-requests"]?.details?.items || [])
               .filter((r) => ["Font", "Script", "Stylesheet"].includes(r.resourceType) && r.networkEndTime - t0 <= (m.observedLargestContentfulPaint ?? 0))
               .map((r) => `${r.resourceType[0]}:${String(r.url).split("/").pop().slice(0, 22)}@${Math.round(r.networkEndTime - t0)}`);
-            const obs = `obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
+            // Anh LCP: co fetchpriority / nam san trong HTML / khong lazy? (insight Lighthouse 12)
+            const disc = a["lcp-discovery-insight"]?.details?.items?.find?.((x) => x?.type === "checklist")?.items;
+            const lcpDisc = disc ? Object.entries(disc).map(([k, v]) => `${k}=${v.value ? "ok" : "KHONG"}`).join(",") : "-";
+            const obs = `lcpAnh=[${lcpDisc}] obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
             return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
