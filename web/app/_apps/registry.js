@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Gem, TabletSmartphone, Workflow } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Database, Gem, MoonStar, TabletSmartphone, Timer, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -58,6 +58,25 @@ export const APPS = [
     size: "w-[380px] h-[640px]",
     keywords: "may tinh calculator hex bin dec he co so",
     component: lazyApp(() => import("./Calculator")),
+  },
+  {
+    id: "pomodoro",
+    title: "Pomodoro",
+    icon: Timer,
+    tint: "text-orange-300",
+    size: "w-[880px] h-[660px]",
+    mini: true,
+    keywords: "pomodoro hoc tap trung focus study timer dong ho bam gio nghi giai lao muc tieu viec can lam todo",
+    component: lazyApp(() => import("./Pomodoro")),
+  },
+  {
+    id: "huyenhoc",
+    title: "Tử vi & Tarot",
+    icon: MoonStar,
+    tint: "text-violet-300",
+    size: "w-[920px] h-[700px]",
+    keywords: "tu vi phong thuy tarot boi bai lich am am lich can chi menh ngu hanh con giap cung hoang dao huong nha mau hop van trinh hom nay gio hoang dao",
+    component: lazyApp(() => import("./HuyenHoc")),
   },
   {
     id: "cinema",

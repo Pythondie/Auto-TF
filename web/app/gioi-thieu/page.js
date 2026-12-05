@@ -4,7 +4,7 @@
 import Link from "next/link";
 import {
   Activity, ArrowRight, BadgeCheck, Calculator, Clapperboard, Code2, Command, Database, Flame, Gamepad2, Gem, Keyboard,
-  LogIn, MonitorSmartphone, Palette, Power, QrCode, ShieldCheck, Smartphone, Sparkles, TestTubeDiagonal,
+  LogIn, MonitorSmartphone, MoonStar, Palette, Power, QrCode, ShieldCheck, Smartphone, Sparkles, TestTubeDiagonal,
   Timer, UserRoundCog, Workflow,
 } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
@@ -38,11 +38,13 @@ const FAQ = (f) => [
   { q: "Dữ liệu trong máy có được giữ lại không?", a: `Không. Mỗi phiên là một máy mới; khi hết ${f.minutes} phút, khi bạn bấm tắt hoặc rời tab quá 5 phút, máy và mọi thứ bên trong bị xoá. Hãy tự lưu những gì cần giữ.` },
   { q: "Có nên đăng nhập ngân hàng hay tài khoản chính không?", a: "Không nên. Máy chạy trên hạ tầng đám mây dùng chung – chỉ dùng cho việc thử nghiệm, app phụ, tài khoản không quan trọng." },
   { q: "Vì sao đôi khi phải chờ máy?", a: "Số máy có hạn và dùng chung cho mọi VIP. Giờ cao điểm có thể phải chờ vài phút để có máy trống." },
-  { q: "Không mua VIP thì dùng được gì?", a: "Điện thoại ảo trên trình duyệt (ghi chú, danh bạ, đồng hồ), Rạp phim, Máy tính, Kho dữ liệu… đều miễn phí, không cần tài khoản." },
+  { q: "Không mua VIP thì dùng được gì?", a: "Điện thoại ảo trên trình duyệt (ghi chú, danh bạ, đồng hồ), Rạp phim, Pomodoro, Tử vi & Tarot, Máy tính, Kho dữ liệu… đều miễn phí, không cần tài khoản." },
 ];
 
 const APPS = [
   { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB, phòng xem chung." },
+  { icon: Timer, name: "Pomodoro", tint: "text-orange-300", text: "Chế độ học 25/5: việc cần làm, mục tiêu ngày, âm nền mưa / sóng, thống kê 7 ngày." },
+  { icon: MoonStar, name: "Tử vi & Tarot", tint: "text-violet-300", text: "Lịch âm, mệnh, vận trình hôm nay, hướng nhà Bát Trạch và rút bài Tarot 78 lá." },
   { icon: Calculator, name: "Máy tính", tint: "text-accent-300", text: "Biểu thức, đổi hệ DEC / HEX / BIN, lịch sử phép tính." },
   { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
   { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
