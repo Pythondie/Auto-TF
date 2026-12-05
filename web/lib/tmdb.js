@@ -43,7 +43,7 @@ export class TmdbError extends Error {
 // Cache theo instance (LRU don gian): cung truy van trong 10 phut -> khong goi lai TMDB
 const cache = new Map();
 
-async function tmdb(path, params = {}) {
+async function tmdb(path, params = {}, { revalidate = 0 } = {}) {
   const key = apiKey();
   if (!key) throw new TmdbError(503, "Chưa cấu hình TMDB_API_KEY trên server");
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
@@ -58,7 +58,9 @@ async function tmdb(path, params = {}) {
   try {
     res = await fetch(url, {
       headers: { Accept: "application/json", ...(bearer ? { Authorization: `Bearer ${key}` } : {}) },
-      cache: "no-store",
+      // revalidate > 0: Vercel Data Cache dung chung MOI instance / vung (trending doi theo tuan) -> SSR /cinema
+      // gan nhu khong phai goi TMDB; con lai no-store + cache bo nho instance phia duoi.
+      ...(revalidate > 0 ? { next: { revalidate } } : { cache: "no-store" }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
@@ -139,9 +141,9 @@ export async function searchTitles(q, { type = "all", page = 1 } = {}) {
 /** Thinh hanh tuan nay (trang chu /cinema khi chua tim). */
 export async function trendingTitles({ type = "all" } = {}) {
   const t = type === "movie" || type === "tv" ? type : "all";
-  const vi = await tmdb(`/trending/${t}/week`, { language: "vi-VN" });
+  const vi = await tmdb(`/trending/${t}/week`, { language: "vi-VN" }, { revalidate: 3600 });
   const results = (vi.results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean);
-  const merged = await withEnglishOverview(results, async () => ((await tmdb(`/trending/${t}/week`, { language: "en-US" })).results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean));
+  const merged = await withEnglishOverview(results, async () => ((await tmdb(`/trending/${t}/week`, { language: "en-US" }, { revalidate: 3600 })).results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean));
   return { query: "", page: 1, totalPages: 1, total: merged.length, results: merged };
 }
 

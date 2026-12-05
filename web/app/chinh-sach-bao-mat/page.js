@@ -12,8 +12,8 @@ export const metadata = pageMeta({
 
 const Code = ({ children }) => <code className="rounded bg-white/[0.06] px-1 font-mono text-sm text-accent-200">{children}</code>;
 
-export default async function PrivacyPage() {
-  const [contact, facts] = [await legalContact(), serviceFacts()];
+export default function PrivacyPage() {
+  const [contact, facts] = [legalContact(), serviceFacts()];
   const sections = [
     {
       id: "pham-vi", title: "Phạm vi",

@@ -1,6 +1,6 @@
 // Thong tin dung chung cho trang Chinh sach bao mat / Dieu khoan su dung (chi server).
 import "server-only";
-import { botUsername } from "./telegram";
+import { peekBotUsername } from "./telegram";
 import { publicPlan } from "./payments";
 import { maxMinutes, vipDaily, vipParallel } from "./cloud-phone";
 
@@ -11,16 +11,12 @@ export const LEGAL_UPDATED = "28/11/2026";
 export const LEGAL_LINKS = { privacy: "/chinh-sach-bao-mat", terms: "/dieu-khoan" };
 
 /**
- * Lien he: bot Telegram (TELEGRAM_BOT_USERNAME hoac getMe - cache 1 gio).
- * Toi da 800ms - Telegram cham / chua cau hinh -> null, trang van hien ngay (chi bo link).
+ * Lien he: bot Telegram (TELEGRAM_BOT_USERNAME hoac ten da cache tu getMe). Khong cho mang -> trang tra HTML ngay;
+ * lan dau instance chua co ten -> chi hien huong dan chung (getMe chay nen, luot sau co link).
  */
-export async function legalContact() {
-  try {
-    const name = await Promise.race([botUsername(), new Promise((r) => setTimeout(() => r(""), 800))]);
-    return /^[A-Za-z0-9_]{4,64}$/.test(name || "") ? { telegram: name, url: `https://t.me/${name}` } : null;
-  } catch {
-    return null;
-  }
+export function legalContact() {
+  const name = peekBotUsername();
+  return /^[A-Za-z0-9_]{4,64}$/.test(name || "") ? { telegram: name, url: `https://t.me/${name}` } : null;
 }
 
 /** Han muc Cloud Phone cua VIP (theo bien moi truong) + gia VIP -> van ban luon khop cau hinh dang chay. */

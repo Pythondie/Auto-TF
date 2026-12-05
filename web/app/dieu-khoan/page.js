@@ -9,8 +9,8 @@ export const metadata = pageMeta({
   path: "/dieu-khoan",
 });
 
-export default async function TermsPage() {
-  const [contact, f] = [await legalContact(), serviceFacts()];
+export default function TermsPage() {
+  const [contact, f] = [legalContact(), serviceFacts()];
   const sections = [
     {
       id: "chap-nhan", title: "Chấp nhận điều khoản",
