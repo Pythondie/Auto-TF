@@ -93,7 +93,7 @@ export async function POST(request) {
     if (!validMachineId(sandboxId)) return json({ error: "sandboxId không hợp lệ", code: "bad_request" }, 400);
     try {
       const r = await stopPhone(actor, sandboxId, Date.now(), { wipe: body?.wipe === true });
-      return json({ success: true, alreadyGone: Boolean(r.alreadyGone), kept: Boolean(r.kept) });
+      return json({ success: true, alreadyGone: Boolean(r.alreadyGone), kept: Boolean(r.kept), pending: Boolean(r.pending) });
     } catch (err) {
       return phoneError(err, actor.role);
     }

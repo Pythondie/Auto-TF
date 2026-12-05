@@ -166,9 +166,13 @@ export async function detachSessions(actor, ids, now = Date.now()) {
 export async function reapDetached(ids, now = Date.now()) {
   const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
   const gone = await abandonedIds(list, now).catch(() => []);
-  // May admin duoc giu -> chi tat (giu du lieu); con lai -> xoa
-  const done = await Promise.all(gone.map(({ id, owner }) => onMachine(id, () => (keepsOwner(owner) ? park(id, now) : destroy(id, "abandoned", now)))
-    .then(() => id, () => null)));
+  // May admin duoc giu -> chi tat (giu du lieu); con lai -> xoa. Xet theo metadata CUA MAY (khong tin chu phien:
+  // admin ket noi lai may cua VIP thi phien co the ghi "admin" nhung may van phai xoa de tra slot)
+  const done = await Promise.all(gone.map(({ id, owner }) => onMachine(id, async () => {
+    if (!keepsOwner(owner)) return destroy(id, "abandoned", now);
+    const m = await getMachine(id); // loi mang -> bo qua lan nay (KHONG xoa nham may admin)
+    return keeps(m) ? park(id, now) : destroy(id, "abandoned", now);
+  }).then(() => id, () => null)));
   return done.filter(Boolean);
 }
 
@@ -214,31 +218,47 @@ async function destroy(id, reason, now) {
 
 /**
  * GIU may (admin): thu hoi link stream roi DUNG may - o dia giu nguyen, lan sau khoi dong lai dung du lieu cu.
- * May da dung / dang dung / da mat -> khong lam gi. Dang co thao tac khac -> bo qua (khong nem loi "dang ban").
+ * May da dung / da mat -> khong lam gi. May dang co thao tac khac (vd. vua bam Bat may, InstaBox dang khoi dong):
+ *  - waitMs > 0 (nguoi dung bam "Tat may"): cho thao tac do xong (toi da waitMs) roi tat -> khong de may chay ngam;
+ *  - waitMs = 0 (don dep nen): bo qua lan nay, phien van mo -> lan doc trang thai sau thu lai.
  */
-async function park(id, now) {
+async function park(id, now, { waitMs = 0 } = {}) {
   await ib(`/v1/machines/${encodeURIComponent(id)}/desktop/stream`, { method: "DELETE", timeoutMs: 6000 }).catch(() => null);
-  let m;
-  try {
-    m = await getMachine(id);
-  } catch (err) {
-    if (err instanceof InstaBoxError && err.status === 404) {
-      await Promise.all([recordStop(id, now), recordSessionStop(id, "gone", now)]);
-      return { gone: true };
+  const deadline = Date.now() + waitMs;
+  for (let round = 0; round < 3; round++) {
+    let m;
+    try {
+      m = await getMachine(id);
+    } catch (err) {
+      if (err instanceof InstaBoxError && err.status === 404) {
+        await Promise.all([recordStop(id, now), recordSessionStop(id, "gone", now)]);
+        return { gone: true };
+      }
+      throw err;
     }
-    throw err;
+    const state = String(m?.state || "");
+    if (["deleting", "deleted"].includes(state)) return { gone: true };
+    if (SLEEPING.has(state) && !m?.operationId) {
+      await recordSessionStop(id, "parked", now).catch(() => null);
+      return { operationId: null };
+    }
+    if (m?.operationId || state !== "running") {
+      // Dang co thao tac (khoi dong / dung...) -> cho no xong roi xem lai
+      if (deadline - Date.now() < 3000) return { operationId: m?.operationId || null, pending: true };
+      if (m?.operationId) await waitOperation(m.operationId, deadline).catch(() => null);
+      else await new Promise((ok) => setTimeout(ok, 2000));
+      continue;
+    }
+    try {
+      const op = await ib(`/v1/machines/${encodeURIComponent(id)}/stop`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
+      await recordSessionStop(id, "parked", now).catch(() => null); // ngung theo doi nhip tim toi khi bat lai
+      return { operationId: op?.id || null };
+    } catch (err) {
+      if (!(err instanceof InstaBoxError && err.code === "operation_conflict")) throw err;
+      if (deadline - Date.now() < 3000) return { operationId: null, pending: true };
+    }
   }
-  const state = String(m?.state || "");
-  if (["deleting", "deleted"].includes(state)) return { gone: true };
-  if (SLEEPING.has(state) || m?.operationId) return { operationId: m?.operationId || null };
-  try {
-    const op = await ib(`/v1/machines/${encodeURIComponent(id)}/stop`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
-    await recordSessionStop(id, "parked", now).catch(() => null); // ngung theo doi nhip tim toi khi bat lai
-    return { operationId: op?.id || null };
-  } catch (err) {
-    if (err instanceof InstaBoxError && err.code === "operation_conflict") return { operationId: null };
-    throw err;
-  }
+  return { operationId: null, pending: true };
 }
 
 /**
@@ -401,9 +421,9 @@ async function stopPhoneHere(actor, sandboxId, now, wipe) {
     return { success: true, alreadyGone: true };
   }
   if (keeps(m) && !wipe) {
-    const r = await park(sandboxId, now);
+    const r = await park(sandboxId, now, { waitMs: 35_000 });
     if (r.gone) return { success: true, alreadyGone: true };
-    return { success: true, kept: true, operationId: r.operationId };
+    return { success: true, kept: true, pending: Boolean(r.pending), operationId: r.operationId };
   }
   const operationId = await destroy(sandboxId, actor.role === "admin" && ownerOf(m) !== "admin" ? "admin" : "user", now);
   return { success: true, operationId };

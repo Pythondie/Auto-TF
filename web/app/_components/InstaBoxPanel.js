@@ -132,7 +132,7 @@ export default function InstaBoxPanel() {
         for (const m of d.machines || []) {
           if (!m.operationId || s[m.id]?.id === m.operationId) continue;
           next = next === s ? { ...s } : next;
-          next[m.id] = { id: m.operationId, machineId: m.id, type: null, state: "running", phase: null };
+          next[m.id] = { id: m.operationId, machineId: m.id, type: null, state: "running", phase: null, seeded: true };
         }
         return next;
       });
@@ -191,8 +191,8 @@ export default function InstaBoxPanel() {
             const { operation } = await api(`/api/instabox?op=${encodeURIComponent(op.id)}`);
             if (stop) return;
             if (operation.state !== "succeeded" && operation.state !== "failed") {
-              still.push(operation);
-              setOps((s) => ({ ...s, [op.machineId]: { ...operation, machineId: operation.machineId || op.machineId } }));
+              still.push({ ...operation, machineId: operation.machineId || op.machineId, seeded: op.seeded });
+              setOps((s) => ({ ...s, [op.machineId]: { ...operation, machineId: operation.machineId || op.machineId, seeded: op.seeded } }));
               continue;
             }
             setOps((s) => ({ ...s, [op.machineId]: operation }));
@@ -207,7 +207,9 @@ export default function InstaBoxPanel() {
           } catch (err) {
             if (stop) return;
             setOps((s) => ({ ...s, [op.machineId]: { ...op, state: "failed", error: { message: err.message } } }));
-            addLog(false, `Theo dõi thao tác lỗi: ${err.message}`);
+            // Thao tac do trang khac / InstaBox tu lam (khong phai minh bam): het han / khong doc duoc -> lang le tai lai
+            if (op.seeded) load();
+            else addLog(false, `Theo dõi thao tác lỗi: ${err.message}`);
           }
         }
         pending = still;
