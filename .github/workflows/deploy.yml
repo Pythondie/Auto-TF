@@ -502,6 +502,13 @@ jobs:
           sleep 61
           curl -sS -D cinema.txt -o cinema.html -A "$BROWSER_UA" "$site/cinema"
           if grep -qE '^HTTP/[0-9.]+ 200' cinema.txt && grep -qiE "^content-security-policy: .*'nonce-" cinema.txt; then ok+=("/cinema (200 + CSP nonce)"); else bad+=("/cinema"); fi
+          # Poster "Thinh hanh" render san tu server (LCP mobile): luot dau sau deploy co the lam nong cache -> do luot 2
+          sleep 3
+          ttfb=$(curl -sS -o cinema2.html -w '%{time_starttransfer}' -A "$BROWSER_UA" "$site/cinema" || echo "?")
+          posters=$(grep -o 'image.tmdb.org/t/p/w342' cinema2.html | wc -l)
+          if [ "$posters" -gt 0 ]; then ok+=("/cinema SSR poster ($posters anh, TTFB ${ttfb}s)"); else
+            echo "::notice title=Cinema SSR::/cinema chua co poster trong HTML (TTFB ${ttfb}s) -> trinh duyet phai cho JS + /api/movies"
+          fi
           curl -s -o movies.json -D movies.txt -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                -H "Sec-Fetch-Site: same-origin" "$site/api/movies?q=harry%20potter"
           found=$(grep -o '"id":"movie-' movies.json | wc -l)

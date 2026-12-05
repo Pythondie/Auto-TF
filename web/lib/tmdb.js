@@ -250,14 +250,25 @@ export async function checkTmdb() {
 export async function peekTrending(waitMs = 500) {
   if (!tmdbConfigured()) return null;
   let timer;
+  const work = trendingTitles({ type: "all" });
   try {
-    return await Promise.race([
-      trendingTitles({ type: "all" }),
-      new Promise((r) => { timer = setTimeout(() => r(null), waitMs); }),
-    ]);
+    const hit = await Promise.race([work, new Promise((r) => { timer = setTimeout(() => r(null), waitMs); })]);
+    // Qua han: giu function song toi khi TMDB tra loi (after = waitUntil) -> Data Cache / cache instance duoc lam nong,
+    // luot sau co san. Khong co after (test, ngoai request) -> bo qua.
+    if (!hit) await keepAlive(work);
+    return hit;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function keepAlive(promise) {
+  try {
+    const { after } = await import("next/server");
+    after(() => promise.catch(() => {}));
+  } catch {
+    promise.catch(() => {});
   }
 }
