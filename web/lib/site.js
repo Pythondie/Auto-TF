@@ -1,7 +1,7 @@
 // Cau hinh ten mien chinh thuc + ten header bao mat.
 // Dung chung cho middleware.ts va API routes. File nay KHONG chua bi mat nao.
 
-const DEFAULT_SITE_URL = "https://tndie34.vercel.app";
+const DEFAULT_SITE_URL = "https://diejj.vercel.app";
 
 export const CLIENT_HEADER = "x-requested-with";
 export const CLIENT_HEADER_VALUE = "AutoTF-Dashboard";

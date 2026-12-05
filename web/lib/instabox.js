@@ -506,12 +506,12 @@ export async function getOperation(opId, waitSeconds = 0) {
 
 // ---------------------------------------------------------------------------- chay thu nghiem
 function siteUrl() {
-  const raw = String(process.env.SITE_URL || "https://tndie34.vercel.app").trim();
+  const raw = String(process.env.SITE_URL || "https://diejj.vercel.app").trim();
   try {
     const u = new URL(raw);
-    return u.protocol === "https:" ? u.origin : "https://tndie34.vercel.app";
+    return u.protocol === "https:" ? u.origin : "https://diejj.vercel.app";
   } catch {
-    return "https://tndie34.vercel.app";
+    return "https://diejj.vercel.app";
   }
 }
 
