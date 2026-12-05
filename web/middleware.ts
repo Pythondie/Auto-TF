@@ -41,8 +41,10 @@ const MAX_TRACKED_IPS = 10_000;
 
 type LimitResult = { success: boolean; limit: number; remaining: number; reset: number };
 
-const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+// Cat khoang trang / dau nhay / tien to "Bearer" lo dan thua khi tao secret (loi pho bien -> Upstash 401 -> roi ve bo nho)
+const cleanEnv = (v?: string) => String(v || "").replace(/[\s"']/g, "").replace(/^Bearer/i, "") || undefined;
+const redisUrl = cleanEnv(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL);
+const redisToken = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN);
 
 const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
 const makeLimiter = (limit: number, prefix: string) =>
@@ -52,7 +54,8 @@ const makeLimiter = (limit: number, prefix: string) =>
         limiter: Ratelimit.slidingWindow(limit, "1 m"),
         prefix,
         ephemeralCache: new Map(), // IP da bi chan -> tu choi ngay, khong ton request Redis
-        timeout: 1000,
+        // Ham chay o vung sin1 (Singapore, cung vung Redis) -> thuong < 50ms; 2s du cho lan bat tay TLS dau tien
+        timeout: 2000,
         analytics: false,
       })
     : null;
