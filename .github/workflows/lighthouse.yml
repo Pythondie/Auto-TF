@@ -7,7 +7,7 @@ on:
     inputs:
       site:
         description: "Ten mien can do"
-        default: "https://tndie34.vercel.app"
+        default: "https://diejj.vercel.app"
         required: true
       runs:
         description: "So lan do trang chu (lay trung vi)"

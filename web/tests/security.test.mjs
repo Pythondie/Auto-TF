@@ -140,12 +140,12 @@ test("SSRF: URL voi IPv6 literal nhung IPv4 noi bo bi checkUrl tu choi", () => {
 
 // ---------------------------------------------------------------------------- open redirect
 test("Chuyen huong ve ten mien chinh thuc: //evil, /\\evil, ///evil khong bien thanh URL ngoai", () => {
-  const official = new URL("https://tndie34.vercel.app");
+  const official = new URL("https://diejj.vercel.app");
   for (const path of ["//evil.com/x", "/\\evil.com", "///evil.com", "/\\/evil.com/a", "/%2F%2Fevil.com"]) {
     const u = officialRedirectUrl(official, path, "?q=1");
-    assert.equal(u.origin, "https://tndie34.vercel.app", path);
+    assert.equal(u.origin, "https://diejj.vercel.app", path);
   }
-  assert.equal(officialRedirectUrl(official, "/pricing", "?a=b").href, "https://tndie34.vercel.app/pricing?a=b");
+  assert.equal(officialRedirectUrl(official, "/pricing", "?a=b").href, "https://diejj.vercel.app/pricing?a=b");
   // doi chung: cach ghep chuoi cu bi lua sang ten mien la
   assert.equal(new URL("//evil.com/x", official).host, "evil.com");
 });
@@ -212,14 +212,14 @@ test("Dang nhap Telegram: token / ref / lua chon sai dinh dang bi bo qua", async
 // ---------------------------------------------------------------------------- bao cao CSP
 test("Bao cao CSP: ca 2 dinh dang, bo query (token) trong URL, gioi han so dong", () => {
   const legacy = summarizeCspReports({ "csp-report": {
-    "document-uri": "https://tndie34.vercel.app/pricing?token=SECRET", "violated-directive": "script-src-elem",
+    "document-uri": "https://diejj.vercel.app/pricing?token=SECRET", "violated-directive": "script-src-elem",
     "effective-directive": "script-src-elem", "blocked-uri": "https://evil.example/x.js?k=SECRET2",
   } });
   assert.equal(legacy.length, 1);
-  assert.match(legacy[0], /script-src-elem blocked=https:\/\/evil\.example\/x\.js page=https:\/\/tndie34\.vercel\.app\/pricing/);
+  assert.match(legacy[0], /script-src-elem blocked=https:\/\/evil\.example\/x\.js page=https:\/\/diejj\.vercel\.app\/pricing/);
   assert.doesNotMatch(legacy[0], /SECRET/);
   const modern = summarizeCspReports(Array.from({ length: 30 }, () => ({
-    type: "csp-violation", body: { effectiveDirective: "require-trusted-types-for", blockedURL: "trusted-types-sink", documentURL: "https://tndie34.vercel.app/", disposition: "report" },
+    type: "csp-violation", body: { effectiveDirective: "require-trusted-types-for", blockedURL: "trusted-types-sink", documentURL: "https://diejj.vercel.app/", disposition: "report" },
   })));
   assert.equal(modern.length, 10);
   assert.match(modern[0], /^report require-trusted-types-for blocked=trusted-types-sink/);

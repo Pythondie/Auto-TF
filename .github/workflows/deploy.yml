@@ -19,7 +19,7 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
   # Ten mien chinh thuc (dat Repository variable SITE_URL de doi, khong can sua file nay)
-  SITE_URL: ${{ vars.SITE_URL || 'https://tndie34.vercel.app' }}
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
 
 jobs:
   deploy:
@@ -394,6 +394,7 @@ jobs:
             echo "::$1 title=$2::$msg"
           }
           site="${SITE_URL%/}"
+          annotate notice "Ten mien chinh thuc" "$site (doi bang Repository variable SITE_URL)"
           ok=(); bad=()
           sleep 5
 
