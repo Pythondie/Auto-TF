@@ -4,6 +4,7 @@
 //  POST { action: "launch", source?, lane? }  -> tao may Android -> { iframeUrl, sandboxId, expiresAt, endsAt } (200) | { pending } (202)
 //                                             lane 0/1...: mo nhieu may cung luc -> moi may lay 1 tai khoan con trong khac nhau
 //  POST { action: "launch", sandboxId }       -> ket noi lai / tiep tuc phien cua minh (khong ton luot)
+//       screen?: "smooth" | "balanced" | "sharp" -> do phan giai man hinh (it diem anh = phan hoi nhanh hon)
 //  POST { action: "stop", sandboxId }         -> thu hoi link + xoa may -> { success: true }
 //  POST { action: "ping", sandboxIds: [] }    -> nhip tim (tab dang xem) -> { ok, touched } - chi ghi Turso, khong goi InstaBox
 //  POST { action: "detach", sandboxIds: [] }  -> dong tab / tai lai: giu may 45 giay de ket noi lai roi tu thu hoi
@@ -102,6 +103,7 @@ export async function POST(request) {
     const result = await launchPhone(actor, {
       sandboxId: sandboxId || undefined,
       source: typeof body?.source === "string" ? body.source.slice(0, 80) : undefined,
+      screen: ["smooth", "balanced", "sharp"].includes(body?.screen) ? body.screen : undefined,
       lane: Number.isInteger(body?.lane) && body.lane >= 0 && body.lane < 5 ? body.lane : 0,
     });
     if (result.created) {

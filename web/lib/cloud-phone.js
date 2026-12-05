@@ -17,7 +17,7 @@ import crypto from "node:crypto";
 import { InstaBoxError, WRITE_TIMEOUT_MS, currentAccount, ib, onMachine, slimMachine, withAccount } from "./instabox";
 import {
   MIN_REMAINING, bringUp, chooseAccount, emulatorError, getMachine, guarded, ledger, listAllSnapshots, poolQuota, recordLaunch, recordStop,
-  validMachineId, validSnapshotId, waitOperation, IDLE_SECONDS, LAUNCH_BUDGET_MS,
+  validMachineId, validSnapshotId, waitOperation, IDLE_SECONDS, LAUNCH_BUDGET_MS, screenOf,
 } from "./sandbox-emulator";
 
 export const PHONE_TEMPLATE = "android";
@@ -265,11 +265,11 @@ export async function phoneStatus(actor, now = Date.now()) {
  * POST launch: { sandboxId? } -> ket noi lai / tiep tuc phien cua minh (khong ton luot);
  * khong co -> tao may moi tu `source` (mac dinh template android). Tra { iframeUrl, sandboxId, expiresAt, endsAt } | { pending, ... }.
  */
-export async function launchPhone(actor, { sandboxId, source, lane = 0 } = {}, now = Date.now(), budgetMs = LAUNCH_BUDGET_MS) {
+export async function launchPhone(actor, { sandboxId, source, lane = 0, screen } = {}, now = Date.now(), budgetMs = LAUNCH_BUDGET_MS) {
   const deadline = Date.now() + budgetMs;
   const match = (m) => canControl(actor, m);
   const up = async (id) => {
-    const r = await bringUp(id, deadline, { match, denied: "not_owner" });
+    const r = await bringUp(id, deadline, { match, denied: "not_owner", screen: screenOf(screen) });
     if (r.pending) return r;
     const m = await getMachine(id).catch(() => null);
     return { ...r, endsAt: sessionEnds(m, actor.role === "admin" ? "admin" : actor.owner) };

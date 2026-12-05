@@ -22,6 +22,16 @@ export const STREAM_TTL_SECONDS = 3600; // link het han sau 1 gio (chi chan ket 
 export const LAUNCH_BUDGET_MS = 42_000; // < maxDuration 60s cua route
 const DESKTOP_POLL_MS = 2500; // nhip hoi trang thai desktop trong 1 request khoi dong
 export const SCREEN = { width: 1280, height: 800 };
+/**
+ * Do phan giai man hinh (VNC) theo muc chat luong: it diem anh hon -> it du lieu moi khung -> phan hoi nhanh hon
+ * (nhat la mang VN -> may chu InstaBox o xa). InstaBox cho phep 800-2560 x 600-1600.
+ */
+export const SCREENS = {
+  smooth: { width: 960, height: 600 },
+  balanced: SCREEN,
+  sharp: { width: 1600, height: 1000 },
+};
+export const screenOf = (key) => SCREENS[key] || SCREEN;
 
 const MACHINE_RE = /^m_[a-z2-7]{26}$/;
 const SNAPSHOT_RE = /^(sn|im)_[a-z2-7]{26}$/;
@@ -273,7 +283,7 @@ const BUSY = new Set(["creating", "starting", "resuming", "stopping", "suspendin
  * Dua may toi trang thai: dang chay + desktop bat + link stream. Tra { iframeUrl, expiresAt } hoac { pending, phase }.
  * Chi lam viec voi may `match` chap nhan (mac dinh: may do trinh gia lap tao, metadata via=emulator).
  */
-export async function bringUp(id, deadline, { match = isEmulator, denied = "not_emulator" } = {}) {
+export async function bringUp(id, deadline, { match = isEmulator, denied = "not_emulator", screen = SCREEN } = {}) {
   for (let round = 0; round < 4; round++) {
     const m = await getMachine(id);
     if (!match(m)) throw new InstaBoxError("", { code: denied, status: 403 });
@@ -301,7 +311,7 @@ export async function bringUp(id, deadline, { match = isEmulator, denied = "not_
   // khong phai gui hang loat request ngan, Android hien ngay khi desktop bat (thuong ~20 giay).
   let installAsked = false;
   for (;;) {
-    const d = await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "start", ...SCREEN }, timeoutMs: 30_000 });
+    const d = await ib(`/v1/machines/${encodeURIComponent(id)}/desktop`, { method: "POST", body: { action: "start", ...screen }, timeoutMs: 30_000 });
     let phase = null;
     if (!d?.installed) {
       if (d?.failed) throw new InstaBoxError(String(d.log || "").slice(-160), { code: "desktop_install_failed", status: 502 });
