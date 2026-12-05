@@ -109,7 +109,7 @@ export function classifyGeminiError(status, { message = "", status: gStatus = ""
 
 // ---------------------------------------------------------------------------- goi
 /** messages kieu OpenAI ({role, content}) -> systemInstruction + contents cua Gemini. */
-export function toGeminiBody(messages, { temperature, maxTokens, json }) {
+export function toGeminiBody(messages, { temperature, maxTokens, json, search = false }) {
   const system = messages.filter((m) => m.role === "system").map((m) => String(m.content)).join("\n\n");
   const contents = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content) }] }));
   return {
@@ -119,8 +119,11 @@ export function toGeminiBody(messages, { temperature, maxTokens, json }) {
       temperature,
       // Model Gemini moi co "suy nghi" tinh vao gioi han dau ra -> chua du cho JSON
       maxOutputTokens: Math.max(maxTokens, 2_048),
-      ...(json ? { responseMimeType: "application/json" } : {}),
+      // Google Search grounding khong dung chung voi responseMimeType JSON -> bo JSON mode khi search
+      ...(json && !search ? { responseMimeType: "application/json" } : {}),
     },
+    // search: Gemini tu tra Google (grounding) -> thong tin thoi gian thuc (vd. trend / tu long moi)
+    ...(search ? { tools: [{ google_search: {} }] } : {}),
   };
 }
 
@@ -129,7 +132,7 @@ export function toGeminiBody(messages, { temperature, maxTokens, json }) {
  * @param {{ key: {name, value}, model: string, messages: object[], temperature?: number, maxTokens?: number,
  *   json?: boolean, timeoutMs: number, fetchImpl?: typeof fetch }} opts
  */
-export async function callGemini({ key, model, messages, temperature = 0.3, maxTokens = 400, json = false, timeoutMs, fetchImpl = fetch }) {
+export async function callGemini({ key, model, messages, temperature = 0.3, maxTokens = 400, json = false, search = false, timeoutMs, fetchImpl = fetch }) {
   const ep = geminiEndpoint(model, process.env.GEMINI_API_URL);
   if (ep.error) throw Object.assign(new AiError(`GEMINI_API_URL ${ep.error}`, "ai_endpoint_not_found"), { nextKey: false });
   let res;
@@ -137,7 +140,7 @@ export async function callGemini({ key, model, messages, temperature = 0.3, maxT
     res = await fetchImpl(ep.url, {
       method: "POST",
       headers: { "x-goog-api-key": key.value, "Content-Type": "application/json" },
-      body: JSON.stringify(toGeminiBody(messages, { temperature, maxTokens, json })),
+      body: JSON.stringify(toGeminiBody(messages, { temperature, maxTokens, json, search })),
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "error",
       cache: "no-store",

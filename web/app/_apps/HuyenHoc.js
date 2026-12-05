@@ -361,7 +361,14 @@ function CardDetail({ item }) {
 }
 
 /** Ket qua AI: tong quan, tung la, tra loi cau hoi, loi khuyen. */
-function AiReading({ data }) {
+function trendTime(at) {
+  if (!at) return "";
+  const d = new Date(at);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return `${d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}${sameDay ? " hôm nay" : ` ${d.toLocaleDateString("vi-VN")}`}`;
+}
+
+function AiReading({ data, trend }) {
   return (
     <motion.section variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-violet-300/25 bg-[radial-gradient(circle_at_0%_0%,rgba(167,139,250,0.10),transparent_60%)] p-4" aria-live="polite">
       <h3 className="flex items-center gap-1.5 text-sm font-medium text-violet-200"><WandSparkles className="size-4" aria-hidden="true" /> Luận giải của AI</h3>
@@ -384,6 +391,15 @@ function AiReading({ data }) {
         <ul className="mt-3 space-y-1">
           {data.advice.map((a) => <li key={a} className="flex gap-2 text-sm text-stone-300"><Check className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden="true" />{a}</li>)}
         </ul>
+      )}
+      {data.punchline && (
+        <p className="mt-3 rounded-xl border border-pink-300/20 bg-pink-300/[0.05] px-3 py-2 text-sm text-pink-100"><span aria-hidden="true">😆 </span>{data.punchline}</p>
+      )}
+      {trend && (
+        <p className="mt-2 text-[11px] text-stone-500">
+          🔥 Muối trend: {trend.at ? `cập nhật ${trendTime(trend.at)} · ${trend.source}` : "bộ từ lóng có sẵn (đang lấy trend mới, lần sau sẽ mặn hơn)"}
+          {trend.topics?.length > 0 && <> · đang hot: {trend.topics.join(", ")}</>}
+        </p>
       )}
     </motion.section>
   );
@@ -408,6 +424,7 @@ function Tarot() {
   const [history, setHistory] = useStoredState("huyenhoc.tarotHistory", []);
   const [showHistory, setShowHistory] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
+  const [humor, setHumor] = useStoredState("huyenhoc.humor", true);
 
   const shuffleDraw = () => {
     const r = draw(spread);
@@ -427,11 +444,12 @@ function Tarot() {
     setFlipped((f) => f.map(() => true));
     setAi({ status: "loading", data: null, error: "" });
     try {
-      const { reading: data } = await api("/api/tarot", {
+      const res = await api("/api/tarot", {
         method: "POST",
-        body: JSON.stringify({ question: reading.question, spread: reading.spread, cards: reading.cards.map((c) => ({ id: c.card.id, reversed: c.reversed })) }),
+        body: JSON.stringify({ question: reading.question, spread: reading.spread, humor, cards: reading.cards.map((c) => ({ id: c.card.id, reversed: c.reversed })) }),
       });
-      setAi({ status: "done", data, error: "" });
+      const data = res.reading;
+      setAi({ status: "done", data: { ...data, trend: res.trend || null }, error: "" });
       setHistory((h) => (Array.isArray(h) ? h : []).map((x) => (x.at === reading.at ? { ...x, ai: data } : x)));
     } catch (err) {
       setAi({ status: "error", data: null, error: err.message || "Không gọi được AI" });
@@ -503,6 +521,15 @@ function Tarot() {
             <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
               {ai.status === "done" ? "Luận giải lại bằng AI" : "Luận giải bằng AI"}
             </Button>
+            <button
+              type="button"
+              aria-pressed={humor}
+              onClick={() => setHumor(!humor)}
+              title="AI chèn từ lóng / meme đang hot của giới trẻ cho bớt căng"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${humor ? "border-pink-300/40 bg-pink-300/[0.08] text-pink-100" : "border-white/[0.08] text-stone-400 hover:text-stone-200"}`}
+            >
+              <span aria-hidden="true">{humor ? "😆" : "😐"}</span> Pha trò: {humor ? "Bật" : "Tắt"}
+            </button>
             <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => { setReading(null); setFlipped([]); setAi({ status: "idle", data: null, error: "" }); }}>Trải lại</Button>
           </div>
 
@@ -513,7 +540,7 @@ function Tarot() {
               <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
             </div>
           )}
-          {ai.status === "done" && ai.data && <AiReading data={ai.data} />}
+          {ai.status === "done" && ai.data && <AiReading data={ai.data} trend={ai.data.trend} />}
 
           {allOpen && notes.length > 0 && (
             <Panel title="Tổng quan trải bài">
