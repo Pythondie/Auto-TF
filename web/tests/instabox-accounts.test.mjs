@@ -253,3 +253,13 @@ test("nhip tim: mat nhip tim > 4 phut -> phoneStatus thu hoi may (ca admin); phi
   assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${ID("m")}`), "khong co ban ghi nhip tim -> khong dong vao");
   assert.ok(st);
 });
+
+test("chat luong hinh: screen smooth -> desktop start 960x600; khong gui / sai -> 1280x800", async () => {
+  mock = accounts({ 1: { machines: [], newId: ID("n") }, 2: { machines: [], newId: ID("o") } });
+  await phone.launchPhone(ADMIN, { screen: "smooth" }, NOW);
+  const start = mock.calls.find((c) => c.key === `POST /v1/machines/${ID("n")}/desktop`);
+  assert.deepEqual([start.body.width, start.body.height], [960, 600]);
+  await phone.launchPhone(ADMIN, { sandboxId: ID("n"), screen: "nope" }, NOW);
+  const again = mock.calls.filter((c) => c.key === `POST /v1/machines/${ID("n")}/desktop`).at(-1);
+  assert.deepEqual([again.body.width, again.body.height], [1280, 800]);
+});

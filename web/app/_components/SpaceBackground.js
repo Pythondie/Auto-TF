@@ -9,6 +9,7 @@
 // prefers-reduced-motion hoac may yeu -> ve 1 khung tinh. Texture (~180 KB webp) tai sau khi trang ranh.
 // CSP: canvas + WebGL + anh cung origin (/space/*) - khong style inline (kich thuoc canvas qua thuoc tinh DOM).
 import { useEffect, useRef } from "react";
+import { onStreamChange, streaming } from "../_lib/streamMode";
 
 const VERT = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
@@ -237,7 +238,8 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const weak = (navigator.hardwareConcurrency || 8) < 4 || (navigator.deviceMemory || 8) < 3 || navigator.connection?.saveData;
-    const still = () => Boolean(reduce?.matches || weak);
+    // Dang xem may ao (stream) -> dung o 1 khung tinh, nhuong GPU cho trinh xem VNC
+    const still = () => Boolean(reduce?.matches || weak || streaming());
     let raf = 0, last = 0, alive = true, readyAt = 0;
     const t0 = performance.now() - 40_000; // bat dau giua chu ky (Trai Dat da xoay mot doan)
     const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -309,8 +311,10 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
     document.addEventListener("visibilitychange", onVisible);
     reduce?.addEventListener?.("change", onResize);
     canvas.addEventListener("webglcontextlost", onLost);
+    const offStream = onStreamChange(onResize);
 
     return () => {
+      offStream();
       alive = false;
       redrawRef.current = null;
       cancelAnimationFrame(raf);

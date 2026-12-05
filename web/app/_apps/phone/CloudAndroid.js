@@ -9,11 +9,15 @@
 //    iframe tai ngam ngay khi co link, hien khi da ve xong (khong nhay man hinh trang).
 //  - Tai lai / dong tab: bao "detach" -> may giu 45 giay; mo lai trong khoang do -> tu ket noi lai (khong ton luot).
 //    Khong quay lai -> server tu xoa may. Roi tab qua 5 phut / het thoi luong phien VIP -> tu ngat.
+//  - Giam do tre: chon "Chat luong hinh" (Muot = it diem anh hon -> it du lieu VNC moi khung), ket noi san (preconnect)
+//    toi InstaBox khi mo tab, "che do stream" (dung nen vu tru WebGL + kinh khuc xa Dock khi dang xem), tu focus
+//    vao man hinh Android de go phim / cuon ngay.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Cloud, Expand, Layers, Plus, Power, PowerOff, RefreshCw, RotateCw, Timer, TriangleAlert } from "lucide-react";
 import { api } from "../../_lib/api";
 import Button from "../../_ui/Button";
 import { toast } from "../../_ui/toast";
+import { holdStream } from "../../_lib/streamMode";
 
 const API = "/api/phone/cloud";
 const SESSION_KEY = "tocvinhuni:phone.cloud.v2"; // chi luu danh sach sandboxId (khong luu link co token)
@@ -23,7 +27,33 @@ const HEARTBEAT_MS = 30_000;
 const LAUNCH_TIMEOUT_MS = 4 * 60_000; // tong thoi gian cho 1 may (server tu cho ~40 giay / request)
 const ROUND_PAUSE_MS = 1200;
 const MAX_ROUNDS = 12;
-const FRAME_REVEAL_MS = 6000; // iframe chua bao "load" sau 6 giay -> van hien (trinh xem tu ve tiep)
+const FRAME_REVEAL_MS = 6000;
+const QUALITY_KEY = "tocvinhuni:phone.cloud.quality";
+const QUALITIES = [
+  { id: "smooth", label: "Mượt (960×600)", hint: "ít dữ liệu nhất – phản hồi nhanh nhất, mạng yếu nên chọn" },
+  { id: "balanced", label: "Cân bằng (1280×800)", hint: "mặc định" },
+  { id: "sharp", label: "Nét (1600×1000)", hint: "nét hơn nhưng chậm hơn – chỉ khi mạng rất khỏe" },
+];
+// Ket noi san (DNS + TLS) toi InstaBox ngay khi mo tab Cloud -> man hinh Android tai nhanh hon vai tram ms
+const PRECONNECT = ["https://dashboard.instabox.sh", "https://api.instabox.sh"];
+function preconnect() {
+  for (const href of PRECONNECT) {
+    if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
+    const l = document.createElement("link");
+    l.rel = "preconnect";
+    l.href = href;
+    l.crossOrigin = "anonymous";
+    document.head.appendChild(l);
+  }
+}
+const readQuality = () => {
+  try {
+    const v = localStorage.getItem(QUALITY_KEY);
+    return QUALITIES.some((q) => q.id === v) ? v : "balanced";
+  } catch {
+    return "balanced";
+  }
+}; // iframe chua bao "load" sau 6 giay -> van hien (trinh xem tu ve tiep)
 
 // Buoc tien trinh: 0 tao may, 1 khoi dong, 2 bat man hinh, 3 ket noi
 const STEPS = ["Tạo máy", "Khởi động", "Bật màn hình", "Kết nối"];
@@ -103,6 +133,11 @@ function Machine({ slot, index, total, now, onReconnect, onStop, onFrameReady })
   const launching = slot.phase === "launching" || (slot.phase === "live" && !slot.shown);
   const endsAt = slot.endsAt ? Date.parse(slot.endsAt) : null;
   const elapsed = slot.startedAt ? Math.max(0, Math.round((now - slot.startedAt) / 1000)) : 0;
+
+  // Vua hien man hinh -> focus vao Android (go phim / cuon chuot vao may ngay, khong phai bam them 1 lan)
+  useEffect(() => {
+    if (slot.shown && slot.phase === "live") frameRef.current?.focus({ preventScroll: true });
+  }, [slot.shown, slot.phase]);
 
   // Iframe chua bao load sau FRAME_REVEAL_MS -> van hien
   useEffect(() => {
@@ -186,6 +221,13 @@ export default function CloudAndroid({ role, onLocked }) {
   const [source, setSource] = useState("");
   // Moi may: { key, sandboxId, iframeUrl, expiresAt, endsAt, phase: launching|live|idle|stopping, step, startedAt, shown, error, retry }
   const [slots, setSlots] = useState([]);
+  const [quality, setQualityState] = useState("balanced");
+  const qualityRef = useRef("balanced");
+  const setQuality = (v) => {
+    qualityRef.current = v;
+    setQualityState(v);
+    try { localStorage.setItem(QUALITY_KEY, v); } catch { /* bo qua */ }
+  };
   const [now, setNow] = useState(() => Date.now());
   const slotsRef = useRef([]);
   const cancelled = useRef(new Set());
@@ -287,14 +329,14 @@ export default function CloudAndroid({ role, onLocked }) {
     const fresh = Array.from({ length: count }, () => ({ key: newKey(), sandboxId: null, phase: "launching", step: "request", startedAt: Date.now(), shown: false }));
     commit((cur) => [...cur.filter((s) => s.sandboxId || s.phase !== "idle"), ...fresh]);
     // Nhieu may cung luc: moi request 1 "lane" -> server chon tai khoan con trong khac nhau
-    fresh.forEach((s, lane) => run(s.key, { action: "launch", source, lane }));
+    fresh.forEach((s, lane) => run(s.key, { action: "launch", source, lane, screen: qualityRef.current }));
   }, [commit, run, source]);
 
   const reconnect = useCallback((key) => {
     const s = slotOf(key);
     if (!s?.sandboxId) return;
     patch(key, { phase: "launching", step: "reconnect", startedAt: Date.now(), shown: false, iframeUrl: null, error: null });
-    run(key, { action: "launch", sandboxId: s.sandboxId });
+    run(key, { action: "launch", sandboxId: s.sandboxId, screen: qualityRef.current });
   }, [patch, run, slotOf]);
 
   const stop = useCallback(async (key, why) => {
@@ -358,9 +400,17 @@ export default function CloudAndroid({ role, onLocked }) {
   }, [commit, load, reconnect]);
 
   useEffect(() => {
+    const q = readQuality();
+    qualityRef.current = q;
+    setQualityState(q);
+    preconnect();
     sync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Dang hien man hinh may ao -> che do stream (nhuong GPU cho trinh xem)
+  const anyShown = slots.some((s) => s.phase === "live" && s.shown);
+  useEffect(() => (anyShown ? holdStream() : undefined), [anyShown]);
 
   // Nhip tim: giu may khi tab con mo (server thu hoi may bi bo roi)
   const anyMachine = slots.some((s) => s.sandboxId);
@@ -479,6 +529,21 @@ export default function CloudAndroid({ role, onLocked }) {
           </select>
         </label>
       )}
+
+      <label className="flex flex-wrap items-center gap-2 text-xs text-stone-400">
+        Chất lượng hình
+        <select
+          value={quality}
+          onChange={(e) => setQuality(e.target.value)}
+          className="h-9 min-w-0 flex-1 rounded-control border border-white/12 bg-black/30 px-2.5 text-sm text-stone-200 outline-offset-2 hover:border-white/25"
+          data-testid="cloud-quality"
+        >
+          {QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
+        </select>
+        <span className="w-full text-stone-500">
+          {QUALITIES.find((q) => q.id === quality)?.hint}. Áp dụng khi bật máy{slots.some((x) => x.sandboxId) ? " – máy đang chạy: Ngắt rồi bật lại (hoặc Kết nối lại) để đổi" : ""}.
+        </span>
+      </label>
 
       {blockReason && (
         <p role="status" data-testid="cloud-block" className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-xs text-amber-100">{blockReason}</p>
