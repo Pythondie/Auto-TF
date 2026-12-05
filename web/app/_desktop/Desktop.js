@@ -18,6 +18,8 @@ function appPayload(app, params) {
   const url = params.get("url"), expr = params.get("expr");
   if (app === "calculator" && expr) return { expr };
   if (app === "cinema" && url) return { url };
+  // /?app=huyenhoc&tab=tarot (lien ket chia se / manifest shortcut)
+  if (app === "huyenhoc" && ["tuvi", "phongthuy", "tarot"].includes(params.get("tab"))) return { tab: params.get("tab") };
   // /?app=system&section=theme (lien ket tu /settings/theme): cuon toi bo chuyen theme
   if (app === "system" && params.get("section") === "theme") return { section: "theme", seq: Date.now() };
   return undefined;
