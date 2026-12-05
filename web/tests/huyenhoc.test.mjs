@@ -130,3 +130,60 @@ test("pomodoro: pha, cai dat, thong ke", () => {
   assert.equal(week[6].minutes, 75);
   assert.equal(pomo.totals(st).sessions, 4);
 });
+
+test("tarot: giai nghia chi tiet du cho 78 la, xuoi lan nguoc", () => {
+  for (const card of tarot.DECK) {
+    for (const reversed of [false, true]) {
+      const d = tarot.explain({ card, reversed, position: "Hiện tại" });
+      assert.ok(d.keywords.length >= 2, card.id);
+      assert.ok(d.meaning && d.position.includes(card.name) && d.symbol && d.advice, card.id);
+      if (card.arcana === "major") assert.ok(d.love && d.work, card.id);
+    }
+  }
+  assert.equal(tarot.findCard("major-10").name, "Vòng Quay Định Mệnh");
+  assert.equal(tarot.findCard("nope"), null);
+});
+
+test("tarot AI: kiem tra dau vao, prompt, chuan hoa ket qua", async () => {
+  const t = await import("../lib/tarot-ai.js");
+  const good = { spread: "three", question: "môn xác suất thống kê tuần sau có qua không", cards: [{ id: "swords-3", reversed: true }, { id: "wands-3" }, { id: "major-10" }] };
+  const p = t.parseReading(good);
+  assert.deepEqual(p.cards.map((c) => c.position), ["Quá khứ", "Hiện tại", "Tương lai"]);
+  assert.equal(p.cards[0].reversed, true);
+  assert.equal(p.cards[1].reversed, false);
+  assert.throws(() => t.parseReading({ ...good, spread: "x" }), t.TarotInputError);
+  assert.throws(() => t.parseReading({ ...good, cards: good.cards.slice(0, 2) }), t.TarotInputError);
+  assert.throws(() => t.parseReading({ ...good, cards: [good.cards[0], good.cards[0], good.cards[2]] }), t.TarotInputError);
+  assert.throws(() => t.parseReading({ ...good, cards: [{ id: "fake" }, good.cards[1], good.cards[2]] }), t.TarotInputError);
+  assert.equal(t.parseReading({ ...good, question: "x".repeat(900) }).question.length, t.MAX_QUESTION);
+
+  const msgs = t.buildMessages(p);
+  assert.equal(msgs[0].role, "system");
+  assert.match(msgs[1].content, /<cau_hoi>môn xác suất/);
+  assert.match(msgs[1].content, /3 Kiếm \(Three of Swords\) – NGƯỢC/);
+
+  const raw = "```json\n" + JSON.stringify({
+    tong_quan: "Năng lượng chuyển từ tổn thương sang mở rộng.",
+    cac_la: [{ vi_tri: "Hiện tại", luan_giai: "Bạn đang ôn đúng hướng." }, { vi_tri: "Quá khứ", luan_giai: "Đã vượt qua lo lắng." }],
+    tra_loi: "Khả năng qua cao nếu ôn đều.",
+    loi_khuyen: ["Làm lại đề cũ", "", "Ngủ đủ"],
+  }) + "\n```";
+  const n = t.normalizeReading(raw, p.cards);
+  assert.equal(n.cards[0].text, "Đã vượt qua lo lắng."); // khop theo vi tri, khong theo thu tu
+  assert.equal(n.cards[1].text, "Bạn đang ôn đúng hướng.");
+  assert.equal(n.cards[2].text, "");
+  assert.deepEqual(n.advice, ["Làm lại đề cũ", "Ngủ đủ"]);
+  assert.equal(t.normalizeReading("xin lỗi", p.cards), null);
+
+  // Goi AI qua fetch gia (Gemini KEY1) -> khong goi mang that
+  process.env.KEY1 = "AIzaSyTEST-tarot-key";
+  try {
+    const fetchImpl = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: raw }] } }] }), { status: 200, headers: { "content-type": "application/json" } });
+    const r = await t.readTarot(p, { fetchImpl });
+    assert.equal(r.reading.answer, "Khả năng qua cao nếu ôn đều.");
+    const bad = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "không phải json" }] } }] }), { status: 200 });
+    await assert.rejects(t.readTarot(p, { fetchImpl: bad }), (e) => e.code === "ai_bad_output");
+  } finally {
+    delete process.env.KEY1;
+  }
+});
