@@ -1,14 +1,16 @@
 "use client";
 
 // Huyen hoc: Tu vi (lich am, menh, van trinh hom nay) · Phong thuy (cung phi Bat trach, huong, mau) · Tarot.
-// Tinh toan 100% tren trinh duyet (lib/lunar, lib/tuvi, lib/tarot) - khong gui ngay sinh len may chu.
+// Tinh toan tren trinh duyet (lib/lunar, lib/tuvi, lib/tarot) - ngay sinh khong roi may. Rieng nut "Luan giai bang AI"
+// gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, Compass, History, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2 } from "lucide-react";
+import { CalendarDays, Check, Compass, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune, profile as buildProfile } from "@/lib/tuvi";
-import { SPREADS, draw, summarize } from "@/lib/tarot";
+import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
 import { useStoredState } from "../_lib/storage";
+import { api } from "../_lib/api";
 import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
 import Button from "../_ui/Button";
@@ -314,6 +316,90 @@ function TarotCard({ item, flipped, onFlip, index }) {
   );
 }
 
+const Chip = ({ children, tone = "stone" }) => (
+  <span className={`rounded-full border px-2 py-0.5 text-[11px] ${tone === "red" ? "border-blood-500/30 text-red-200" : "border-amber-300/25 text-amber-100"}`}>{children}</span>
+);
+
+function DetailBlock({ label, children }) {
+  if (!children) return null;
+  return (
+    <div>
+      <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">{label}</div>
+      <p className="mt-0.5 text-sm leading-relaxed text-stone-300">{children}</p>
+    </div>
+  );
+}
+
+/** Giai nghia chi tiet 1 la (tu khoa, y nghia, vi tri, bieu tuong, tinh cam, cong viec, loi khuyen). */
+function CardDetail({ item }) {
+  const d = useMemo(() => explain(item), [item]);
+  return (
+    <motion.article variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
+      <div className="flex items-start gap-3">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-xl border border-amber-300/25 bg-black/40 text-2xl ${item.reversed ? "rotate-180" : ""}`} aria-hidden="true">{item.card.icon}</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] uppercase tracking-[0.12em] text-stone-500">{item.position}</div>
+          <h4 className="text-base text-amber-100">
+            {item.card.name} <span className="text-xs italic text-stone-500">{item.card.en}</span>
+            {item.reversed && <span className="ml-1.5 text-xs text-red-300">(ngược)</span>}
+          </h4>
+          <div className="mt-1.5 flex flex-wrap gap-1">{d.keywords.map((k) => <Chip key={k} tone={item.reversed ? "red" : "amber"}>{k}</Chip>)}</div>
+        </div>
+      </div>
+      <div className="mt-3 space-y-2.5">
+        <DetailBlock label="Ý nghĩa">{d.meaning}</DetailBlock>
+        <DetailBlock label={`Ở vị trí “${item.position}”`}>{d.position}</DetailBlock>
+        <DetailBlock label={item.card.arcana === "major" ? "Hình ảnh & biểu tượng" : "Số & chất bài"}>{d.symbol}</DetailBlock>
+        {d.reversedNote && <p className="rounded-lg bg-blood-500/[0.07] px-2.5 py-1.5 text-xs text-red-200/90">{d.reversedNote}</p>}
+        <DetailBlock label="Tình cảm">{d.love}</DetailBlock>
+        <DetailBlock label="Công việc & học tập">{d.work}</DetailBlock>
+        <DetailBlock label="Lời khuyên">{d.advice}</DetailBlock>
+        <p className="text-[11px] text-stone-500">{d.arcanaNote}</p>
+      </div>
+    </motion.article>
+  );
+}
+
+/** Ket qua AI: tong quan, tung la, tra loi cau hoi, loi khuyen. */
+function AiReading({ data }) {
+  return (
+    <motion.section variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-violet-300/25 bg-[radial-gradient(circle_at_0%_0%,rgba(167,139,250,0.10),transparent_60%)] p-4" aria-live="polite">
+      <h3 className="flex items-center gap-1.5 text-sm font-medium text-violet-200"><WandSparkles className="size-4" aria-hidden="true" /> Luận giải của AI</h3>
+      {data.summary && <p className="mt-2 text-sm leading-relaxed text-stone-200">{data.summary}</p>}
+      <div className="mt-3 space-y-2.5">
+        {data.cards.filter((c) => c.text).map((c) => (
+          <div key={c.position} className="rounded-xl bg-black/25 px-3 py-2">
+            <div className="text-xs text-stone-400"><span className="uppercase tracking-[0.12em]">{c.position}</span> · <span className="text-amber-100">{c.card}{c.reversed ? " (ngược)" : ""}</span></div>
+            <p className="mt-1 text-sm leading-relaxed text-stone-300">{c.text}</p>
+          </div>
+        ))}
+      </div>
+      {data.answer && (
+        <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.05] px-3 py-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-amber-200/80">Trả lời câu hỏi</div>
+          <p className="mt-1 text-sm leading-relaxed text-stone-100">{data.answer}</p>
+        </div>
+      )}
+      {data.advice?.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {data.advice.map((a) => <li key={a} className="flex gap-2 text-sm text-stone-300"><Check className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden="true" />{a}</li>)}
+        </ul>
+      )}
+    </motion.section>
+  );
+}
+
+function AiSkeleton() {
+  return (
+    <div className="rounded-2xl border border-violet-300/20 p-4" role="status" aria-label="AI đang luận giải">
+      <div className="flex items-center gap-2 text-sm text-violet-200"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> AI đang đọc các lá bài…</div>
+      <div className="mt-3 space-y-2">
+        {[92, 80, 86, 60].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/[0.06]" style={{ width: `${w}%` }} />)}
+      </div>
+    </div>
+  );
+}
+
 function Tarot() {
   const [spread, setSpread] = useStoredState("huyenhoc.spread", "three");
   const [question, setQuestion] = useState("");
@@ -321,17 +407,36 @@ function Tarot() {
   const [flipped, setFlipped] = useState([]);
   const [history, setHistory] = useStoredState("huyenhoc.tarotHistory", []);
   const [showHistory, setShowHistory] = useState(false);
+  const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
 
   const shuffleDraw = () => {
     const r = draw(spread);
-    setReading({ spread, question: question.trim(), cards: r, at: Date.now() });
+    const at = Date.now();
+    setReading({ spread, question: question.trim(), cards: r, at });
     setFlipped(r.map(() => false));
+    setAi({ status: "idle", data: null, error: "" });
     setShowHistory(false);
-    setHistory((h) => [{ at: Date.now(), spread, question: question.trim(), cards: r.map((x) => ({ id: x.card.id, name: x.card.name, reversed: x.reversed, position: x.position })) }, ...(Array.isArray(h) ? h : [])].slice(0, 20));
+    setHistory((h) => [{ at, spread, question: question.trim(), cards: r.map((x) => ({ id: x.card.id, name: x.card.name, reversed: x.reversed, position: x.position })) }, ...(Array.isArray(h) ? h : [])].slice(0, 20));
   };
   const flip = (i) => setFlipped((f) => f.map((v, j) => (j === i ? true : v)));
   const allOpen = reading && flipped.every(Boolean);
   const notes = useMemo(() => (reading ? summarize(reading.cards) : []), [reading]);
+
+  const askAi = async () => {
+    if (!reading || ai.status === "loading") return;
+    setFlipped((f) => f.map(() => true));
+    setAi({ status: "loading", data: null, error: "" });
+    try {
+      const { reading: data } = await api("/api/tarot", {
+        method: "POST",
+        body: JSON.stringify({ question: reading.question, spread: reading.spread, cards: reading.cards.map((c) => ({ id: c.card.id, reversed: c.reversed })) }),
+      });
+      setAi({ status: "done", data, error: "" });
+      setHistory((h) => (Array.isArray(h) ? h : []).map((x) => (x.at === reading.at ? { ...x, ai: data } : x)));
+    } catch (err) {
+      setAi({ status: "error", data: null, error: err.message || "Không gọi được AI" });
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -343,7 +448,7 @@ function Tarot() {
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && shuffleDraw()}
-              maxLength={140}
+              maxLength={300}
               placeholder="VD: Công việc tháng tới của mình thế nào?"
               className="h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-sm text-stone-100 placeholder:text-stone-600 focus:border-accent-400/50 focus:outline-none"
             />
@@ -369,12 +474,13 @@ function Tarot() {
             <p className="text-xs text-stone-500">Chưa có lần rút nào.</p>
           ) : (
             <>
-              <ul className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
+              <ul className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                 {history.map((h) => (
                   <li key={h.at} className="rounded-xl bg-black/20 px-3 py-2 text-xs">
                     <div className="text-stone-500">{new Date(h.at).toLocaleString("vi-VN")} · {SPREADS[h.spread]?.label || h.spread}</div>
                     {h.question && <div className="mt-0.5 text-stone-300">“{h.question}”</div>}
                     <div className="mt-0.5 text-stone-200">{h.cards.map((c) => `${c.position}: ${c.name}${c.reversed ? " (ngược)" : ""}`).join(" · ")}</div>
+                    {h.ai?.answer && <p className="mt-1 leading-relaxed text-violet-200/90">✨ {h.ai.answer}</p>}
                   </li>
                 ))}
               </ul>
@@ -383,7 +489,7 @@ function Tarot() {
           )}
         </Panel>
       ) : !reading ? (
-        <EmptyState icon={Sparkles} title="Tĩnh tâm, nghĩ về câu hỏi" description="Bộ bài Rider–Waite đủ 78 lá, xào ngẫu nhiên bằng bộ sinh số mật mã của trình duyệt. Lá có thể ra xuôi hoặc ngược." />
+        <EmptyState icon={Sparkles} title="Tĩnh tâm, nghĩ về câu hỏi" description="Bộ bài Rider–Waite đủ 78 lá, xào ngẫu nhiên bằng bộ sinh số mật mã của trình duyệt. Rút xong, lật từng lá để xem giải nghĩa chi tiết, hoặc nhờ AI luận giải cả trải bài theo câu hỏi của bạn." />
       ) : (
         <>
           {reading.question && <p className="text-center text-sm italic text-stone-300">“{reading.question}”</p>}
@@ -392,30 +498,37 @@ function Tarot() {
               <TarotCard key={`${reading.at}-${i}`} item={item} index={i} flipped={flipped[i]} onFlip={() => flip(i)} />
             ))}
           </div>
-          <div className="flex justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {!allOpen && <Button size="sm" variant="secondary" onClick={() => setFlipped((f) => f.map(() => true))}>Lật tất cả</Button>}
-            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => { setReading(null); setFlipped([]); }}>Trải lại</Button>
+            <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
+              {ai.status === "done" ? "Luận giải lại bằng AI" : "Luận giải bằng AI"}
+            </Button>
+            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => { setReading(null); setFlipped([]); setAi({ status: "idle", data: null, error: "" }); }}>Trải lại</Button>
           </div>
-          <div className="grid gap-2 md:grid-cols-2">
-            {reading.cards.map((item, i) => flipped[i] && (
-              <motion.div key={`m-${reading.at}-${i}`} variants={fadeVariants} initial="hidden" animate="show" className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                <div className="text-[11px] uppercase tracking-[0.12em] text-stone-500">{item.position}</div>
-                <div className="text-sm text-amber-100">{item.card.icon} {item.card.name} {item.reversed && <span className="text-xs text-red-300">(ngược)</span>}</div>
-                <p className="mt-1 text-xs leading-relaxed text-stone-300">{item.reversed ? item.card.reversed : item.card.upright}</p>
-                {item.card.domain && <p className="mt-1 text-[11px] text-stone-500">Chất {item.card.element}: {item.card.domain}</p>}
-              </motion.div>
-            ))}
-          </div>
+
+          {ai.status === "loading" && <AiSkeleton />}
+          {ai.status === "error" && (
+            <div role="alert" className="rounded-2xl border border-blood-500/30 bg-blood-500/[0.06] px-4 py-3 text-sm text-red-200">
+              {ai.error}
+              <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
+            </div>
+          )}
+          {ai.status === "done" && ai.data && <AiReading data={ai.data} />}
+
           {allOpen && notes.length > 0 && (
             <Panel title="Tổng quan trải bài">
               <ul className="list-disc space-y-1 pl-4 text-sm text-stone-300">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
             </Panel>
           )}
+          <div className="flex flex-col gap-3">
+            {reading.cards.map((item, i) => flipped[i] && <CardDetail key={`d-${reading.at}-${i}`} item={item} />)}
+          </div>
         </>
       )}
     </div>
   );
 }
+
 
 export default function HuyenHoc({ payload }) {
   const [tab, setTab] = useStoredState("huyenhoc.tab", TABS.some((t) => t.id === payload?.tab) ? payload.tab : "tuvi");
@@ -435,9 +548,6 @@ export default function HuyenHoc({ payload }) {
         {tab === "phongthuy" && <PhongThuy form={form} setForm={setForm} p={p} />}
         {tab === "tarot" && <Tarot />}
       </div>
-      <p className="shrink-0 border-t border-white/[0.05] px-3 py-1.5 text-center text-[11px] text-stone-500">
-        Nội dung chỉ mang tính giải trí và tham khảo văn hóa – đừng dùng để thay cho các quyết định quan trọng.
-      </p>
     </div>
   );
 }

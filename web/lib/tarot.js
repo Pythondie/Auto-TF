@@ -1,5 +1,6 @@
 // Bo bai Tarot Rider–Waite 78 la, nghia tieng Viet (xuoi / nguoc) + cac kieu trai bai.
 // Xao bai bang crypto.getRandomValues (Fisher–Yates, khong lech) khi co; test truyen rng rieng.
+import { MAJOR_DETAIL, MINOR_DETAIL, POSITION_HINT, RANK_MEANING } from "./tarot-detail";
 
 const MAJOR = [
   ["The Fool", "Kẻ Khờ", "🃏", "Khởi đầu mới, tự do, dám bước ra khỏi vùng an toàn.", "Liều lĩnh thiếu suy nghĩ, chần chừ không dám bắt đầu."],
@@ -106,12 +107,50 @@ const MINOR = {
 
 /** 78 la: { id, name, en, icon, arcana, suit?, upright, reversed }. */
 export const DECK = [
-  ...MAJOR.map(([en, name, icon, upright, reversed], i) => ({ id: `major-${i}`, number: i, en, name, icon, arcana: "major", upright, reversed })),
-  ...Object.entries(SUITS).flatMap(([suit, s]) => RANKS.map(([rEn, rVi], i) => ({
-    id: `${suit}-${i + 1}`, number: i + 1, en: `${rEn} of ${s.en}`, name: `${rVi} ${s.vi}`, icon: s.icon, arcana: "minor", suit,
-    element: s.element, domain: s.domain, upright: MINOR[suit][i][0], reversed: MINOR[suit][i][1],
-  }))),
+  ...MAJOR.map(([en, name, icon, upright, reversed], i) => {
+    const [up, rev, symbol, love, work, advice] = MAJOR_DETAIL[i];
+    return { id: `major-${i}`, number: i, en, name, icon, arcana: "major", upright, reversed, keywords: { up, rev }, symbol, love, work, advice };
+  }),
+  ...Object.entries(SUITS).flatMap(([suit, s]) => RANKS.map(([rEn, rVi], i) => {
+    const [up, rev, advice] = MINOR_DETAIL[suit][i];
+    return {
+      id: `${suit}-${i + 1}`, number: i + 1, en: `${rEn} of ${s.en}`, name: `${rVi} ${s.vi}`, icon: s.icon, arcana: "minor", suit,
+      element: s.element, domain: s.domain, upright: MINOR[suit][i][0], reversed: MINOR[suit][i][1],
+      keywords: { up, rev }, rank: RANK_MEANING[i], advice,
+    };
+  })),
 ];
+export const findCard = (id) => DECK.find((c) => c.id === id) || null;
+
+/**
+ * Giai nghia chi tiet 1 la trong 1 lan trai: { title, keywords, meaning, symbol, position, love, work, advice }.
+ * La Phu: than so hoc + chat bai thay cho dong tinh cam / cong viec rieng.
+ */
+export function explain({ card, reversed, position }) {
+  const meaning = reversed ? card.reversed : card.upright;
+  const keywords = reversed ? card.keywords.rev : card.keywords.up;
+  const posHint = POSITION_HINT[position] || "";
+  const lead = reversed ? "ở chiều ngược, năng lượng bị chặn hoặc thể hiện quá đà" : "ở chiều xuôi";
+  const out = {
+    title: `${card.name}${reversed ? " (ngược)" : ""}`,
+    keywords,
+    meaning,
+    position: posHint ? `${posHint} Tại đây, ${card.name} ${lead}: ${meaning.charAt(0).toLowerCase()}${meaning.slice(1)}` : "",
+    advice: card.advice,
+  };
+  if (card.arcana === "major") {
+    out.symbol = card.symbol;
+    out.arcanaNote = "Lá Ẩn Chính (Major Arcana) – nói về bài học lớn, bước ngoặt mang tính định hướng.";
+    out.love = card.love;
+    out.work = card.work;
+    if (reversed) out.reversedNote = "Lá ngược: các khía cạnh dưới đây đang bị cản trở, đến chậm hoặc chưa trọn vẹn – cần tháo gỡ trước.";
+  } else {
+    const s = SUITS[card.suit];
+    out.symbol = `${card.rank} Chất ${s.vi} (nguyên tố ${s.element}) chi phối ${s.domain}.`;
+    out.arcanaNote = "Lá Ẩn Phụ (Minor Arcana) – nói về sự việc, cảm xúc cụ thể hằng ngày.";
+  }
+  return out;
+}
 export { SUITS };
 
 export const SPREADS = {

@@ -31,7 +31,8 @@ export default function PrivacyPage() {
           <p><B>Khi bạn chỉ xem website (không đăng nhập):</B> không cần tài khoản, chúng tôi không hỏi tên, email hay số điện thoại.</p>
           <Bullets items={[
             <>Địa chỉ IP: dùng tạm để chống spam (giới hạn số lượt truy cập mỗi phút) và trong nhật ký kỹ thuật của nhà cung cấp hosting.</>,
-            <>Phim, bookmark, ghi chú, lịch sử máy tính, giao diện bạn chọn: <B>chỉ lưu trên trình duyệt của bạn</B> (localStorage / IndexedDB), không gửi lên máy chủ.</>,
+            <>Phim, bookmark, ghi chú, lịch sử máy tính, giao diện bạn chọn, ngày sinh bạn nhập ở Tử vi, việc cần làm và thống kê Pomodoro: <B>chỉ lưu trên trình duyệt của bạn</B> (localStorage / IndexedDB), không gửi lên máy chủ.</>,
+            <>Khi bạn bấm <B>Luận giải bằng AI</B> ở Tarot: câu hỏi bạn gõ và tên các lá bài được gửi tới nhà cung cấp AI để tạo câu trả lời (không kèm ngày sinh hay tài khoản). Chúng tôi không lưu câu hỏi hay câu trả lời trên máy chủ.</>,
           ]} />
           <p><B>Khi bạn đăng nhập bằng Telegram:</B></p>
           <Bullets items={[
@@ -90,6 +91,7 @@ export default function PrivacyPage() {
             <><B>Upstash</B> (Singapore): bộ đếm giới hạn truy cập theo IP, tự hết hạn sau khoảng 1 phút.</>,
             <><B>InstaBox</B>: chạy máy Android của Cloud Phone. Màn hình máy được truyền trực tiếp tới trình duyệt của bạn.</>,
             <><B>Telegram</B>: đăng nhập, thông báo thanh toán, hỗ trợ.</>,
+            <><B>Google Gemini / OpenRouter</B>: tạo luận giải Tarot bằng AI và câu trích dẫn mỗi ngày – chỉ nhận nội dung câu hỏi và các lá bài.</>,
             <><B>TMDB, YouTube, VietQR</B> và các nguồn video bạn tự dán link: trình duyệt của bạn tải ảnh / video trực tiếp từ họ nên họ nhìn thấy IP của bạn.</>,
           ]} />
           <p>Chúng tôi chỉ cung cấp dữ liệu cho cơ quan nhà nước khi có yêu cầu hợp lệ theo quy định pháp luật.</p>
