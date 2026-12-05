@@ -66,10 +66,11 @@ function hintFor(attempts, { orHint, gemini, openrouter }) {
 /**
  * Goi AI theo chuoi KEY1..KEY4 (Gemini) -> OPENROUTER_API_KEY. Tra { content, provider, key, model, attempts }.
  * @param {{ messages: object[], model?: string, temperature?: number, maxTokens?: number, json?: boolean,
- *   timeoutMs?: number, fetchImpl?: typeof fetch }} opts model = model OpenRouter rieng cua tinh nang (vd. AFFILIATE_AI_MODEL);
+ *   search?: boolean, timeoutMs?: number, fetchImpl?: typeof fetch }} opts model = model OpenRouter rieng cua tinh nang (vd. AFFILIATE_AI_MODEL);
+ *   search = Gemini duoc tra Google Search (grounding); OpenRouter du phong khong co search;
  *   timeoutMs = TONG ngan sach thoi gian cho moi lan thu.
  */
-export async function aiChat({ messages, model, temperature = 0.3, maxTokens = 400, json = false, timeoutMs = 20_000, fetchImpl = fetch }) {
+export async function aiChat({ messages, model, temperature = 0.3, maxTokens = 400, json = false, search = false, timeoutMs = 20_000, fetchImpl = fetch }) {
   const started = Date.now();
   const left = () => timeoutMs - (Date.now() - started);
   const keys = geminiKeys();
@@ -91,7 +92,7 @@ export async function aiChat({ messages, model, temperature = 0.3, maxTokens = 4
     if (budget < MIN_ATTEMPT_MS) break; // het ngan sach -> nhuong OpenRouter
     const m = models[Math.min(mi, models.length - 1)];
     try {
-      const r = await callGemini({ key, model: m, messages, temperature, maxTokens, json, timeoutMs: budget, fetchImpl });
+      const r = await callGemini({ key, model: m, messages, temperature, maxTokens, json, search, timeoutMs: budget, fetchImpl });
       attempts.push({ provider: "gemini", key: key.name, model: m, status: 200, code: "ok" });
       return { content: r.content, provider: "gemini", key: key.name, model: r.model, attempts };
     } catch (err) {
