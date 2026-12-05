@@ -5,6 +5,9 @@ import { peekDailyQuote } from "@/lib/daily-quote";
 import { peekAffiliateMeta } from "@/lib/affiliate";
 import JsonLd from "./_components/JsonLd";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
+import { cookies } from "next/headers";
+import { preload } from "react-dom";
+import { THEME_COOKIE, themeMeta } from "@/lib/themes";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
 export const metadata = {
@@ -33,6 +36,9 @@ const LD = [
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  // Loi sam (LCP trang chu) viet bang chu NGHIENG cua font tieu de: tai som cung font thuong (header Link)
+  const italic = themeMeta((await cookies()).get(THEME_COOKIE)?.value).italic;
+  if (italic) preload(italic, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   // Song song: loi sam (<= 250ms) + co hien Goc Deal khong (<= 150ms, ghi nho 30 giay / instance)
   const [q, dealsMeta] = await Promise.all([peekDailyQuote(250), peekAffiliateMeta(150)]);
   const initialQuote = q?.quote ? { quote: q.quote, author: q.author, date: q.date, source: q.source } : null;
