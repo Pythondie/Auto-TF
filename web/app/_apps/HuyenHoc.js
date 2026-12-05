@@ -5,7 +5,7 @@
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, Check, Compass, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
+import { Check, Compass, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune, profile as buildProfile } from "@/lib/tuvi";
 import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
@@ -247,7 +247,6 @@ function PhongThuy({ form, setForm, p }) {
               );
             })}
           </div>
-          <p className="mt-2 text-center text-[11px] text-stone-500">Bắc ở trên. Rê chuột lên ô để xem ý nghĩa.</p>
         </Panel>
       </div>
       <div className="flex flex-col gap-3">
@@ -354,21 +353,13 @@ function CardDetail({ item }) {
         <DetailBlock label="Tình cảm">{d.love}</DetailBlock>
         <DetailBlock label="Công việc & học tập">{d.work}</DetailBlock>
         <DetailBlock label="Lời khuyên">{d.advice}</DetailBlock>
-        <p className="text-[11px] text-stone-500">{d.arcanaNote}</p>
       </div>
     </motion.article>
   );
 }
 
 /** Ket qua AI: tong quan, tung la, tra loi cau hoi, loi khuyen. */
-function trendTime(at) {
-  if (!at) return "";
-  const d = new Date(at);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return `${d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}${sameDay ? " hôm nay" : ` ${d.toLocaleDateString("vi-VN")}`}`;
-}
-
-function AiReading({ data, trend }) {
+function AiReading({ data }) {
   return (
     <motion.section variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-violet-300/25 bg-[radial-gradient(circle_at_0%_0%,rgba(167,139,250,0.10),transparent_60%)] p-4" aria-live="polite">
       <h3 className="flex items-center gap-1.5 text-sm font-medium text-violet-200"><WandSparkles className="size-4" aria-hidden="true" /> Luận giải của AI</h3>
@@ -394,12 +385,6 @@ function AiReading({ data, trend }) {
       )}
       {data.punchline && (
         <p className="mt-3 rounded-xl border border-pink-300/20 bg-pink-300/[0.05] px-3 py-2 text-sm text-pink-100"><span aria-hidden="true">😆 </span>{data.punchline}</p>
-      )}
-      {trend && (
-        <p className="mt-2 text-[11px] text-stone-500">
-          🔥 Muối trend: {trend.at ? `cập nhật ${trendTime(trend.at)} · ${trend.source}` : "bộ từ lóng có sẵn (đang lấy trend mới, lần sau sẽ mặn hơn)"}
-          {trend.topics?.length > 0 && <> · đang hot: {trend.topics.join(", ")}</>}
-        </p>
       )}
     </motion.section>
   );
@@ -449,7 +434,7 @@ function Tarot() {
         body: JSON.stringify({ question: reading.question, spread: reading.spread, humor, cards: reading.cards.map((c) => ({ id: c.card.id, reversed: c.reversed })) }),
       });
       const data = res.reading;
-      setAi({ status: "done", data: { ...data, trend: res.trend || null }, error: "" });
+      setAi({ status: "done", data, error: "" });
       setHistory((h) => (Array.isArray(h) ? h : []).map((x) => (x.at === reading.at ? { ...x, ai: data } : x)));
     } catch (err) {
       setAi({ status: "error", data: null, error: err.message || "Không gọi được AI" });
@@ -540,7 +525,7 @@ function Tarot() {
               <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
             </div>
           )}
-          {ai.status === "done" && ai.data && <AiReading data={ai.data} trend={ai.data.trend} />}
+          {ai.status === "done" && ai.data && <AiReading data={ai.data} />}
 
           {allOpen && notes.length > 0 && (
             <Panel title="Tổng quan trải bài">
@@ -568,7 +553,6 @@ export default function HuyenHoc({ payload }) {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
         <Segmented label="Mục" value={tab} onChange={setTab} options={TABS} />
-        <span className="hidden items-center gap-1 text-[11px] text-stone-500 sm:inline-flex"><CalendarDays className="size-3.5" aria-hidden="true" /> Âm lịch múi giờ Việt Nam</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {tab === "tuvi" && <TuVi form={form} setForm={setForm} p={p} />}
