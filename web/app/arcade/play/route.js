@@ -68,20 +68,20 @@ const html = (nonce, cdn) => `<!doctype html>
 <meta name="referrer" content="no-referrer">
 <title>Trạm Game · Tộc vinhuni</title>
 <style nonce="${nonce}">
-  html, body { margin: 0; height: 100%; background: #050406; color: #d6d3d1; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000000; color: #e5e5e5; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
   #game { position: absolute; inset: 0; }
   #wait { position: absolute; inset: 0; display: grid; place-items: center; letter-spacing: .3em; text-transform: uppercase; font-size: 10px; color: #78716c; }
   /* Tay cam ao rieng cua trang (Glassmorphism) thay tay cam mac dinh cua EmulatorJS */
   body.custom-pad .ejs_virtualGamepad_parent { display: none !important; }
   /* Lop phu "bam de choi": hien khi khung game chua nhan duoc ban phim */
   #tap { position: absolute; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; border: 0; cursor: pointer;
-    background: radial-gradient(ellipse at center, rgba(20, 14, 26, .35), rgba(5, 4, 6, .72)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    background: radial-gradient(ellipse at center, rgba(20, 20, 20, .35), rgba(0, 0, 0, .72)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   #tap[hidden] { display: none; }
-  #tap span { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; color: #fdf6e3; font-size: 14px; letter-spacing: .02em;
+  #tap span { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; color: #ffffff; font-size: 14px; letter-spacing: .02em;
     border: 1px solid rgba(255, 255, 255, .2); background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 18px 40px -16px rgba(0, 0, 0, .9), 0 0 32px -10px rgba(240, 210, 144, .75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 18px 40px -16px rgba(0, 0, 0, .9), 0 0 32px -10px rgba(255, 255, 255, .5);
     -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
-  #tap i { width: 9px; height: 9px; border-radius: 50%; background: #f0d290; box-shadow: 0 0 12px #f0d290; animation: pulse 1.4s ease-in-out infinite; }
+  #tap i { width: 9px; height: 9px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 12px #ffffff; animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
 </style>
 </head>
@@ -274,8 +274,8 @@ const html = (nonce, cdn) => `<!doctype html>
       EJS_threads: false,
       EJS_disableDatabases: true,
       EJS_disableLocalStorage: true,
-      EJS_color: "#d4a64a",
-      EJS_backgroundColor: "#050406",
+      EJS_color: "#ffffff",
+      EJS_backgroundColor: "#000000",
       EJS_ready: hook,
       EJS_onGameStart: onStart,
     });

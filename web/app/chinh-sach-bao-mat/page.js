@@ -73,7 +73,7 @@ export default function PrivacyPage() {
           <Bullets items={[
             <><Code>atf_session</Code>: giữ phiên đăng nhập (tối đa 7 ngày, chỉ máy chủ đọc được, có chữ ký chống giả mạo).</>,
             <><Code>atf_csrf</Code>: chống tấn công giả mạo yêu cầu (CSRF).</>,
-            <><Code>atf_theme</Code>: nhớ giao diện bạn chọn.</>,
+            <><Code>atf_theme2</Code>: nhớ giao diện bạn chọn.</>,
             <><Code>atf_onb</Code>: nhớ bạn đã xem hướng dẫn lần đầu.</>,
           ]} />
           <p>Không có cookie quảng cáo. Khi bạn bấm vào link mua hàng ở Góc Deal, Shopee có thể đặt cookie riêng của họ (xem mục Liên kết tiếp thị trong Điều khoản).</p>

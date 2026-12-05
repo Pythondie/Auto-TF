@@ -60,7 +60,7 @@ export function applyTheme(preview) {
   root.classList.toggle("theme-gold", p.vip && p.theme === "gold");
   // Mau kinh tuy bien cua VIP chi ap tren theme mac dinh (Tro Tan): 3 theme con lai co bang mau rieng
   // (vd. Co Tu nen giay sang) -> ghi de --glass-bg toi se lam vo theme.
-  const siteTheme = root.dataset.theme || "tro-tan";
+  const siteTheme = root.dataset.theme || "pha-le";
   const config = siteTheme !== "tro-tan" ? null : preview !== undefined ? preview : p.vip ? p.themeConfig : null;
   root.classList.toggle("theme-custom", Boolean(config));
   if (config) {

@@ -1,6 +1,6 @@
 "use client";
 
-// Bo chon theme: 4 the xem truoc SONG (moi the mang data-theme rieng -> hien dung mau / font / radius
+// Bo chon theme: the xem truoc SONG (moi the mang data-theme rieng -> hien dung mau / font / radius
 // cua theme do, khong can style inline). Radio that (an) -> phim mui ten / Tab / Space dung chuan a11y.
 import { Check, Keyboard } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
@@ -10,7 +10,7 @@ export default function ThemeSwitcher({ compact = false }) {
   return (
     <fieldset data-testid="theme-switcher">
       <legend className="sr-only">Chọn giao diện</legend>
-      <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-2 @lg:grid-cols-4"}`}>
+      <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-5"}`}>
         {themes.map((t) => {
           const selected = t.id === theme;
           return (

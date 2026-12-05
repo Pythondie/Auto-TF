@@ -9,7 +9,7 @@ import { readStore, writeStore } from "./storage";
 
 const KEY = "wallpaper.v1";
 export const WALLPAPER_DEFAULTS = Object.freeze({ space: true, refract: true });
-export const SPACE_THEMES = new Set(["tro-tan", "huyet-nguyet", "bang-gia"]);
+export const SPACE_THEMES = new Set(["pha-le", "tro-tan", "huyet-nguyet", "bang-gia"]);
 
 const listeners = new Set();
 let cache = null;

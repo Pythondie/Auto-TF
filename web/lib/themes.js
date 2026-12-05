@@ -2,11 +2,18 @@
 // Bang mau / font / radius / blur cua tung theme: app/themes.css (tu sinh boi scripts/gen-themes.mjs).
 import GENERATED from "./themes.generated.json";
 
-export const THEME_COOKIE = "atf_theme";
-export const THEME_STORE_KEY = "ui.theme"; // localStorage (qua _lib/storage, co tien to)
-export const DEFAULT_THEME = "tro-tan";
+// v2: doi giao dien mac dinh sang Pha Le (den trang) -> moi nguoi (ke ca da tung chon theme cu) thay giao dien moi;
+// van chon lai duoc theme cu trong Cai dat.
+export const THEME_COOKIE = "atf_theme2";
+export const THEME_STORE_KEY = "ui.theme.v2"; // localStorage (qua _lib/storage, co tien to)
+export const DEFAULT_THEME = "pha-le";
 
 const INFO = {
+  "pha-le": {
+    tagline: "Chỉ trắng và đen, kính lỏng trong suốt, Trái Đất phía sau",
+    fonts: "Inter",
+    preload: ["/fonts/inter-latin-wght-normal.woff2"],
+  },
   "tro-tan": {
     tagline: "Than hồng, vàng tro, đỏ thẫm — dark fantasy mặc định",
     fonts: "Cormorant Garamond · Inter",

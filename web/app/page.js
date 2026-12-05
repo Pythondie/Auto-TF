@@ -25,7 +25,7 @@ const LD = [
     applicationCategory: "UtilitiesApplication", operatingSystem: "Mọi trình duyệt hiện đại", browserRequirements: "Cần JavaScript",
     description: SITE_DESCRIPTION, image: `${SITE_URL}/icons/og-1200x630.jpg`,
     offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
-    featureList: ["Cloud Phone – Android 14 thật trên đám mây", "Lời sấm mỗi ngày", "Rạp phim", "Điện thoại ảo trên trình duyệt", "Máy tính", "Kho dữ liệu", "Trạm Game cổ điển", "4 giao diện", "Bảng lệnh Ctrl+K", "Dùng ngoại tuyến (PWA)"],
+    featureList: ["Cloud Phone – Android 14 thật trên đám mây", "Lời sấm mỗi ngày", "Rạp phim", "Điện thoại ảo trên trình duyệt", "Máy tính", "Kho dữ liệu", "Trạm Game cổ điển", "5 giao diện (mặc định đen trắng Liquid Glass)", "Bảng lệnh Ctrl+K", "Dùng ngoại tuyến (PWA)"],
   },
 ];
 
