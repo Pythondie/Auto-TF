@@ -9,19 +9,29 @@ export const FREE_LIMITS = { media_items: 50, browser_bookmarks: 30 };
 export const VIP_LIMITS = { media_items: TABLES.media_items.limit, browser_bookmarks: TABLES.browser_bookmarks.limit };
 
 export const FREE_PERKS = [
-  "Dùng mọi ứng dụng: Rạp phim, Điện thoại ảo, Máy tính…",
+  "Điện thoại ảo trên trình duyệt (ghi chú, danh bạ, đồng hồ) – không cần tài khoản",
+  "Dùng các ứng dụng khác: Rạp phim, Máy tính, Kho dữ liệu…",
   "Xem phim tối đa 720p",
   `Lưu tối đa ${FREE_LIMITS.media_items} phim / kênh và ${FREE_LIMITS.browser_bookmarks} bookmark – chỉ trên trình duyệt này (localStorage)`,
   "Vào phòng xem chung khi được mời (cần đăng nhập Telegram)",
   "Có banner giới thiệu VIP",
 ];
 
-export const VIP_PERKS = [
-  "Đồng bộ dữ liệu Cloud (Turso) tự động – dùng lại trên mọi thiết bị",
-  "Mở khoá 1080p / 4K và Picture-in-Picture",
-  "Tạo phòng xem phim chung (Watch Party) cho bạn bè",
-  "Trạm Game cổ điển: NES, SNES, GBA, Mega Drive…",
-  "Điện thoại ảo: mở máy Cloud Android 14 thật (InstaBox) khi máy rảnh",
-  "Tự chỉnh màu kính & ánh sáng giao diện + theme “Hoàng kim”",
-  `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark, không banner`,
-];
+/**
+ * Quyen loi VIP. Cloud Phone dung dau (tinh nang chu luc). phone = { daily, minutes } tu server (bien moi truong
+ * INSTABOX_PHONE_VIP_DAILY / INSTABOX_PHONE_MAX_MINUTES) -> van ban khop cau hinh dang chay; thieu -> mo ta chung.
+ */
+export function vipPerks(phone) {
+  const quota = phone?.daily && phone?.minutes ? ` – ${phone.daily} phiên / ngày, tối đa ${phone.minutes} phút / phiên` : "";
+  return [
+    `Cloud Phone: máy Android 14 thật trên đám mây, điều khiển ngay trong trình duyệt${quota}`,
+    "Đồng bộ dữ liệu Cloud (Turso) tự động – dùng lại trên mọi thiết bị",
+    "Mở khoá 1080p / 4K, Picture-in-Picture và phòng xem phim chung",
+    "Trạm Game cổ điển: NES, SNES, GBA, Mega Drive…",
+    "Tự chỉnh màu kính & ánh sáng giao diện + theme “Hoàng kim”",
+    `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark, không banner`,
+  ];
+}
+
+/** Giu ten cu cho noi khac con dung (khong co han muc cu the). */
+export const VIP_PERKS = vipPerks();

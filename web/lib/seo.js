@@ -4,14 +4,14 @@ import { siteOrigin } from "./site";
 
 export const SITE_URL = siteOrigin();
 export const SITE_NAME = "Tộc vinhuni";
-export const SITE_TAGLINE = "WebOS dark-fantasy";
+export const SITE_TAGLINE = "Cloud Phone Android ngay trong trình duyệt";
 export const SITE_DESCRIPTION =
-  "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày của Hầu Tước Tro Tàn, Rạp phim, Điện thoại ảo, Kho dữ liệu, Trạm Game và 4 giao diện đổi tức thì.";
+  "Tộc vinhuni Cloud Phone: điện thoại Android 14 thật trên đám mây, mở ngay trong trình duyệt trên máy tính hay iPhone – không cài đặt, dùng xong tự xoá. Kèm Rạp phim, Máy tính, Kho dữ liệu, Trạm Game trong một WebOS dark-fantasy.";
 export const SITE_KEYWORDS = [
-  "Tộc vinhuni", "WebOS", "hệ điều hành web", "dark fantasy", "Lời sấm", "Hầu Tước Tro Tàn",
-  "rạp phim online", "trình duyệt chế độ đọc", "short feed", "trạm game cổ điển", "PWA",
+  "Tộc vinhuni", "cloud phone", "điện thoại ảo Android", "Android online", "Android trên trình duyệt", "cloud Android",
+  "máy ảo Android", "Android 14", "WebOS", "rạp phim online", "trạm game cổ điển", "PWA",
 ];
-export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Tộc vinhuni – WebOS dark-fantasy: Lời sấm của Hầu Tước Tro Tàn và 4 giao diện" };
+export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Tộc vinhuni – Cloud Phone Android ngay trong trình duyệt, trong một WebOS dark-fantasy" };
 
 /** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Tộc vinhuni"), canonical, OG/Twitter. */
 export function pageMeta({ title, description, path, index = true }) {

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { ErrorState } from "../../_ui/States";
+import SiteFooter from "../../_ui/SiteFooter";
 
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 export function CinemaShell({ title, kicker, actions, children }) {
@@ -28,6 +29,7 @@ export function CinemaShell({ title, kicker, actions, children }) {
         </header>
       )}
       {children}
+      <SiteFooter className="mt-16" />
     </main>
   );
 }

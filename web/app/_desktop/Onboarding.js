@@ -18,7 +18,7 @@ const STEPS = [
   {
     icon: Flame,
     title: "Chào mừng tới Tộc vinhuni",
-    description: "Một hệ điều hành nhỏ trong trình duyệt, thắp bằng than hồng.",
+    description: "Cloud Phone Android và một hệ điều hành nhỏ ngay trong trình duyệt.",
     body: (
       <ul className="space-y-3">
         <li className="flex gap-3">
@@ -27,7 +27,7 @@ const STEPS = [
         </li>
         <li className="flex gap-3">
           <MousePointerClick className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />
-          <span>Ứng dụng chờ sẵn: Rạp phim, Điện thoại ảo, Máy tính, Kho dữ liệu…</span>
+          <span><strong className="text-stone-100">Cloud Phone</strong>: điện thoại Android 14 thật trên đám mây, mở trong ứng dụng Điện thoại ảo. Kèm Rạp phim, Máy tính, Kho dữ liệu…</span>
         </li>
         <li className="flex gap-3">
           <Flame className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />

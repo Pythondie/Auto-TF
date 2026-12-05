@@ -239,3 +239,23 @@ export async function checkTmdb() {
     return { ...info, ok: false, error: err?.name === "TimeoutError" ? "TMDB không phản hồi (6s)" : "Không kết nối được TMDB" };
   }
 }
+
+/**
+ * Thinh hanh cho lan render dau cua /cinema (server): poster LCP co san trong HTML, khong phai cho JS + fetch.
+ * Toi da waitMs (cache instance 10 phut -> thuong tuc thi); cham / loi / chua co key -> null, client tu tai nhu cu
+ * (request TMDB van chay tiep va lam nong cache cho luot sau).
+ */
+export async function peekTrending(waitMs = 500) {
+  if (!tmdbConfigured()) return null;
+  let timer;
+  try {
+    return await Promise.race([
+      trendingTitles({ type: "all" }),
+      new Promise((r) => { timer = setTimeout(() => r(null), waitMs); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
