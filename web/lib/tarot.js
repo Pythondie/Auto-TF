@@ -140,14 +140,12 @@ export function explain({ card, reversed, position }) {
   };
   if (card.arcana === "major") {
     out.symbol = card.symbol;
-    out.arcanaNote = "Lá Ẩn Chính (Major Arcana) – nói về bài học lớn, bước ngoặt mang tính định hướng.";
     out.love = card.love;
     out.work = card.work;
     if (reversed) out.reversedNote = "Lá ngược: các khía cạnh dưới đây đang bị cản trở, đến chậm hoặc chưa trọn vẹn – cần tháo gỡ trước.";
   } else {
     const s = SUITS[card.suit];
     out.symbol = `${card.rank} Chất ${s.vi} (nguyên tố ${s.element}) chi phối ${s.domain}.`;
-    out.arcanaNote = "Lá Ẩn Phụ (Minor Arcana) – nói về sự việc, cảm xúc cụ thể hằng ngày.";
   }
   return out;
 }

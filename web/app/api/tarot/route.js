@@ -56,7 +56,7 @@ export async function POST(request) {
   }
   try {
     const { reading } = await readTarot(parsed, { humor, slang: humor ? pickSlang(trend, 8) : [] });
-    return json({ reading, trend: trend ? { at: trend.at, source: trend.source, fresh: trend.fresh, topics: trend.topics.slice(0, 5) } : null });
+    return json({ reading });
   } catch (err) {
     console.error(`[tarot] ${err?.code || ""} ${err?.message || err}${err?.hint ? ` | ${err.hint}` : ""}`);
     return json({ error: "AI đang bận, chưa luận giải được – thử lại sau giây lát.", code: err?.code || "ai_error" }, 502);

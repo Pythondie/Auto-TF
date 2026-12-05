@@ -1,4 +1,5 @@
-// "Muoi trend" cho AI Tarot: doc nguon cong khai (Google Trends RSS, Reddit), Gemini + Google Search grounding,
+// "Muoi trend" cho AI Tarot: doc nguon cong khai (Google Trends RSS, Reddit), Gemini + Google Search grounding (ghi chu tu do)
+// -> AI chuan hoa JSON,
 // loc noi dung xau, cache Turso (SQLite gia), du phong tu long co san; prompt Tarot co che do pha tro.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -40,7 +41,7 @@ function fakeFetch({ geminiText = () => TREND_JSON, failSearch = false } = {}) {
     if (u.includes("reddit.com")) return res(REDDIT);
     if (u.includes("generateContent")) {
       if (failSearch && body?.tools) return res(JSON.stringify({ error: { code: 400, message: "Search grounding is not supported", status: "INVALID_ARGUMENT" } }), 400);
-      return gemini(geminiText(body));
+      return gemini(body?.tools ? "Ét o ét – cầu cứu – deadline dí. Meme mới A – nghĩa A." : geminiText(body));
     }
     throw new Error(`khong mong doi ${u}`);
   };
@@ -70,25 +71,29 @@ test("refreshTrends: tin hieu cong khai -> Gemini search -> Turso", async () => 
   const v = await tr.refreshTrends({ fetchImpl, now: 1_800_000_000_000 });
   assert.equal(v.items.length, 3);
   assert.equal(v.source, "Google Search + Google Trends + Reddit");
-  const g = calls.find((c) => c.u.includes("generateContent"));
-  assert.deepEqual(g.body.tools, [{ google_search: {} }]);
+  const gs = calls.filter((c) => c.u.includes("generateContent"));
+  assert.equal(gs.length, 2);
+  assert.deepEqual(gs.find((c) => c.body.tools).body.tools, [{ google_search: {} }]);
+  const g = gs.find((c) => !c.body.tools);
+  assert.equal(g.body.generationConfig.responseMimeType, "application/json");
   const prompt = g.body.contents[0].parts[0].text;
+  assert.match(prompt, /Ghi chú tìm kiếm Google mới nhất:\nÉt o ét – cầu cứu/);
   assert.match(prompt, /Mưa lớn Hà Nội/);
   assert.match(prompt, /Gen Z nói gì hôm nay/);
   assert.doesNotMatch(prompt, /đụ má|fuck/);
-  const row = sqlite.prepare("SELECT data, fetched_at FROM trend_slang WHERE id='vn'").get();
+  const row = sqlite.prepare("SELECT data, fetched_at FROM trend_slang WHERE id='vn2'").get();
   assert.equal(Number(row.fetched_at), 1_800_000_000_000);
   assert.equal(JSON.parse(row.data).items.length, 3);
 });
 
-test("refreshTrends: model khong ho tro search -> hoi lai khong search", async () => {
+test("refreshTrends: model khong ho tro search -> van tong hop tu Google Trends / Reddit", async () => {
   process.env.KEY1 = "AIzaSyTEST-trend";
   const { calls, fetchImpl } = fakeFetch({ failSearch: true });
   const v = await tr.refreshTrends({ fetchImpl });
   assert.equal(v.source, "Google Trends + Reddit");
   const gs = calls.filter((c) => c.u.includes("generateContent"));
-  assert.ok(gs.length >= 2);
   assert.equal(gs.at(-1).body.tools, undefined);
+  assert.doesNotMatch(gs.at(-1).body.contents[0].parts[0].text, /Ghi chú tìm kiếm/);
 });
 
 test("getTrends: chua co gi -> tu long co san; co Turso -> doc cache", async () => {

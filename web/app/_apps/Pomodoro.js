@@ -433,7 +433,6 @@ export default function Pomodoro({ mini, active }) {
                 <Toggle on={settings.autoBreak} onChange={(v) => patchSettings({ autoBreak: v })} label="Tự vào giờ nghỉ" icon={Coffee} />
                 <Toggle on={settings.autoFocus} onChange={(v) => patchSettings({ autoFocus: v })} label="Tự vào phiên mới" icon={Brain} />
               </div>
-              <p className="mt-2 text-[11px] text-stone-500">Phím tắt: Space để bắt đầu / tạm dừng. Đổi thời lượng áp dụng từ pha tiếp theo (hoặc bấm Đặt lại).</p>
             </div>
           )}
         </section>
