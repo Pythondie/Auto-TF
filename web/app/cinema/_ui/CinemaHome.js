@@ -9,6 +9,7 @@ import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
 import { useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui";
+import { libraryTitles } from "./library";
 import Button from "../../_ui/Button";
 import { EmptyState } from "../../_ui/States";
 
@@ -63,21 +64,12 @@ function QuickPlay() {
 const PRIORITY_POSTERS = 2;
 
 /** Thu vien: cac tua da co link do admin them (nhom theo ma TMDB), van hien khi TMDB loi. */
-function LibraryRow() {
+function LibraryRow({ initial = null }) {
   const episodes = useEpisodes(null);
   const { sharedReady: ready } = useVaultStatus();
-  const titles = useMemo(() => {
-    const map = new Map();
-    for (const e of episodes) {
-      const id = e.meta.tmdb;
-      const cur = map.get(id) || { id, type: id.startsWith("tv-") ? "tv" : "movie", title: e.meta.show || e.title, poster: e.meta.poster || null, overview: "", year: null, count: 0, updated: 0 };
-      cur.count += 1;
-      cur.updated = Math.max(cur.updated, e.updated_at || 0);
-      if (!cur.poster && e.meta.poster) cur.poster = e.meta.poster;
-      map.set(id, cur);
-    }
-    return [...map.values()].sort((a, b) => b.updated - a.updated);
-  }, [episodes]);
+  const fromVault = useMemo(() => libraryTitles(episodes), [episodes]);
+  // Kho chua tai xong -> dung danh sach server render san (poster thu vien la LCP khi co): khong cho JS + /api/sync
+  const titles = fromVault.length || ready ? fromVault : initial || [];
   if (!titles.length) {
     // Danh sach dung chung tai SAU khi hien trang. Muc nay luon chiem dung 1 hang poster (dang tai: skeleton,
     // rong: thong diep + CTA) -> du lieu ve khong day muc "Thinh hanh" xuong (CLS mobile 0.12 tren production).
@@ -126,8 +118,9 @@ function LibraryRow() {
 
 const TRENDING_KEY = "|all";
 
-export default function CinemaHome({ initialTrending = null }) {
-  const hasLibrary = useEpisodes(null).length > 0;
+export default function CinemaHome({ initialTrending = null, initialLibrary = null }) {
+  const { sharedReady } = useVaultStatus();
+  const hasLibrary = useEpisodes(null).length > 0 || (!sharedReady && Boolean(initialLibrary?.length));
   useCinemaSession();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
@@ -221,7 +214,7 @@ export default function CinemaHome({ initialTrending = null }) {
 
       <div className="mt-5"><QuickPlay /></div>
 
-      <LibraryRow />
+      <LibraryRow initial={initialLibrary} />
 
       <section className="mt-10" aria-labelledby="res-h" aria-busy={state.loading}>
         <h2 id="res-h" className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-2xl text-stone-100">
