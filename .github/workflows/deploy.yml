@@ -528,9 +528,10 @@ jobs:
 
           # 5) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
           codes=""
-          for i in $(seq 1 30); do codes+="$(curl -s -o /dev/null -w '%{http_code}' "$site/api/session") "; done
+          # Gioi han API 60/phut/IP -> ban 75 request (8 song song) phai co 429
+          codes="$(seq 1 75 | xargs -P 8 -I{} curl -s -o /dev/null -w '%{http_code} ' "$site/api/session")"
           n429=$(grep -o 429 <<< "$codes" | wc -l)
-          if [ "$n429" -gt 0 ]; then ok+=("Rate limit: $n429/30 request bi 429"); else bad+=("Rate limit: 0/30 request bi 429"); fi
+          if [ "$n429" -gt 0 ]; then ok+=("Rate limit: $n429/75 request bi 429"); else bad+=("Rate limit: 0/75 request bi 429"); fi
 
           report="OK: ${ok[*]/#/$'\n'  ✓ }"$'\n'"FAIL: ${bad[*]/#/$'\n'  ✗ }"
           echo "$report"
