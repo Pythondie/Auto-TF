@@ -192,7 +192,7 @@ function checkApiRequest(request: NextRequest): NextResponse | null {
 // ---------------------------------------------------------------------------
 // 4. Content-Security-Policy (nonce)
 // ---------------------------------------------------------------------------
-function buildCsp(nonce: string): string {
+function buildCsp(nonce: string, plainLocal = false): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
@@ -216,7 +216,8 @@ function buildCsp(nonce: string): string {
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(dev ? [] : ["upgrade-insecure-requests"]),
+    // http://localhost (do Lighthouse A/B tren runner CI): khong nang cap -> tai nguyen cung goc khong bi chuyen sang https
+    ...(dev || plainLocal ? [] : ["upgrade-insecure-requests"]),
     // Bao cao vi pham ve /api/csp-report: phat hien som XSS / script la bi chan (report-uri cho trinh duyet cu)
     `report-uri ${CSP_REPORT}`,
     "report-to csp-endpoint",
@@ -305,7 +306,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // 4. Trang HTML: CSP nonce. Next.js doc nonce tu request header va gan vao script cua no.
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, request.nextUrl.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(request.nextUrl.hostname));
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

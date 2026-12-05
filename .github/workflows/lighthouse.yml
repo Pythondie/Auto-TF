@@ -17,6 +17,10 @@ on:
         description: "Cac trang phu (cach nhau dau cach, moi trang do 2 lan)"
         default: "/gioi-thieu /cinema /pricing /arcade"
         required: false
+      build_ref:
+        description: "Bo trong = do site. Dat ref (vd. main / ten nhanh) = build ref do ngay tren runner roi do localhost (so sanh A/B khong can deploy)"
+        default: ""
+        required: false
 
 permissions:
   contents: read
@@ -34,12 +38,33 @@ jobs:
         with:
           node-version: 22
 
+      - name: Lay ma nguon (che do build_ref)
+        if: inputs.build_ref != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.build_ref }}
+
+      - name: Build + chay local (che do build_ref)
+        if: inputs.build_ref != ''
+        working-directory: web
+        env:
+          GH_PAT: dummy-gh-pat
+          TELEGRAM_BOT_TOKEN: dummy-telegram
+          ADMIN_CHAT_ID: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          npm ci --no-audit --no-fund >/dev/null
+          npm run build >/dev/null
+          nohup npx next start -p 3000 > ../next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/gioi-thieu && break; sleep 1; done
+          curl -s -o /dev/null -w "local: %{http_code}\n" http://localhost:3000/
+
       - name: Cai Lighthouse
         run: npm i -g lighthouse@12 >/dev/null 2>&1 && lighthouse --version
 
       - name: Do
         env:
-          SITE: ${{ inputs.site }}
+          SITE: ${{ inputs.build_ref != '' && 'http://localhost:3000' || inputs.site }}
           RUNS: ${{ inputs.runs }}
           PAGES: ${{ inputs.pages }}
         run: |
@@ -51,7 +76,7 @@ jobs:
               lighthouse "$SITE$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
                 --output=json --output-path="lh/$name.json" --quiet \
                 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" || echo "::warning::Lighthouse loi: $1 lan $i"
-              sleep 20 # rate limit 60 trang/phut/IP
+              case "$SITE" in http://localhost*) sleep 2 ;; *) sleep 20 ;; esac # rate limit 60 trang/phut/IP
             done
           }
           measure / "$RUNS"
