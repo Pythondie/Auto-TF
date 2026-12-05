@@ -200,3 +200,26 @@ test("CSP: frame-src khai bao dung origin trinh xem, khong wildcard *, script-sr
   const script = src.match(/`script-src ([^`]+)`/)[1];
   assert.ok(!script.includes("unsafe-inline"));
 });
+
+test("emulator: may 'stopped' nhung con thao tac dang chay (admin vua bam Khoi dong) -> cho thao tac do, khong gui start trung", async () => {
+  let n = 0;
+  mockFetch(happyRoutes({
+    [`GET /v1/machines/${MID}`]: () => [200, n++ === 0 ? machine({ state: "stopped", operationId: "op_admin" }) : machine()],
+    "GET /v1/operations/op_admin": () => [200, { id: "op_admin", type: "start", state: "succeeded" }],
+  }));
+  const r = await emu.bringUp(MID, Date.now() + 30000);
+  assert.ok(!r.pending);
+  assert.ok(calls.some((c) => c.key === "GET /v1/operations/op_admin"));
+  assert.ok(!calls.some((c) => c.key === `POST /v1/machines/${MID}/start`), "khong gui start khi may dang co thao tac");
+});
+
+test("emulator: start bi 409 operation_conflict (thao tac chen vao) -> doc lai may roi tiep tuc, khong bao loi", async () => {
+  let n = 0;
+  mockFetch(happyRoutes({
+    [`GET /v1/machines/${MID}`]: () => [200, n++ === 0 ? machine({ state: "stopped" }) : machine()],
+    [`POST /v1/machines/${MID}/start`]: () => [409, { error: { code: "operation_conflict", message: "busy", retryable: false } }],
+  }));
+  const r = await emu.bringUp(MID, Date.now() + 30000);
+  assert.ok(!r.pending);
+  assert.equal(calls.filter((c) => c.key === `POST /v1/machines/${MID}/start`).length, 1);
+});

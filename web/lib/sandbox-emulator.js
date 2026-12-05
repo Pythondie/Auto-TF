@@ -284,11 +284,20 @@ const BUSY = new Set(["creating", "starting", "resuming", "stopping", "suspendin
  * Chi lam viec voi may `match` chap nhan (mac dinh: may do trinh gia lap tao, metadata via=emulator).
  */
 export async function bringUp(id, deadline, { match = isEmulator, denied = "not_emulator", screen = SCREEN } = {}) {
+  const waited = new Set(); // moi thao tac chi cho 1 lan (operationId cu con sot -> khong lap vo ich)
   for (let round = 0; round < 4; round++) {
     const m = await getMachine(id);
     if (!match(m)) throw new InstaBoxError("", { code: denied, status: 403 });
     const state = String(m.state || "");
     if (["deleting", "deleted", "error"].includes(state)) throw new InstaBoxError(state, { code: "machine_gone", status: 410 });
+    // May co thao tac DANG CHAY (vd. admin vua bam Khoi dong, hoac dang xoa) du trang thai nhin "stopped":
+    // cho thao tac do xong roi xem lai, khong gui them start/resume (InstaBox se tra operation_conflict)
+    if (m.operationId && !waited.has(m.operationId) && !BUSY.has(state) && state !== "running") {
+      waited.add(m.operationId);
+      const r = await waitOperation(m.operationId, deadline);
+      if (r.pending) return { pending: true, phase: WAKE[state] === "resume" ? "resuming" : "starting" };
+      continue;
+    }
     if (state === "running") break;
     if (BUSY.has(state)) {
       const r = await waitOperation(m.operationId, deadline);
@@ -297,7 +306,17 @@ export async function bringUp(id, deadline, { match = isEmulator, denied = "not_
       continue;
     }
     if (WAKE[state]) {
-      const op = await ib(`/v1/machines/${encodeURIComponent(id)}/${WAKE[state]}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
+      let op;
+      try {
+        op = await ib(`/v1/machines/${encodeURIComponent(id)}/${WAKE[state]}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
+      } catch (err) {
+        // Vua co thao tac khac chen vao (giua luc doc trang thai va gui lenh) -> doc lai may o vong sau
+        if (err instanceof InstaBoxError && err.code === "operation_conflict") {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          continue;
+        }
+        throw err;
+      }
       const r = await waitOperation(op?.id, deadline);
       if (r.pending) return { pending: true, phase: WAKE[state] === "resume" ? "resuming" : "starting" };
       continue;

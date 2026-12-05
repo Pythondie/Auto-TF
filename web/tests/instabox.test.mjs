@@ -173,3 +173,22 @@ test("instabox: bao cao bao tri co dong InstaBox khi da cau hinh", async () => {
   const t = formatReport({ ...base, instabox: { machines: 1, running: 1, snapshots: 2, dayUsed: 4, dayMax: 100 } });
   assert.match(t, /🧪 InstaBox: 1 máy \(1 đang chạy\) · 2 snapshot · lượt tạo hôm nay 4\/100 · nhớ dọn dẹp/);
 });
+
+test("instabox: may dang co thao tac khac (409 operation_conflict) -> tra thao tac dang chay de theo doi, khong bao loi", async () => {
+  mockFetch({
+    "POST /v1/machines/m_7/start": () => [409, { error: { code: "operation_conflict", message: "machine has an operation in progress", retryable: false } }],
+    "GET /v1/machines/m_7": () => [200, { id: "m_7", name: "phone", state: "stopped", operationId: "op_busy", desiredState: "running" }],
+    "GET /v1/operations/op_busy": () => [200, { id: "op_busy", machineId: "m_7", type: "start", state: "running", phase: "booting", error: null }],
+  });
+  const op = await ib.machineAction("m_7", "start");
+  assert.equal(op.id, "op_busy");
+  assert.equal(op.conflict, true);
+  assert.equal(op.requested, "start");
+  assert.equal(op.type, "start");
+  // Khong co operationId -> van bao loi conflict nhu cu (thong diep ro rang)
+  mockFetch({
+    "POST /v1/machines/m_7/start": () => [409, { error: { code: "operation_conflict", message: "busy", retryable: false } }],
+    "GET /v1/machines/m_7": () => [200, { id: "m_7", name: "phone", state: "stopped", operationId: null }],
+  });
+  await assert.rejects(ib.machineAction("m_7", "start"), (e) => e.code === "operation_conflict" && /thao tác khác chạy dở/.test(ib.describeError(e)));
+});
