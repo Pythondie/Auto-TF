@@ -35,7 +35,8 @@ const QUALITIES = [
   { id: "sharp", label: "Nét (1600×1000)", hint: "nét hơn nhưng chậm hơn – chỉ khi mạng rất khỏe" },
 ];
 // Ket noi san (DNS + TLS) toi InstaBox ngay khi mo tab Cloud -> man hinh Android tai nhanh hon vai tram ms
-const PRECONNECT = ["https://dashboard.instabox.sh", "https://api.instabox.sh"];
+// (Chi trinh xem dashboard: dia chi API InstaBox khong duoc xuat hien trong bundle client - deploy quet chan)
+const PRECONNECT = ["https://dashboard.instabox.sh"];
 function preconnect() {
   for (const href of PRECONNECT) {
     if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
