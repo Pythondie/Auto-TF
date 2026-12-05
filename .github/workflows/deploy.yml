@@ -100,6 +100,34 @@ jobs:
 
       # Chan doan Turso (KHONG chan deploy, KHONG in secret): kiem tra dinh dang URL / token, han token (JWT exp)
       # va goi thu "SELECT 1" -> neu loi, annotation chi ro nguyen nhan (401 token sai/het han, 404 DB khong ton tai...)
+      - name: Upstash check
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+        run: |
+          # Kiem tra 2 secret Upstash THAT SU dung duoc (PING) - khong in gia tri, chi in ten mien rut gon + loi
+          if [ -z "$UPSTASH_REDIS_REST_URL" ] || [ -z "$UPSTASH_REDIS_REST_TOKEN" ]; then
+            echo "::notice title=Upstash::Chua co UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN -> rate limit dung bo nho tam"
+            exit 0
+          fi
+          clean() { printf '%s' "$1" | tr -d "[:space:]\"'"; }
+          url="$(clean "$UPSTASH_REDIS_REST_URL")"; tok="$(clean "$UPSTASH_REDIS_REST_TOKEN")"; tok="${tok#Bearer}"
+          notes=()
+          [ "$url" != "$UPSTASH_REDIS_REST_URL" ] && notes+=("URL co khoang trang / dau nhay thua (web tu cat bo)")
+          [ "$tok" != "$UPSTASH_REDIS_REST_TOKEN" ] && notes+=("token co khoang trang / dau nhay thua (web tu cat bo)")
+          case "$url" in https://*.upstash.io|https://*.upstash.io/) ;; *) notes+=("URL khong co dang https://<ten>.upstash.io (co the dan nham Redis URL rediss://)");; esac
+          host="${url#*://}"; host="${host%%/*}"
+          t0=$(date +%s%3N)
+          code=$(curl -s -m 15 -o upstash.json -w '%{http_code}' "${url%/}/ping" -H "Authorization: Bearer $tok" || echo 000)
+          ms=$(( $(date +%s%3N) - t0 ))
+          body="$(head -c 200 upstash.json 2>/dev/null | tr -d '\r\n')"
+          extra="${notes[*]:+ · ${notes[*]}}"
+          if [ "$code" = 200 ] && grep -q PONG upstash.json; then
+            echo "::notice title=Upstash OK::host=${host%%.*}.upstash.io · PING ${ms}ms tu GitHub runner${extra}"
+          else
+            echo "::warning title=Upstash LOI::host=${host%%.*}.upstash.io · HTTP $code · ${body}${extra} -> rate limit se dung bo nho tam. Kiem tra lai 2 secret (lay muc REST API, token KHONG phai Read-only)"
+          fi
+
       - name: Turso check
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
