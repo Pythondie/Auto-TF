@@ -13,6 +13,9 @@
 //  - Nhip tim (ping) moi ~45 giay khi dang xem; dong tab / tai lai -> "detach" (KHONG xoa ngay): mo lai trong 45 giay ->
 //    ket noi lai dung may cu (khong ton luot, vai giay). Route detach cho het 45 giay roi tu xoa neu khong ai quay lai
 //    (reapDetached); du phong: 4 phut mat nhip tim / detach qua han -> thu hoi o lan doc trang thai / khoi dong ke tiep.
+//  - GIU MAY CUA ADMIN (mac dinh bat, INSTABOX_PHONE_ADMIN_KEEP=0 de tat): may admin KHONG BAO GIO tu xoa. "Tat may",
+//    dong tab, mat nhip tim -> chi DUNG may (o dia giu nguyen: app, tai khoan, file Android con het); lan sau "Bat may"
+//    khoi dong lai dung may do. Chi xoa khi admin bam "Xoa may" (wipe). Phien VIP van xoa nhu cu (slot dung chung).
 import crypto from "node:crypto";
 import { InstaBoxError, WRITE_TIMEOUT_MS, currentAccount, ib, onMachine, slimMachine, withAccount } from "./instabox";
 import {
@@ -56,6 +59,12 @@ export function phoneActor(access) {
 }
 
 const ownerOf = (m) => String(m?.metadata?.owner || "");
+/** Giu may admin (dung thay vi xoa) -> du lieu Android con nguyen giua cac lan dung. */
+export const adminKeep = () => !/^(0|false|off|no)$/i.test(String(process.env.INSTABOX_PHONE_ADMIN_KEEP ?? "").trim());
+const keepsOwner = (owner) => owner === "admin" && adminKeep();
+export const keeps = (m) => isPhone(m) && keepsOwner(ownerOf(m));
+/** Trang thai "dang ngu": may dung / tam dung (hoac dang chuyen sang) - o dia van con. */
+export const SLEEPING = new Set(["stopped", "stopping", "suspended", "suspending"]);
 const canControl = (actor, m) => isPhone(m) && (actor.role === "admin" || ownerOf(m) === actor.owner);
 
 // ---------------------------------------------------------------------------- nguon (template / snapshot)
@@ -157,7 +166,9 @@ export async function detachSessions(actor, ids, now = Date.now()) {
 export async function reapDetached(ids, now = Date.now()) {
   const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
   const gone = await abandonedIds(list, now).catch(() => []);
-  const done = await Promise.all(gone.map((id) => onMachine(id, () => destroy(id, "abandoned", now)).then(() => id, () => null)));
+  // May admin duoc giu -> chi tat (giu du lieu); con lai -> xoa
+  const done = await Promise.all(gone.map(({ id, owner }) => onMachine(id, () => (keepsOwner(owner) ? park(id, now) : destroy(id, "abandoned", now)))
+    .then(() => id, () => null)));
   return done.filter(Boolean);
 }
 
@@ -168,13 +179,20 @@ export async function reapDetached(ids, now = Date.now()) {
 async function abandonedIds(ids, now) {
   if (!ids.length) return [];
   const r = await sessions((c) => c.execute({
-    sql: `SELECT machine_id FROM cloud_phone_sessions WHERE stopped_at IS NULL AND last_seen IS NOT NULL
+    sql: `SELECT machine_id, owner FROM cloud_phone_sessions WHERE stopped_at IS NULL AND last_seen IS NOT NULL
           AND machine_id IN (${ids.map(() => "?").join(",")})
           AND ((detached_at IS NOT NULL AND detached_at >= last_seen AND detached_at < ?) OR last_seen < ?)`,
     args: [...ids, now - DETACH_GRACE_MS, now - HEARTBEAT_STALE_MS],
   }));
-  return (r?.rows || []).map((x) => String(x.machine_id));
+  return (r?.rows || []).map((x) => ({ id: String(x.machine_id), owner: String(x.owner || "") }));
 }
+
+/** May admin duoc giu: mo lai phien (nhip tim / detach tinh tu bay gio) moi lan bat lai may. */
+const reopenSession = (id, owner, now) => sessions((c) => c.execute({
+  sql: `INSERT INTO cloud_phone_sessions (machine_id, owner, source, created_at, last_seen) VALUES (?, ?, 'keep', ?, ?)
+        ON CONFLICT(machine_id) DO UPDATE SET stopped_at = NULL, stop_reason = NULL, detached_at = NULL, last_seen = excluded.last_seen`,
+  args: [id, owner, now, now],
+}));
 export const recordSessionStop = (id, reason, now = Date.now()) => sessions((c) => c.execute({
   sql: "UPDATE cloud_phone_sessions SET stopped_at = ?, stop_reason = ? WHERE machine_id = ? AND stopped_at IS NULL",
   args: [now, String(reason || "").slice(0, 40), id],
@@ -195,6 +213,35 @@ async function destroy(id, reason, now) {
 }
 
 /**
+ * GIU may (admin): thu hoi link stream roi DUNG may - o dia giu nguyen, lan sau khoi dong lai dung du lieu cu.
+ * May da dung / dang dung / da mat -> khong lam gi. Dang co thao tac khac -> bo qua (khong nem loi "dang ban").
+ */
+async function park(id, now) {
+  await ib(`/v1/machines/${encodeURIComponent(id)}/desktop/stream`, { method: "DELETE", timeoutMs: 6000 }).catch(() => null);
+  let m;
+  try {
+    m = await getMachine(id);
+  } catch (err) {
+    if (err instanceof InstaBoxError && err.status === 404) {
+      await Promise.all([recordStop(id, now), recordSessionStop(id, "gone", now)]);
+      return { gone: true };
+    }
+    throw err;
+  }
+  const state = String(m?.state || "");
+  if (["deleting", "deleted"].includes(state)) return { gone: true };
+  if (SLEEPING.has(state) || m?.operationId) return { operationId: m?.operationId || null };
+  try {
+    const op = await ib(`/v1/machines/${encodeURIComponent(id)}/stop`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS });
+    await recordSessionStop(id, "parked", now).catch(() => null); // ngung theo doi nhip tim toi khi bat lai
+    return { operationId: op?.id || null };
+  } catch (err) {
+    if (err instanceof InstaBoxError && err.code === "operation_conflict") return { operationId: null };
+    throw err;
+  }
+}
+
+/**
  * Thu hoi may Cloud: phien VIP qua thoi luong toi da ("expired") + phien bi bo roi (tab dong qua 45 giay / mat nhip tim,
  * "abandoned" - ca admin). Tra ID may da xoa. Khong nem loi.
  */
@@ -203,9 +250,12 @@ export async function reapExpired(machines, now = Date.now()) {
   const alive = machines.filter((m) => isPhone(m) && !["deleting", "deleted"].includes(m.state));
   const expired = alive.filter((m) => ownerOf(m) !== "admin" && Number.isFinite(Date.parse(m.createdAt || "")) && now - Date.parse(m.createdAt) > limit);
   const gone = new Set(expired.map((m) => m.id));
-  const left = new Set(await abandonedIds(alive.filter((m) => !gone.has(m.id)).map((m) => m.id), now).catch(() => []));
-  const jobs = [...expired.map((m) => [m, "expired"]), ...alive.filter((m) => left.has(m.id)).map((m) => [m, "abandoned"])];
-  const done = await Promise.all(jobs.map(([m, why]) => withAccount(m.account ?? currentAccount(), () => destroy(m.id, why, now)).then(() => m.id, () => null)));
+  // May admin duoc giu: chi xet khi dang chay (da tat roi thi thoi), bi bo -> tat chu khong xoa
+  const watch = alive.filter((m) => !gone.has(m.id) && !(keeps(m) && (SLEEPING.has(m.state) || m.operationId)));
+  const left = new Set((await abandonedIds(watch.map((m) => m.id), now).catch(() => [])).map((x) => x.id));
+  const jobs = [...expired.map((m) => [m, "expired"]), ...watch.filter((m) => left.has(m.id)).map((m) => [m, "abandoned"])];
+  const done = await Promise.all(jobs.map(([m, why]) => withAccount(m.account ?? currentAccount(), () => (why === "abandoned" && keeps(m) ? park(m.id, now) : destroy(m.id, why, now)))
+    .then(() => m.id, () => null)));
   return done.filter(Boolean);
 }
 
@@ -246,7 +296,8 @@ export async function phoneStatus(actor, now = Date.now()) {
     minRemaining: MIN_REMAINING,
     mine: mineRaw ? { sandboxId: mineRaw.id, state: mineRaw.state, endsAt: sessionEnds(mineRaw, actor.owner) } : null,
     // Moi phien dang giu cua toi (chay song song) + co mo them may duoc khong
-    sessions: mineAll.map((m) => ({ sandboxId: m.id, state: m.state, endsAt: sessionEnds(m, actor.owner) })),
+    sessions: mineAll.map((m) => ({ sandboxId: m.id, state: m.state, kept: keeps(m), endsAt: sessionEnds(m, actor.owner) })),
+    keep: actor.role === "admin" && adminKeep(), // admin: Tat may / dong tab chi dung may, du lieu con nguyen
     parallel: Number.isFinite(limit) ? limit : null,
     canAddMore: !slotFull && mineAll.length < limit,
     busy,
@@ -276,7 +327,8 @@ export async function launchPhone(actor, { sandboxId, source, lane = 0, screen }
   };
   if (sandboxId !== undefined && sandboxId !== null && sandboxId !== "") {
     if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
-    await touchSessions(actor, [sandboxId], now).catch(() => null); // dang ket noi lai -> khong bi thu hoi giua chung
+    // dang ket noi lai -> khong bi thu hoi giua chung (may admin duoc giu: mo lai phien da dong khi tat may)
+    await (actor.role === "admin" && adminKeep() ? reopenSession(sandboxId, actor.owner, now) : touchSessions(actor, [sandboxId], now)).catch(() => null);
     return { sandboxId, ...(await onMachine(sandboxId, () => guarded(sandboxId, () => up(sandboxId)))) };
   }
 
@@ -325,13 +377,13 @@ async function createPhone(actor, src, quota, now, deadline, up) {
   })) };
 }
 
-/** POST stop: chu may (hoac admin) thu hoi link + xoa may. */
-export async function stopPhone(actor, sandboxId, now = Date.now()) {
+/** POST stop: chu may (hoac admin) thu hoi link + xoa may. May admin duoc giu -> chi tat (tru khi wipe = xoa han). */
+export async function stopPhone(actor, sandboxId, now = Date.now(), { wipe = false } = {}) {
   if (!validMachineId(sandboxId)) throw new InstaBoxError("", { code: "bad_request", status: 400 });
-  return onMachine(sandboxId, () => stopPhoneHere(actor, sandboxId, now));
+  return onMachine(sandboxId, () => stopPhoneHere(actor, sandboxId, now, wipe));
 }
 
-async function stopPhoneHere(actor, sandboxId, now) {
+async function stopPhoneHere(actor, sandboxId, now, wipe) {
   let m;
   try {
     m = await getMachine(sandboxId);
@@ -347,6 +399,11 @@ async function stopPhoneHere(actor, sandboxId, now) {
   if (["deleting", "deleted"].includes(m.state)) {
     await Promise.all([recordStop(sandboxId, now), recordSessionStop(sandboxId, "gone", now)]);
     return { success: true, alreadyGone: true };
+  }
+  if (keeps(m) && !wipe) {
+    const r = await park(sandboxId, now);
+    if (r.gone) return { success: true, alreadyGone: true };
+    return { success: true, kept: true, operationId: r.operationId };
   }
   const operationId = await destroy(sandboxId, actor.role === "admin" && ownerOf(m) !== "admin" ? "admin" : "user", now);
   return { success: true, operationId };

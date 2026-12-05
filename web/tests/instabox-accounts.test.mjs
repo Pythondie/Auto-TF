@@ -53,6 +53,7 @@ function accounts(state) {
       return res(202, { id: `op_${acct}`, machineId: m.id, state: "queued" });
     }
     if (method === "GET" && path === `/v1/operations/op_${acct}`) return res(200, { id: `op_${acct}`, state: "succeeded" });
+    if (method === "GET" && path.startsWith("/v1/operations/op_")) return res(200, { id: path.split("/").pop(), state: "succeeded" });
     const mm = path.match(/^\/v1\/machines\/(m_[a-z2-7]{26})(\/.*)?$/);
     const m = mm && s.machines.find((x) => x.id === mm[1]);
     if (!m) return res(404, { error: { code: "not_found", message: "no machine" } });
@@ -61,6 +62,10 @@ function accounts(state) {
     if (method === "POST" && rest === "/desktop") return res(200, { installed: true, running: true });
     if (method === "POST" && rest === "/desktop/stream") return res(200, { url: `https://dashboard.instabox.sh/desktop/${m.id}#token=t${acct}`, expiresAt: iso(NOW + 3_600_000) });
     if (method === "DELETE" && rest === "/desktop/stream") return res(204, null);
+    if (method === "POST" && (rest === "/stop" || rest === "/start")) {
+      m.state = rest === "/stop" ? "stopped" : "running";
+      return res(202, { id: `op_${rest.slice(1)}_${acct}`, machineId: m.id, type: rest.slice(1), state: "queued" });
+    }
     if (method === "DELETE" && !rest) {
       s.machines = s.machines.filter((x) => x !== m);
       return res(202, { id: `op_del_${acct}`, state: "queued" });
@@ -243,13 +248,20 @@ test("nhip tim: detach -> trong 45 giay khong xoa; ping/ket noi lai xoa dau deta
   assert.equal(sqlite.prepare("SELECT stop_reason FROM cloud_phone_sessions WHERE machine_id = ?").get(id).stop_reason, "abandoned");
 });
 
-test("nhip tim: mat nhip tim > 4 phut -> phoneStatus thu hoi may (ca admin); phien cu chua co last_seen -> giu", async () => {
+test("nhip tim: mat nhip tim > 4 phut -> phoneStatus thu hoi may (admin: chi TAT, giu du lieu); phien cu chua co last_seen -> giu", async () => {
   const fresh = ID("l");
   mock = accounts({ 1: { machines: [phoneOf(fresh, "admin")] }, 2: { machines: [phoneOf(ID("m"), VIP.owner)] } });
   sqlite.prepare("INSERT INTO cloud_phone_sessions (machine_id, owner, source, created_at) VALUES (?, 'admin', 'x', ?)").run(fresh, NOW - 600_000);
   await phone.touchSessions(ADMIN, [fresh], NOW - 300_000);
   const st = await phone.phoneStatus(ADMIN, NOW);
-  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${fresh}`), "admin mat nhip tim 5 phut -> xoa");
+  assert.ok(mock.calls.some((c) => c.key === `POST /v1/machines/${fresh}/stop`), "admin mat nhip tim 5 phut -> tat may");
+  assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${fresh}`), "may admin khong bao gio tu xoa");
+  assert.equal(st.sessions.find((x) => x.sandboxId === fresh)?.kept, true);
+  assert.equal(st.keep, true);
+  // Lan doc sau: may da tat -> khong goi stop lai
+  const n = mock.calls.length;
+  await phone.phoneStatus(ADMIN, NOW + 60_000);
+  assert.ok(!mock.calls.slice(n).some((c) => c.key.includes("/stop")));
   assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${ID("m")}`), "khong co ban ghi nhip tim -> khong dong vao");
   assert.ok(st);
 });
@@ -262,4 +274,48 @@ test("chat luong hinh: screen smooth -> desktop start 960x600; khong gui / sai -
   await phone.launchPhone(ADMIN, { sandboxId: ID("n"), screen: "nope" }, NOW);
   const again = mock.calls.filter((c) => c.key === `POST /v1/machines/${ID("n")}/desktop`).at(-1);
   assert.deepEqual([again.body.width, again.body.height], [1280, 800]);
+});
+
+test("giu may admin: Tat may -> POST stop (khong xoa); Bat lai -> start dung may cu + mo lai phien; wipe -> xoa han", async () => {
+  const id = ID("p");
+  mock = accounts({ 1: { machines: [phoneOf(id, "admin")] }, 2: { machines: [] } });
+  const adminActor = ADMIN;
+  const r = await phone.stopPhone(adminActor, id, NOW);
+  assert.equal(r.kept, true);
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}/desktop/stream`), "thu hoi link xem");
+  assert.ok(mock.calls.some((c) => c.key === `POST /v1/machines/${id}/stop`));
+  assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}`));
+  const st = await phone.phoneStatus(adminActor, NOW + 1000);
+  assert.deepEqual(st.sessions.map((x) => [x.sandboxId, x.state, x.kept]), [[id, "stopped", true]]);
+  // Bat lai: start chinh may do, khong tao may moi
+  const up = await phone.launchPhone(adminActor, { sandboxId: id }, NOW + 2000);
+  assert.ok(up.iframeUrl);
+  assert.ok(mock.calls.some((c) => c.key === `POST /v1/machines/${id}/start`));
+  assert.ok(!mock.calls.some((c) => c.key === "POST /v1/machines"));
+  const row = sqlite.prepare("SELECT stopped_at, last_seen FROM cloud_phone_sessions WHERE machine_id = ?").get(id);
+  assert.equal(row.stopped_at, null, "phien mo lai -> nhip tim / detach hoat dong tiep");
+  assert.equal(row.last_seen, NOW + 2000);
+  // Detach qua han -> chi tat, khong xoa
+  await phone.detachSessions(adminActor, [id], NOW + 3000);
+  assert.deepEqual(await phone.reapDetached([id], NOW + 3000 + phone.DETACH_GRACE_MS + 1000), [id]);
+  assert.equal(mock.calls.filter((c) => c.key === `POST /v1/machines/${id}/stop`).length, 2);
+  assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}`));
+  // Xoa han
+  await phone.stopPhone(adminActor, id, NOW + 200_000, { wipe: true });
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}`));
+});
+
+test("giu may admin: INSTABOX_PHONE_ADMIN_KEEP=0 -> Ngat xoa may nhu cu; phien VIP luon xoa", async () => {
+  const id = ID("q");
+  const v = ID("r");
+  mock = accounts({ 1: { machines: [phoneOf(id, "admin")] }, 2: { machines: [phoneOf(v, VIP.owner)] } });
+  assert.equal((await phone.stopPhone(VIP, v, NOW)).kept, undefined);
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${v}`), "VIP: van xoa (slot dung chung)");
+  process.env.INSTABOX_PHONE_ADMIN_KEEP = "0";
+  try {
+    await phone.stopPhone(ADMIN, id, NOW);
+    assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${id}`));
+  } finally {
+    delete process.env.INSTABOX_PHONE_ADMIN_KEEP;
+  }
 });

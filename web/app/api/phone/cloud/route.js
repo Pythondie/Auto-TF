@@ -5,7 +5,8 @@
 //                                             lane 0/1...: mo nhieu may cung luc -> moi may lay 1 tai khoan con trong khac nhau
 //  POST { action: "launch", sandboxId }       -> ket noi lai / tiep tuc phien cua minh (khong ton luot)
 //       screen?: "smooth" | "balanced" | "sharp" -> do phan giai man hinh (it diem anh = phan hoi nhanh hon)
-//  POST { action: "stop", sandboxId }         -> thu hoi link + xoa may -> { success: true }
+//  POST { action: "stop", sandboxId, wipe? }  -> thu hoi link + xoa may -> { success: true }
+//                                             may admin duoc giu: chi TAT (du lieu con) -> { success, kept: true }; wipe: true -> xoa han
 //  POST { action: "ping", sandboxIds: [] }    -> nhip tim (tab dang xem) -> { ok, touched } - chi ghi Turso, khong goi InstaBox
 //  POST { action: "detach", sandboxIds: [] }  -> dong tab / tai lai: giu may 45 giay de ket noi lai roi tu thu hoi
 import { NextResponse, after } from "next/server";
@@ -91,8 +92,8 @@ export async function POST(request) {
   if (action === "stop") {
     if (!validMachineId(sandboxId)) return json({ error: "sandboxId không hợp lệ", code: "bad_request" }, 400);
     try {
-      const r = await stopPhone(actor, sandboxId);
-      return json({ success: true, alreadyGone: Boolean(r.alreadyGone) });
+      const r = await stopPhone(actor, sandboxId, Date.now(), { wipe: body?.wipe === true });
+      return json({ success: true, alreadyGone: Boolean(r.alreadyGone), kept: Boolean(r.kept) });
     } catch (err) {
       return phoneError(err, actor.role);
     }
