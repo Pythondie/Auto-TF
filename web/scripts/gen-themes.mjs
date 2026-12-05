@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sinh web/app/themes.css — bang mau cho 4 theme cua WebOS (chay lai khi doi bang mau goc):
+// Sinh web/app/themes.css — bang mau cho cac theme cua WebOS (chay lai khi doi bang mau goc):
 //   node web/scripts/gen-themes.mjs
 //
 // Y tuong: giao dien dung class Tailwind v4 (text-stone-200, bg-white/10, text-accent-300...) va moi class
@@ -58,9 +58,9 @@ const mix = (x, y, t) => { // tron trong sRGB (giong color-mix in srgb)
 function twScale(name) {
   const out = {};
   for (const s of SHADES) {
-    const m = TW.match(new RegExp(`--color-${name}-${s}:\\s*oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+)\\)`));
+    const m = TW.match(new RegExp(`--color-${name}-${s}:\\s*oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+|none)\\)`));
     if (!m) throw new Error(`thieu ${name}-${s}`);
-    out[s] = [Number(m[1]) / 100, Number(m[2]), Number(m[3])];
+    out[s] = [Number(m[1]) / 100, Number(m[2]), m[3] === "none" ? 0 : Number(m[3])];
   }
   return out;
 }
@@ -84,7 +84,36 @@ const mirror = (scale) => Object.fromEntries(SHADES.map((s) => [s, scale[1000 - 
 const LIGHT_L = { 50: 0.2, 100: 0.25, 200: 0.31, 300: 0.37, 400: 0.43, 500: 0.49, 600: 0.62, 700: 0.73, 800: 0.83, 900: 0.895, 950: 0.935 };
 const lightFamily = (scale, H, cMul = 0.9, cMax = 0.2, cMin = 0) => shift(mirror(scale), ([, C, h], s) => [LIGHT_L[s], clamp(C * cMul, cMin, cMax), H ?? h]);
 
+// Pha Le (den trang + Liquid Glass): MOI ho mau ve xam trung tinh (chroma 0) -> giao dien chi con trang / den / xam,
+// rieng Trai Dat (hinh nen WebGL) giu mau tu nhien. Ca cac ho Tailwind it dung (amber, pink...) cung ve xam.
+const NEUTRAL = twScale("neutral");
+const gray = (scale) => shift(scale, ([L]) => [L, 0, 0]);
+// Nhan (accent) = bac sang: nut chinh la kinh bac voi chu den, chu nhan manh gan trang
+const ACCENT_MONO = fromHex({ 50: "#ffffff", 100: "#fafafa", 200: "#f4f4f4", 300: "#ebebeb", 400: "#dedede", 500: "#cfcfcf", 600: "#b3b3b3", 700: "#9a9a9a", 800: "#4a4a4a", 900: "#242424", 950: "#0a0a0a" });
+const INK_MONO = fromHex({ 50: "#f5f5f5", 100: "#e5e5e5", 200: "#c8c8c8", 300: "#a0a0a0", 400: "#737373", 500: "#525252", 600: "#383838", 700: "#262626", 800: "#181818", 900: "#0e0e0e", 950: "#050505" });
+const MONO_EXTRA_FAMILIES = ["amber", "orange", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo", "purple", "fuchsia", "pink", "gray", "zinc", "neutral"];
+
 const THEMES = {
+  "pha-le": {
+    label: "Pha Lê",
+    scheme: "dark",
+    bg: hex("#000000"),
+    families: {
+      stone: gray(NEUTRAL),
+      accent: ACCENT_MONO,
+      blood: gray(NEUTRAL),
+      ink: INK_MONO,
+      rose: gray(NEUTRAL),
+      red: gray(NEUTRAL),
+      emerald: gray(NEUTRAL),
+      violet: gray(NEUTRAL),
+      sky: gray(NEUTRAL),
+      slate: gray(NEUTRAL),
+      ...Object.fromEntries(MONO_EXTRA_FAMILIES.map((f) => [f, gray(twScale(f))])),
+    },
+    white: hex("#ffffff"),
+    black: hex("#000000"),
+  },
   "tro-tan": {
     label: "Tro Tàn",
     scheme: "dark",
@@ -185,6 +214,29 @@ const fmt = ([L, C, H]) => `oklch(${(L * 100).toFixed(1)}% ${C.toFixed(4)} ${H.t
 const rgbTriple = (lch) => oklchToRgb(lch).map((c) => Math.round(c * 255)).join(" ");
 
 const EXTRA = {
+  // Liquid Glass toan phan: kinh trong (nen 5% trang), mo manh, bong sang mep tren dam, vien trang mong; font Inter cho
+  // ca tieu de (gon kieu Apple) -> chi tai 1 ho font chu.
+  "pha-le": {
+    "--font-sans": '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    "--font-display": '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    "--display-weight": "600", "--display-tracking": "-0.025em",
+    "--radius-lg": "0.75rem", "--radius-xl": "1.125rem", "--radius-2xl": "1.5rem", "--radius-3xl": "2rem",
+    "--radius-tile": "24px", "--radius-panel": "32px", "--radius-window": "28px", "--radius-control": "9999px",
+    "--blur-xl": "24px", "--blur-2xl": "36px", "--blur-3xl": "48px",
+    "--glass-bg": "rgb(255 255 255 / 0.05)", "--lg-spec": "255 255 255", "--lg-fill": "255 255 255", "--lg-sheen": "0.16", "--lg-tint": "rgb(255 255 255 / 0.03)", "--glass-border": "rgb(255 255 255 / 0.2)", "--glow-color": "rgb(255 255 255 / 0.32)",
+    "--glow-a": "rgb(255 255 255 / 0.07)", "--glow-b": "rgb(255 255 255 / 0.04)", "--glow-c": "rgb(255 255 255 / 0.05)", "--glow-d": "rgb(255 255 255 / 0.03)",
+    "--horizon": "rgb(255 255 255 / 0.04)", "--noise-opacity": "0.02", "--noise-blend": "normal",
+    "--clock-color": "#ffffff", "--clock-glow": "0 0 28px rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.6)",
+    "--selection-bg": "rgb(255 255 255 / 0.92)", "--selection-fg": "#000",
+    "--ring": "rgb(255 255 255 / 0.9)",
+    "--scrollbar-thumb": "rgb(255 255 255 / 0.24)", "--scrollbar-track": "transparent",
+    "--frame-shadow": "0 0 0 1px var(--glass-border), 0 10px 36px -14px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.28)",
+    "--frame-shadow-active": "0 0 0 1px rgb(255 255 255 / 0.42), 0 0 32px -10px var(--glow-color), 0 14px 40px -14px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.36)",
+    "--shade": "0 0 0", "--hairline": "rgb(255 255 255 / 0.5)",
+    "--rain-rgb": "235 235 235", "--rain-alpha": "0.8", "--rain-mode": "rain",
+    "--text-halo": "rgb(0 0 0 / 0.85)",
+    "--theme-color": "#000000",
+  },
   "tro-tan": {
     "--font-sans": '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
     "--font-display": '"Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif',
@@ -272,10 +324,11 @@ const EXTRA = {
 };
 
 // ---------- xuat CSS ----------
-let css = `/* TU SINH boi web/scripts/gen-themes.mjs — khong sua tay. 4 theme: ${Object.values(THEMES).map((t) => t.label).join(" · ")}\n`
+const DEFAULT_ID = "pha-le"; // = DEFAULT_THEME trong lib/themes.js
+let css = `/* TU SINH boi web/scripts/gen-themes.mjs — khong sua tay. ${Object.keys(THEMES).length} theme: ${Object.values(THEMES).map((t) => t.label).join(" · ")}\n`
   + `   Ap dung bang <html data-theme="...">. Moi gia tri chu (<= 500) da kiem tra tuong phan >= 4.5:1 tren nen + lop kinh. */\n@layer base {\n`;
 for (const [id, t] of Object.entries(THEMES)) {
-  const sel = id === "tro-tan" ? `:root, [data-theme="tro-tan"]` : `[data-theme="${id}"]`;
+  const sel = id === DEFAULT_ID ? `:root, [data-theme="${id}"]` : `[data-theme="${id}"]`;
   css += `  ${sel} {\n    color-scheme: ${t.scheme};\n    --bg: ${toHex(t.bg)};\n`;
   css += `    --color-white: ${fmt(t.white)};\n    --color-black: ${fmt(t.black)};\n`;
   for (const [fam, scale] of Object.entries(t.families)) {
@@ -287,11 +340,11 @@ for (const [id, t] of Object.entries(THEMES)) {
 css += "}\n";
 fs.writeFileSync(path.join(here, "../app/themes.css"), css);
 
-// @theme mac dinh (Tro Tan) -> Tailwind sinh class text-accent-300, bg-ink-900, rounded-panel, font-display...
-const tro = THEMES["tro-tan"];
-let tokens = "/* TU SINH boi web/scripts/gen-themes.mjs — token mac dinh (theme Tro Tan) de Tailwind tao class; themes.css ghi de theo theme */\n@theme {\n";
+// @theme mac dinh (Pha Le) -> Tailwind sinh class text-accent-300, bg-ink-900, rounded-panel, font-display...
+const tro = THEMES[DEFAULT_ID];
+let tokens = `/* TU SINH boi web/scripts/gen-themes.mjs — token mac dinh (theme ${tro.label}) de Tailwind tao class; themes.css ghi de theo theme */\n@theme {\n`;
 for (const fam of ["accent", "blood", "ink"]) for (const s of SHADES) tokens += `  --color-${fam}-${s}: ${fmt(tro.families[fam][s])};\n`;
-for (const k of ["--font-display", "--radius-tile", "--radius-panel", "--radius-window", "--radius-control"]) tokens += `  ${k}: ${EXTRA["tro-tan"][k]};\n`;
+for (const k of ["--font-display", "--radius-tile", "--radius-panel", "--radius-window", "--radius-control"]) tokens += `  ${k}: ${EXTRA[DEFAULT_ID][k]};\n`;
 tokens += "}\n";
 fs.writeFileSync(path.join(here, "../app/theme-tokens.css"), tokens);
 

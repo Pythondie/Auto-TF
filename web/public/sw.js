@@ -9,7 +9,7 @@
  *  - /fonts/* + /space/* (texture hinh nen vu tru): cache-first (cache rieng, it file, doi ten khi doi noi dung).
  *  - Icon / manifest / anh OG: stale-while-revalidate.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `atf-static-${VERSION}`;
 const FONT_CACHE = `atf-fonts-${VERSION}`;
 const PAGE_CACHE = `atf-pages-${VERSION}`;
@@ -18,15 +18,12 @@ const MAX_STATIC = 220;
 const MAX_PAGES = 30;
 const SHELL_PAGES = ["/", "/gioi-thieu"];
 const PRECACHE_ASSETS = ["/icons/icon-192.png", "/icons/icon-512.png", "/icon.svg", "/manifest.webmanifest"];
-// Font theme mac dinh (Tro Tan): Inter + Cormorant Garamond (latin + tieng Viet) + JetBrains Mono
+// Font theme mac dinh (Pha Le): Inter (latin + tieng Viet) + JetBrains Mono
 const PRECACHE_FONTS = [
   "/fonts/inter-latin-wght-normal.woff2",
   "/fonts/inter-vietnamese-wght-normal.woff2",
-  "/fonts/cormorant-garamond-latin-wght-normal.woff2",
-  "/fonts/cormorant-garamond-vietnamese-wght-normal.woff2",
-  "/fonts/cormorant-garamond-latin-wght-italic.woff2",
-  "/fonts/cormorant-garamond-vietnamese-wght-italic.woff2",
   "/fonts/jetbrains-mono-latin-wght-normal.woff2",
+  "/fonts/jetbrains-mono-vietnamese-wght-normal.woff2",
 ];
 
 const settle = (promises) => Promise.allSettled(promises);
@@ -91,19 +88,19 @@ async function trim(cache, max) {
 
 // Trang ngoai tuyen (khong co trang nao da luu) - tu chua, khong tai them gi
 const OFFLINE_HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0a09"><title>Ngoại tuyến · Tộc vinhuni</title>
+<meta name="theme-color" content="#000000"><title>Ngoại tuyến · Tộc vinhuni</title>
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}
-body{display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 20% 0%,rgba(212,166,74,.18),transparent 70%),radial-gradient(50% 50% at 100% 100%,rgba(200,40,60,.18),transparent 70%),#0b0a09;color:#e7e5e4;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:30rem;text-align:center;padding:40px 28px;border:1px solid rgba(212,166,74,.3);border-radius:24px;background:rgba(255,255,255,.03)}
-p.k{font:12px/1 ui-monospace,monospace;letter-spacing:.4em;text-transform:uppercase;color:#d4a64a}
-h1{margin-top:16px;font:600 2rem/1.2 Georgia,"Times New Roman",serif;color:#f5f0e6}
-blockquote{margin:20px 0 4px;font:italic 1.15rem/1.5 Georgia,serif;color:#e7e5e4}
-small{display:block;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#a8a29e}
-p.t{margin-top:20px;color:#a8a29e;font-size:14px}
-button{margin-top:24px;min-height:44px;padding:0 22px;border:0;border-radius:12px;background:#d4a64a;color:#000;font-weight:600;font-size:15px;cursor:pointer}
-button:focus-visible,a:focus-visible{outline:2px solid #f5d38a;outline-offset:3px}
-a{display:inline-flex;align-items:center;min-height:44px;margin-left:8px;padding:0 18px;border:1px solid rgba(212,166,74,.45);border-radius:12px;color:#f5d38a;text-decoration:none;font-weight:600;font-size:15px}
+body{display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 20% 0%,rgba(255,255,255,.1),transparent 70%),radial-gradient(50% 50% at 100% 100%,rgba(255,255,255,.06),transparent 70%),#000;color:#e5e5e5;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:30rem;text-align:center;padding:40px 28px;border:1px solid rgba(255,255,255,.2);border-radius:32px;background:rgba(255,255,255,.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);backdrop-filter:blur(36px)}
+p.k{font:12px/1 ui-monospace,monospace;letter-spacing:.4em;text-transform:uppercase;color:#d4d4d4}
+h1{margin-top:16px;font:600 2rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.025em;color:#fff}
+blockquote{margin:20px 0 4px;font:italic 1.15rem/1.5 system-ui,sans-serif;color:#e5e5e5}
+small{display:block;font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:#a3a3a3}
+p.t{margin-top:20px;color:#a3a3a3;font-size:14px}
+button{margin-top:24px;min-height:44px;padding:0 22px;border:0;border-radius:9999px;background:#fff;color:#000;font-weight:600;font-size:15px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+a{display:inline-flex;align-items:center;min-height:44px;margin-left:8px;padding:0 18px;border:1px solid rgba(255,255,255,.3);border-radius:9999px;color:#fff;text-decoration:none;font-weight:600;font-size:15px}
 </style></head><body><main>
 <p class="k">Mất kết nối</p><h1>Ngọn nến tạm tắt</h1>
 <blockquote>“Bóng đêm chỉ dài khi ta ngừng thắp lửa.”</blockquote><small>Hầu Tước Tro Tàn</small>

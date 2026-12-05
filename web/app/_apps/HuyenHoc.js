@@ -361,7 +361,7 @@ function CardDetail({ item }) {
 /** Ket qua AI: tong quan, tung la, tra loi cau hoi, loi khuyen. */
 function AiReading({ data }) {
   return (
-    <motion.section variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-violet-300/25 bg-[radial-gradient(circle_at_0%_0%,rgba(167,139,250,0.10),transparent_60%)] p-4" aria-live="polite">
+    <motion.section variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-violet-300/25 bg-[radial-gradient(circle_at_0%_0%,color-mix(in_srgb,var(--color-violet-400)_10%,transparent),transparent_60%)] p-4" aria-live="polite">
       <h3 className="flex items-center gap-1.5 text-sm font-medium text-violet-200"><WandSparkles className="size-4" aria-hidden="true" /> Luận giải của AI</h3>
       {data.summary && <p className="mt-2 text-sm leading-relaxed text-stone-200">{data.summary}</p>}
       <div className="mt-3 space-y-2.5">

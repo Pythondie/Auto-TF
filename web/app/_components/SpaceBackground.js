@@ -153,6 +153,8 @@ void main(){
 
 // Mau tinh van / mat trang / khi quyen theo theme (Trai Dat van xanh tu nhien)
 const PALETTES = {
+  // Pha Le (den trang): tinh van / mat trang xam bac, chi Trai Dat + khi quyen giu mau tu nhien
+  "pha-le": { nebA: [0.78, 0.78, 0.8], nebB: [0.22, 0.22, 0.24], moon: [0.96, 0.96, 0.96], atmo: [0.36, 0.62, 1.0] },
   "tro-tan": { nebA: [0.95, 0.58, 0.26], nebB: [0.5, 0.1, 0.16], moon: [0.98, 0.94, 0.86], atmo: [0.36, 0.62, 1.0] },
   "huyet-nguyet": { nebA: [0.95, 0.12, 0.16], nebB: [0.32, 0.02, 0.07], moon: [1.0, 0.36, 0.3], atmo: [0.5, 0.5, 1.0] },
   "bang-gia": { nebA: [0.32, 0.72, 1.0], nebB: [0.18, 0.22, 0.65], moon: [0.9, 0.96, 1.0], atmo: [0.34, 0.7, 1.0] },
@@ -210,7 +212,7 @@ function softwareRenderer(gl) {
   }
 }
 
-export default function SpaceBackground({ theme = "tro-tan", onFail }) {
+export default function SpaceBackground({ theme = "pha-le", onFail }) {
   const ref = useRef(null);
   const themeRef = useRef(theme);
   const redrawRef = useRef(null);
@@ -278,7 +280,7 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
     };
 
     const draw = (now) => {
-      const pal = PALETTES[themeRef.current] || PALETTES["tro-tan"];
+      const pal = PALETTES[themeRef.current] || PALETTES["pha-le"];
       gl.uniform3f(U.uNebA, ...pal.nebA);
       gl.uniform3f(U.uNebB, ...pal.nebB);
       gl.uniform3f(U.uMoon, ...pal.moon);

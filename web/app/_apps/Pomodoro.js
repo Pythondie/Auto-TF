@@ -20,8 +20,8 @@ const TIMER_KEY = "pomodoro.timer";
 const IDLE = { phase: "focus", running: false, endAt: 0, left: null, round: 0 };
 const PHASE_TONE = {
   focus: { ring: "var(--color-accent-400, #f59e0b)", text: "text-accent-200", icon: Brain },
-  short: { ring: "#34d399", text: "text-emerald-200", icon: Coffee },
-  long: { ring: "#38bdf8", text: "text-sky-200", icon: Coffee },
+  short: { ring: "var(--color-emerald-400, #34d399)", text: "text-emerald-200", icon: Coffee },
+  long: { ring: "var(--color-sky-400, #38bdf8)", text: "text-sky-200", icon: Coffee },
 };
 const AMBIENTS = [
   { id: "off", label: "Tắt" },

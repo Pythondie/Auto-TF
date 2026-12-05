@@ -6,7 +6,7 @@ import "./globals.css";
 
 export default function GlobalError({ error, reset }) {
   return (
-    <html lang="vi" data-theme="tro-tan">
+    <html lang="vi" data-theme="pha-le">
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
         <main id="noi-dung" role="alert" data-testid="global-error" className="grid min-h-dvh place-items-center p-6 text-center">
           <div className="max-w-xl">

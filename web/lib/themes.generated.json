@@ -1,4 +1,15 @@
 {
+  "pha-le": {
+    "label": "Pha Lê",
+    "scheme": "dark",
+    "themeColor": "#000000",
+    "swatch": [
+      "#000000",
+      "#dedede",
+      "#737373",
+      "#e5e5e5"
+    ]
+  },
   "tro-tan": {
     "label": "Tro Tàn",
     "scheme": "dark",
