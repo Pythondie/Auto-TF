@@ -77,6 +77,15 @@ export async function botUsername() {
   return botCache.username;
 }
 
+/** Username bot KHONG cho mang: env hoac cache (getMe chay nen de lan sau co). Chua co -> "". */
+export function peekBotUsername() {
+  const explicit = String(process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim();
+  if (explicit) return explicit;
+  if (botCache && Date.now() - botCache.at < 3_600_000) return botCache.username;
+  if (botToken()) botUsername().catch(() => {});
+  return "";
+}
+
 /** Escape cho parse_mode HTML. */
 export const html = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
