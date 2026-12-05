@@ -7,7 +7,8 @@
 //   dust - bui giay troi lo lung trong anh nen (Co Tu)
 // Hieu nang: so hat theo dien tich (co tran), DPR <= 1.5, 1 lan stroke/fill moi lop moi khung,
 // chi bat dau khi trinh duyet ranh (sau khi trang hien xong -> khong canh tranh LCP / hydrate),
-// dung khi tab an, prefers-reduced-motion: 1 khung tinh.
+// dung khi tab an, prefers-reduced-motion: 1 khung tinh. May yeu / man hinh cam ung: gioi han 30 khung/giay
+// (mat thuong kho phan biet voi mua, giam nua CPU / GPU + pin).
 import { useEffect, useRef } from "react";
 
 const MODES = {
@@ -67,6 +68,8 @@ export default function RainEffect({ className = "" }) {
     let raf = 0;
     let last = 0;
     let time = 0;
+    const lowEnd = (navigator.hardwareConcurrency || 8) <= 4 || Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+    const minFrame = lowEnd ? 1000 / 30 - 2 : 0;
 
     const spawn = (layerIndex, anywhere) => {
       const L = cfg.layers[layerIndex];
@@ -164,12 +167,12 @@ export default function RainEffect({ className = "" }) {
     }
 
     function frame(t) {
+      raf = requestAnimationFrame(frame);
+      if (last && t - last < minFrame) return; // bo khung (gioi han 30 fps)
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
       step(dt);
       draw();
-      canvas.dataset.frame = String((Number(canvas.dataset.frame) || 0) + 1);
-      raf = requestAnimationFrame(frame);
     }
 
     const start = () => {

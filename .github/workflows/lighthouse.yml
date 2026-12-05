@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lighthouse
+  group: lighthouse-${{ inputs.build_ref || 'site' }}
   cancel-in-progress: true
 
 jobs:
