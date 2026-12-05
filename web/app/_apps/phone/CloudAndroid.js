@@ -12,8 +12,10 @@
 //  - Giam do tre: chon "Chat luong hinh" (Muot = it diem anh hon -> it du lieu VNC moi khung), ket noi san (preconnect)
 //    toi InstaBox khi mo tab, "che do stream" (dung nen vu tru WebGL + kinh khuc xa Dock khi dang xem), tu focus
 //    vao man hinh Android de go phim / cuon ngay.
+//  - Admin: may duoc GIU lau dai - "Tat may" / dong tab / roi tab chi dung may (du lieu Android con nguyen),
+//    "Bat may" khoi dong lai dung may cu; "Xoa" (bam 2 lan) moi xoa han.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Cloud, Expand, Layers, Plus, Power, PowerOff, RefreshCw, RotateCw, Timer, TriangleAlert } from "lucide-react";
+import { Check, Cloud, Expand, HardDrive, Layers, Plus, Power, PowerOff, RefreshCw, RotateCw, Timer, Trash2, TriangleAlert } from "lucide-react";
 import { api } from "../../_lib/api";
 import Button from "../../_ui/Button";
 import { toast } from "../../_ui/toast";
@@ -69,6 +71,9 @@ const PHASES = {
   frame: [3, "Đang tải màn hình…"],
 };
 const phaseInfo = (p) => PHASES[p] || [1, "Đang chuẩn bị máy…"];
+// May dang ngu (da tat / dang tat): o dia con nguyen, bat lai la dung tiep
+const SLEEPING = new Set(["stopped", "stopping", "suspended", "suspending"]);
+const asleep = (slot) => SLEEPING.has(slot?.state);
 
 const readIds = () => {
   try {
@@ -128,8 +133,15 @@ function Stepper({ step }) {
 }
 
 /** 1 may Cloud Android: tien trinh / man hinh / nut rieng. */
-function Machine({ slot, index, total, now, onReconnect, onStop, onFrameReady }) {
+function Machine({ slot, index, total, now, onReconnect, onStop, onWipe, onFrameReady }) {
   const frameRef = useRef(null);
+  const [armWipe, setArmWipe] = useState(false);
+  useEffect(() => {
+    if (!armWipe) return undefined;
+    const t = setTimeout(() => setArmWipe(false), 3500);
+    return () => clearTimeout(t);
+  }, [armWipe]);
+  const sleeping = slot.phase === "idle" && asleep(slot);
   const [step, text] = slot.iframeUrl && !slot.shown ? phaseInfo("frame") : phaseInfo(slot.step);
   const launching = slot.phase === "launching" || (slot.phase === "live" && !slot.shown);
   const endsAt = slot.endsAt ? Date.parse(slot.endsAt) : null;
@@ -154,6 +166,11 @@ function Machine({ slot, index, total, now, onReconnect, onStop, onFrameReady })
           <span className={`size-2 rounded-full ${slot.phase === "live" && slot.shown ? "bg-emerald-400" : launching ? "bg-violet-300 motion-safe:animate-pulse" : "bg-stone-500"}`} aria-hidden="true" />
           {total > 1 ? `Máy ${index + 1}` : "Cloud Android"}
         </span>
+        {slot.kept && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.07] px-2 py-0.5 text-[11px] text-emerald-200" title="Tắt máy / đóng tab chỉ tắt máy – dữ liệu Android được giữ" data-testid="cloud-kept">
+            <HardDrive className="size-3" aria-hidden="true" /> giữ dữ liệu
+          </span>
+        )}
         {slot.sandboxId && <code className="truncate text-[11px] text-stone-500">{slot.sandboxId}</code>}
         {endsAt && slot.phase === "live" && (
           <span className="inline-flex items-center gap-1 text-xs tabular-nums text-amber-200" data-testid="cloud-countdown">
@@ -167,11 +184,24 @@ function Machine({ slot, index, total, now, onReconnect, onStop, onFrameReady })
             </Button>
           )}
           {slot.sandboxId && slot.phase === "idle" && (
-            <Button size="sm" icon={RotateCw} onClick={() => onReconnect(slot.key)} data-testid="cloud-reconnect">Kết nối lại</Button>
+            sleeping
+              ? <Button size="sm" variant="primary" icon={Power} onClick={() => onReconnect(slot.key)} data-testid="cloud-wake">Bật máy</Button>
+              : <Button size="sm" icon={RotateCw} onClick={() => onReconnect(slot.key)} data-testid="cloud-reconnect">Kết nối lại</Button>
           )}
-          <Button size="sm" variant="danger" icon={PowerOff} busy={slot.phase === "stopping"} disabled={slot.phase === "stopping"} onClick={() => onStop(slot.key)} data-testid="cloud-stop">
-            {slot.phase === "launching" && !slot.sandboxId ? "Hủy" : "Ngắt"}
-          </Button>
+          {!(slot.kept && sleeping) && (
+            <Button size="sm" variant={slot.kept ? "secondary" : "danger"} icon={PowerOff} busy={slot.phase === "stopping"} disabled={slot.phase === "stopping"} onClick={() => onStop(slot.key)} data-testid="cloud-stop">
+              {slot.phase === "launching" && !slot.sandboxId ? "Hủy" : slot.kept ? "Tắt máy" : "Ngắt"}
+            </Button>
+          )}
+          {slot.kept && slot.sandboxId && slot.phase !== "launching" && (
+            <Button
+              size="sm" variant="danger" icon={Trash2} disabled={slot.phase === "stopping"} data-testid="cloud-wipe"
+              aria-label={`Xóa hẳn máy ${index + 1} (mất dữ liệu)`}
+              onClick={() => (armWipe ? (setArmWipe(false), onWipe(slot.key)) : setArmWipe(true))}
+            >
+              {armWipe ? "Bấm lần nữa để xóa hẳn" : "Xóa"}
+            </Button>
+          )}
         </span>
       </div>
 
@@ -181,8 +211,10 @@ function Machine({ slot, index, total, now, onReconnect, onStop, onFrameReady })
         </p>
       )}
       {slot.phase === "idle" && slot.sandboxId && !slot.error && (
-        <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-stone-400">
-          Máy vẫn đang giữ cho bạn – bấm <b className="text-stone-200">Kết nối lại</b> để mở màn hình (không tốn lượt).
+        <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-stone-400" data-testid="cloud-idle-note">
+          {sleeping
+            ? <>Máy {slot.state === "stopping" || slot.state === "suspending" ? "đang tắt" : "đã tắt"} – <b className="text-stone-200">dữ liệu Android vẫn còn nguyên</b> (app, tài khoản, file). Bấm <b className="text-stone-200">Bật máy</b> để dùng tiếp (khởi động lại ~1 phút, tốn 1 lượt khởi động của gói).</>
+            : <>Máy vẫn đang giữ cho bạn – bấm <b className="text-stone-200">Kết nối lại</b> để mở màn hình (không tốn lượt).</>}
         </p>
       )}
 
@@ -310,7 +342,7 @@ export default function CloudAndroid({ role, onLocked }) {
     try {
       const r = await drive(key, first);
       if (!r) return;
-      patch(key, { sandboxId: r.sandboxId, iframeUrl: r.iframeUrl, expiresAt: r.expiresAt, endsAt: r.endsAt || null, phase: "live", step: "frame", error: null, retry: 0 });
+      patch(key, { sandboxId: r.sandboxId, iframeUrl: r.iframeUrl, expiresAt: r.expiresAt, endsAt: r.endsAt || null, phase: "live", step: "frame", state: "running", error: null, retry: 0 });
       load(); // cap nhat chip han ngach (luot / may) sau khi tao may
     } catch (err) {
       if (cancelled.current.has(key)) return;
@@ -336,11 +368,12 @@ export default function CloudAndroid({ role, onLocked }) {
   const reconnect = useCallback((key) => {
     const s = slotOf(key);
     if (!s?.sandboxId) return;
-    patch(key, { phase: "launching", step: "reconnect", startedAt: Date.now(), shown: false, iframeUrl: null, error: null });
+    patch(key, { phase: "launching", step: asleep(s) ? "starting" : "reconnect", startedAt: Date.now(), shown: false, iframeUrl: null, error: null });
     run(key, { action: "launch", sandboxId: s.sandboxId, screen: qualityRef.current });
   }, [patch, run, slotOf]);
 
-  const stop = useCallback(async (key, why) => {
+  const syncRef = useRef(null);
+  const stop = useCallback(async (key, why, { wipe = false } = {}) => {
     const s = slotOf(key);
     if (!s) return;
     cancelled.current.add(key);
@@ -349,17 +382,30 @@ export default function CloudAndroid({ role, onLocked }) {
       return;
     }
     const prev = s.phase;
+    if (s.kept && !wipe && prev === "idle" && asleep(s)) return; // da tat roi
     patch(key, { phase: "stopping" });
     try {
-      await post({ action: "stop", sandboxId: s.sandboxId });
+      const r = await post({ action: "stop", sandboxId: s.sandboxId, ...(wipe ? { wipe: true } : {}) });
+      if (r?.kept) {
+        // May duoc giu: chi tat -> the van con, bam "Bat may" de dung tiep voi du lieu cu
+        patch(key, { phase: "idle", state: "stopping", iframeUrl: null, shown: false, error: null, retry: 0 });
+        toast.success(why ? `${why} – đã tắt máy` : "Đã tắt máy", { description: "Dữ liệu Android vẫn còn nguyên – lần sau bấm Bật máy để dùng tiếp." });
+        setTimeout(() => syncRef.current?.(), 6000); // cap nhat "dang tat" -> "da tat"
+        return;
+      }
       drop(key);
-      toast.success(why || "Đã ngắt máy", { description: "Link đã bị thu hồi, máy Android đang được xóa." });
+      toast.success(wipe ? "Đã xóa hẳn máy" : why || "Đã ngắt máy", { description: "Link đã bị thu hồi, máy Android đang được xóa." });
       load();
     } catch (err) {
       patch(key, { phase: prev === "launching" ? "idle" : prev, error: err.message || "Không ngắt được" });
       toast.error("Ngắt thất bại – thử lại", { description: err.message });
     }
   }, [drop, load, patch, slotOf]);
+
+  const wipe = useCallback((key) => stop(key, "", { wipe: true }), [stop]);
+  const wakeAll = useCallback(() => {
+    slotsRef.current.filter((s) => s.sandboxId && s.phase === "idle").forEach((s) => reconnect(s.key));
+  }, [reconnect]);
 
   const stopAll = useCallback((why) => {
     slotsRef.current.forEach((s) => stop(s.key, why));
@@ -370,7 +416,7 @@ export default function CloudAndroid({ role, onLocked }) {
     if (!s || s.shown || !s.iframeUrl) return;
     patch(key, { shown: true });
     toast.success(slotsRef.current.length > 1 ? `Máy ${slotsRef.current.indexOf(s) + 1} đã sẵn sàng` : "Cloud Android đã sẵn sàng", {
-      description: `Mất ${Math.max(1, Math.round((Date.now() - (s.startedAt || Date.now())) / 1000))} giây – nhớ Ngắt khi xong.`,
+      description: `Mất ${Math.max(1, Math.round((Date.now() - (s.startedAt || Date.now())) / 1000))} giây – ${s.kept ? "xong việc bấm Tắt máy (dữ liệu vẫn giữ)" : "nhớ Ngắt khi xong"}.`,
     });
   }, [patch, slotOf]);
 
@@ -387,18 +433,22 @@ export default function CloudAndroid({ role, onLocked }) {
     const kept = cur.filter((s) => !s.sandboxId || known.has(s.sandboxId) || s.phase === "launching" || s.phase === "stopping");
     const have = new Set(kept.map((s) => s.sandboxId));
     const added = server.filter((m) => !have.has(m.sandboxId))
-      .map((m) => ({ key: newKey(), sandboxId: m.sandboxId, endsAt: m.endsAt || null, phase: "idle", step: "reconnect", shown: false }));
-    const auto = restored.current ? [] : added.filter((s) => ours.has(s.sandboxId)).map((s) => s.key);
+      .map((m) => ({ key: newKey(), sandboxId: m.sandboxId, state: m.state, kept: Boolean(m.kept), endsAt: m.endsAt || null, phase: "idle", step: "reconnect", shown: false }));
+    // Vua tai lai trang -> tu ket noi lai may DANG CHAY cua tab nay (may da tat thi cho bam Bat may, khong tu ton luot)
+    const auto = restored.current ? [] : added.filter((s) => ours.has(s.sandboxId) && !asleep(s)).map((s) => s.key);
     restored.current = true;
     const next = [...kept.map((s) => {
       const m = server.find((x) => x.sandboxId === s.sandboxId);
-      return m?.endsAt && !s.endsAt ? { ...s, endsAt: m.endsAt } : s;
+      if (!m) return s;
+      // Dang khoi dong / dang xem thi giu trang thai tai cho (server co the con bao "stopped" vai giay)
+      return { ...s, kept: Boolean(m.kept), endsAt: s.endsAt || m.endsAt || null, ...(s.phase === "idle" ? { state: m.state } : {}) };
     }), ...added];
     slotsRef.current = next;
     commit(() => next);
     // Vua tai lai trang (may cua tab nay) -> ket noi lai ngay, khong bat bam
     auto.forEach((key) => reconnect(key));
   }, [commit, load, reconnect]);
+  syncRef.current = sync;
 
   useEffect(() => {
     const q = readQuality();
@@ -492,14 +542,17 @@ export default function CloudAndroid({ role, onLocked }) {
     : vipOut ? `Bạn đã dùng ${status.daily.used}/${status.daily.max} phiên hôm nay – reset 00:00 UTC (07:00 giờ VN)`
     : null;
   const canStart = Boolean(status) && !blockReason && room > 0 && !launchingAny;
+  const wakeable = slots.filter((s) => s.sandboxId && s.phase === "idle").length;
   const two = canStart && room >= 2 && (q?.minute?.remaining == null || q.minute.remaining >= 2) && (status?.daily?.used == null || status.daily.max - status.daily.used >= 2);
 
   return (
     <div className="space-y-3" data-testid="cloud-android">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-xs leading-relaxed text-stone-500">
-          Android 14 thật chạy trên máy InstaBox (không Google Play). Mỗi máy tốn 1 lượt tạo máy của gói;
-          {status?.maxMinutes ? ` tối đa ${status.maxMinutes} phút / phiên,` : ""} tải lại trang vẫn giữ máy, tự ngắt khi đóng tab hoặc rời tab quá 5 phút.
+          Android 14 thật chạy trên máy InstaBox (không Google Play).{" "}
+          {status?.keep
+            ? <>Máy của bạn được <b className="text-stone-300">giữ lâu dài</b>: Tắt máy, đóng tab hay rời tab quá 5 phút chỉ tắt máy – app, tài khoản, file Android còn nguyên; lần sau bấm <b className="text-stone-300">Bật máy</b> để dùng tiếp. Chỉ nút Xóa mới xóa hẳn.</>
+            : <>Mỗi máy tốn 1 lượt tạo máy của gói;{status?.maxMinutes ? ` tối đa ${status.maxMinutes} phút / phiên,` : ""} tải lại trang vẫn giữ máy, tự ngắt khi đóng tab hoặc rời tab quá 5 phút.</>}
         </p>
         <Button size="sm" icon={RefreshCw} busy={loading} onClick={sync}>Làm mới</Button>
       </div>
@@ -561,8 +614,13 @@ export default function CloudAndroid({ role, onLocked }) {
             Bật 2 máy cùng lúc
           </Button>
         )}
-        {slots.length > 1 && (
-          <Button variant="danger" icon={PowerOff} onClick={() => stopAll("Đã ngắt tất cả máy")} data-testid="cloud-stop-all">Ngắt tất cả</Button>
+        {wakeable > 1 && (
+          <Button variant="primary" icon={Power} onClick={wakeAll} data-testid="cloud-wake-all">Bật lại cả {wakeable} máy</Button>
+        )}
+        {slots.filter((s) => !(s.phase === "idle" && s.kept && asleep(s))).length > 1 && (
+          <Button variant={status?.keep ? "secondary" : "danger"} icon={PowerOff} onClick={() => stopAll(status?.keep ? "Đã tắt tất cả máy" : "Đã ngắt tất cả máy")} data-testid="cloud-stop-all">
+            {status?.keep ? "Tắt tất cả" : "Ngắt tất cả"}
+          </Button>
         )}
         {held > 0 && (
           <span className="text-xs text-stone-500" data-testid="cloud-held">Đang dùng {held}{limit != null ? `/${limit}` : ""} máy</span>
@@ -573,7 +631,7 @@ export default function CloudAndroid({ role, onLocked }) {
         <div className="@container">
           <div className={`grid gap-3 ${slots.length > 1 ? "@3xl:grid-cols-2" : ""}`}>
             {slots.map((s, i) => (
-              <Machine key={s.key} slot={s} index={i} total={slots.length} now={now} onReconnect={reconnect} onStop={stop} onFrameReady={frameReady} />
+              <Machine key={s.key} slot={s} index={i} total={slots.length} now={now} onReconnect={reconnect} onStop={stop} onWipe={wipe} onFrameReady={frameReady} />
             ))}
           </div>
         </div>
