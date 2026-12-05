@@ -13,13 +13,11 @@ import { useE2ECrash } from "../_lib/e2e";
 
 let seq = 0;
 
-/** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=browser&q=... */
+/** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=calculator&expr=... */
 function appPayload(app, params) {
-  const q = params.get("q"), url = params.get("url"), expr = params.get("expr");
-  if (app === "browser") return q ? { search: q } : url ? { url } : undefined;
+  const url = params.get("url"), expr = params.get("expr");
   if (app === "calculator" && expr) return { expr };
   if (app === "cinema" && url) return { url };
-  if (app === "feed" && url) return { urls: [url] };
   // /?app=system&section=theme (lien ket tu /settings/theme): cuon toi bo chuyen theme
   if (app === "system" && params.get("section") === "theme") return { section: "theme", seq: Date.now() };
   return undefined;

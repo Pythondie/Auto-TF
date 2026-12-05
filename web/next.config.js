@@ -67,10 +67,10 @@ const nextConfig = {
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Texture hinh nen vu tru (Trai Dat NASA Blue / Black Marble) - doi noi dung thi doi ten file
       { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
-      // Moi API mac dinh no-store; RIENG reader/search, metadata phim (movies/*), daily-quote va /api/sync?scope=public
+      // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote va /api/sync?scope=public
       // tu dat Cache-Control (CDN cache noi dung cong khai)
       {
-        source: "/api/:path((?!reader$|search$|sync$|movies$|movies/|daily-quote$).*)",
+        source: "/api/:path((?!sync$|movies$|movies/|daily-quote$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {

@@ -8,7 +8,6 @@ import { telegram } from "./mocks/server.mjs";
 const { purgeExpiredOtp, checkSharedStreams, formatReport, runMaintenance } = await import("../lib/maintenance.js");
 const { addSchedule, readAutopilot, setRetry, tick, cancelSchedule } = await import("../lib/autopilot.js");
 const { discoverAutomations, parseTriggers, slugOf } = await import("../lib/workflow-catalog.js");
-const { parseFeed, parseSource } = await import("../lib/youtube-rss.js");
 const { invalidate } = await import("../lib/github.js");
 
 const now = Date.now();
@@ -243,20 +242,4 @@ test("formatReport: phan nao loi thi bao loi phan do", () => {
   const text = formatReport({ at: new Date(now).toISOString(), otp: { skipped: "Chưa cấu hình Turso" }, streams: { error: "x" }, workflows: { error: "GitHub HTTP 401" }, autopilot: { error: "y" } });
   assert.match(text, /lỗi đọc GitHub \(GitHub HTTP 401\)/);
   assert.match(text, /OTP: Chưa cấu hình Turso/);
-});
-
-// ---------------------------------------------------------------------------------------------- RSS YouTube
-test("RSS YouTube: nhan dang nguon + phan tich feed", () => {
-  assert.deepEqual(parseSource("UCaaaaaaaaaaaaaaaaaaaaaa"), { type: "channel", id: "UCaaaaaaaaaaaaaaaaaaaaaa" });
-  assert.deepEqual(parseSource("https://www.youtube.com/playlist?list=PLabcdefghijkl"), { type: "playlist", id: "PLabcdefghijkl" });
-  assert.deepEqual(parseSource("youtube.com/@VTV24"), { type: "handle", id: "@VTV24" });
-  assert.equal(parseSource("https://evil.example/@x"), null);
-  const feed = parseFeed(`<?xml version="1.0"?><feed><title>Kênh &amp; Bạn</title>
-    <entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>Video &quot;1&quot;</title><link rel="alternate" href="https://www.youtube.com/shorts/AAAAAAAAAAA"/>
-    <author><name>Tác giả</name></author><published>2026-11-27T10:00:00+00:00</published></entry>
-    <entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>Dài</title><link rel="alternate" href="https://www.youtube.com/watch?v=BBBBBBBBBBB"/></entry></feed>`);
-  assert.equal(feed.title, "Kênh & Bạn");
-  assert.equal(feed.entries.length, 2);
-  assert.deepEqual(feed.entries[0], { id: "AAAAAAAAAAA", title: 'Video "1"', published: "2026-11-27T10:00:00+00:00", author: "Tác giả", short: true });
-  assert.equal(feed.entries[1].short, false);
 });

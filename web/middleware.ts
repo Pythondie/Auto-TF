@@ -180,7 +180,7 @@ function buildCsp(nonce: string): string {
     // 'strict-dynamic': chi script co nonce (va script do chung nap) duoc chay -> chan XSS inline
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    // Anh / video / iframe ben ngoai cho cac ung dung tren Dock (Rap phim, Short Feed, Trinh duyet ao).
+    // Anh / video / iframe ben ngoai cho cac ung dung tren Dock (Rap phim, Dien thoai ao).
     // Chi noi long nguon TAI NGUYEN; script van chi chay khi co nonce (khong the chen script tu cac nguon nay).
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
@@ -189,7 +189,7 @@ function buildCsp(nonce: string): string {
     "media-src 'self' blob: https:",
     // 'self': iframe sandbox cua Tram Game (/arcade/play)
     // https://dashboard.instabox.sh: trinh xem desktop cua Trinh gia lap (chi admin) - khai bao DICH DANH, khong wildcard.
-    // https: (co tu truoc) cho Trinh duyet ao / Rap phim / Short Feed nhung trang https bat ky.
+    // https: (co tu truoc) cho Rap phim nhung trang / trinh phat https bat ky.
     "frame-src 'self' https://dashboard.instabox.sh https:",
     "worker-src 'self'",
     "manifest-src 'self'",

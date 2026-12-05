@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Gem, Globe, Smartphone, TabletSmartphone, Workflow } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Database, Gem, TabletSmartphone, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -60,15 +60,6 @@ export const APPS = [
     component: lazyApp(() => import("./Calculator")),
   },
   {
-    id: "browser",
-    title: "Trình duyệt",
-    icon: Globe,
-    tint: "text-slate-300",
-    size: "w-[1000px] h-[680px]",
-    keywords: "trinh duyet browser web url tab proxy doc",
-    component: lazyApp(() => import("./MiniBrowser")),
-  },
-  {
     id: "cinema",
     title: "Rạp phim",
     icon: Clapperboard,
@@ -77,15 +68,6 @@ export const APPS = [
     mini: true,
     keywords: "rap phim cinema video youtube mp4 m3u8 hls iptv kenh tv truyen hinh",
     component: lazyApp(() => import("./Cinema")),
-  },
-  {
-    id: "feed",
-    title: "Short Feed",
-    icon: Smartphone,
-    tint: "text-violet-300",
-    size: "w-[440px] h-[780px]",
-    keywords: "short feed tiktok shorts video ngan luot",
-    component: lazyApp(() => import("./ShortFeed")),
   },
   {
     id: "phone",

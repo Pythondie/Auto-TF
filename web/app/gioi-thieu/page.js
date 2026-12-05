@@ -3,8 +3,8 @@
 // (khong style inline -> hop CSP nonce). Noi dung tieng Viet, giu tinh than "Loi sam" / Hau Tuoc Tro Tan.
 import Link from "next/link";
 import {
-  Activity, ArrowRight, Calculator, Clapperboard, Command, Database, Flame, Gamepad2, Globe, Keyboard,
-  Palette, RotateCcw, ScrollText, ShieldCheck, Smartphone, TabletSmartphone, Workflow, Zap,
+  Activity, ArrowRight, Calculator, Clapperboard, Command, Database, Flame, Gamepad2, Keyboard,
+  Palette, RotateCcw, ScrollText, ShieldCheck, TabletSmartphone, Workflow, Zap,
 } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import { buttonClass } from "../_ui/Button";
@@ -14,16 +14,14 @@ import JsonLd from "../_components/JsonLd";
 
 export const metadata = pageMeta({
   title: "Giới thiệu",
-  description: "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày, Rạp phim, Trình duyệt, Short Feed, Kho dữ liệu, Trạm Game và 4 giao diện Tro Tàn, Huyết Nguyệt, Băng Giá, Cổ Tự.",
+  description: "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày, Rạp phim, Điện thoại ảo, Máy tính, Kho dữ liệu, Trạm Game và 4 giao diện Tro Tàn, Huyết Nguyệt, Băng Giá, Cổ Tự.",
   path: "/gioi-thieu",
 });
 
 const APPS = [
   { icon: Workflow, name: "Automation Control", tint: "text-violet-400", text: "Chạy và theo dõi workflow GitHub Actions, xác thực qua Telegram." },
   { icon: Calculator, name: "Máy tính", tint: "text-accent-300", text: "Biểu thức, đổi hệ DEC / HEX / BIN, lịch sử phép tính." },
-  { icon: Globe, name: "Trình duyệt", tint: "text-slate-300", text: "Nhiều tab, chế độ đọc sạch quảng cáo, dấu trang trên máy." },
   { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB." },
-  { icon: Smartphone, name: "Short Feed", tint: "text-violet-300", text: "Cuộn video ngắn theo chiều dọc như mạng xã hội, không thuật toán." },
   { icon: TabletSmartphone, name: "Điện thoại ảo", tint: "text-emerald-300", text: "Ghi chú, danh bạ, đồng hồ chạy ngay trên trình duyệt; VIP mở máy Cloud Android 14 thật." },
   { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
   { icon: Activity, name: "Hệ thống", tint: "text-sky-300", text: "Bộ nhớ, ngoại tuyến, đổi giao diện và kiểm tra sức khỏe máy chủ." },

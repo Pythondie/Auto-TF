@@ -5,7 +5,7 @@ export default function manifest() {
     id: "/",
     name: "Tộc vinhuni · Auto-TF",
     short_name: "Tộc vinhuni",
-    description: "WebOS dark-fantasy: Lời sấm mỗi ngày, Rạp phim, Trình duyệt, Short Feed, Kho dữ liệu, Trạm Game – dùng được cả khi ngoại tuyến.",
+    description: "WebOS dark-fantasy: Lời sấm mỗi ngày, Rạp phim, Điện thoại ảo, Kho dữ liệu, Trạm Game – dùng được cả khi ngoại tuyến.",
     lang: "vi",
     start_url: "/?source=pwa",
     scope: "/",
@@ -22,8 +22,6 @@ export default function manifest() {
     ],
     shortcuts: [
       { name: "Rạp phim", url: "/?app=cinema", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Short Feed", url: "/?app=feed", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Trình duyệt", url: "/?app=browser", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Hệ thống", url: "/?app=system", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Giới thiệu", url: "/gioi-thieu", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
