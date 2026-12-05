@@ -126,7 +126,11 @@ jobs:
             // Anh LCP: co fetchpriority / nam san trong HTML / khong lazy? (insight Lighthouse 12)
             const disc = a["lcp-discovery-insight"]?.details?.items?.find?.((x) => x?.type === "checklist")?.items;
             const lcpDisc = disc ? Object.entries(disc).map(([k, v]) => `${k}=${v.value ? "ok" : "KHONG"}`).join(",") : "-";
-            const obs = `lcpAnh=[${lcpDisc}] obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
+            // Request anh LCP trong trace QUAN SAT: bat dau / xong (ms tu request dau), uu tien, co phai preload
+            const lcpUrl = items[0]?.items?.[0]?.node?.snippet?.match(/src="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&");
+            const lr = lcpUrl && (a["network-requests"]?.details?.items || []).find((r) => r.url === lcpUrl || (r.resourceType === "Image" && r.url.split("/").pop() === lcpUrl.split("/").pop()));
+            const lcpReq = lr ? `${lr.url.split("/").slice(-2).join("/").slice(0, 30)}@${Math.round(lr.networkRequestTime - t0)}-${Math.round(lr.networkEndTime - t0)} ${lr.priority}${lr.isLinkPreload ? " preload" : ""}` : "-";
+            const obs = `lcpAnh=[${lcpDisc}] lcpReq=[${lcpReq}] obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
             return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
