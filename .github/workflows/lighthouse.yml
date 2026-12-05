@@ -13,6 +13,10 @@ on:
         description: "So lan do trang chu (lay trung vi)"
         default: "5"
         required: true
+      pages:
+        description: "Cac trang phu (cach nhau dau cach, moi trang do 2 lan)"
+        default: "/gioi-thieu /cinema /pricing /arcade"
+        required: false
 
 permissions:
   contents: read
@@ -37,6 +41,7 @@ jobs:
         env:
           SITE: ${{ inputs.site }}
           RUNS: ${{ inputs.runs }}
+          PAGES: ${{ inputs.pages }}
         run: |
           set -u
           mkdir -p lh
@@ -50,7 +55,7 @@ jobs:
             done
           }
           measure / "$RUNS"
-          for p in /gioi-thieu /cinema /pricing /arcade; do measure "$p" 2; done
+          for p in ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do measure "$p" 2; done
 
       - name: Tong hop
         run: |
@@ -67,7 +72,14 @@ jobs:
             const boot = (a["bootup-time"]?.details?.items || []).slice(0, 3).map((i) => `${String(i.url).replace(/^https?:\/\/[^/]+/, "").slice(-40)}=${Math.round(i.total)}ms`);
             // inspector-issues: loai issue DevTools (vd. contentSecurityPolicyIssue, cookieIssue) + mo ta ngan
             const issues = (a["inspector-issues"]?.details?.items || []).map((i) => `${i.issueType}${i.subItems?.items?.[0] ? ":" + JSON.stringify(i.subItems.items[0]).slice(0, 90) : ""}`);
-            return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot };
+            // Moc QUAN SAT (khong mo phong) + font / script / css xong truoc LCP quan sat -> biet LCP mo phong phu thuoc gi
+            const m = a.metrics?.details?.items?.[0] || {};
+            const t0 = (a["network-requests"]?.details?.items || []).reduce((x, r) => Math.min(x, r.networkRequestTime ?? Infinity), Infinity);
+            const deps = (a["network-requests"]?.details?.items || [])
+              .filter((r) => ["Font", "Script", "Stylesheet"].includes(r.resourceType) && r.networkEndTime - t0 <= (m.observedLargestContentfulPaint ?? 0))
+              .map((r) => `${r.resourceType[0]}:${String(r.url).split("/").pop().slice(0, 22)}@${Math.round(r.networkEndTime - t0)}`);
+            const obs = `obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
+            return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
             const r = JSON.parse(fs.readFileSync("lh/" + f, "utf8"));
@@ -88,7 +100,7 @@ jobs:
             runs.sort((x, y) => x.perf - y.perf);
             const m = runs[Math.floor(runs.length / 2)];
             rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
-            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")}`);
+            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
           }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
           EOF
