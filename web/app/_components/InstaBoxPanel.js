@@ -36,6 +36,7 @@ const EVENT_VI = {
 };
 const VIA_VI = { phone: "Điện thoại Cloud", emulator: "Trình giả lập", admin: "Bảng InstaBox" };
 const ACTION_VI = { start: "Khởi động", resume: "Tiếp tục", suspend: "Tạm dừng", stop: "Dừng", delete: "Dọn dẹp" };
+const OP_VI = { start: "khởi động", resume: "đánh thức", suspend: "tạm dừng", stop: "dừng", delete: "bị xóa", create: "được tạo", restart: "khởi động lại" };
 const BUSY_STATES = new Set(["creating", "starting", "stopping", "suspending", "resuming", "deleting"]);
 
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "—");
@@ -125,6 +126,16 @@ export default function InstaBoxPanel() {
       const d = await api("/api/instabox");
       setData(d);
       setLoadError("");
+      // May dang co thao tac chay (do trang khac / Dien thoai ao / InstaBox tu lam) -> theo doi luon, khoa nut toi khi xong
+      setOps((s) => {
+        let next = s;
+        for (const m of d.machines || []) {
+          if (!m.operationId || s[m.id]?.id === m.operationId) continue;
+          next = next === s ? { ...s } : next;
+          next[m.id] = { id: m.operationId, machineId: m.id, type: null, state: "running", phase: null };
+        }
+        return next;
+      });
       setNow(Date.now());
       setRunForm((f) => (f.id && d.machines?.some((m) => m.id === f.id) ? f : { ...f, id: d.machines?.find((m) => m.state === "running")?.id || "" }));
     } catch (err) {
@@ -154,6 +165,14 @@ export default function InstaBoxPanel() {
     return () => clearInterval(t);
   }, [open, visible]);
 
+  // May o trang thai chuyen tiep (dang xoa / dang khoi dong...) ma khong co thao tac nao de theo doi -> tu lam moi sau 5 giay
+  const drifting = Boolean(data?.machines?.some((m) => BUSY_STATES.has(m.state) && !(ops[m.id] && (ops[m.id].state === "queued" || ops[m.id].state === "running"))));
+  useEffect(() => {
+    if (!open || !visible || !drifting || loading) return undefined;
+    const t = setTimeout(load, 5000);
+    return () => clearTimeout(t);
+  }, [open, visible, drifting, loading, load, data]);
+
   // Theo doi thao tac dang chay: long-poll ?op= (server cho toi da 6 giay) -> xong thi tai lai trang thai
   const pendingOps = Object.values(ops).filter((o) => o && (o.state === "queued" || o.state === "running"));
   const pendingKey = pendingOps.map((o) => o.id).join(",");
@@ -177,7 +196,7 @@ export default function InstaBoxPanel() {
               continue;
             }
             setOps((s) => ({ ...s, [op.machineId]: operation }));
-            const label = ACTION_VI[operation.type] || (operation.type === "create" ? "Tạo máy" : operation.type);
+            const label = ACTION_VI[operation.type] || (operation.type === "create" ? "Tạo máy" : operation.type || "Thao tác");
             const text = operation.state === "succeeded" ? `${label}: xong` : `${label} lỗi: ${operation.error?.message || operation.error?.code || "?"}`;
             addLog(operation.state === "succeeded", text);
             say(operation.state === "succeeded", text);
@@ -213,8 +232,15 @@ export default function InstaBoxPanel() {
     try {
       const { operation } = await api("/api/instabox", { method: "POST", body: JSON.stringify({ action, id: m.id, name: m.name }) });
       setOps((s) => ({ ...s, [m.id]: operation }));
-      addLog(true, `${ACTION_VI[action]} ${m.name}: đã gửi`);
-      say(true, `${ACTION_VI[action]} ${m.name}: đang thực hiện…`);
+      if (operation?.conflict) {
+        // Server tra thao tac DANG CHAY tren may (vd. Dien thoai ao dang bat may / may dang bi xoa) -> theo doi thay vi bao loi
+        const doing = OP_VI[operation.type] || "xử lý";
+        addLog(true, `${m.name}: máy đang ${doing} – đang theo dõi`);
+        say(true, `${m.name} đang ${doing} (thao tác khác đã chạy trước). Mình theo dõi tới khi xong rồi bạn bấm lại nếu cần.`);
+      } else {
+        addLog(true, `${ACTION_VI[action]} ${m.name}: đã gửi`);
+        say(true, `${ACTION_VI[action]} ${m.name}: đang thực hiện…`);
+      }
     } catch (err) {
       addLog(false, `${ACTION_VI[action]} ${m.name}: ${err.message}`);
       say(false, err.message);
@@ -499,7 +525,9 @@ export default function InstaBoxPanel() {
                     const op = ops[m.id];
                     const opBusy = op && (op.state === "queued" || op.state === "running");
                     const [label, cls] = STATE_VI[m.state] || [m.state, "text-stone-300 border-white/15"];
-                    const lock = opBusy || BUSY_STATES.has(m.state);
+                    // operationId tu InstaBox = may con thao tac chay do (ke ca do trang khac gui) -> khoa, tru khi da biet no xong
+                    const opDone = op && op.id === m.operationId && (op.state === "succeeded" || op.state === "failed");
+                    const lock = opBusy || BUSY_STATES.has(m.state) || Boolean(m.operationId && !opDone);
                     const btn = (action, Icon, variant = "secondary") => (
                       <Button key={action} size="sm" variant={armed === `${action}:${m.id}` ? (action === "delete" ? "danger" : "primary") : variant} icon={Icon}
                         busy={busy === `${action}:${m.id}`} disabled={lock} onClick={() => act(m, action)} onBlur={() => setArmed("")}>
@@ -511,7 +539,7 @@ export default function InstaBoxPanel() {
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-2 text-sm text-stone-100">
                             <span className="truncate font-medium">{m.name}</span>
-                            <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>{opBusy ? `${label} · ${op.phase || op.state}` : label}</span>
+                            <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>{opBusy ? `${label} · ${op.type ? OP_VI[op.type] || op.type : "đang xử lý"}${op.phase ? ` (${op.phase})` : ""}` : label}</span>
                             {m.ours && <span className="text-[11px] text-stone-500">tạo từ website</span>}
                             {data.accounts?.length > 1 && m.account && <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-stone-400">TK {m.account}</span>}
                           </p>

@@ -158,7 +158,7 @@ export function describeError(err) {
     case "rate_limited": return `Vượt hạn ngạch: ${REASON_VI[err.reason] || "quá nhiều lượt khởi động"}${wait}`;
     case "quota_exceeded": return `Vượt giới hạn gói: ${err.message}${wait}`;
     case "machine_not_running": return "Máy đang dừng / tạm dừng – bấm Khởi động trước";
-    case "operation_conflict": return "Máy đang bận một thao tác khác – đợi vài giây";
+    case "operation_conflict": return "Máy đang có thao tác khác chạy dở (khởi động / dừng / xóa) – đợi thao tác đó xong rồi thử lại";
     case "no_capacity": return `InstaBox đang hết chỗ${wait || " – thử lại sau ít phút"}`;
     case "template_not_allowed": return "Gói Free chỉ tạo từ agent-browser / android / omarchy hoặc snapshot";
     case "machine_cooldown": return `Máy đang nghỉ sau khi chạy quá thời gian tối đa${wait}`;
@@ -488,10 +488,23 @@ export async function machineAction(id, action) {
   if (!validId(id)) throw new InstaBoxError("ID máy không hợp lệ", { code: "bad_request", status: 400 });
   if (!ACTIONS.includes(action)) throw new InstaBoxError("Thao tác không hợp lệ", { code: "bad_request", status: 400 });
   const path = `/v1/machines/${encodeURIComponent(id)}`;
-  const op = await onMachine(id, () => (action === "delete"
-    ? ib(path, { method: "DELETE", headers: { "X-Confirm-Delete": id }, timeoutMs: WRITE_TIMEOUT_MS })
-    : ib(`${path}/${action}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS })));
-  return slimOperation(op);
+  return onMachine(id, async () => {
+    try {
+      const op = await (action === "delete"
+        ? ib(path, { method: "DELETE", headers: { "X-Confirm-Delete": id }, timeoutMs: WRITE_TIMEOUT_MS })
+        : ib(`${path}/${action}`, { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS }));
+      return slimOperation(op);
+    } catch (err) {
+      // Dang co thao tac khac tren may (vd. trang Dien thoai ao dang bat may, hoac may dang bi xoa):
+      // khong bao loi "dang ban" -> tra thao tac DANG CHAY de giao dien theo doi toi khi xong.
+      if (!(err instanceof InstaBoxError) || err.code !== "operation_conflict") throw err;
+      const m = await ib(path, { timeoutMs: READ_TIMEOUT_MS }).catch(() => null);
+      if (!m?.operationId) throw err;
+      const op = await ib(`/v1/operations/${encodeURIComponent(m.operationId)}`, { timeoutMs: READ_TIMEOUT_MS }).catch(() => null);
+      if (!op) throw err;
+      return { ...slimOperation({ ...op, machineId: op.machineId || id }), conflict: true, requested: action };
+    }
+  });
 }
 
 /** Tien do 1 thao tac (long-poll toi da waitSeconds). */
@@ -587,6 +600,8 @@ export async function instaboxDigest(now = Date.now()) {
   const s = await instaboxStatus(now);
   if (!s.connected) return { error: Object.values(s.errors || {})[0] || "mất kết nối" };
   const running = s.machines.filter((m) => m.state === "running").length;
-  const day = s.quota?.windows?.find((w) => w.window === "day");
-  return { machines: s.machines.length, running, snapshots: s.snapshots.length, dayUsed: day?.used ?? null, dayMax: day?.max ?? null, tier: s.quota?.tier };
+  // Nhieu tai khoan: cong luot tao may hom nay cua moi tai khoan (khong chi TK 1)
+  const days = s.accounts ? s.accounts.map((a) => a.day).filter(Boolean) : [s.quota?.windows?.find((w) => w.window === "day")].filter(Boolean);
+  const sum = (k) => (days.length && days.every((d) => d[k] != null) ? days.reduce((t, d) => t + d[k], 0) : null);
+  return { machines: s.machines.length, running, snapshots: s.snapshots.length, dayUsed: sum("used"), dayMax: sum("max"), tier: s.quota?.tier, accounts: s.accounts?.length || 1 };
 }

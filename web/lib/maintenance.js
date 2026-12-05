@@ -172,7 +172,7 @@ export function formatReport(r) {
   const ib = r.instabox; // chi hien khi da cau hinh INSTABOX_API_KEY
   if (ib?.error) lines.push(`🧪 InstaBox: lỗi – ${ib.error}`);
   else if (ib && !ib.skipped) {
-    lines.push(`🧪 InstaBox: ${ib.machines} máy (${ib.running} đang chạy) · ${ib.snapshots} snapshot${ib.dayMax ? ` · lượt tạo hôm nay ${ib.dayUsed}/${ib.dayMax}` : ""}${ib.running ? " · nhớ dọn dẹp khi xong việc" : ""}`);
+    lines.push(`🧪 InstaBox${ib.accounts > 1 ? ` (${ib.accounts} tài khoản)` : ""}: ${ib.machines} máy (${ib.running} đang chạy) · ${ib.snapshots} snapshot${ib.dayMax ? ` · lượt tạo hôm nay ${ib.dayUsed}/${ib.dayMax}` : ""}${ib.running ? " · nhớ dọn dẹp khi xong việc" : ""}`);
   }
   return lines.join("\n");
 }
