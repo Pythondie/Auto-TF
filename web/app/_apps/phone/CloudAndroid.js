@@ -386,6 +386,13 @@ export default function CloudAndroid({ role, onLocked }) {
     patch(key, { phase: "stopping" });
     try {
       const r = await post({ action: "stop", sandboxId: s.sandboxId, ...(wipe ? { wipe: true } : {}) });
+      if (r?.kept && r.pending) {
+        // InstaBox con dang lam thao tac khac tren may (vd. vua khoi dong) -> chua tat duoc
+        patch(key, { phase: "idle", iframeUrl: null, shown: false, error: "Máy đang bận một thao tác khác nên chưa tắt được – đợi vài giây rồi bấm Tắt máy lại.", retry: 0 });
+        toast.error("Chưa tắt được máy", { description: "Máy đang bận – thử lại sau vài giây." });
+        syncRef.current?.();
+        return;
+      }
       if (r?.kept) {
         // May duoc giu: chi tat -> the van con, bam "Bat may" de dung tiep voi du lieu cu
         patch(key, { phase: "idle", state: "stopping", iframeUrl: null, shown: false, error: null, retry: 0 });

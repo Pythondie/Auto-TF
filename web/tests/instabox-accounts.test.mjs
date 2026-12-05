@@ -319,3 +319,47 @@ test("giu may admin: INSTABOX_PHONE_ADMIN_KEEP=0 -> Ngat xoa may nhu cu; phien V
     delete process.env.INSTABOX_PHONE_ADMIN_KEEP;
   }
 });
+
+test("giu may admin: admin ket noi lai may cua VIP (phien ghi 'admin') -> bo roi van XOA may VIP (tra slot); loi mang -> khong xoa nham may admin", async () => {
+  const v = ID("s");
+  const a = ID("t");
+  mock = accounts({ 1: { machines: [phoneOf(v, VIP.owner)] }, 2: { machines: [phoneOf(a, "admin")] } });
+  await phone.launchPhone(ADMIN, { sandboxId: v }, NOW);
+  await phone.detachSessions(ADMIN, [v], NOW + 1000);
+  assert.deepEqual(await phone.reapDetached([v], NOW + 1000 + phone.DETACH_GRACE_MS + 1000), [v]);
+  assert.ok(mock.calls.some((c) => c.key === `DELETE /v1/machines/${v}`), "may VIP -> xoa");
+  // May admin: GET may loi 500 -> bo qua, khong xoa
+  await phone.launchPhone(ADMIN, { sandboxId: a }, NOW);
+  await phone.detachSessions(ADMIN, [a], NOW + 1000);
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => ((init.method || "GET") === "GET" && String(url).endsWith(`/v1/machines/${a}`)
+    ? new Response(JSON.stringify({ error: { code: "internal", message: "boom", retryable: false } }), { status: 500, headers: { "content-type": "application/json" } })
+    : real(url, init));
+  try {
+    assert.deepEqual(await phone.reapDetached([a], NOW + 1000 + phone.DETACH_GRACE_MS + 1000), []);
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.ok(!mock.calls.some((c) => c.key === `DELETE /v1/machines/${a}`), "khong bao gio xoa may admin vi loi mang");
+});
+
+test("giu may admin: Tat may luc may dang co thao tac (vua khoi dong) -> cho thao tac xong roi moi stop", async () => {
+  const id = ID("u");
+  const m = { ...phoneOf(id, "admin"), operationId: "op_boot_1" };
+  mock = accounts({ 1: { machines: [m] }, 2: { machines: [] } });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/v1/operations/op_boot_1")) delete m.operationId; // thao tac xong
+    return real(url, init);
+  };
+  try {
+    const r = await phone.stopPhone(ADMIN, id, NOW);
+    assert.equal(r.kept, true);
+    assert.equal(r.pending, false);
+  } finally {
+    globalThis.fetch = real;
+  }
+  const keys = mock.calls.map((c) => c.key);
+  assert.ok(keys.indexOf("GET /v1/operations/op_boot_1") < keys.indexOf(`POST /v1/machines/${id}/stop`), "cho thao tac truoc roi moi stop");
+  assert.ok(keys.includes(`POST /v1/machines/${id}/stop`));
+});
