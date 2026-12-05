@@ -9,7 +9,7 @@ export const FREE_LIMITS = { media_items: 50, browser_bookmarks: 30 };
 export const VIP_LIMITS = { media_items: TABLES.media_items.limit, browser_bookmarks: TABLES.browser_bookmarks.limit };
 
 export const FREE_PERKS = [
-  "Dùng mọi ứng dụng: Rạp phim, Short Feed, Trình duyệt ảo, Máy tính…",
+  "Dùng mọi ứng dụng: Rạp phim, Điện thoại ảo, Máy tính…",
   "Xem phim tối đa 720p",
   `Lưu tối đa ${FREE_LIMITS.media_items} phim / kênh và ${FREE_LIMITS.browser_bookmarks} bookmark – chỉ trên trình duyệt này (localStorage)`,
   "Vào phòng xem chung khi được mời (cần đăng nhập Telegram)",

@@ -264,20 +264,3 @@ async function fetchHops(url, { body, maxBytes, json, signal, hops, userAgent, a
   }
   throw new FetchError("Quá nhiều lần chuyển hướng", 508);
 }
-
-/**
- * Trang co cho phep nhung iframe tu `origin` khong (X-Frame-Options / CSP frame-ancestors).
- */
-export function frameable(meta, origin) {
-  const xfo = meta.xFrameOptions.toLowerCase();
-  if (xfo.includes("deny") || xfo.includes("sameorigin")) return { ok: false, reason: `X-Frame-Options: ${meta.xFrameOptions}` };
-  const fa = /(?:^|;)\s*frame-ancestors\s+([^;]*)/i.exec(meta.csp)?.[1]?.trim();
-  if (fa) {
-    const sources = fa.split(/\s+/);
-    const host = new URL(origin).host;
-    const allowed = sources.some((s) => s === "*" || s === "https:" || s.includes(host));
-    if (!allowed) return { ok: false, reason: `CSP frame-ancestors ${fa}` };
-  }
-  if (meta.status >= 400) return { ok: false, reason: `HTTP ${meta.status}` };
-  return { ok: true, reason: "" };
-}

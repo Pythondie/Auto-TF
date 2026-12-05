@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, Globe, House, Info, Palette, Search, SlidersHorizontal, Smartphone, Sparkles } from "lucide-react";
+import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
-import { looksLikeUrl, normalizeUrl, parseMedia } from "../_lib/media";
+import { looksLikeUrl, parseMedia } from "../_lib/media";
 import { readStore, writeStore } from "../_lib/storage";
 import { useDealsHidden } from "../_lib/deals";
 import { useTheme } from "../_theme/ThemeProvider";
@@ -92,7 +92,6 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   const items = useMemo(() => {
     const raw = debounced.trim();
     const dynamic = [];
-    const fallback = []; // "tim tren web" -> luon dung CUOI (khong che lenh khop)
 
     // Bieu thuc toan -> ket qua tuc thi
     if (raw && /[\d)]/.test(raw) && /^[\d\s+\-*/×÷^().,%!πa-z√]+$/i.test(raw) && /[+\-*/×÷^%!√(]|sqrt|sin|cos|tan|log|ln/i.test(raw)) {
@@ -104,7 +103,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
         });
       } catch { /* khong phai bieu thuc hop le */ }
     }
-    // Link video / URL
+    // Link video -> Rap phim
     if (raw && looksLikeUrl(raw)) {
       const media = parseMedia(raw);
       if (media) {
@@ -112,22 +111,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
           id: "cinema", group: "Liên kết", icon: Clapperboard, title: "Phát trong Rạp phim", subtitle: media.label,
           run: () => openApp("cinema", { url: raw }),
         });
-        if (media.kind === "tiktok" || media.kind === "tiktok-short" || (media.kind === "youtube" && media.short)) {
-          dynamic.push({
-            id: "feed", group: "Liên kết", icon: Smartphone, title: "Thêm vào Short Feed", subtitle: media.label,
-            run: () => openApp("feed", { urls: [raw] }),
-          });
-        }
       }
-      dynamic.push({
-        id: "browse", group: "Liên kết", icon: Globe, title: "Mở trong Trình duyệt", subtitle: normalizeUrl(raw),
-        run: () => openApp("browser", { url: normalizeUrl(raw) }),
-      });
-    } else if (raw.length > 2) {
-      fallback.push({
-        id: "search", group: "Liên kết", icon: Search, title: `Tìm “${raw}” trên web`, subtitle: "Mở trong Trình duyệt (chế độ đọc)",
-        run: () => openApp("browser", { search: raw }),
-      });
     }
 
     const all = [...commands, ...builtins];
@@ -148,7 +132,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
     // Ket qua khop that truoc, goi y sai chinh ta sau
     const exact = ranked.filter((c) => !c._hl.typo).slice(0, 40);
     const typos = ranked.filter((c) => c._hl.typo).slice(0, 5);
-    const list = [...dynamic, ...exact, ...typos, ...fallback];
+    const list = [...dynamic, ...exact, ...typos];
     list.noMatch = !dynamic.length && !exact.length && !typos.length;
     return list;
   }, [debounced, commands, builtins, recent, openApp]);
@@ -160,7 +144,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   }, [active]);
 
   function remember(id) {
-    if (!id || id === "calc" || id === "search" || id === "browse" || id === "cinema" || id === "feed") return; // lenh tam thoi
+    if (!id || id === "calc" || id === "cinema") return; // lenh tam thoi
     const next = [id, ...readStore(RECENT_KEY, []).filter((x) => x !== id)].slice(0, RECENT_MAX);
     writeStore(RECENT_KEY, next);
   }

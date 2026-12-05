@@ -27,7 +27,7 @@ const STEPS = [
         </li>
         <li className="flex gap-3">
           <MousePointerClick className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />
-          <span>Bảy ứng dụng chờ sẵn: Rạp phim, Trình duyệt, Short Feed, Kho dữ liệu…</span>
+          <span>Ứng dụng chờ sẵn: Rạp phim, Điện thoại ảo, Máy tính, Kho dữ liệu…</span>
         </li>
         <li className="flex gap-3">
           <Flame className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />

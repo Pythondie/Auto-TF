@@ -12,18 +12,17 @@ export const metadata = {
   openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: [OG_IMAGE] },
 };
 
-// schema.org: WebSite (ten site + o tim kiem -> bang lenh) + WebApplication (ung dung web mien phi, tieng Viet)
+// schema.org: WebSite (ten site) + WebApplication (ung dung web mien phi, tieng Viet)
 const LD = [
   {
     "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: SITE_URL, inLanguage: "vi", description: SITE_DESCRIPTION,
-    potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/?app=browser&q={search_term_string}`, "query-input": "required name=search_term_string" },
   },
   {
     "@context": "https://schema.org", "@type": "WebApplication", name: SITE_NAME, url: SITE_URL, inLanguage: "vi",
     applicationCategory: "UtilitiesApplication", operatingSystem: "Mọi trình duyệt hiện đại", browserRequirements: "Cần JavaScript",
     description: SITE_DESCRIPTION, image: `${SITE_URL}/icons/og-1200x630.jpg`,
     offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
-    featureList: ["Lời sấm mỗi ngày", "Rạp phim", "Trình duyệt chế độ đọc", "Short Feed", "Kho dữ liệu", "Trạm Game cổ điển", "4 giao diện", "Bảng lệnh Ctrl+K", "Dùng ngoại tuyến (PWA)"],
+    featureList: ["Lời sấm mỗi ngày", "Rạp phim", "Điện thoại ảo", "Máy tính", "Kho dữ liệu", "Trạm Game cổ điển", "4 giao diện", "Bảng lệnh Ctrl+K", "Dùng ngoại tuyến (PWA)"],
   },
 ];
 

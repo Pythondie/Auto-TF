@@ -6,7 +6,7 @@ export const SITE_URL = siteOrigin();
 export const SITE_NAME = "Tộc vinhuni";
 export const SITE_TAGLINE = "WebOS dark-fantasy";
 export const SITE_DESCRIPTION =
-  "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày của Hầu Tước Tro Tàn, Rạp phim, Trình duyệt, Short Feed, Kho dữ liệu, Trạm Game và 4 giao diện đổi tức thì.";
+  "Tộc vinhuni là một WebOS dark-fantasy chạy ngay trong trình duyệt: Lời sấm mỗi ngày của Hầu Tước Tro Tàn, Rạp phim, Điện thoại ảo, Kho dữ liệu, Trạm Game và 4 giao diện đổi tức thì.";
 export const SITE_KEYWORDS = [
   "Tộc vinhuni", "WebOS", "hệ điều hành web", "dark fantasy", "Lời sấm", "Hầu Tước Tro Tàn",
   "rạp phim online", "trình duyệt chế độ đọc", "short feed", "trạm game cổ điển", "PWA",

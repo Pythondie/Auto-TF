@@ -112,7 +112,7 @@ export default function Vault() {
           icon={Database}
           className="rounded-panel border border-dashed border-white/[0.08]"
           title="Hầm lưu trữ còn trống trơn"
-          description="Lưu kênh, phim hay dấu trang ở Rạp phim / Trình duyệt – hoặc nhập lại một file sao lưu JSON."
+          description="Lưu kênh, phim hay dấu trang ở Rạp phim – hoặc nhập lại một file sao lưu JSON."
           action={<Button size="sm" variant="primary" icon={Film} onClick={() => openApp("cinema")}>Mở Rạp phim</Button>}
           secondary={<Button size="sm" variant="ghost" icon={Upload} onClick={() => fileRef.current?.click()}>Nhập JSON</Button>}
         />
