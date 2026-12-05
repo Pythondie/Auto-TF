@@ -408,7 +408,7 @@ jobs:
           check '^referrer-policy: strict-origin-when-cross-origin' "Referrer-Policy"
           check '^permissions-policy: camera=\(\), microphone=\(\), geolocation=\(\)' "Permissions-Policy"
           check "^content-security-policy: .*script-src 'self' 'nonce-[^']+' 'strict-dynamic'" "CSP nonce"
-          check '^x-ratelimit-limit: 20' "Rate-limit headers"
+          check '^x-ratelimit-limit: 60' "Rate-limit headers"
           if grep -qiE '^content-security-policy:.*unsafe-inline' headers.txt; then bad+=("CSP co unsafe-inline"); fi
           nonce="$(grep -ioE "nonce-[A-Za-z0-9+/=]+" headers.txt | head -n 1 | cut -c7-)"
           total=$(grep -o '<script' home.html | wc -l)

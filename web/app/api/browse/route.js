@@ -10,7 +10,7 @@ const RESOLVE_HOSTS = new Set(["vm.tiktok.com", "vt.tiktok.com", "www.tiktok.com
 
 /**
  * Phan giai link rut gon cho Rap phim - KHONG phai proxy: chi theo redirect (doc header, khong tai body,
- * khong bao gio tra noi dung trang) va CHI cho danh sach ten mien o tren. Rate limit 20/phut/IP.
+ * khong bao gio tra noi dung trang) va CHI cho danh sach ten mien o tren. Rate limit 60/phut/IP (API).
  *   ?mode=resolve&url=...  -> { url } (URL cuoi)
  */
 export async function GET(request) {
