@@ -1,6 +1,7 @@
 import CinemaHome from "../_ui/CinemaHome";
 import { CinemaShell } from "../_ui/ui";
 import { pageMeta } from "@/lib/seo";
+import { peekTrending } from "@/lib/tmdb";
 
 export const metadata = pageMeta({
   title: "Rạp phim",
@@ -8,10 +9,14 @@ export const metadata = pageMeta({
   path: "/cinema",
 });
 
-export default function CinemaPage() {
+export default async function CinemaPage({ searchParams }) {
+  // Chi render san "Thinh hanh" khi mo /cinema tron (khong ?q= / ?type=) - truong hop pho bien nhat va la trang do Lighthouse
+  const sp = await searchParams;
+  const plain = !sp?.q && !sp?.type;
+  const trending = plain ? await peekTrending(500) : null;
   return (
     <CinemaShell kicker="Tộc vinhuni · Rạp phim" title="Rạp phim">
-      <CinemaHome />
+      <CinemaHome initialTrending={trending} />
     </CinemaShell>
   );
 }

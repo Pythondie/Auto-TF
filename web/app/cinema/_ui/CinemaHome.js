@@ -124,14 +124,20 @@ function LibraryRow() {
   );
 }
 
-export default function CinemaHome() {
+const TRENDING_KEY = "|all";
+
+export default function CinemaHome({ initialTrending = null }) {
   const hasLibrary = useEpisodes(null).length > 0;
   useCinemaSession();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [debounced, setDebounced] = useState("");
   const [retryTick, setRetryTick] = useState(0);
-  const [state, setState] = useState({ loading: true, error: null, results: [], page: 1, totalPages: 1, total: 0, key: "" });
+  // Server da gui san "Thinh hanh" -> hien poster ngay tu HTML (LCP), bo qua lan fetch dau tien trung lap
+  const seeded = useRef(Boolean(initialTrending?.results?.length));
+  const [state, setState] = useState(() => (seeded.current
+    ? { loading: false, error: null, results: initialTrending.results, page: 1, totalPages: 1, total: initialTrending.total || initialTrending.results.length, key: TRENDING_KEY }
+    : { loading: true, error: null, results: [], page: 1, totalPages: 1, total: 0, key: "" }));
   const [moreLoading, setMoreLoading] = useState(false);
   const inputRef = useRef(null);
   const [ready, setReady] = useState(false); // da doc ?q= tu URL -> moi bat dau tai
@@ -153,6 +159,10 @@ export default function CinemaHome() {
   const key = `${debounced}|${type}`;
   useEffect(() => {
     if (!ready) return undefined;
+    if (seeded.current) {
+      seeded.current = false;
+      if (key === TRENDING_KEY && retryTick === 0) return undefined;
+    }
     let alive = true;
     const qs = new URLSearchParams({ ...(debounced ? { q: debounced } : {}), ...(type !== "all" ? { type } : {}) });
     window.history.replaceState(window.history.state, "", `/cinema${qs.toString() ? `?${qs}` : ""}`);

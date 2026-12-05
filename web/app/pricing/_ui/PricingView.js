@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle, Check, CheckCircle2, CloudDownload, CloudUpload, Copy, Crown, Gem, Loader2, LogOut, Palette, QrCode, Send, ShieldCheck, Sparkles, X,
 } from "lucide-react";
-import { FREE_PERKS, VIP_PERKS } from "@/lib/plans";
+import Link from "next/link";
+import { FREE_PERKS, vipPerks } from "@/lib/plans";
 import { api } from "../../_lib/api";
 import { refreshPlan, setPlan, setThemePref, usePlan } from "../../_lib/plan";
 import { exportVault, importVault, loadVault } from "../../_lib/vault";
@@ -268,7 +269,7 @@ function VipTools({ me }) {
 }
 
 // ---------------------------------------------------------------------------- trang
-export default function PricingView() {
+export default function PricingView({ phone = null }) {
   const [me, setMe] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);
@@ -481,10 +482,16 @@ export default function PricingView() {
             <span className="text-sm text-stone-500">/ {plan?.days || 30} ngày</span>
           </p>
           <div className="hairline my-6" />
-          <ul className="flex-1 space-y-3">{VIP_PERKS.map((p) => <Perk key={p} gold>{p}</Perk>)}</ul>
+          <ul className="flex-1 space-y-3">{vipPerks(phone).map((p) => <Perk key={p} gold>{p}</Perk>)}</ul>
           <div className="mt-8 space-y-2">
             {cta}
             <p className="text-center text-xs text-stone-500">Chuyển khoản {plan?.bankName || "BIDV"} qua VietQR · duyệt thủ công qua Telegram</p>
+            <p className="text-center text-xs leading-relaxed text-stone-500" data-testid="pricing-consent">
+              Khi đăng nhập hoặc thanh toán, bạn đồng ý với{" "}
+              <Link href="/dieu-khoan" prefetch={false} className="text-stone-300 underline underline-offset-2 hover:text-accent-100">Điều khoản sử dụng</Link>{" "}
+              (gồm chính sách hoàn tiền) và{" "}
+              <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-stone-300 underline underline-offset-2 hover:text-accent-100">Chính sách bảo mật</Link>.
+            </p>
           </div>
         </Panel>
       </div>

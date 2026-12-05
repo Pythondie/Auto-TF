@@ -2,8 +2,9 @@
 
 // Man hinh Desktop toi gian: mua roi (nen) + dong ho + Daily Quote + icon ung dung.
 // Moi chuc nang khac nam trong cua so ung dung (mo tu icon / Dock / Ctrl K).
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Gamepad2 } from "lucide-react";
+import { ArrowRight, Gamepad2, Smartphone } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { useDesktop } from "./DesktopContext";
 import { useDealsHidden } from "../_lib/deals";
@@ -35,6 +36,41 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
   );
 }
 
+const FOOTER = [
+  { href: "/gioi-thieu", label: "Giới thiệu" },
+  { href: "/pricing", label: "Bảng giá" },
+  { href: "/chinh-sach-bao-mat", label: "Bảo mật" },
+  { href: "/dieu-khoan", label: "Điều khoản" },
+];
+
+/** The gioi thieu tinh nang chu luc ngay o sanh: nguoi moi thay ngay web dung de lam gi. Render tu server (khong CLS). */
+function CloudPhoneCard({ onOpen, onPrefetch }) {
+  return (
+    <section aria-labelledby="cloud-phone-h" data-testid="home-cloud-phone"
+      className="glass-fill neon-frame w-full max-w-md rounded-panel p-4 text-left backdrop-blur-md motion-safe:animate-icon-in [animation-delay:120ms]">
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-emerald-300/20 bg-emerald-400/[0.08]">
+          <Smartphone className="size-5 text-emerald-300" strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id="cloud-phone-h" className="font-medium text-stone-100">Cloud Phone</h2>
+          <p className="mt-0.5 text-sm leading-snug text-stone-400">Điện thoại Android 14 thật trên đám mây – mở ngay trong trình duyệt, không cài đặt.</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onOpen} onPointerEnter={onPrefetch} onFocus={onPrefetch}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-emerald-300/30 bg-emerald-400/[0.12] px-3.5 text-sm font-medium text-emerald-100 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          <Smartphone className="size-4" aria-hidden="true" /> Mở Cloud Phone
+        </button>
+        <Link href="/gioi-thieu" prefetch={false}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.04] px-3.5 text-sm text-stone-300 transition hover:text-accent-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          Tìm hiểu <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
   const { openApp, prefetchApp } = useDesktop();
   const router = useRouter();
@@ -47,10 +83,11 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
 
   return (
     <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-36 pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
-      <h1 className="sr-only">Tộc vinhuni · WebOS</h1>
+      <h1 className="sr-only">Tộc vinhuni · Cloud Phone Android ngay trong trình duyệt</h1>
       <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
         <Clock />
         <DailyQuote initialQuote={initialQuote} />
+        <CloudPhoneCard onOpen={() => openApp("phone")} onPrefetch={() => prefetchApp?.("phone")} />
       </section>
 
       <nav aria-label="Ứng dụng" data-testid="desktop-icons"
@@ -58,6 +95,13 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
       >
         {icons.map((it, i) => (
           <DesktopIcon key={it.id} index={i} label={it.label} icon={it.icon} tint={it.tint} onClick={it.onClick} onPrefetch={it.onPrefetch} testId={`desktop-icon-${it.id}`} />
+        ))}
+      </nav>
+
+      {/* Lien ket phap ly / gioi thieu: luon thay duoc tu sanh (nam tren Dock nho pb-36 cua main) */}
+      <nav aria-label="Thông tin" className="flex flex-wrap justify-center gap-x-1 text-xs text-stone-500 xl:absolute xl:bottom-28 xl:left-10 xl:justify-start">
+        {FOOTER.map((l) => (
+          <Link key={l.href} href={l.href} prefetch={false} className="inline-flex min-h-11 items-center px-2 text-stone-400 [text-shadow:0_1px_6px_var(--text-halo)] hover:text-accent-100 hover:underline">{l.label}</Link>
         ))}
       </nav>
     </main>

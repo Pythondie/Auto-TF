@@ -3,11 +3,13 @@
 //   - "/start <token>"                               : yeu cau dang nhap tu trang /pricing (deep link) -> hoi KHOP MA SO
 //   - callback_query "lg_<ma|x|ok>_<ref>"             : nguoi dung chon ma so dang hien tren trinh duyet / tu choi
 //   - "/start", "/vip"                               : huong dan / xem han VIP
+//   - "/hotro <noi dung>"                            : gui yeu cau ho tro / quyen du lieu ca nhan toi admin
 import "server-only";
 import { beginLoginConfirm, finishLoginConfirm, getUserByTelegram, isVipActive } from "./members";
 import { decidePayment, vipUntilText } from "./payments";
 import { siteOrigin } from "./site";
 import { adminTelegramId, fmtVnd, html, tg } from "./telegram";
+import { throttle } from "./throttle";
 
 const CALLBACK_RE = /^(approve|reject)_([A-Z2-9]{8})$/;
 const LOGIN_CB_RE = /^lg_(\d{2}|x|ok)_([a-f0-9]{32})$/;
@@ -160,9 +162,12 @@ async function onMessage(msg) {
       "",
       `Nâng cấp VIP: mở ${html(pricingUrl())} → “Đăng nhập bằng Telegram” → “Tạo mã thanh toán”.`,
       "Lệnh: /vip – xem hạn VIP của bạn.",
+      "Hỗ trợ / yêu cầu xem, sửa, xoá dữ liệu: /hotro &lt;nội dung&gt;",
     ].join("\n"));
     return;
   }
+
+  if (/^\/(hotro|support)\b/i.test(text)) return onSupport(msg, text.replace(/^\/\S+\s*/, ""));
 
   if (text.startsWith("/vip")) {
     const user = await getUserByTelegram(msg.from.id);
@@ -173,6 +178,44 @@ async function onMessage(msg) {
         : `Tài khoản <code>${html(user.id)}</code> chưa có VIP. Nâng cấp tại ${html(pricingUrl())}.`);
     return;
   }
+}
+
+/**
+ * /hotro <noi dung>: chuyen nguyen van (da escape, cat 1500 ky tu) toi admin kem Telegram ID + username de tra loi.
+ * Chong spam: 3 lan / 10 phut / tai khoan Telegram (bo nho instance).
+ */
+async function onSupport(msg, body) {
+  const chatId = msg.chat.id;
+  const content = String(body || "").trim().slice(0, 1500);
+  if (content.length < 5) {
+    await trySend(chatId, "✍️ Gõ <b>/hotro</b> kèm nội dung, ví dụ:\n<code>/hotro Tôi muốn xoá tài khoản và dữ liệu của mình</code>");
+    return;
+  }
+  const limit = throttle(`tg-support:${msg.from.id}`, 3, 10 * 60_000);
+  if (!limit.ok) {
+    await trySend(chatId, `⏳ Bạn vừa gửi nhiều yêu cầu – đợi khoảng ${Math.ceil(limit.retryAfter / 60)} phút rồi gửi tiếp.`);
+    return;
+  }
+  const admin = adminTelegramId();
+  if (!admin) {
+    await trySend(chatId, "⚠️ Kênh hỗ trợ tạm thời chưa sẵn sàng – thử lại sau.");
+    return;
+  }
+  const who = msg.from.username ? `@${msg.from.username}` : String(msg.from.first_name || "").slice(0, 60) || "(không tên)";
+  try {
+    await send(admin, [
+      "🆘 <b>Yêu cầu hỗ trợ</b>",
+      `Từ: ${html(who)} · Telegram ID <code>${html(String(msg.from.id))}</code>`,
+      "",
+      html(content),
+      "",
+      `Trả lời: mở chat với ${msg.from.username ? html(who) : "người dùng qua Telegram ID ở trên"}.`,
+    ].join("\n"));
+  } catch {
+    await trySend(chatId, "⚠️ Chưa gửi được yêu cầu – thử lại sau ít phút.");
+    return;
+  }
+  await trySend(chatId, "✅ Đã chuyển yêu cầu tới admin. Bạn sẽ nhận phản hồi qua Telegram, thường trong vòng 72 giờ.");
 }
 
 /** Xu ly 1 update (loi duoc ghi log; webhook van tra 200 de Telegram khong gui lai lien tuc). */

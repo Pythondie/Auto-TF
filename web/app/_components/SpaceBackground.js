@@ -5,7 +5,8 @@
 //     tu xoay, may troi (nhieu 3D), mat bien phan chieu mat troi, khi quyen phat sang o vien + duong phan ranh ngay/dem;
 //   - Mat Trang (Huyet Nguyet: trang mau), 3 lop sao lap lanh (thi sai theo chuot), dai Ngan Ha + tinh van theo mau theme;
 //   - Sao bang thoang qua moi ~11 giay.
-// Hieu nang: 1 lan ve full-screen / khung, toi da 30 khung/giay, DPR <= 1.25, dung khi tab an;
+// Hieu nang: 1 lan ve full-screen / khung, toi da 30 khung/giay, DPR <= 1.25 (cam ung: 1), dung khi tab an;
+// khong co GPU that (WebGL phan mem) -> khong bat, giu nen CSS;
 // prefers-reduced-motion hoac may yeu -> ve 1 khung tinh. Texture (~180 KB webp) tai sau khi trang ranh.
 // CSP: canvas + WebGL + anh cung origin (/space/*) - khong style inline (kich thuoc canvas qua thuoc tinh DOM).
 import { useEffect, useRef } from "react";
@@ -194,6 +195,21 @@ function loadImage(src) {
   });
 }
 
+/** Renderer phan mem (khong GPU): SwiftShader, llvmpipe, Microsoft Basic Render... -> bo hinh nen WebGL. */
+function softwareRenderer(gl) {
+  try {
+    // Firefox: RENDERER da la ten that (va canh bao khi goi extension debug) -> chi dung extension khi Chromium tra ten chung
+    let name = String(gl.getParameter(gl.RENDERER) || "");
+    if (/^webkit webgl$/i.test(name)) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext) name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+    }
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
 export default function SpaceBackground({ theme = "tro-tan", onFail }) {
   const ref = useRef(null);
   const themeRef = useRef(theme);
@@ -207,8 +223,11 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
 
   useEffect(() => {
     const canvas = ref.current;
-    const gl = canvas?.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false });
-    if (!canvas || !gl) { onFail?.(); return undefined; }
+    // failIfMajorPerformanceCaveat: may khong co GPU that (WebGL chay phan mem SwiftShader / llvmpipe - may yeu, GPU bi
+    // blocklist, trinh duyet headless) -> KHONG tao context: shader nhieu fbm ve full man hinh tren CPU chiem luong chinh
+    // hang giay (TBT ~6s tren Lighthouse mobile) va Chrome con canh bao "software WebGL fallback deprecated". Giu nen CSS.
+    const gl = canvas?.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: true });
+    if (!canvas || !gl || softwareRenderer(gl)) { onFail?.(); return undefined; }
 
     let prog;
     try {
@@ -237,6 +256,7 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
     gl.uniform1i(U.uNight, 1);
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const coarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
     const weak = (navigator.hardwareConcurrency || 8) < 4 || (navigator.deviceMemory || 8) < 3 || navigator.connection?.saveData;
     // Dang xem may ao (stream) -> dung o 1 khung tinh, nhuong GPU cho trinh xem VNC
     const still = () => Boolean(reduce?.matches || weak || streaming());
@@ -245,7 +265,8 @@ export default function SpaceBackground({ theme = "tro-tan", onFail }) {
     const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      // Man hinh cam ung (dien thoai / tablet: GPU yeu, DPR 2-3) -> ve o 1x; nen mo, sao nho nen gan nhu khong khac biet
+      const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25);
       const w = Math.max(1, Math.round(window.innerWidth * dpr));
       const h = Math.max(1, Math.round(window.innerHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
