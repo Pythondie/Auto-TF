@@ -1,5 +1,5 @@
 // Gioi han tan suat theo khoa (IP, user...) trong bo nho instance - lop phu them sau rate limit
-// 20 request/phut cua middleware, danh cho thao tac "dat" (tao ma QR, tao link dang nhap).
+// 60 request/phut cua middleware, danh cho thao tac "dat" (tao ma QR, tao link dang nhap).
 import "server-only";
 
 const MAX_KEYS = 5000;

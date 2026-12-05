@@ -16,7 +16,7 @@ const fail = (status, error, extra = {}) => {
 
 /**
  * Tao ma VietQR nang cap VIP cho thanh vien dang nhap. Tra { reused, request: { id, amount, content, status, qr } }.
- * Chong spam (ngoai rate limit 20/phut/IP cua middleware):
+ * Chong spam (ngoai rate limit 60/phut/IP cua middleware):
  *  - bat buoc dang nhap Telegram + CSRF + Origin (guardMutation)
  *  - toi da 5 lan / 10 phut / IP va 3 lan / 10 phut / thanh vien (bo nho instance)
  *  - dang co ma pending -> tra lai ma cu; toi da 5 ma moi / thanh vien / ngay; 40 ma moi / gio toan he thong (Turso)

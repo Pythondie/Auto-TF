@@ -1,7 +1,7 @@
 name: Lighthouse (production)
 
 # Do Lighthouse MOBILE tren ban production (chay tay). Ket qua: Job Summary + annotation (notice).
-# Moi trang chay N lan, lay trung vi Performance; nghi giua cac lan de khong cham rate limit 20 request/phut/IP.
+# Moi trang chay N lan, lay trung vi Performance; nghi giua cac lan de khong cham rate limit 60 trang/phut/IP.
 on:
   workflow_dispatch:
     inputs:
@@ -46,7 +46,7 @@ jobs:
               lighthouse "$SITE$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
                 --output=json --output-path="lh/$name.json" --quiet \
                 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" || echo "::warning::Lighthouse loi: $1 lan $i"
-              sleep 20 # rate limit 20/phut/IP
+              sleep 20 # rate limit 60 trang/phut/IP
             done
           }
           measure / "$RUNS"

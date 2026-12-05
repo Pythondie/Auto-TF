@@ -1,6 +1,7 @@
 /**
  * Middleware bao mat chay TRUOC moi request (tru file tinh):
- *   1. Rate limiting: toi da 20 request / phut / IP -> 429 Too Many Requests.
+ *   1. Rate limiting: API toi da 60 request / phut / IP, trang (HTML + prefetch RSC) bo dem rieng 60 / phut / IP
+ *      -> 429 Too Many Requests (trang: man hinh tieng Viet tu tai lai khi het han).
  *      Rieng /api/watch-party (dong bo phong xem chung 5 giay / lan) dung bo dem rieng 60 / phut / IP.
  *      Rieng /api/instabox (chi admin: theo doi tien do tao / dung sandbox) dung bo dem rieng 40 / phut / IP.
  *   2. Ep ten mien chinh thuc (chi trong production).
@@ -21,17 +22,20 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, o
 export const config = {
   runtime: "nodejs",
   // Bo qua file tinh da hash (_next/static), anh toi uu va file PWA (service worker, manifest, icon):
-  // khong can rate limit / CSP, khong ton luot 20 request/phut cua nguoi dung
+  // khong can rate limit / CSP, khong ton luot rate limit cua nguoi dung
   matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|icons/|fonts/|space/|icon.svg|apple-icon.png).*)"],
 };
 
 // ---------------------------------------------------------------------------
 // 1. Rate limiting
 // ---------------------------------------------------------------------------
-const LIMIT = 20;
+// 1 lan mo trang = 1 trang HTML + ~5-8 request API (phien, loi sam, danh muc...) -> 20/phut qua chat khi
+// Upstash dem CHUNG moi instance (bam F5 vai lan da bi chan). Thao tac "dat" (QR, dang nhap) co throttle rieng.
+const LIMIT = 60;
+const PAGE_LIMIT = 60; // trang HTML + prefetch RSC: bo dem rieng, khong an luot cua API
 const PARTY_LIMIT = 60; // host day + nguoi xem hoi 5s / lan (12 / phut moi tab) -> du cho ca nha xem chung 1 IP
-const ADMIN_TOOL_LIMIT = 40; // /api/instabox: route tu kiem tra phien admin; bo dem rieng de khong an luot 20/phut cua Sanh
-const REPORT_LIMIT = 30; // /api/csp-report: trinh duyet tu gui bao cao vi pham CSP -> bo dem rieng (bo nho), khong an luot 20/phut
+const ADMIN_TOOL_LIMIT = 40; // /api/instabox: route tu kiem tra phien admin; bo dem rieng de khong an luot API chung
+const REPORT_LIMIT = 30; // /api/csp-report: trinh duyet tu gui bao cao vi pham CSP -> bo dem rieng (bo nho), khong an luot API chung
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -55,7 +59,8 @@ const makeLimiter = (limit: number, prefix: string) =>
 const upstash = makeLimiter(LIMIT, "atf:ratelimit");
 const upstashParty = makeLimiter(PARTY_LIMIT, "atf:ratelimit:party");
 const upstashAdminTool = makeLimiter(ADMIN_TOOL_LIMIT, "atf:ratelimit:admintool");
-type Bucket = "main" | "party" | "admintool" | "report";
+const upstashPage = makeLimiter(PAGE_LIMIT, "atf:ratelimit:page");
+type Bucket = "main" | "page" | "party" | "admintool" | "report";
 
 // Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
 const memoryHits = new Map<string, number[]>();
@@ -81,7 +86,7 @@ let upstashDownUntil = 0;
 
 async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "main"): Promise<LimitResult> {
   if (bucket === "report") return memoryLimit(`report:${ip}`, REPORT_LIMIT); // khong ton lenh Redis cho bao cao
-  const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : upstash;
+  const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : bucket === "page" ? upstashPage : upstash;
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
       const r = await limiter.limit(ip);
@@ -97,7 +102,18 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
   }
   if (bucket === "party") return memoryLimit(`party:${ip}`, PARTY_LIMIT);
   if (bucket === "admintool") return memoryLimit(`admintool:${ip}`, ADMIN_TOOL_LIMIT);
+  if (bucket === "page") return memoryLimit(`page:${ip}`, PAGE_LIMIT);
   return memoryLimit(ip);
+}
+
+/** Man hinh 429 cho trang: tieng Viet, tu tai lai khi het han (meta refresh - khong can script). */
+function tooManyPage(seconds: number): string {
+  const s = Math.min(60, Math.max(1, Math.round(seconds) || 1));
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="${s}"><title>Chậm lại một chút</title>
+<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#0b0a0d;color:#e7e5e4;font:15px/1.6 system-ui,sans-serif;text-align:center;padding:24px}
+main{max-width:420px}h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#a8a29e}b{color:#fde68a}</style></head>
+<body><main><h1>Bạn tải trang hơi nhanh</h1><p>Đã vượt giới hạn ${PAGE_LIMIT} lần / phút để chống spam. Trang sẽ tự tải lại sau <b>${s} giây</b>.</p></main></body></html>`;
 }
 
 function clientIp(request: NextRequest): string {
@@ -214,15 +230,25 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
 
   // 1. Rate limit theo IP
-  const limit = await rateLimit(clientIp(request), event, pathname === CSP_REPORT ? "report" : pathname === WATCH_PARTY ? "party" : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool" : "main");
+  const bucket: Bucket = !isApi ? "page"
+    : pathname === CSP_REPORT ? "report"
+    : pathname === WATCH_PARTY ? "party"
+    : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool"
+    : "main";
+  const limit = await rateLimit(clientIp(request), event, bucket);
   const rlHeaders = rateLimitHeaders(limit);
   if (!limit.success) {
     const retryAfter = String(Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000)));
     const headers = { ...rlHeaders, "Retry-After": retryAfter, "Cache-Control": "no-store" };
     if (isApi) return denyApi(429, "Too Many Requests – thử lại sau ít phút.", headers);
-    return new NextResponse("429 Too Many Requests", {
+    return new NextResponse(tooManyPage(Number(retryAfter)), {
       status: 429,
-      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+      headers: {
+        ...headers,
+        "Content-Type": "text/html; charset=utf-8",
+        // Trang tinh khong co du lieu nguoi dung: chi cho CSS noi tuyen, khong script
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      },
     });
   }
 
