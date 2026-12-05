@@ -11,6 +11,8 @@ const INFO = {
     tagline: "Than hồng, vàng tro, đỏ thẫm — dark fantasy mặc định",
     fonts: "Cormorant Garamond · Inter",
     preload: ["/fonts/inter-latin-wght-normal.woff2", "/fonts/cormorant-garamond-latin-wght-normal.woff2"],
+    // Chu nghieng cua font tieu de (Loi sam hom nay o sanh = LCP trang chu) - chi preload o trang chu
+    italic: "/fonts/cormorant-garamond-latin-wght-italic.woff2",
   },
   "huyet-nguyet": {
     tagline: "Đỏ máu trên nền đêm, góc cạnh gothic, tiêu đề chập chờn",
@@ -26,6 +28,7 @@ const INFO = {
     tagline: "Giấy da cổ, mực nâu, thư viện của những bản thảo thất lạc",
     fonts: "EB Garamond",
     preload: ["/fonts/eb-garamond-latin-wght-normal.woff2"],
+    italic: "/fonts/eb-garamond-latin-wght-italic.woff2",
   },
 };
 

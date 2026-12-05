@@ -601,6 +601,10 @@
     rgb(var(--shade) / 0.28); /* du toi de icon van ro khi Trai Dat sang nam ngay sau */
 }
 
+/* Nen dong (quang sang troi 70-95 giay) DUNG YEN toi khi trang tai xong + 2,5 giay (ThemeBoot dat data-ambient):
+   luc tai trang trinh duyet khong phai ve lai cac lop kinh backdrop-blur phia tren moi khung -> LCP / TBT tot hon. */
+:root:not([data-ambient]) .app-bg > * { animation-play-state: paused; }
+
 /* Hinh nen vu tru (SpaceBackground, WebGL) dang chay: tat cac lop nen CSS ben duoi (bi che het) cho do ton GPU */
 :root[data-wallpaper="space"] .app-bg > * { display: none; }
 

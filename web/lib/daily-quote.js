@@ -174,23 +174,48 @@ export async function getDailyQuote() {
   return inflight.get(date);
 }
 
+// Lop Vercel Data Cache (chung MOI instance / vung) truoc Turso: instance lanh khong phai ket noi Turso
+// (200-400ms) moi co quote -> trang chu render san quote (LCP) ngay ca luot dau. Chi luu quote that cua dung ngay.
+let sharedCache = null;
+async function sharedQuote(date) {
+  if (!sharedCache) {
+    const { unstable_cache } = await import("next/cache");
+    sharedCache = unstable_cache(async (day) => {
+      const value = await getDailyQuote();
+      if (!value?.quote || value.source === "fallback" || value.date !== day) throw new Error("khong luu quote du phong");
+      return { ...value, source: "cache" };
+    }, ["daily-quote-v1"], { revalidate: 3600 });
+  }
+  return sharedCache(date);
+}
+
 /**
  * Quote cho render phia server (trang chu): tra ngay neu instance da co trong bo nho, neu khong doi toi da
- * `waitMs` (doc cache Turso thuong < 100ms). Qua han -> null (client tu goi /api/daily-quote nhu truoc);
- * request van chay tiep va lam nong bo nho cho lan sau. Khong bao gio nem loi.
+ * `waitMs` (Data Cache thuong < 50ms, Turso < 100-400ms). Qua han -> null (client tu goi /api/daily-quote nhu truoc);
+ * request van chay tiep (after) va lam nong cache cho lan sau. Khong bao gio nem loi.
  */
 export async function peekDailyQuote(waitMs = 250) {
   const date = todayString();
   if (memo?.date === date) return memo.value;
   let timer;
+  const work = sharedQuote(date).catch(() => getDailyQuote());
   try {
-    return await Promise.race([
-      getDailyQuote(),
-      new Promise((r) => { timer = setTimeout(() => r(null), waitMs); }),
-    ]);
+    const hit = await Promise.race([work, new Promise((r) => { timer = setTimeout(() => r(null), waitMs); })]);
+    if (hit?.source === "cache" && hit.date === date) memo = { date, value: hit };
+    if (!hit) await keepAlive(work);
+    return hit;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function keepAlive(promise) {
+  try {
+    const { after } = await import("next/server");
+    after(() => promise.catch(() => {}));
+  } catch {
+    promise.catch(() => {});
   }
 }

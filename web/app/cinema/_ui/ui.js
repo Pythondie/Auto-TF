@@ -6,6 +6,7 @@ import { ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { ErrorState } from "../../_ui/States";
 import SiteFooter from "../../_ui/SiteFooter";
+import { posterSources } from "@/lib/poster";
 
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 export function CinemaShell({ title, kicker, actions, children }) {
@@ -59,7 +60,7 @@ export function PosterCard({ item, badge, priority = false }) {
       <div className="relative aspect-[2/3] overflow-hidden">
         {item.poster && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.poster} alt={`Poster ${item.title}`} width={342} height={513}
+          <img {...posterSources(item.poster)} alt={`Poster ${item.title}`} width={342} height={513}
             loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setBroken(true)}
             className="size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />

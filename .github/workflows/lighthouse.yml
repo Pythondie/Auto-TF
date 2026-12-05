@@ -13,12 +13,24 @@ on:
         description: "So lan do trang chu (lay trung vi)"
         default: "5"
         required: true
+      pages:
+        description: "Cac trang phu (cach nhau dau cach, moi trang do 2 lan)"
+        default: "/gioi-thieu /cinema /pricing /arcade"
+        required: false
+      build_ref:
+        description: "Bo trong = do site. Dat ref (vd. main / ten nhanh) = build ref do ngay tren runner roi do localhost (so sanh A/B khong can deploy)"
+        default: ""
+        required: false
+      base_ref:
+        description: "(Tuy chon, can build_ref) ref doi chung A: build ca hai tren CUNG runner, do xen ke -> so sanh cong bang"
+        default: ""
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: lighthouse
+  group: lighthouse-${{ inputs.build_ref || 'site' }}
   cancel-in-progress: true
 
 jobs:
@@ -30,27 +42,65 @@ jobs:
         with:
           node-version: 22
 
+      - name: Lay ma nguon B (build_ref)
+        if: inputs.build_ref != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.build_ref }}
+          path: b
+
+      - name: Lay ma nguon A (base_ref)
+        if: inputs.build_ref != '' && inputs.base_ref != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.base_ref }}
+          path: a
+
+      - name: Build + chay local (B cong 3000, A cong 3001)
+        if: inputs.build_ref != ''
+        env:
+          GH_PAT: dummy-gh-pat
+          TELEGRAM_BOT_TOKEN: dummy-telegram
+          ADMIN_CHAT_ID: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          serve() { # $1 = thu muc, $2 = cong
+            [ -d "$1/web" ] || return 0
+            (cd "$1/web" && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "::error::build $1 loi"; exit 1; }
+            (cd "$1/web" && nohup npx next start -p "$2" > "../../next-$1.log" 2>&1 &)
+            for i in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$2/gioi-thieu" && break; sleep 1; done
+            curl -s -o /dev/null -w "$1 (:$2): %{http_code}\n" "http://localhost:$2/"
+          }
+          serve b 3000
+          serve a 3001
+
       - name: Cai Lighthouse
         run: npm i -g lighthouse@12 >/dev/null 2>&1 && lighthouse --version
 
       - name: Do
         env:
-          SITE: ${{ inputs.site }}
+          SITE: ${{ inputs.build_ref != '' && 'http://localhost:3000' || inputs.site }}
+          SITE_A: ${{ inputs.build_ref != '' && inputs.base_ref != '' && 'http://localhost:3001' || '' }}
           RUNS: ${{ inputs.runs }}
+          PAGES: ${{ inputs.pages }}
         run: |
           set -u
           mkdir -p lh
-          measure() { # $1 = path, $2 = so lan
+          lh() { # $1 = url, $2 = ten file
+            lighthouse "$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
+              --output=json --output-path="lh/$2.json" --quiet \
+              --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" || echo "::warning::Lighthouse loi: $1"
+            case "$1" in http://localhost*) sleep 2 ;; *) sleep 20 ;; esac # rate limit 60 trang/phut/IP
+          }
+          measure() { # $1 = path, $2 = so lan (co SITE_A: do xen ke B, A cung luc tren cung may)
             for i in $(seq 1 "$2"); do
               name="$(echo "$1" | tr '/' '_')_$i"
-              lighthouse "$SITE$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
-                --output=json --output-path="lh/$name.json" --quiet \
-                --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" || echo "::warning::Lighthouse loi: $1 lan $i"
-              sleep 20 # rate limit 60 trang/phut/IP
+              lh "$SITE$1" "B$name"
+              if [ -n "$SITE_A" ]; then lh "$SITE_A$1" "A$name"; fi
             done
           }
           measure / "$RUNS"
-          for p in /gioi-thieu /cinema /pricing /arcade; do measure "$p" 2; done
+          for p in ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do measure "$p" 2; done
 
       - name: Tong hop
         run: |
@@ -67,12 +117,23 @@ jobs:
             const boot = (a["bootup-time"]?.details?.items || []).slice(0, 3).map((i) => `${String(i.url).replace(/^https?:\/\/[^/]+/, "").slice(-40)}=${Math.round(i.total)}ms`);
             // inspector-issues: loai issue DevTools (vd. contentSecurityPolicyIssue, cookieIssue) + mo ta ngan
             const issues = (a["inspector-issues"]?.details?.items || []).map((i) => `${i.issueType}${i.subItems?.items?.[0] ? ":" + JSON.stringify(i.subItems.items[0]).slice(0, 90) : ""}`);
-            return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot };
+            // Moc QUAN SAT (khong mo phong) + font / script / css xong truoc LCP quan sat -> biet LCP mo phong phu thuoc gi
+            const m = a.metrics?.details?.items?.[0] || {};
+            const t0 = (a["network-requests"]?.details?.items || []).reduce((x, r) => Math.min(x, r.networkRequestTime ?? Infinity), Infinity);
+            const deps = (a["network-requests"]?.details?.items || [])
+              .filter((r) => ["Font", "Script", "Stylesheet"].includes(r.resourceType) && r.networkEndTime - t0 <= (m.observedLargestContentfulPaint ?? 0))
+              .map((r) => `${r.resourceType[0]}:${String(r.url).split("/").pop().slice(0, 22)}@${Math.round(r.networkEndTime - t0)}`);
+            // Anh LCP: co fetchpriority / nam san trong HTML / khong lazy? (insight Lighthouse 12)
+            const disc = a["lcp-discovery-insight"]?.details?.items?.find?.((x) => x?.type === "checklist")?.items;
+            const lcpDisc = disc ? Object.entries(disc).map(([k, v]) => `${k}=${v.value ? "ok" : "KHONG"}`).join(",") : "-";
+            const obs = `lcpAnh=[${lcpDisc}] obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
+            return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
             const r = JSON.parse(fs.readFileSync("lh/" + f, "utf8"));
             if (r.runtimeError) continue;
-            const path = new URL(r.finalDisplayedUrl || r.finalUrl).pathname;
+            const u = new URL(r.finalDisplayedUrl || r.finalUrl);
+            const path = (u.port === "3001" ? "A(base) " : "") + u.pathname;
             const c = r.categories, a = r.audits;
             (by[path] ||= []).push({
               perf: Math.round(c.performance.score * 100), a11y: Math.round(c.accessibility.score * 100),
@@ -88,7 +149,7 @@ jobs:
             runs.sort((x, y) => x.perf - y.perf);
             const m = runs[Math.floor(runs.length / 2)];
             rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
-            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")}`);
+            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
           }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
           EOF
