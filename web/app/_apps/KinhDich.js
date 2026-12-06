@@ -5,7 +5,7 @@
 // Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (luot AI rieng, 3 / ngay).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Crown, History, RotateCcw, Trash2, WandSparkles } from "lucide-react";
+import { ArrowRight, Crown, History, RotateCcw, Trash2, Volume2, VolumeX, WandSparkles } from "lucide-react";
 import { LINE_NAMES, LINE_POSITION, TRIGRAMS, castLines, isMoving, isYang, readCast, readingFocus } from "@/lib/iching";
 import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
@@ -16,10 +16,11 @@ import { Atmosphere } from "./TarotStage";
 import { FIST, HAND_RATIO, WRIST } from "./CreepyHand";
 import DemonArm from "./DemonArm";
 import { anchorOf } from "@/lib/arm-geometry";
+import CoinTray from "./CoinTray";
+import { unlockAudio } from "../_lib/impactAudio";
 
 const easeOut = [0.22, 1, 0.36, 1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const COIN_X = [-64, 0, 64];
 const HAND_W = 180; // px - ban tay nam xu
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const LUCK_TONE = {
@@ -29,50 +30,6 @@ const LUCK_TONE = {
   "Cẩn trọng": "border-orange-300/40 bg-orange-300/[0.08] text-orange-100",
   "Hung": "border-blood-500/40 bg-blood-500/[0.1] text-red-200",
 };
-
-/** Dong xu co lo vuong: 3 = mat chu (ngua), 2 = mat sap. */
-function CoinFace({ yang, back = false }) {
-  return (
-    <span
-      style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: back ? "rotateY(180deg)" : undefined }}
-      className={`absolute inset-0 grid place-items-center rounded-full ring-1 ${yang ? "bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d4a017_45%,#7c5a10_100%)] ring-amber-200/70 shadow-[0_0_14px_rgba(251,191,36,0.45)]" : "bg-[radial-gradient(circle_at_35%_30%,#a8a29e,#57534e_50%,#1c1917_100%)] ring-stone-300/40"}`}
-    >
-      <span className="absolute inset-[5px] rounded-full border border-black/25" />
-      {yang ? (
-        <span className="absolute inset-0 font-serif text-[9px] font-bold leading-none text-amber-950/80">
-          <span className="absolute left-1/2 top-[6px] -translate-x-1/2">通</span>
-          <span className="absolute bottom-[6px] left-1/2 -translate-x-1/2">寶</span>
-          <span className="absolute left-[7px] top-1/2 -translate-y-1/2">乾</span>
-          <span className="absolute right-[7px] top-1/2 -translate-y-1/2">隆</span>
-        </span>
-      ) : (
-        <span className="absolute inset-[11px] rounded-full border border-dashed border-stone-200/25" />
-      )}
-      <span className="relative size-3 rounded-[2px] bg-black/85 ring-1 ring-black/40" />
-    </span>
-  );
-}
-
-/** Xu bi ban tay vo: truot ve giua mam, nhac len chui vao nam tay. */
-const GATHER = (i) => ({ x: [COIN_X[i], COIN_X[i] * 0.15, 0], y: [0, -4, -30], scale: [1, 0.9, 0.55], opacity: [1, 1, 0], rotateX: 0, rotateY: 0 });
-const GATHER_T = (i) => ({ duration: 0.42, times: [0, 0.6, 1], ease: "easeIn", delay: (2 - i) * 0.05 });
-
-/** 1 dong xu roi + xoay, dap xuong hien mat; gathered -> bi vo vao nam tay. */
-function Coin({ value, i, reduce, gathered }) {
-  const yang = value === 3;
-  return (
-    <motion.span
-      initial={reduce ? false : { x: COIN_X[i] * 0.2, y: -150, rotateX: 0, rotateY: 0, opacity: 0, scale: 0.7 }}
-      animate={gathered ? GATHER(i) : { x: COIN_X[i], y: 0, rotateX: [0, 540, 720], rotateY: yang ? 1080 : 1260, opacity: 1, scale: 1 }}
-      transition={gathered ? GATHER_T(i) : { duration: 0.75, ease: easeOut, delay: i * 0.05, opacity: { duration: 0.15 } }}
-      style={{ transformStyle: "preserve-3d" }}
-      className="absolute bottom-0 left-1/2 -ml-[26px] size-[52px]"
-    >
-      <CoinFace yang={yang} />
-      <CoinFace yang={!yang} back />
-    </motion.span>
-  );
-}
 
 /** Ve que: lines 0/1 tu duoi len; moving: so hao (1..6) dong. */
 export function HexFigure({ lines, moving = [], size = "md" }) {
@@ -189,15 +146,17 @@ export default function KinhDich() {
   const scope = useRef(null);
   const armRef = useRef(null); // canh tay quy (DemonArm): chui ra tu mep, uon eo, ban tay co khop o dau
   const trayRef = useRef(null);
+  const coinsRef = useRef(null); // mam xu 3D (CoinTray): mo phong vat ran + phat lai
   const runId = useRef(0);
   const [question, setQuestion] = useState("");
   const [cast, setCast] = useState(null); // { at, question, tosses: [{ coins, value }] }
   const [shown, setShown] = useState(0); // so hao da hien
-  const [toss, setToss] = useState(-1); // lan tung dang hien dong xu
-  const [gathered, setGathered] = useState(false); // xu tren mam da bi tay vo di
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
   const [humor, setHumor] = useStoredState("huyenhoc.humor", true);
+  const [sound, setSound] = useStoredState("huyenhoc.sound", true);
+  const soundRef = useRef(sound);
+  useEffect(() => { soundRef.current = sound; }, [sound]);
   const [history, setHistory] = useStoredState("huyenhoc.ichingHistory", []);
   const [showHistory, setShowHistory] = useState(false);
   const [quota, setQuota] = useState(null);
@@ -219,10 +178,10 @@ export default function KinhDich() {
     const arm = armRef.current;
     const stage = scope.current;
     const tray = trayRef.current;
+    const coinsApi = coinsRef.current;
     const alive = () => runId.current === id;
-    if (reduce || !arm || !stage || !tray) {
-      setGathered(false);
-      setToss(5);
+    if (reduce || !arm || !stage || !tray || !coinsApi) {
+      coinsApi?.show(tosses[tosses.length - 1].coins, 1);
       setShown(6);
       return;
     }
@@ -232,9 +191,12 @@ export default function KinhDich() {
     const hh = hw * HAND_RATIO;
     // (x, y) = goc tren-trai khung ban tay (ngon chi xuong). Long nam tay dat ngay tren mam (xu roi ra tu day)
     const x = t.left - s.left + t.width / 2 - FIST.x * hw;
-    const y = t.top - s.top - 24 - FIST.y * hh;
-    // long ban tay sat mat mam, ngang tam dong xu (xu cao 52px, nam o day mam)
-    const yPick = t.top - s.top + t.height - 30 - FIST.y * hh;
+    const y = t.top - s.top - 64 - FIST.y * hh; // nam tay lac cao tren mam ~ 9 cm (that) -> xu roi du lau de nay, lan
+    // diem nhat xu: ngay tren cho cac xu dang nam (vi tri that sau lan tung truoc), long ban tay sat mat mam
+    const pickAt = () => {
+      const r = coinsApi.restPoint();
+      return { x: t.left - s.left + r.x - FIST.x * hw, y: t.top - s.top + r.y - 8 - FIST.y * hh };
+    };
     const wrist = (bx, by) => ({ x: bx + WRIST.x * hw, y: by + WRIST.y * hh });
     const to = (bx, by, rot, opts) => arm.move(wrist(bx, by), { rot, ...opts });
     // vai: mep tren (keo dai qua 2 goc) hoac nua tren mep trai / phai -> canh tay cong de ban tay chi xuong mam
@@ -249,19 +211,23 @@ export default function KinhDich() {
     arm.writhe(1);
     const castWithHand = async () => {
       arm.pose("open", { speed: 0.8, maxMs: 900 });
-      await to(x + 34, yPick - 40, 6, { duration: 0.85, ease: easeOut });
+      const p0 = pickAt();
+      await to(p0.x + 34, p0.y - 40, 6, { duration: 0.85, ease: easeOut });
       arm.writhe(0.4);
       for (let i = 0; i < tosses.length; i += 1) {
         if (!alive()) return;
         // cui xuong mam: xoe ngon, quet ngang vo xu ve giua, nam lai -> xu chui vao nam tay
+        const pk = pickAt();
         arm.twitch(true);
         arm.pose("open", { speed: 1.6, maxMs: 300 });
-        await to(x + 34, yPick - 14, 6, { duration: i ? 0.26 : 0.2, ease: [0.42, 0, 1, 1], f: 5 });
+        await to(pk.x + 34, pk.y - 14, 6, { duration: i ? 0.26 : 0.2, ease: [0.42, 0, 1, 1], f: 5 });
         arm.pose("claw", { speed: 1.4, maxMs: 380 });
-        await to(x - 6, yPick, -4, { duration: 0.26, ease: [0.42, 0, 0.58, 1], f: 5 });
+        const swept = coinsApi.gather(); // ngon tay day xu truot ve giua roi nhac len
+        await to(pk.x - 6, pk.y, -4, { duration: 0.26, ease: [0.42, 0, 0.58, 1], f: 5 });
         if (!alive()) return;
-        setGathered(true);
-        await Promise.all([arm.pose("fist", { speed: 1.8, maxMs: 300 }), to(x, yPick, 0, { duration: 0.18, f: 5 })]);
+        // tinh truoc quy dao lan tung nay trong luc tay nam + lac (~5 ms, khong lam giat luc hat)
+        const sim = coinsApi.prepare(tosses[i].coins, id * 31 + i * 7 + 1, y + 8 + FIST.y * hh - (t.top - s.top));
+        await Promise.all([arm.pose("fist", { speed: 1.8, maxMs: 300 }), to(x, pk.y, 0, { duration: 0.18, f: 5 }), swept]);
         await sleep(110);
         // nhac nam tay len cao tren mam (qua da 1 chut roi lang ve)
         await to(x, y, 0, { duration: 0.4, ease: easeOut, r: 1.8, z: 0.55 });
@@ -277,16 +243,16 @@ export default function KinhDich() {
         // nhac len, hat xuong, xoe ngon tha xu
         await to(x, y - 16, -6, { duration: 0.14, ease: easeOut, f: 7 });
         arm.pose("throw", { speed: 2.4, maxMs: 300 });
-        setGathered(false);
-        setToss(i);
         await to(x, y + 8, 7, { duration: 0.14, ease: [0.42, 0, 1, 1], f: 7, r: 1.4 });
+        // xoe ngon dung luc tay di xuong nhanh nhat -> xu roi khoi long ban tay, bay theo quy dao da mo phong
+        const landed = coinsApi.play(sim, { sound: soundRef.current });
         to(x, y, 0, { duration: 0.3 });
-        await sleep(360);
+        await Promise.all([landed, sleep(360)]);
         if (!alive()) return;
         // xu nam yen -> hao hien; tay lo lung, ngon co giat cho lan nhat tiep
         arm.twitch(true);
         arm.pose("claw", { speed: 1.1 });
-        await sleep(320);
+        await sleep(260);
         setShown(i + 1);
         await sleep(i === tosses.length - 1 ? 150 : 180);
       }
@@ -308,14 +274,13 @@ export default function KinhDich() {
 
   const startCast = async () => {
     if (busy) return;
+    if (sound) unlockAudio(); // trong thao tac click: trinh duyet moi cho phat am
     const id = (runId.current += 1);
     const tosses = castLines();
     const at = Date.now();
     const q = question.trim();
     setCast({ at, question: q, tosses });
     setShown(0);
-    setToss(-1);
-    setGathered(false);
     setAi({ status: "idle", data: null, error: "" });
     setShowHistory(false);
     setBusy(true);
@@ -337,9 +302,8 @@ export default function KinhDich() {
     runId.current += 1;
     setCast(null);
     setShown(0);
-    setToss(-1);
-    setGathered(false);
     setBusy(false);
+    coinsRef.current?.show([3, 2, 3]);
     setAi({ status: "idle", data: null, error: "" });
     armRef.current?.hide();
   };
@@ -357,8 +321,6 @@ export default function KinhDich() {
       setAi({ status: "error", data: null, error: err.message || "Không gọi được AI", code: err.code });
     }
   };
-
-  const coins = cast && toss >= 0 ? cast.tosses[toss].coins : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -378,6 +340,7 @@ export default function KinhDich() {
           <Button variant="primary" size="sm" busy={busy} onClick={startCast} data-testid="iching-cast">
             <span aria-hidden="true">☯</span> Gieo quẻ
           </Button>
+          <Button variant="ghost" size="sm" icon={sound ? Volume2 : VolumeX} aria-label={sound ? "Tắt tiếng xu" : "Bật tiếng xu"} aria-pressed={sound} onClick={() => setSound((v) => !v)} />
           <Button variant="ghost" size="sm" icon={History} aria-label="Lịch sử gieo quẻ" aria-pressed={showHistory} onClick={() => setShowHistory((s) => !s)} />
         </div>
       </section>
@@ -415,25 +378,8 @@ export default function KinhDich() {
             <div className="relative z-10 flex flex-col items-center gap-6 md:flex-row md:items-end md:justify-center md:gap-12">
               <div className="flex flex-col items-center gap-3">
                 {cast?.question && <p className="max-w-xs text-center font-serif text-sm italic text-stone-200/90">“{cast.question}”</p>}
-                <div ref={trayRef} className="relative h-[120px] w-[250px]">
-                  <span aria-hidden="true" className="absolute inset-x-0 bottom-[-14px] mx-auto h-10 w-[230px] rounded-[50%] bg-[radial-gradient(ellipse,rgba(251,191,36,0.16),transparent_70%)]" />
-                  <span aria-hidden="true" className="absolute inset-x-0 bottom-[-6px] mx-auto h-6 w-[210px] rounded-[50%] border border-amber-200/15" />
-                  {coins ? (
-                    coins.map((v, i) => <Coin key={`${cast.at}-${toss}-${i}`} value={v} i={i} reduce={reduce} gathered={gathered} />)
-                  ) : (
-                    [3, 2, 3].map((v, i) => (
-                      <motion.span
-                        key={i}
-                        initial={false}
-                        animate={gathered ? GATHER(i) : { x: COIN_X[i], y: 0, scale: 1, opacity: 0.8 }}
-                        transition={gathered ? GATHER_T(i) : { duration: 0.3 }}
-                        style={{ transformStyle: "preserve-3d" }}
-                        className="absolute bottom-0 left-1/2 -ml-[26px] size-[52px]"
-                      >
-                        <CoinFace yang={v === 3} />
-                      </motion.span>
-                    ))
-                  )}
+                <div ref={trayRef} className="relative">
+                  <CoinTray ref={coinsRef} />
                 </div>
                 {!cast && <p className="text-center font-serif text-sm italic tracking-wide text-stone-300/90">Tĩnh tâm, nghĩ về điều muốn hỏi… rồi gieo quẻ</p>}
               </div>

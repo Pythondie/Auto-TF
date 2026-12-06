@@ -11,6 +11,7 @@ import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
 import GlobalPalette from "./_components/GlobalPalette";
 import PwaBoot from "./_components/PwaBoot";
+import TouchBoot from "./_components/TouchBoot";
 import SpaceWallpaper from "./_components/SpaceWallpaper";
 
 export const metadata = {
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }) {
           <Toaster />
           <GlobalPalette />
           <PwaBoot />
+          <TouchBoot />
         </ThemeProvider>
       </body>
     </html>

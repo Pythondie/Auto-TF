@@ -116,7 +116,7 @@ function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce,
               // phai ve lai moi khung khi phong to -> bo di cho muot. Vien khuc xa + bong trong tao do day cua kinh.
               "relative grid place-items-center overflow-hidden rounded-[30%] border",
               "bg-[linear-gradient(160deg,rgb(var(--lg-fill)/0.16),rgb(var(--lg-fill)/0.03)_55%,rgb(var(--lg-fill)/0.08))]",
-              "transition-[border-color,box-shadow,scale] duration-300 ease-[var(--ease-spring)] motion-safe:active:scale-90",
+              "transition-[border-color,box-shadow] duration-300 ease-[var(--ease-spring)]",
               state === "active"
                 ? "border-[rgb(var(--lg-fill)/0.32)] shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--glow-color)_85%,transparent),var(--lg-inset)]"
                 : "border-[rgb(var(--lg-fill)/0.13)] shadow-[var(--lg-inset),0_6px_14px_-8px_rgb(var(--shade)/0.7)] hover:border-[rgb(var(--lg-fill)/0.28)] hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--glow-color)_70%,transparent),var(--lg-inset)]",

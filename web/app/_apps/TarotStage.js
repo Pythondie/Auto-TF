@@ -7,7 +7,7 @@
 // Chi CSS + SVG + framer-motion (khong WebGL). Anh: /tarot/back.webp (mat sau), /tarot/cards/*.webp (Rider–Waite–Smith).
 // prefers-reduced-motion -> bo tay / xao / mau, hien mat truoc ngay.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useAnimate } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { CARD_BACK } from "@/lib/tarot";
 import useReducedMotion from "../_lib/useReducedMotion";
 import { HAND_RATIO, RAKE, RAKE_TIPS, WRIST } from "./CreepyHand";
@@ -16,6 +16,7 @@ import { INWARD, anchorOf, rakePlan, sideFor } from "@/lib/arm-geometry";
 import { VB_H, VB_W, bloodPlan } from "@/lib/blood-plan";
 import { clawSvg, cutPath, cutsSvg, dataUri, rivuletSvg } from "@/lib/blood-svg";
 import { seeded, tearEdges } from "@/lib/burn-field";
+import { createCardBody } from "@/lib/card-contact";
 import BurningBack, { burnReady, preloadBurn } from "./BurningBack";
 
 const FAN = [-27, -18, -9, 0, 9, 18, 27];
@@ -91,7 +92,6 @@ function DeckFan({ onClick }) {
       initial="rest"
       animate="rest"
       whileHover="hover"
-      whileTap={{ scale: 0.97 }}
       className="relative mx-auto block h-[190px] w-[260px] focus-visible:outline-none"
     >
       {FAN.map((deg, i) => (
@@ -283,6 +283,36 @@ function TornBack({ claw, seed, inner = false }) {
 }
 
 // memo: setState cua san khau (vet cao / lat 1 la / hang doi) chi render lai dung la do, khong giat khung hinh cac tay khac
+/**
+ * La bai la vat ran tren vai (lib/card-contact): 1 vong rAF tich phan theo dt that, ghi transform thang vao DOM.
+ * input(t) tra ve luc an / keo tai thoi diem t (giay tu luc bat dau); tu dung khi la dung yen va het luc.
+ */
+function driveCard(el, w, h) {
+  const body = createCardBody({ w, h });
+  let input = () => ({});
+  let t0 = performance.now();
+  let last = t0;
+  let raf = 0;
+  let idle = 0;
+  const frame = (now) => {
+    if (!el.isConnected) { raf = 0; return; } // la da go khoi DOM (doi trai bai / dong app)
+    const dt = Math.min(1 / 30, (now - last) / 1000);
+    last = now;
+    const inp = input((now - t0) / 1000);
+    body.step(dt, inp);
+    el.style.transform = body.transform();
+    const active = (inp.press?.length || 0) + (inp.pull?.length || 0);
+    idle = !active && body.resting ? idle + dt : 0;
+    raf = idle > 0.25 ? 0 : requestAnimationFrame(frame);
+  };
+  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  return {
+    /** Doi pha luc tac dung (t tinh lai tu 0). */
+    set(fn) { input = fn; t0 = performance.now(); idle = 0; kick(); },
+    stop() { cancelAnimationFrame(raf); raf = 0; },
+  };
+}
+
 const StageCard = memo(function StageCard({ item, index, opened, claw, queued, liftRef, count, reduce }) {
   const { card, reversed, position } = item;
   const major = card.arcana === "major";
@@ -357,7 +387,7 @@ const flip = () => (Math.random() < 0.5 ? -1 : 1);
  */
 export default function TarotStage({ reading, flipped, pending, onDealt, onFlip, onDone, onShuffle }) {
   const reduce = useReducedMotion();
-  const [scope, animate] = useAnimate();
+  const scope = useRef(null);
   const armRefs = useRef([]);
   const liftRefs = useRef([]);
   // callback ref on dinh theo chi so -> memo cua StageCard / DemonArm khong bi pha moi lan render
@@ -449,31 +479,48 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
       arm.move(plan.wFar, { duration: 0.15, ease: [0.6, 0, 1, 1], rot: lean * 0.2, f: 6 }),
       arm.pose("rake", { speed: 2, maxMs: 240 }),
     ]));
-    animate(el, { transform: "translate(0px, 0px) rotate(0deg) scale(0.97)" }, { duration: 0.08 });
-    await guard(sleep(80 * k));
-    // cao ve phia canh tay: ranh rach + mau ve theo mong, la bi keo giat theo
-    setClaws((c) => (c.at === at ? { at, marks: { ...c.marks, [i]: { axis: plan.axis, marks: plan.marks, pull: plan.pull } } } : c));
-    arm.twitch(true);
-    arm.writhe(0.15);
-    await guard(Promise.all([
-      arm.move(plan.wNear, { duration: RAKE_S, ease: RAKE_EASE, rot: flip() * 2, f: 7, z: 0.9 }),
-      animate(el, {
-        transform: [
-          "translate(0px, 0px) rotate(0deg) scale(0.97)",
-          `translate(${px * 5}px, ${py * 5}px) rotate(${flip() * 1.5}deg) scale(1.01)`,
-          `translate(${px * 2}px, ${py * 2}px) rotate(0deg) scale(1)`,
-          "translate(0px, 0px) rotate(0deg) scale(1)",
-        ],
-      }, { duration: RAKE_S + 0.12 }),
-    ]));
-    // nam chat mep giay rach (mau ri vao ranh) -> giat
-    await guard(Promise.all([arm.pose("fist", { speed: 1.8, maxMs: 230 }), sleep(160)]));
-    cb.current.onFlip(at, i);
-    arm.writhe(0.5);
-    const yank = (vert ? rect.height : rect.width) * 0.45;
-    await guard(arm.move({ x: plan.wNear.x + px * yank, y: plan.wNear.y + py * yank }, { duration: 0.28, ease: [0.2, 0.9, 0.3, 1], rot: flip() * 6, f: 5, z: 0.6, r: 1.6 }));
-    return { home };
-  }, [scope, animate, at, count]);
+    // la la vat ran tren vai: mong an xuong (vai lom, la nghieng nhe ve phia bi an)
+    const card = driveCard(el, rect.width, rect.height);
+    try {
+      const tip = (m, end) => ({ x: ((end ? m.x2 : m.x1) / 100 - 0.5) * rect.width, y: ((end ? m.y2 : m.y1) / 100 - 0.5) * rect.height });
+      const tips0 = plan.marks.map((m) => tip(m, false));
+      const tips1 = plan.marks.map((m) => tip(m, true));
+      const PIN = 0.5; // moi mong an ~0,5 lan trong luong la (ca ban tay ~2 lan) -> ma sat tinh giu la
+      card.set((tt) => ({ press: tips0.map((p) => ({ ...p, n: PIN * Math.min(1, tt / 0.08) })) }));
+      await guard(sleep(80 * k));
+      // cao ve phia canh tay: ranh rach + mau ve theo mong, la bi keo giat theo
+      setClaws((c) => (c.at === at ? { at, marks: { ...c.marks, [i]: { axis: plan.axis, marks: plan.marks, pull: plan.pull } } } : c));
+      arm.twitch(true);
+      arm.writhe(0.15);
+      // cao: mong truot tren mat sau, luc can xe giay ~1 lan trong luong + giat cuc moi khi mong vuong tho giay (~17 Hz)
+      // -> vuot nguong ma sat tinh thi la truot 1 nhip roi dinh lai (stick-slip), keo lech tam thi xoay nhe
+      const snag = 13 + Math.random() * 8;
+      const ease = (u) => 1 - (1 - u) ** 2.2;
+      card.set((tt) => {
+        const u = ease(Math.min(1, tt / RAKE_S));
+        const at = tips0.map((p, j) => ({ x: p.x + (tips1[j].x - p.x) * u, y: p.y + (tips1[j].y - p.y) * u }));
+        if (tt > RAKE_S) return { press: at.map((p) => ({ ...p, n: PIN })) };
+        const ph = (tt * snag + 0.3) % 1;
+        const d = (1 + (ph < 0.25 ? 0.75 * Math.sin((ph / 0.25) * Math.PI) : 0)) / at.length;
+        return { press: at.map((p) => ({ ...p, n: PIN })), pull: at.map((p) => ({ ...p, fx: px * d, fy: py * d })) };
+      });
+      await guard(arm.move(plan.wNear, { duration: RAKE_S, ease: RAKE_EASE, rot: flip() * 2, f: 7, z: 0.9 }));
+      // nam chat mep giay rach (mau ri vao ranh) -> giat
+      await guard(Promise.all([arm.pose("fist", { speed: 1.8, maxMs: 230 }), sleep(160)]));
+      cb.current.onFlip(at, i);
+      // giat: tay nhac len (het luc an), mat sau rach toac -> luc xe giay giat la 1 cu ngan roi ma sat vai ham lai;
+      // mep phia giat vong len roi rot xuong nay nhe (lo xo giay + vai). La nam lech cho cu - nhu that.
+      const grip = tips1.reduce((a, p) => ({ x: a.x + p.x / tips1.length, y: a.y + p.y / tips1.length }), { x: 0, y: 0 });
+      card.set((tt) => (tt < 0.05 ? { pull: [{ ...grip, fx: px * 0.6, fy: py * 0.6 }] } : {}));
+      arm.writhe(0.5);
+      const yank = (vert ? rect.height : rect.width) * 0.45;
+      await guard(arm.move({ x: plan.wNear.x + px * yank, y: plan.wNear.y + py * yank }, { duration: 0.28, ease: [0.2, 0.9, 0.3, 1], rot: flip() * 6, f: 5, z: 0.6, r: 1.6 }));
+      return { home };
+    } catch (e) {
+      card.stop(); // bi ngat giua chung (luc an con tac dung mai) -> dung vong rAF
+      throw e;
+    }
+  }, [scope, at, count]);
 
   // Moi la trong hang doi -> giao cho 1 tay ranh (cung luc, so le nhau chut cho khoi may moc)
   useEffect(() => {

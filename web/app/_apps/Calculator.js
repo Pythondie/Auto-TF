@@ -42,10 +42,8 @@ function Key({ k, kind, span, disabled, onPress, label }) {
     fn: "text-stone-300 bg-white/[0.035] border-white/[0.06] hover:bg-white/[0.08]",
   }[kind] || "text-stone-100 bg-white/[0.06] border-white/[0.08] hover:bg-white/[0.11]";
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={disabled ? undefined : { scale: 0.92 }}
-      transition={{ type: "tween", duration: 0.15, ease: [0.4, 0, 0.2, 1] }}
       onClick={onPress}
       disabled={disabled}
       aria-label={label}
@@ -57,7 +55,7 @@ function Key({ k, kind, span, disabled, onPress, label }) {
       ].join(" ")}
     >
       {kind === "del" ? <Delete className="size-4" strokeWidth={1.75} aria-hidden="true" /> : k}
-    </motion.button>
+    </button>
   );
 }
 

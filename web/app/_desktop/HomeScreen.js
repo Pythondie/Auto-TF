@@ -23,7 +23,7 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
       data-testid={testId}
-      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 transition-transform duration-150 motion-safe:animate-icon-in motion-safe:active:scale-95 sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
+      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 motion-safe:animate-icon-in sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
     >
       <span className="glass-fill neon-frame lift-glow relative grid size-14 place-items-center overflow-hidden rounded-tile backdrop-blur-md backdrop-saturate-[1.8] group-hover/icon:neon-frame-active group-hover/icon:scale-105 group-focus-visible/icon:neon-frame-active group-focus-visible/icon:scale-105 motion-reduce:!scale-100 sm:size-16">
         <span aria-hidden="true" className="absolute inset-x-1.5 top-px h-1/2 rounded-[calc(var(--radius-tile)-3px)] rounded-b-[50%] bg-gradient-to-b from-[rgb(var(--lg-spec)/0.22)] to-transparent" />
