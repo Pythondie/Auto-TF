@@ -1,6 +1,7 @@
 "use client";
 
-// Kinh Dich: ban tay quy co khop nam 3 dong xu, lac, hat xoe ngon tung 6 lan (duoi len) -> que chu, hao dong, que bien, que ho.
+// Kinh Dich: ban tay quy co khop vo 3 dong xu tren mam, nam lai, lac, hat xoe ngon tung; xu roi xong lai cui xuong
+// vo nhat ve -> lap 6 lan (duoi len) -> que chu, hao dong, que bien, que ho.
 // Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (luot AI rieng, 3 / ngay).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimate } from "framer-motion";
@@ -50,14 +51,18 @@ function CoinFace({ yang, back = false }) {
   );
 }
 
-/** 1 dong xu roi + xoay, dap xuong hien mat. */
-function Coin({ value, i, reduce }) {
+/** Xu bi ban tay vo: truot ve giua mam, nhac len chui vao nam tay. */
+const GATHER = (i) => ({ x: [COIN_X[i], COIN_X[i] * 0.15, 0], y: [0, -4, -30], scale: [1, 0.9, 0.55], opacity: [1, 1, 0], rotateX: 0, rotateY: 0 });
+const GATHER_T = (i) => ({ duration: 0.42, times: [0, 0.6, 1], ease: "easeIn", delay: (2 - i) * 0.05 });
+
+/** 1 dong xu roi + xoay, dap xuong hien mat; gathered -> bi vo vao nam tay. */
+function Coin({ value, i, reduce, gathered }) {
   const yang = value === 3;
   return (
     <motion.span
       initial={reduce ? false : { x: COIN_X[i] * 0.2, y: -150, rotateX: 0, rotateY: 0, opacity: 0, scale: 0.7 }}
-      animate={{ x: COIN_X[i], y: 0, rotateX: [0, 540, 720], rotateY: yang ? 1080 : 1260, opacity: 1, scale: 1 }}
-      transition={{ duration: 0.75, ease: easeOut, delay: i * 0.05, opacity: { duration: 0.15 } }}
+      animate={gathered ? GATHER(i) : { x: COIN_X[i], y: 0, rotateX: [0, 540, 720], rotateY: yang ? 1080 : 1260, opacity: 1, scale: 1 }}
+      transition={gathered ? GATHER_T(i) : { duration: 0.75, ease: easeOut, delay: i * 0.05, opacity: { duration: 0.15 } }}
       style={{ transformStyle: "preserve-3d" }}
       className="absolute bottom-0 left-1/2 -ml-[26px] size-[52px]"
     >
@@ -188,6 +193,7 @@ export default function KinhDich() {
   const [cast, setCast] = useState(null); // { at, question, tosses: [{ coins, value }] }
   const [shown, setShown] = useState(0); // so hao da hien
   const [toss, setToss] = useState(-1); // lan tung dang hien dong xu
+  const [gathered, setGathered] = useState(false); // xu tren mam da bi tay vo di
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
   const [humor, setHumor] = useStoredState("huyenhoc.humor", true);
@@ -215,6 +221,7 @@ export default function KinhDich() {
     const tray = trayRef.current;
     const alive = () => runId.current === id;
     if (reduce || !hand || !rig || !stage || !tray) {
+      setGathered(false);
       setToss(5);
       setShown(6);
       return;
@@ -226,31 +233,50 @@ export default function KinhDich() {
     // long nam tay dat ngay tren mam (xu roi ra tu day)
     const x = t.left - s.left + t.width / 2 - FIST.x * hw;
     const y = t.top - s.top - 24 - FIST.y * hh;
-    rig.snap("fist");
+    // long ban tay sat mat mam, ngang tam dong xu (xu cao 52px, nam o day mam)
+    const yPick = t.top - s.top + t.height - 30 - FIST.y * hh;
+    rig.snap("claw");
     rig.twitch(true);
     const castWithHand = async () => {
       await animate(hand, { x: x + 30, y: -hh, opacity: 0, rotate: 8 }, { duration: 0 });
-      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.8, ease: easeOut });
+      rig.pose("open", { speed: 0.8, maxMs: 900 });
+      await animate(hand, { x: x + 34, y: yPick - 40, opacity: 1, rotate: 6 }, { duration: 0.8, ease: easeOut });
       for (let i = 0; i < tosses.length; i += 1) {
+        if (!alive()) return;
+        // cui xuong mam: xoe ngon, quet ngang vo xu ve giua, nam lai -> xu chui vao nam tay
+        rig.twitch(true);
+        rig.pose("open", { speed: 1.6, maxMs: 300 });
+        await animate(hand, { x: x + 34, y: yPick - 14, rotate: 6 }, { duration: i ? 0.26 : 0.2, ease: "easeIn" });
+        rig.pose("claw", { speed: 1.4, maxMs: 380 });
+        await animate(hand, { x: x - 6, y: yPick, rotate: -4 }, { duration: 0.26, ease: "easeInOut" });
+        if (!alive()) return;
+        setGathered(true);
+        await Promise.all([rig.pose("fist", { speed: 1.8, maxMs: 300 }), animate(hand, { x, rotate: 0 }, { duration: 0.18 })]);
+        await sleep(110);
+        // nhac nam tay len cao tren mam
+        await animate(hand, { y: y + 6 }, { duration: 0.32, ease: easeOut });
+        await animate(hand, { y }, { duration: 0.1 });
         if (!alive()) return;
         // lac xu trong nam tay
         rig.twitch(true);
-        await animate(hand, { rotate: [0, -7, 6, -5, 4, 0], y: [y, y - 8, y + 2, y - 6, y + 1, y] }, { duration: i ? 0.4 : 0.55, ease: "easeInOut" });
+        await animate(hand, { rotate: [0, -7, 6, -5, 4, 0], y: [y, y - 8, y + 2, y - 6, y + 1, y] }, { duration: i ? 0.36 : 0.5, ease: "easeInOut" });
         rig.twitch(false);
         if (!alive()) return;
         // nhac len, hat xuong, xoe ngon tha xu
         await animate(hand, { y: y - 16, rotate: -6 }, { duration: 0.14, ease: "easeOut" });
         rig.pose("throw", { speed: 2.4, maxMs: 300 });
+        setGathered(false);
         setToss(i);
         await animate(hand, { y: y + 8, rotate: 7 }, { duration: 0.14, ease: "easeIn" });
         animate(hand, { y, rotate: 0 }, { duration: 0.3 });
         await sleep(360);
         if (!alive()) return;
-        // nam lai (gom xu cho lan sau)
-        rig.pose("fist", { speed: 1.3 });
-        await sleep(300);
+        // xu nam yen -> hao hien; tay lo lung, ngon co giat cho lan nhat tiep
+        rig.twitch(true);
+        rig.pose("claw", { speed: 1.1 });
+        await sleep(320);
         setShown(i + 1);
-        await sleep(i === tosses.length - 1 ? 150 : 220);
+        await sleep(i === tosses.length - 1 ? 150 : 180);
       }
       if (alive()) {
         rig.twitch(true);
@@ -275,6 +301,7 @@ export default function KinhDich() {
     setCast({ at, question: q, tosses });
     setShown(0);
     setToss(-1);
+    setGathered(false);
     setAi({ status: "idle", data: null, error: "" });
     setShowHistory(false);
     setBusy(true);
@@ -297,6 +324,7 @@ export default function KinhDich() {
     setCast(null);
     setShown(0);
     setToss(-1);
+    setGathered(false);
     setBusy(false);
     setAi({ status: "idle", data: null, error: "" });
     if (handRef.current) handRef.current.style.opacity = "0";
@@ -378,12 +406,19 @@ export default function KinhDich() {
                   <span aria-hidden="true" className="absolute inset-x-0 bottom-[-14px] mx-auto h-10 w-[230px] rounded-[50%] bg-[radial-gradient(ellipse,rgba(251,191,36,0.16),transparent_70%)]" />
                   <span aria-hidden="true" className="absolute inset-x-0 bottom-[-6px] mx-auto h-6 w-[210px] rounded-[50%] border border-amber-200/15" />
                   {coins ? (
-                    coins.map((v, i) => <Coin key={`${cast.at}-${toss}-${i}`} value={v} i={i} reduce={reduce} />)
+                    coins.map((v, i) => <Coin key={`${cast.at}-${toss}-${i}`} value={v} i={i} reduce={reduce} gathered={gathered} />)
                   ) : (
                     [3, 2, 3].map((v, i) => (
-                      <span key={i} className="absolute bottom-0 left-1/2 -ml-[26px] size-[52px] opacity-80" style={{ transform: `translateX(${COIN_X[i]}px)` }}>
+                      <motion.span
+                        key={i}
+                        initial={false}
+                        animate={gathered ? GATHER(i) : { x: COIN_X[i], y: 0, scale: 1, opacity: 0.8 }}
+                        transition={gathered ? GATHER_T(i) : { duration: 0.3 }}
+                        style={{ transformStyle: "preserve-3d" }}
+                        className="absolute bottom-0 left-1/2 -ml-[26px] size-[52px]"
+                      >
                         <CoinFace yang={v === 3} />
-                      </span>
+                      </motion.span>
                     ))
                   )}
                 </div>
@@ -397,7 +432,7 @@ export default function KinhDich() {
               <div ref={handRef} aria-hidden="true" style={{ width: HAND_W }} className="pointer-events-none absolute left-0 top-0 z-20 opacity-0 will-change-transform">
                 <div className="tarot-wisp absolute inset-x-[-10%] top-[5%] h-[50%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.14),transparent_60%)]" />
                 <div className="absolute inset-x-[10%] top-[52%] h-[30%] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.2),transparent_65%)]" />
-                <CreepyHand ref={rigRef} initial="fist" glow="amber" className="relative" />
+                <CreepyHand ref={rigRef} initial="open" glow="amber" className="relative" />
               </div>
             )}
           </div>

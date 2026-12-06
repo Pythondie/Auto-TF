@@ -1,6 +1,6 @@
 # Bàn tay quỷ là SVG có khớp, chạy bằng lò xo tự viết, không dùng ảnh và không dùng WebGL
 
-Chủ dự án muốn bàn tay cầm nắm như tay thật, không phải một tấm ảnh trượt qua lại. Mỗi khớp (cổ tay, 4 ngón × 3 đốt, ngón cái 2 đốt) là một `<g rotate>` lồng nhau. Một vòng `requestAnimationFrame` mô phỏng lò xo rồi ghi thẳng `transform` vào DOM, không qua React, và tự dừng khi các khớp đứng yên. Điểm nhón (`GRAB`) và lòng nắm tay (`FIST`) được tính bằng động học thuận từ chính các tư thế. Nhờ vậy khi đổi tư thế, điểm đặt tay trên lá bài tự khớp theo.
+Chủ dự án muốn bàn tay cầm nắm như tay thật, không phải một tấm ảnh trượt qua lại. Mỗi khớp (cổ tay, 4 ngón × 3 đốt, ngón cái 2 đốt) là một `<g rotate>` lồng nhau. Một vòng `requestAnimationFrame` mô phỏng lò xo rồi ghi thẳng `transform` vào DOM, không qua React, và tự dừng khi các khớp đứng yên. Đầu 4 móng khi cào (`RAKE_TIPS`) và lòng nắm tay (`FIST`) được tính bằng động học thuận từ chính các tư thế. Nhờ vậy vết cào trên lá luôn nằm đúng dưới từng móng, và khi đổi tư thế thì điểm đặt tay tự khớp theo. Lá Tarot được mở bằng cách xé mặt sau theo các vết cào, không lật xoay 3D (theo yêu cầu của chủ dự án).
 
 ## Considered Options
 

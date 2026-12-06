@@ -28,3 +28,14 @@ test("giao dien khong chua cau chu da bi go", () => {
   }
   assert.deepEqual(hits, []);
 });
+
+// Loi: viet {bien} trong chuoi "..." cua thuoc tinh JSX -> hien nguyen van "{p.menh.element}" tren giao dien.
+// Dung k={`... ${bien}`} thay vi k="... {bien}".
+test("thuoc tinh JSX khong chua {bieu_thuc} nam trong chuoi thuong", () => {
+  const re = /\s[a-zA-Z-]+="[^"$\n]*\{[A-Za-z_][\w.]*\}[^"\n]*"/;
+  const hits = [];
+  for (const f of files(ROOTS[0])) {
+    readFileSync(f, "utf8").split("\n").forEach((line, i) => { if (re.test(line)) hits.push(`${f.split("/web/")[1]}:${i + 1}: ${line.trim()}`); });
+  }
+  assert.deepEqual(hits, []);
+});
