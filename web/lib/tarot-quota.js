@@ -1,4 +1,5 @@
-// Han ngach "Luan giai bang AI" (Tarot va Kinh Dich dem RIENG): khach / thanh vien thuong 3 luot moi ngay MOI LOAI
+// Han ngach AI theo loai (Tarot, Kinh Dich, Giai mong, Hop tuoi, Xem ngay, AI viet dem RIENG): khach / thanh vien
+// thuong 3 luot moi ngay MOI LOAI (AI viet 10)
 // (reset 00:00 gio Viet Nam),
 // VIP con han + admin khong gioi han. CHI chay phia server.
 //
@@ -16,9 +17,15 @@ import { db, dbConfigured } from "./db";
 export const FREE_PER_DAY = 3;
 export const IP_PER_DAY = 20;
 export const DEVICE_COOKIE = "atf_tid";
-/** Loai luot: tarot (khoa khong tien to - giu nguyen so dem cu) | iching (tien to "kd:"). */
-export const QUOTA_KINDS = { tarot: "", iching: "kd:" };
-export const quotaKind = (v) => (v === "iching" ? "iching" : "tarot");
+/**
+ * Loai luot (moi loai dem rieng): tarot (khoa khong tien to - giu nguyen so dem cu) | iching "kd:" | dream (giai mong)
+ * "gm:" | match (hop tuoi) "ht:" | day (xem ngay) "nt:" | write (AI viet: caption / tom tat / dich) "vt:".
+ */
+export const QUOTA_KINDS = { tarot: "", iching: "kd:", dream: "gm:", match: "ht:", day: "nt:", write: "vt:" };
+/** Luot mien phi moi ngay theo loai (mac dinh FREE_PER_DAY). AI viet ngan + hay dung -> nhieu luot hon. */
+export const KIND_LIMITS = { write: 10 };
+export const quotaKind = (v) => (Object.hasOwn(QUOTA_KINDS, v) ? v : "tarot");
+export const kindLimit = (kind) => KIND_LIMITS[quotaKind(kind)] ?? FREE_PER_DAY;
 const DEVICE_RE = /^[A-Za-z0-9_-]{16,32}$/;
 const VN_OFFSET_MS = 7 * 3600_000;
 
@@ -47,10 +54,11 @@ const ipKey = (ip) => `ip:${crypto.createHash("sha256").update(`atf-tarot-ip|${p
 export function quotaKeys(access, { deviceId, ip }, kind = "tarot") {
   if (unlimited(access)) return [];
   const pre = QUOTA_KINDS[quotaKind(kind)];
-  if (access?.user?.id) return [{ key: `${pre}u:${access.user.id}`, limit: FREE_PER_DAY }];
+  const limit = kindLimit(kind);
+  if (access?.user?.id) return [{ key: `${pre}u:${access.user.id}`, limit }];
   const keys = [];
-  if (validDeviceId(deviceId)) keys.push({ key: `${pre}d:${deviceId}`, limit: FREE_PER_DAY });
-  if (ip && ip !== "?") keys.push({ key: `${pre}${ipKey(ip)}`, limit: keys.length ? IP_PER_DAY : FREE_PER_DAY });
+  if (validDeviceId(deviceId)) keys.push({ key: `${pre}d:${deviceId}`, limit });
+  if (ip && ip !== "?") keys.push({ key: `${pre}${ipKey(ip)}`, limit: keys.length ? Math.max(IP_PER_DAY, limit * 4) : limit });
   return keys;
 }
 

@@ -97,3 +97,23 @@ test("Tarot va Kinh Dich dem luot RIENG (moi loai 3 / ngay)", async () => {
   for (let i = FREE_PER_DAY - 1; i >= 0; i -= 1) assert.equal((await reserve(iching, now)).quota.remaining, i);
   assert.equal((await reserve(iching, now)).ok, false);
 });
+
+test("Giai mong / Hop tuoi / Xem ngay / AI viet: moi loai 1 quy rieng; AI viet 10 / ngay", async () => {
+  memory.clear();
+  const { QUOTA_KINDS, kindLimit } = q;
+  const now = Date.parse("2026-11-28T03:00:00Z");
+  const dev = newDeviceId();
+  const prefixes = Object.values(QUOTA_KINDS);
+  assert.equal(new Set(prefixes).size, prefixes.length);
+  assert.equal(kindLimit("write"), 10);
+  assert.equal(kindLimit("dream"), FREE_PER_DAY);
+  assert.equal(kindLimit("la"), FREE_PER_DAY);
+  const write = quotaKeys(guest, { deviceId: dev, ip: "8.8.8.8" }, "write");
+  assert.match(write[0].key, /^vt:d:/);
+  assert.equal(write[0].limit, 10);
+  assert.equal(quotaKeys(member, {}, "write")[0].limit, 10);
+  for (let i = 0; i < 10; i += 1) assert.equal((await reserve(write, now)).ok, true);
+  assert.equal((await reserve(write, now)).ok, false);
+  const dream = quotaKeys(guest, { deviceId: dev, ip: "8.8.8.8" }, "dream");
+  assert.equal((await quotaStatus(dream, now)).remaining, FREE_PER_DAY);
+});

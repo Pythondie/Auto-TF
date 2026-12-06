@@ -13,13 +13,17 @@ import { useE2ECrash } from "../_lib/e2e";
 
 let seq = 0;
 
+const HUYENHOC_TABS = ["tuvi", "phongthuy", "tarot", "kinhdich", "ngaytot", "hoptuoi", "giaimong", "nhatky"];
+
 /** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=calculator&expr=... */
 function appPayload(app, params) {
   const url = params.get("url"), expr = params.get("expr");
   if (app === "calculator" && expr) return { expr };
   if (app === "cinema" && url) return { url };
   // /?app=huyenhoc&tab=tarot (lien ket chia se / manifest shortcut)
-  if (app === "huyenhoc" && ["tuvi", "phongthuy", "tarot"].includes(params.get("tab"))) return { tab: params.get("tab") };
+  if (app === "huyenhoc" && HUYENHOC_TABS.includes(params.get("tab"))) return { tab: params.get("tab"), seq: Date.now() };
+  // /?app=tienich&tab=vang · /?app=notes&tab=todo · /?app=aiwrite&tab=dich
+  if (["tienich", "notes", "aiwrite"].includes(app) && /^[a-z]{2,12}$/.test(params.get("tab") || "")) return { tab: params.get("tab"), seq: Date.now() };
   // /?app=system&section=theme (lien ket tu /settings/theme): cuon toi bo chuyen theme
   if (app === "system" && params.get("section") === "theme") return { section: "theme", seq: Date.now() };
   return undefined;
@@ -167,8 +171,24 @@ export default function Desktop({ children, dealsMeta = null }) {
     const app = url.searchParams.get("app");
     if (!url.searchParams.has("app") && !url.searchParams.has("source")) return;
     if (app && findApp(app)) openApp(app, appPayload(app, url.searchParams));
-    for (const k of ["app", "source", "q", "url", "expr", "section"]) url.searchParams.delete(k);
+    for (const k of ["app", "source", "q", "url", "expr", "section", "tab"]) url.searchParams.delete(k);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [openApp]);
+
+  // Bam thong bao day (Que sang) khi trang dang mo: service worker gui URL -> mo dung ung dung / tab, khong tai lai trang
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return undefined;
+    const onMsg = (e) => {
+      if (e.data?.type !== "open-url" || typeof e.data.url !== "string") return;
+      try {
+        const u = new URL(e.data.url, window.location.origin);
+        const app = u.searchParams.get("app");
+        if (u.origin === window.location.origin && app && findApp(app)) openApp(app, appPayload(app, u.searchParams));
+      } catch { /* bo qua */ }
+    };
+    sw.addEventListener("message", onMsg);
+    return () => sw.removeEventListener("message", onMsg);
   }, [openApp]);
 
   const closeApp = useCallback((app) => setWindows((list) => list.filter((w) => w.app !== app)), []);

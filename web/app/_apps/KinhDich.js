@@ -17,6 +17,24 @@ import { FIST, HAND_RATIO, WRIST } from "./CreepyHand";
 import DemonArm from "./DemonArm";
 import { anchorOf } from "@/lib/arm-geometry";
 import CoinTray from "./CoinTray";
+import ShareStory from "./ShareStory";
+
+/** Noi dung anh story 9:16 cua 1 que (hao bien: 6 -> duong, 9 -> am). */
+function ichingStory(cast, values, result, ai) {
+  const { primary, relating } = result;
+  const blocks = ai
+    ? [{ title: "Tổng quan", text: ai.summary, maxLines: 5 }, { title: "Trả lời", text: ai.answer, maxLines: 6 }, { title: "Lời khuyên", text: (ai.advice || []).join(" · "), maxLines: 3 }]
+    : [{ title: "Ý quẻ", text: primary.meaning, maxLines: 7 }, { title: "Cách đọc", text: readingFocus(result), maxLines: 4 }];
+  return {
+    kicker: "Kinh Dịch",
+    question: cast?.question,
+    hexagram: { values, relatingValues: relating ? values.map((v) => (v === 6 ? 7 : v === 9 ? 8 : v)) : null },
+    title: `Quẻ ${primary.number} · ${primary.name} ${primary.han || ""}`.trim(),
+    subtitle: relating ? `${primary.gist} → biến ${relating.name}` : primary.gist,
+    blocks,
+    seed: cast?.at,
+  };
+}
 import { unlockAudio } from "../_lib/impactAudio";
 
 const easeOut = [0.22, 1, 0.36, 1];
@@ -432,6 +450,7 @@ export default function KinhDich() {
                 >
                   <span aria-hidden="true">{humor ? "😆" : "😐"}</span> Pha trò: {humor ? "Bật" : "Tắt"}
                 </button>
+                <ShareStory filename="kinh-dich" spec={() => ichingStory(cast, values, result, ai.data)} />
                 <Button size="sm" variant="ghost" icon={RotateCcw} onClick={reset}>Gieo lại</Button>
               </div>
               {ai.status === "loading" && (

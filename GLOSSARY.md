@@ -30,14 +30,53 @@ _Avoid_: Cloud Phone (chỉ dùng trong chữ tiếp thị), máy ảo
 _Avoid_: Cinema (chỉ là tên route)
 
 **Huyền học**:
-Ứng dụng gom **Tử vi**, **Tarot** và **Kinh Dịch** trong các tab.
+Ứng dụng gom **Tử vi**, **Tarot**, **Kinh Dịch**, **Ngày tốt**, **Hợp tuổi**, **Giải mộng** và **Nhật ký** trong các tab.
 _Avoid_: bói toán
+
+**Ghi chú**:
+Ứng dụng ghi chú và việc cần làm. Việc cần làm dùng chung danh sách với Pomodoro; "Tập trung" mở Pomodoro với việc đó.
+_Avoid_: notes app, todo app
+
+**AI Viết**:
+Ứng dụng viết caption, tóm tắt, dịch và viết lại văn bản bằng AI. Có **Lượt AI** riêng (10 lượt mỗi ngày cho **Khách** và **Thành viên**).
+_Avoid_: AI writer, trợ lý viết
+
+**Tiện ích**:
+Ứng dụng xem giá vàng (SJC, PNJ, thế giới), tỷ giá ngoại tệ và đổi đơn vị (gồm lượng, chỉ, sào, mẫu).
+_Avoid_: tools, công cụ
 
 ## Huyền học
 
 **Lượt AI**:
-Một lần nhờ AI luận giải một **Lần trải bài** hoặc một **Quẻ**. **Tarot** và **Kinh Dịch** đếm lượt riêng, mỗi loại có hạn mức theo ngày (giờ Việt Nam).
+Một lần nhờ AI luận giải một **Lần trải bài**, một **Quẻ**, một giấc mơ, một cặp **Hợp tuổi**, một ngày (**Ngày tốt**) hoặc một lần **AI Viết**. Mỗi loại đếm lượt riêng, có hạn mức theo ngày (giờ Việt Nam).
 _Avoid_: credit, token, quota (chỉ dùng trong code)
+
+**Ngày tốt**:
+Tab xem lịch vạn sự: hoàng đạo / hắc đạo, trực, nhị thập bát tú, giờ hoàng đạo, hướng xuất hành, **Tuổi xung ngày**, và tìm ngày tốt cho từng việc (cưới hỏi, khai trương, động thổ, xuất hành, cắt tóc…). Tính trong `lib/ngay-tot.js`.
+_Avoid_: xem ngày (chỉ là nhãn nút), lucky day
+
+**Tuổi xung ngày**:
+Các tuổi (can chi) kỵ một ngày: chi lục xung với chi ngày, can tứ xung với can ngày, chỉ giữ tuổi có nạp âm khắc với nạp âm ngày.
+
+**Hợp tuổi**:
+Tab chấm hai người theo 5 tiêu chí (mệnh nạp âm, thiên can, địa chi, cung phi, thiên mệnh), mỗi tiêu chí 0–2 điểm, tổng 10. Có thêm Kim Lâu, Tam Tai, Hoang Ốc để chọn năm cưới (`lib/hop-tuoi.js`).
+_Avoid_: tình yêu, couple test
+
+**Giải mộng**:
+Tab giải giấc mơ: từ điển biểu tượng ngoại tuyến (`lib/dream-dict.js`) kèm AI giải theo dân gian và tâm lý học. Không bao giờ đưa con số hay số đề.
+_Avoid_: số đề, giải mã giấc mơ
+
+**Nhật ký**:
+Tab gom mọi lần rút **Tarot**, gieo **Quẻ**, giải mộng, **Hợp tuổi**, **Ngày tốt** (lưu trên máy), có đánh dấu sao và ghi chú.
+_Avoid_: lịch sử (chỉ dùng trong từng tab)
+
+**Quẻ sáng**:
+Một lá **Tarot** của ngày kèm tóm tắt **Ngày tốt**, cùng kết quả trên trình duyệt và trong thông báo đẩy lúc 07:00 (`lib/morning.js`, `lib/push.js`).
+_Avoid_: daily card, bài hằng ngày
+
+**Ảnh story**:
+Ảnh dọc 9:16 vẽ trên máy (canvas) từ kết quả **Tarot**, **Quẻ**, **Hợp tuổi**, giấc mơ hoặc **Quẻ sáng**, có logo site, để tải về hoặc chia sẻ.
+_Avoid_: share card, thumbnail
 
 **Kiểu trải**:
 Cách bày lá **Tarot**: số lá và tên từng vị trí (ví dụ "3 lá – Quá khứ · Hiện tại · Tương lai", Celtic Cross).
