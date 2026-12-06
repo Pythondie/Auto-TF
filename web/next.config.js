@@ -39,6 +39,14 @@ const nextConfig = {
   // Thu vien chi chay phia server (proxy che do doc): de Node nap truc tiep, khong bundle
   serverExternalPackages: ["undici", "linkedom", "@mozilla/readability"],
 
+  // Anh nen toi gian 4K (WallpaperAccess): Vercel tai anh goc 1 lan, thu nho + doi WebP theo man hinh, cache lau
+  // (anh khong bao gio doi) -> trinh duyet chi nhan ~200-400 KB thay vi file goc 3-20 MB.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "wallpaperaccess.com", pathname: "/full/**" }],
+    qualities: [60, 75], // Next 16 chi cho phep cac muc chat luong khai bao (60 = thumbnail, 75 = anh nen)
+    minimumCacheTTL: 2678400, // 31 ngay
+  },
+
   // Gia tri KHONG bi mat, duoc nhung luc build (thoi diem build hien o footer)
   env: {
     // Moc kiem thu loi (app/_lib/e2e.js): luon nhung gia tri -> ban production loai bo hoan toan code kiem thu
