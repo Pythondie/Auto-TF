@@ -1,16 +1,15 @@
 "use client";
 
 // San khau Tarot: khong khi huyen bi (suong, nen, vong ma phap, tan lua) + xao bai, chia bai,
-// "ban tay quy" tu tren tha xuong nhon tung la roi lat. Chi CSS + framer-motion (khong WebGL).
-// Anh: /tarot/back.webp (mat sau, 1 file dung chung), /tarot/cards/*.webp (Rider–Waite–Smith),
-// /tarot/hand.webp (ban tay, nen trong suot). prefers-reduced-motion -> bo tay / xao, lat ngay.
+// "ban tay quy" co khop (CreepyHand: ngon co duoi that) tha xuong, xoe ngon, nhon mep la, nhac len, lat, buong.
+// Chi CSS + SVG + framer-motion (khong WebGL). Anh: /tarot/back.webp (mat sau), /tarot/cards/*.webp (Rider–Waite–Smith).
+// prefers-reduced-motion -> bo tay / xao, lat ngay.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimate } from "framer-motion";
 import { CARD_BACK } from "@/lib/tarot";
 import useReducedMotion from "../_lib/useReducedMotion";
+import CreepyHand, { GRAB, HAND_RATIO } from "./CreepyHand";
 
-export const HAND_RATIO = 805 / 300; // cao / rong cua hand.webp
-export const HAND_SRC = "/tarot/hand.webp";
 const FAN = [-27, -18, -9, 0, 9, 18, 27];
 const EMBERS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: (i * 0.73) % 6, dur: 5 + ((i * 1.7) % 4), size: 2 + (i % 3) }));
 const SPARKS = Array.from({ length: 14 }, (_, i) => {
@@ -225,6 +224,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate();
   const handRef = useRef(null);
+  const rigRef = useRef(null);
   const liftRefs = useRef([]);
   const handOut = useRef(false);
   const busy = useRef(false);
@@ -279,38 +279,56 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
   const runHand = useCallback(async (i) => {
     const stage = scope.current;
     const hand = handRef.current;
+    const rig = rigRef.current;
     const el = liftRefs.current[i];
-    if (!stage || !hand || !el) { onFlip(at, i); return; }
+    if (!stage || !hand || !rig || !el) { onFlip(at, i); return; }
     const s = stage.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    const k = count > 5 ? 0.7 : 1; // trai nhieu la -> tay nhanh hon
-    const hw = Math.max(84, r.width * 0.92);
+    const k = count > 5 ? 0.75 : 1; // trai nhieu la -> tay nhanh hon
+    const hw = Math.max(150, r.width * 1.7);
     const hh = hw * HAND_RATIO;
-    const x = r.left - s.left + r.width / 2 - hw / 2;
-    const y = r.top - s.top + r.height * 0.34 - hh * 0.97;
+    // diem nhon (giua mong tro + mong cai) dat vao giua mep tren la bai
+    const x = r.left - s.left + r.width / 2 - GRAB.x * hw;
+    const y = r.top - s.top + r.height * 0.08 - GRAB.y * hh;
     hand.style.width = `${hw}px`;
     if (!handOut.current) {
-      await animate(hand, { x: x + (i % 2 ? 26 : -26), y: -hh, opacity: 0, rotate: i % 2 ? 7 : -7, scaleX: 1, scaleY: 1 }, { duration: 0 });
-      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.75 * k, ease: easeOut });
+      rig.snap("claw");
+      rig.twitch(true);
+      await animate(hand, { x: x + (i % 2 ? 30 : -30), y: -hh, opacity: 0, rotate: i % 2 ? 8 : -8 }, { duration: 0 });
+      rig.pose("open", { speed: 0.8, maxMs: 900 });
+      await animate(hand, { x, y: y - 20, opacity: 1, rotate: 0 }, { duration: 0.85 * k, ease: easeOut });
     } else {
-      await animate(hand, { x, y: y - 26, rotate: 0 }, { duration: 0.42 * k, ease: "easeInOut" });
-      await animate(hand, { y }, { duration: 0.18, ease: "easeOut" });
+      rig.twitch(true);
+      rig.pose("claw", { speed: 1.2 });
+      await animate(hand, { x, y: y - 44, rotate: 0 }, { duration: 0.45 * k, ease: "easeInOut" });
+      rig.pose("open", { speed: 1.5 });
+      await animate(hand, { y: y - 20 }, { duration: 0.18 });
     }
     handOut.current = true;
-    // Nhon: cac ngon khep lai, la bai bi nhac theo
+    rig.twitch(false);
+    // ha xuong + khep ngon nhon mep la
     await Promise.all([
-      animate(hand, { scaleX: 0.88, scaleY: 0.96, y: y + 7 }, { duration: 0.16, ease: "easeIn" }),
-      animate(el, { y: -10, rotate: i % 2 ? -2.5 : 2.5 }, { duration: 0.18 }),
+      animate(hand, { y }, { duration: 0.22 * k, ease: "easeOut" }),
+      rig.pose("pinch", { speed: 1.5, maxMs: 400 }),
+    ]);
+    // nhac la len theo tay
+    await Promise.all([
+      animate(hand, { y: y - 16, rotate: i % 2 ? 3 : -3 }, { duration: 0.22, ease: "easeOut" }),
+      animate(el, { y: -16, rotate: i % 2 ? -3 : 3 }, { duration: 0.22, ease: "easeOut" }),
     ]);
     onFlip(at, i);
     burstAt(i);
-    animate(el, { y: 0, rotate: 0 }, { type: "spring", stiffness: 300, damping: 16 });
-    await animate(hand, { scaleX: 1, scaleY: 1, y: y - 34 }, { duration: 0.3 * k, ease: "easeOut" });
+    await sleep(220 * k);
+    // buong: ngon bung ra, la roi ve cho
+    rig.pose("open", { speed: 1.8 });
+    animate(el, { y: 0, rotate: 0 }, { type: "spring", stiffness: 320, damping: 15 });
+    await animate(hand, { y: y - 48, rotate: 0 }, { duration: 0.28 * k, ease: "easeOut" });
     if (pendingRef.current.length <= 1) {
-      await animate(hand, { y: -hh - 20, opacity: 0, rotate: i % 2 ? -6 : 6 }, { duration: 0.6, ease: [0.55, 0, 0.8, 0.4] });
+      rig.twitch(true);
+      rig.pose("relaxed", { speed: 0.9 });
+      await animate(hand, { y: -hh - 20, opacity: 0, rotate: i % 2 ? -6 : 6 }, { duration: 0.7, ease: [0.55, 0, 0.8, 0.4] });
+      rig.twitch(false);
       handOut.current = false;
-    } else {
-      await sleep(60);
     }
   }, [scope, animate, at, count, onFlip, burstAt]);
 
@@ -373,11 +391,10 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
       {bursts.map((b) => <Burst key={b.id} x={b.x} y={b.y} gold={b.gold} />)}
 
       {!reduce && (
-        <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[110px] opacity-0 will-change-transform">
-          <div className="absolute inset-x-[-40%] bottom-[-6%] h-[38%] rounded-full bg-[radial-gradient(ellipse,rgba(167,139,250,0.35),transparent_65%)]" />
-          <div className="tarot-wisp absolute inset-x-[-25%] top-[10%] h-[55%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.16),transparent_60%)]" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- anh trong suot tinh */}
-          <img src={HAND_SRC} alt="" draggable={false} decoding="async" className="relative w-full select-none" />
+        <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[150px] opacity-0 will-change-transform">
+          <div className="tarot-wisp absolute inset-x-[-10%] top-[5%] h-[50%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.14),transparent_60%)]" />
+          <div className="absolute inset-x-[10%] top-[52%] h-[30%] rounded-full bg-[radial-gradient(ellipse,rgba(167,139,250,0.22),transparent_65%)]" />
+          <CreepyHand ref={rigRef} initial="claw" className="relative" />
         </div>
       )}
     </div>

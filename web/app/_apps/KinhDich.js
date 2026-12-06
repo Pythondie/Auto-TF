@@ -1,6 +1,6 @@
 "use client";
 
-// Kinh Dich: ban tay quy tha xuong tung 3 dong xu 6 lan (duoi len) -> que chu, hao dong, que bien, que ho.
+// Kinh Dich: ban tay quy co khop nam 3 dong xu, lac, hat xoe ngon tung 6 lan (duoi len) -> que chu, hao dong, que bien, que ho.
 // Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (luot AI rieng, 3 / ngay).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimate } from "framer-motion";
@@ -11,7 +11,8 @@ import { api } from "../_lib/api";
 import { fadeVariants } from "../_components/motion";
 import useReducedMotion from "../_lib/useReducedMotion";
 import Button, { buttonClass } from "../_ui/Button";
-import { Atmosphere, HAND_RATIO, HAND_SRC } from "./TarotStage";
+import { Atmosphere } from "./TarotStage";
+import CreepyHand, { FIST, HAND_RATIO } from "./CreepyHand";
 
 const easeOut = [0.22, 1, 0.36, 1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -177,6 +178,7 @@ export default function KinhDich() {
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate();
   const handRef = useRef(null);
+  const rigRef = useRef(null);
   const trayRef = useRef(null);
   const runId = useRef(0);
   const [question, setQuestion] = useState("");
@@ -205,37 +207,54 @@ export default function KinhDich() {
   // Ban tay: tha xuong tren mam -> 6 lan hat tay tung xu -> rut len
   const play = useCallback(async (id, tosses) => {
     const hand = handRef.current;
+    const rig = rigRef.current;
     const stage = scope.current;
     const tray = trayRef.current;
     const alive = () => runId.current === id;
-    if (reduce || !hand || !stage || !tray) {
+    if (reduce || !hand || !rig || !stage || !tray) {
       setToss(5);
       setShown(6);
       return;
     }
     const s = stage.getBoundingClientRect();
     const t = tray.getBoundingClientRect();
-    const hw = 104;
+    const hw = 180;
     const hh = hw * HAND_RATIO;
     hand.style.width = `${hw}px`;
-    const x = t.left - s.left + t.width / 2 - hw / 2;
-    const y = t.top - s.top - hh * 0.97 + 10;
-    await animate(hand, { x: x + 30, y: -hh, opacity: 0, rotate: 8, scaleX: 1, scaleY: 1 }, { duration: 0 });
+    // long nam tay dat ngay tren mam (xu roi ra tu day)
+    const x = t.left - s.left + t.width / 2 - FIST.x * hw;
+    const y = t.top - s.top - 24 - FIST.y * hh;
+    rig.snap("fist");
+    rig.twitch(true);
+    await animate(hand, { x: x + 30, y: -hh, opacity: 0, rotate: 8 }, { duration: 0 });
     await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.8, ease: easeOut });
     for (let i = 0; i < tosses.length; i += 1) {
       if (!alive()) return;
-      // gom tay lai roi hat xuong
-      await animate(hand, { y: y - 26, rotate: -6, scaleX: 0.9 }, { duration: 0.22, ease: "easeOut" });
-      await animate(hand, { y: y + 6, rotate: 5, scaleX: 1.04 }, { duration: 0.14, ease: "easeIn" });
+      // lac xu trong nam tay
+      rig.twitch(true);
+      await animate(hand, { rotate: [0, -7, 6, -5, 4, 0], y: [y, y - 8, y + 2, y - 6, y + 1, y] }, { duration: i ? 0.4 : 0.55, ease: "easeInOut" });
+      rig.twitch(false);
       if (!alive()) return;
+      // nhac len, hat xuong, xoe ngon tha xu
+      await animate(hand, { y: y - 16, rotate: -6 }, { duration: 0.14, ease: "easeOut" });
+      rig.pose("throw", { speed: 2.4, maxMs: 300 });
       setToss(i);
-      animate(hand, { y, rotate: 0, scaleX: 1 }, { duration: 0.3 });
-      await sleep(800);
+      await animate(hand, { y: y + 8, rotate: 7 }, { duration: 0.14, ease: "easeIn" });
+      animate(hand, { y, rotate: 0 }, { duration: 0.3 });
+      await sleep(360);
       if (!alive()) return;
+      // nam lai (gom xu cho lan sau)
+      rig.pose("fist", { speed: 1.3 });
+      await sleep(300);
       setShown(i + 1);
-      await sleep(i === tosses.length - 1 ? 250 : 380);
+      await sleep(i === tosses.length - 1 ? 150 : 220);
     }
-    if (alive()) await animate(hand, { y: -hh - 20, opacity: 0, rotate: -6 }, { duration: 0.65, ease: [0.55, 0, 0.8, 0.4] });
+    if (alive()) {
+      rig.twitch(true);
+      rig.pose("relaxed", { speed: 0.9 });
+      await animate(hand, { y: -hh - 20, opacity: 0, rotate: -6 }, { duration: 0.7, ease: [0.55, 0, 0.8, 0.4] });
+      rig.twitch(false);
+    }
   }, [scope, animate, reduce]);
 
   const startCast = async () => {
@@ -363,11 +382,10 @@ export default function KinhDich() {
               </div>
             </div>
             {!reduce && (
-              <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[104px] opacity-0 will-change-transform">
-                <div className="absolute inset-x-[-40%] bottom-[-6%] h-[38%] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.3),transparent_65%)]" />
-                <div className="tarot-wisp absolute inset-x-[-25%] top-[10%] h-[55%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.16),transparent_60%)]" />
-                {/* eslint-disable-next-line @next/next/no-img-element -- anh trong suot tinh */}
-                <img src={HAND_SRC} alt="" draggable={false} decoding="async" className="relative w-full select-none" />
+              <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[160px] opacity-0 will-change-transform">
+                <div className="tarot-wisp absolute inset-x-[-10%] top-[5%] h-[50%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.14),transparent_60%)]" />
+                <div className="absolute inset-x-[10%] top-[52%] h-[30%] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.2),transparent_65%)]" />
+                <CreepyHand ref={rigRef} initial="fist" glow="amber" className="relative" />
               </div>
             )}
           </div>
