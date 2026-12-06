@@ -164,13 +164,6 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "zero" 0, "calt" 1;
   }
-  /* VIP "Hoang kim" (chi trong theme mac dinh): quang nen am hon */
-  html.theme-gold[data-theme="tro-tan"] {
-    --glow-a: rgb(122 84 22 / 0.4);
-    --glow-b: rgb(58 40 14 / 0.6);
-    --glow-c: rgb(253 230 138 / 0.08);
-    --glow-d: rgb(92 58 10 / 0.45);
-  }
   /* Huyet Nguyet: tieu de gothic co glitch nhe */
   :root[data-theme="huyet-nguyet"] :is(h1, h2).font-display {
     animation: title-glitch 7s steps(1, end) infinite;

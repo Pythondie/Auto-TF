@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+delete process.env.TURSO_DATABASE_URL;
+delete process.env.TURSO_AUTH_TOKEN;
+const q = await import("../lib/tarot-quota.js");
+const { FREE_PER_DAY, IP_PER_DAY, memory, quotaKeys, quotaStatus, reserve, secondsToReset, unlimited, validDeviceId, newDeviceId, vnDay } = q;
+
+const guest = { role: "guest", vip: false, user: null };
+const member = { role: "user", vip: false, user: { id: "abc123" } };
+const vip = { role: "vip", vip: true, user: { id: "v1" } };
+const admin = { role: "admin", vip: true, user: null };
+
+test("vnDay: doi ngay luc 00:00 gio Viet Nam (17:00 UTC)", () => {
+  assert.equal(vnDay(Date.parse("2026-11-28T16:59:59Z")), "2026-11-28");
+  assert.equal(vnDay(Date.parse("2026-11-28T17:00:00Z")), "2026-11-29");
+  assert.equal(secondsToReset(Date.parse("2026-11-28T16:59:00Z")), 60);
+});
+
+test("quotaKeys: VIP / admin khong gioi han; thanh vien theo tai khoan; khach theo thiet bi + tran IP", () => {
+  assert.ok(unlimited(vip) && unlimited(admin) && !unlimited(member) && !unlimited(guest));
+  assert.deepEqual(quotaKeys(vip, { deviceId: newDeviceId(), ip: "1.2.3.4" }), []);
+  assert.deepEqual(quotaKeys(admin, { ip: "1.2.3.4" }), []);
+  assert.deepEqual(quotaKeys(member, { deviceId: newDeviceId(), ip: "1.2.3.4" }), [{ key: "u:abc123", limit: FREE_PER_DAY }]);
+  const id = newDeviceId();
+  assert.ok(validDeviceId(id) && !validDeviceId("x") && !validDeviceId("a b".repeat(8)));
+  const g = quotaKeys(guest, { deviceId: id, ip: "1.2.3.4" });
+  assert.equal(g.length, 2);
+  assert.deepEqual(g[0], { key: `d:${id}`, limit: FREE_PER_DAY });
+  assert.match(g[1].key, /^ip:[A-Za-z0-9_-]{22}$/);
+  assert.ok(!g[1].key.includes("1.2.3.4"));
+  assert.equal(g[1].limit, IP_PER_DAY);
+  // khong co cookie hop le -> chi con IP, gioi han 3
+  assert.equal(quotaKeys(guest, { deviceId: "bad", ip: "1.2.3.4" })[0].limit, FREE_PER_DAY);
+});
+
+test("reserve: khach 3 luot / ngay, luot thu 4 bi chan, sang ngay moi duoc lai", async () => {
+  memory.clear();
+  const keys = quotaKeys(guest, { deviceId: newDeviceId(), ip: "5.6.7.8" });
+  const day1 = Date.parse("2026-11-28T03:00:00Z");
+  for (let i = FREE_PER_DAY - 1; i >= 0; i -= 1) {
+    const r = await reserve(keys, day1);
+    assert.equal(r.ok, true);
+    assert.equal(r.quota.remaining, i);
+  }
+  const blocked = await reserve(keys, day1);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.quota.remaining, 0);
+  assert.ok(blocked.retryAfter > 0);
+  assert.deepEqual(await quotaStatus(keys, day1), { unlimited: false, limit: FREE_PER_DAY, remaining: 0 });
+  const day2 = Date.parse("2026-11-28T18:00:00Z"); // 01:00 ngay 29 gio VN
+  assert.equal((await reserve(keys, day2)).ok, true);
+});
+
+test("reserve: AI loi -> hoan luot; release chi tinh 1 lan", async () => {
+  memory.clear();
+  const keys = quotaKeys(member, {});
+  const now = Date.parse("2026-11-28T03:00:00Z");
+  const r = await reserve(keys, now);
+  await r.release();
+  await r.release();
+  assert.equal((await quotaStatus(keys, now)).remaining, FREE_PER_DAY);
+});
+
+test("reserve: doi cookie khong lach duoc tran IP", async () => {
+  memory.clear();
+  const now = Date.parse("2026-11-28T03:00:00Z");
+  let ok = 0;
+  for (let i = 0; i < 30; i += 1) {
+    const r = await reserve(quotaKeys(guest, { deviceId: newDeviceId(), ip: "9.9.9.9" }), now);
+    if (r.ok) ok += 1;
+  }
+  assert.equal(ok, IP_PER_DAY);
+});
+
+test("reserve: VIP khong gioi han", async () => {
+  const r = await reserve(quotaKeys(vip, { ip: "1.1.1.1" }));
+  assert.deepEqual(r.quota, { unlimited: true });
+  assert.deepEqual(await quotaStatus([]), { unlimited: true });
+});

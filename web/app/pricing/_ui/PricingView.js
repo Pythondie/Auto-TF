@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, Check, CheckCircle2, CloudDownload, CloudUpload, Copy, Crown, Gem, Loader2, LogOut, Palette, QrCode, Send, ShieldCheck, Sparkles, X,
+  AlertTriangle, Check, CheckCircle2, CloudDownload, CloudUpload, Copy, Crown, Gem, Loader2, LogOut, QrCode, Send, ShieldCheck, Sparkles, X,
 } from "lucide-react";
 import Link from "next/link";
 import { FREE_PERKS, vipPerks } from "@/lib/plans";
 import { api } from "../../_lib/api";
-import { refreshPlan, setPlan, setThemePref, usePlan } from "../../_lib/plan";
+import { refreshPlan, setPlan } from "../../_lib/plan";
 import { exportVault, importVault, loadVault } from "../../_lib/vault";
 import { purgePrivateCache } from "../../_lib/pwa";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
@@ -197,7 +197,6 @@ function PaymentBox({ payment, plan, checking, onCheck }) {
 
 // ---------------------------------------------------------------------------- quyen loi VIP
 function VipTools({ me }) {
-  const plan = usePlan();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
   const vipOwner = me.role === "vip";
@@ -237,19 +236,7 @@ function VipTools({ me }) {
     <Panel className="p-5 sm:p-6 motion-safe:animate-rise">
       <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-400/80">Quyền lợi VIP</p>
       <h2 className="mt-1 font-display text-2xl text-stone-100">Phòng VIP của bạn</h2>
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><Palette className="size-4 text-accent-400" aria-hidden="true" /> Theme độc quyền</p>
-          <p className="mt-1 text-xs text-stone-400">“Hoàng kim” đổi ánh sáng nền và chữ tiêu đề sang vàng kim trên mọi trang.</p>
-          <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Chọn theme">
-            {[["gold", "Hoàng kim"], ["classic", "Gothic cổ điển"]].map(([id, label]) => (
-              <button key={id} type="button" role="radio" aria-checked={plan.theme === id} onClick={() => setThemePref(id)}
-                className={`rounded-full border px-3 py-1.5 text-xs transition ${plan.theme === id ? "border-accent-400/60 bg-accent-400/15 text-accent-200" : "border-white/10 text-stone-400 hover:text-white"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="mt-5 grid gap-4">
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><CloudUpload className="size-4 text-accent-400" aria-hidden="true" /> Sao lưu Cloud (Turso)</p>
           <p className="mt-1 text-xs text-stone-400">Phim, kênh, bookmark và lịch sử trên trình duyệt này → Cloud. Khôi phục trên máy khác sau khi đăng nhập.</p>

@@ -5,7 +5,7 @@ import { maxMinutes, vipDaily } from "@/lib/cloud-phone";
 
 export const metadata = pageMeta({
   title: "Nâng cấp VIP",
-  description: "Gói VIP mở Cloud Phone – máy Android 14 thật trên đám mây, điều khiển trong trình duyệt – cùng sao lưu Cloud, 1080p/4K, theme Hoàng kim. Thanh toán một lần bằng VietQR, không tự gia hạn.",
+  description: "Gói VIP mở Cloud Phone – máy Android 14 thật trên đám mây, điều khiển trong trình duyệt – cùng sao lưu Cloud, 1080p/4K, Tarot AI không giới hạn. Thanh toán một lần bằng VietQR, không tự gia hạn.",
   path: "/pricing",
 });
 
