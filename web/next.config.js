@@ -31,6 +31,10 @@ const apiCsp = [
   "form-action 'none'",
 ].join("; ");
 
+// Duong dan anh nen (doc tu lib/wallpapers.js - 1 nguon duy nhat, khong can import ESM vao file CommonJS nay)
+const WALLPAPER_PATHS = [...require("node:fs").readFileSync(require("node:path").join(__dirname, "lib/wallpapers.js"), "utf8")
+  .matchAll(/https:\/\/wallpaperaccess\.com(\/full\/\d+\.(?:jpg|png))/g)].map((m) => m[1]);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -41,8 +45,12 @@ const nextConfig = {
 
   // Anh nen toi gian 4K (WallpaperAccess): Vercel tai anh goc 1 lan, thu nho + doi WebP theo man hinh, cache lau
   // (anh khong bao gio doi) -> trinh duyet chi nhan ~200-400 KB thay vi file goc 3-20 MB.
+  // Chi dung DUNG cac file trong lib/wallpapers.js + it kich thuoc -> /_next/image (khong qua middleware / rate limit)
+  // khong the bi dung lam proxy anh tuy y hay dot quota bien doi anh bang hang tram to hop url x w x q.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "wallpaperaccess.com", pathname: "/full/**" }],
+    remotePatterns: WALLPAPER_PATHS.map((pathname) => ({ protocol: "https", hostname: "wallpaperaccess.com", pathname })),
+    deviceSizes: [640, 1080, 1920, 2048, 3840],
+    imageSizes: [256],
     qualities: [60, 75], // Next 16 chi cho phep cac muc chat luong khai bao (60 = thumbnail, 75 = anh nen)
     minimumCacheTTL: 2678400, // 31 ngay
   },

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Library, Link2, Loader2, Play, Search, Sparkles, X } from "lucide-react";
-import UniversalPlayer from "../../_components/UniversalPlayer";
+import UniversalPlayer, { prefetchPlayer } from "../../_components/LazyPlayer";
 import VipPromo from "../../_components/VipPromo";
 import { usePlan } from "../../_lib/plan";
 import { analyzeUrl } from "../../_lib/universal";
@@ -36,7 +36,7 @@ function QuickPlay() {
         </div>
         <label className="relative flex-1">
           <span className="sr-only">Link video</span>
-          <input id="quickplay-url" value={input} onChange={(e) => setInput(e.target.value)} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
+          <input id="quickplay-url" value={input} onChange={(e) => setInput(e.target.value)} onFocus={prefetchPlayer} inputMode="url" placeholder="Dán link YouTube, Google Drive, .m3u8, .mp4, .webm, .mkv…"
             className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pl-3 pr-28 text-sm text-stone-100 placeholder:text-stone-500 focus:border-accent-200/40 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           />
           <span className="absolute right-2 top-1/2 -translate-y-1/2"><FormatChip info={info} /></span>

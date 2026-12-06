@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Clock, Clapperboard, ExternalLink, Film, ListVideo, Pencil, Play, Plus, Star, Tv, MonitorPlay } from "lucide-react";
-import UniversalPlayer from "../../_components/UniversalPlayer";
+import UniversalPlayer from "../../_components/LazyPlayer";
 import { usePlan } from "../../_lib/plan";
 import { readProgress, saveProgress } from "../../_lib/progress";
 import PartyPanel, { usePartyRoom } from "./PartyPanel";

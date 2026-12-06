@@ -114,8 +114,8 @@ function tooManyPage(seconds: number): string {
   const s = Math.min(60, Math.max(1, Math.round(seconds) || 1));
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="${s}"><title>Chậm lại một chút</title>
-<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#0b0a0d;color:#e7e5e4;font:15px/1.6 system-ui,sans-serif;text-align:center;padding:24px}
-main{max-width:420px}h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#a8a29e}b{color:#fde68a}</style></head>
+<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#000;color:#e5e5e5;font:15px/1.6 system-ui,sans-serif;text-align:center;padding:24px}
+main{max-width:420px}h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#a3a3a3}b{color:#fff}</style></head>
 <body><main><h1>Bạn tải trang hơi nhanh</h1><p>Đã vượt giới hạn ${PAGE_LIMIT} lần / phút để chống spam. Trang sẽ tự tải lại sau <b>${s} giây</b>.</p></main></body></html>`;
 }
 

@@ -31,3 +31,12 @@ test("pickRandom: khong lap lai anh vua xem", () => {
   assert.equal(pickRandom(null, () => 0).id, WALLPAPERS[0].id);
   assert.ok(pickRandom(null, () => 0.9999));
 });
+
+test("next.config: chi cho phep dung anh + kich thuoc trong lib/wallpapers.js", async () => {
+  const { createRequire } = await import("node:module");
+  const cfg = createRequire(import.meta.url)("../next.config.js");
+  const { WIDTHS } = await import("../lib/wallpapers.js");
+  assert.deepEqual([...cfg.images.imageSizes, ...cfg.images.deviceSizes].sort((a, b) => a - b), WIDTHS);
+  assert.deepEqual(cfg.images.remotePatterns.map((p) => `https://${p.hostname}${p.pathname}`).sort(), WALLPAPERS.map((w) => w.src).sort());
+  assert.ok(cfg.images.qualities.includes(60) && cfg.images.qualities.includes(75));
+});
