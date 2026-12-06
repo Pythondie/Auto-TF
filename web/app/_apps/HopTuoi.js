@@ -15,6 +15,14 @@ import ShareStory from "./ShareStory";
 import { AiActions, AiBox, AiList, AiPara, AiStatus, INPUT, Panel, Punchline, Segmented, journalEntry, JOURNAL_KEY, pushJournal, useAiKind } from "./huyen-ui";
 
 const RELATIONS = [{ id: "doi", label: "Đôi lứa" }, { id: "ban", label: "Bạn bè" }, { id: "laman", label: "Làm ăn" }];
+const PLACEHOLDER = {
+  doi: "VD: Bọn mình hay cãi nhau vì chuyện tiền, làm sao để hợp hơn?",
+  ban: "VD: Tụi mình có nên đi du lịch chung hay thuê nhà chung không?",
+  laman: "VD: Có nên góp vốn mở quán cà phê với người này không?",
+};
+const FIX_LABEL = { doi: "Giữ lửa & hóa giải", ban: "Giữ tình bạn", laman: "Hóa giải khi hợp tác" };
+// So diem kieu Viet: 2,5 thay vi 2.5.
+const num = (n) => Number(n).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
 function PersonForm({ title, value, onChange }) {
   return (
@@ -45,21 +53,21 @@ function ScoreRing({ total, label }) {
         />
       </svg>
       <div className="text-center">
-        <div className="font-display text-4xl leading-none text-white tabular-nums">{total}</div>
+        <div className="font-display text-4xl leading-none text-white tabular-nums">{num(total)}</div>
         <div className="mt-1 text-xs text-stone-400">/10 · {label}</div>
       </div>
     </div>
   );
 }
 
-function MatchAi({ data }) {
+function MatchAi({ data, relation }) {
   return (
     <AiBox title="AI luận hợp tuổi">
       <AiPara>{data.summary}</AiPara>
       <AiPara label="Tính cách">{data.traits}</AiPara>
       <AiList label="Điểm hợp" items={data.good} />
       <AiList label="Dễ va chạm" items={data.clash} tone="red" />
-      <AiList label="Giữ lửa & hóa giải" items={data.fix} />
+      <AiList label={FIX_LABEL[relation] || FIX_LABEL.doi} items={data.fix} />
       <AiPara label="Trả lời">{data.answer}</AiPara>
       <Punchline text={data.punchline} />
     </AiBox>
@@ -73,7 +81,7 @@ export default function HopTuoi({ form }) {
   const [question, setQuestion] = useState("");
   const k = useAiKind("match");
   const [, setJournal] = useStoredState(JOURNAL_KEY, []);
-  const m = useMemo(() => matchCouple(a, b), [a, b]);
+  const m = useMemo(() => matchCouple(a, b, relation), [a, b, relation]);
   const years = useMemo(() => {
     if (!m || relation !== "doi" || m.a.gender === m.b.gender) return null;
     const t = new Date();
@@ -87,17 +95,17 @@ export default function HopTuoi({ form }) {
   const brief = (p, name) => ({ name, gender: p.gender, canChi: p.canChi, menh: p.menh.name, cung: p.baTrach.name, sign: p.sign.name });
   const ask = async () => {
     if (!m) return;
-    const r = await k.run({ a: brief(m.a, a.name), b: brief(m.b, b.name), total: m.total, criteria: m.criteria.map(({ label, score, text }) => ({ label, score, text })), relation, question: question.trim() });
-    if (r) setJournal((j) => pushJournal(j, journalEntry("match", `Hợp tuổi ${nameA} & ${nameB} · ${m.total}/10`, r.summary)));
+    const r = await k.run({ a: brief(m.a, a.name), b: brief(m.b, b.name), total: m.total, criteria: m.criteria.map(({ label, score, max, text }) => ({ label, score, max, text })), relation, question: question.trim() });
+    if (r) setJournal((j) => pushJournal(j, journalEntry("match", `Hợp tuổi ${RELATIONS.find((x) => x.id === relation)?.label.toLowerCase()} ${nameA} & ${nameB} · ${num(m.total)}/10`, r.summary)));
   };
   const story = () => ({
     kicker: `Hợp tuổi · ${RELATIONS.find((x) => x.id === relation)?.label}`,
     title: `${nameA} & ${nameB}`,
     subtitle: `${m.a.canChi} (${m.a.menh.name}) – ${m.b.canChi} (${m.b.menh.name})`,
     blocks: [
-      { title: `${m.total}/10 · ${m.verdict.label}`, text: m.verdict.text, maxLines: 3 },
-      { title: "Chi tiết", text: m.criteria.map((c) => `${c.label}: ${c.score}/2`).join(" · "), maxLines: 4 },
-      ...(k.ai.data ? [{ title: "AI luận", text: k.ai.data.summary, maxLines: 6 }, { title: "Giữ lửa", text: (k.ai.data.fix || []).join(" · "), maxLines: 4 }] : [{ title: "Cung hoàng đạo", text: m.zodiac.text, maxLines: 3 }]),
+      { title: `${num(m.total)}/10 · ${m.verdict.label}`, text: m.verdict.text, maxLines: 3 },
+      { title: "Chi tiết", text: m.criteria.map((c) => `${c.label}: ${num(c.score)}/${num(c.max)}`).join(" · "), maxLines: 4 },
+      ...(k.ai.data ? [{ title: "AI luận", text: k.ai.data.summary, maxLines: 6 }, { title: FIX_LABEL[relation] || FIX_LABEL.doi, text: (k.ai.data.fix || []).join(" · "), maxLines: 4 }] : [{ title: "Cung hoàng đạo", text: m.zodiac.text, maxLines: 3 }]),
     ],
     seed: m.total * 1000 + m.a.lunar.year + m.b.lunar.year,
   });
@@ -121,23 +129,23 @@ export default function HopTuoi({ form }) {
       {!m ? (
         <Panel><EmptyState compact icon={HeartHandshake} title="Nhập ngày sinh hai người" /></Panel>
       ) : (
-        <motion.div key={`${a.birth}${a.gender}${b.birth}${b.gender}`} variants={fadeVariants} initial="hidden" animate="show" className="flex flex-col gap-3">
+        <motion.div key={`${relation}${a.birth}${a.gender}${b.birth}${b.gender}`} variants={fadeVariants} initial="hidden" animate="show" className="flex flex-col gap-3">
           <div className="grid gap-3 md:grid-cols-[auto_minmax(0,1fr)]">
             <Panel className="flex flex-col items-center justify-center gap-2 text-center">
               <ScoreRing total={m.total} label={m.verdict.label} />
               <p className="max-w-[240px] text-sm text-stone-200">{m.verdict.text}</p>
               <div className="text-xs text-stone-400">{nameA}: {m.a.canChi} · {m.a.menh.name}<br />{nameB}: {m.b.canChi} · {m.b.menh.name}</div>
             </Panel>
-            <Panel title="5 tiêu chí">
+            <Panel title={`${m.criteria.length} tiêu chí`}>
               <ul className="space-y-2.5">
                 {m.criteria.map((c) => (
                   <li key={c.id}>
                     <div className="flex items-baseline justify-between gap-2 text-sm">
                       <span className="text-stone-200">{c.label}</span>
-                      <span className="tabular-nums text-stone-400">{c.score}/{c.max}</span>
+                      <span className="tabular-nums text-stone-400">{num(c.score)}/{num(c.max)}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <motion.div className={`h-full rounded-full ${c.score >= 1.5 ? "bg-white" : c.score >= 1 ? "bg-white/60" : "bg-red-400/70"}`} initial={{ width: 0 }} animate={{ width: `${(c.score / c.max) * 100}%` }} transition={{ duration: 0.8 }} />
+                      <motion.div className={`h-full rounded-full ${c.score / c.max >= 0.75 ? "bg-white" : c.score / c.max >= 0.5 ? "bg-white/60" : "bg-red-400/70"}`} initial={{ width: 0 }} animate={{ width: `${(c.score / c.max) * 100}%` }} transition={{ duration: 0.8 }} />
                     </div>
                     <p className="mt-1 text-xs text-stone-400">{c.text}</p>
                   </li>
@@ -164,7 +172,7 @@ export default function HopTuoi({ form }) {
           )}
 
           <Panel title="Hỏi AI">
-            <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} placeholder="VD: Bọn mình hay cãi nhau vì chuyện tiền, làm sao để hợp hơn?" aria-label="Câu hỏi cho AI" className={`${INPUT} w-full`} />
+            <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} placeholder={PLACEHOLDER[relation]} aria-label="Câu hỏi cho AI" className={`${INPUT} w-full`} />
             <div className="mt-3">
               <AiActions k={k} onRun={ask} label="AI luận hợp tuổi" againLabel="Luận lại" testId="hoptuoi-ai">
                 <ShareStory filename="hop-tuoi" spec={story} />
@@ -172,7 +180,7 @@ export default function HopTuoi({ form }) {
             </div>
           </Panel>
           <AiStatus k={k} onRetry={ask} loadingText="AI đang xem hai bạn có hợp nhau không…" />
-          {k.ai.status === "done" && k.ai.data && <MatchAi data={k.ai.data} />}
+          {k.ai.status === "done" && k.ai.data && <MatchAi data={k.ai.data} relation={relation} />}
         </motion.div>
       )}
     </div>
