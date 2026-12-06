@@ -61,7 +61,7 @@ async function onLoginCallback(cb, pick, ref) {
 export function loginConfirmMessage({ ref, choices, info, legacy }) {
   const at = info?.at ? new Date(info.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }) : "";
   const text = [
-    "🔐 <b>Yêu cầu đăng nhập Nguyễn Trọng Đại</b>",
+    "🔐 <b>Yêu cầu đăng nhập Website của Trọng Đại</b>",
     "",
     `Thiết bị: <b>${html(info?.device || "không rõ")}</b>`,
     `IP: <code>${html(info?.ip || "không rõ")}</code>${at ? ` · lúc ${html(at)}` : ""}`,
@@ -116,7 +116,7 @@ async function onCallback(cb) {
   if (user?.telegram_id) {
     if (request.status === "completed") {
       await trySend(user.telegram_id, [
-        "🎉 <b>Chúc mừng! Bạn đã trở thành VIP của Nguyễn Trọng Đại.</b>",
+        "🎉 <b>Chúc mừng! Bạn đã trở thành VIP của Website của Trọng Đại.</b>",
         "",
         `Cảm ơn bạn đã ủng hộ (${html(fmtVnd(request.amount))}). VIP có hiệu lực tới <b>${html(until)}</b>.`,
         "",
@@ -158,7 +158,7 @@ async function onMessage(msg) {
       return;
     }
     await trySend(chatId, [
-      "👋 <b>Bot Nguyễn Trọng Đại</b>",
+      "👋 <b>Bot của Trọng Đại</b>",
       "",
       `Nâng cấp VIP: mở ${html(pricingUrl())} → “Đăng nhập bằng Telegram” → “Tạo mã thanh toán”.`,
       "Lệnh: /vip – xem hạn VIP của bạn.",

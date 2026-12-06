@@ -211,7 +211,7 @@ export async function chatWithInfo({ messages, model, temperature = 0.3, maxToke
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
           "HTTP-Referer": siteOrigin(),
-          "X-Title": "Nguyen Trong Dai WebOS",
+          "X-Title": "Website cua Trong Dai",
         },
         body: JSON.stringify({
           model: m,

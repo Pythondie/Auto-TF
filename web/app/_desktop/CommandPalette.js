@@ -25,7 +25,7 @@ const PAGES = [
   { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
   { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
   { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
-  { path: "/gioi-thieu", icon: Info, title: "Giới thiệu Nguyễn Trọng Đại", keywords: "gioi thieu about huong dan phim tat tro giup help loi sam" },
+  { path: "/gioi-thieu", icon: Info, title: "Giới thiệu website", keywords: "gioi thieu about huong dan phim tat tro giup help loi sam" },
 ];
 
 /**

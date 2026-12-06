@@ -16,7 +16,7 @@ export default async function ArcadePage() {
   const access = await accessFromCookies();
   const allowed = access.role === "vip" || access.role === "admin";
   return (
-    <CinemaShell kicker="Nguyễn Trọng Đại · Đặc quyền VIP" title="Trạm Game cổ điển">
+    <CinemaShell kicker="Website của Trọng Đại · Đặc quyền VIP" title="Trạm Game cổ điển">
       {allowed ? (
         <ArcadeView />
       ) : (

@@ -259,7 +259,7 @@ export async function tick({ lazy = false, notify = true } = {}) {
   ];
   if (notify && lines.length) {
     try {
-      await sendTelegram(`🤖 Autopilot Nguyễn Trọng Đại\n${lines.join("\n")}`);
+      await sendTelegram(`🤖 Autopilot Website của Trọng Đại\n${lines.join("\n")}`);
     } catch { /* thong bao la phu */ }
   }
   return { at: new Date(now).toISOString(), schedules, retries, tickVar };

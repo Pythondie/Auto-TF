@@ -53,6 +53,6 @@ export const B = ({ children }) => <strong className="font-semibold text-stone-1
 /** Lien he admin: link bot Telegram neu co, khong thi huong dan chung. */
 export function ContactLine({ contact }) {
   return contact
-    ? <>nhắn tin cho bot Telegram <a href={contact.url} target="_blank" rel="noopener noreferrer" className="text-accent-200 underline underline-offset-4 hover:text-accent-100">@{contact.telegram}</a> rồi gõ <code className="text-accent-200">/hotro</code> kèm nội dung yêu cầu</>
-    : <>nhắn tin cho bot Telegram của Nguyễn Trọng Đại (bot bạn dùng để đăng nhập) rồi gõ <code className="text-accent-200">/hotro</code> kèm nội dung yêu cầu</>;
+    ? <>nhắn tin cho bot Telegram <a href={contact.url} target="_blank" rel="noopener noreferrer" className="text-accent-200 underline underline-offset-4 hover:text-accent-100">@{contact.telegram}</a> rồi gõ <B>/hotro</B> kèm nội dung yêu cầu</>
+    : <>nhắn tin cho bot Telegram của Trọng Đại (bot bạn dùng để đăng nhập) rồi gõ <B>/hotro</B> kèm nội dung yêu cầu</>;
 }

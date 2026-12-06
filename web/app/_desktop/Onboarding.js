@@ -17,7 +17,7 @@ const Kbd = ({ children }) => (
 const STEPS = [
   {
     icon: Flame,
-    title: "Chào mừng tới Nguyễn Trọng Đại",
+    title: "Chào mừng tới Website của Trọng Đại",
     description: "Mọi tiện ích bạn cần mỗi ngày, gói gọn trong một trang web.",
     body: (
       <ul className="space-y-3">

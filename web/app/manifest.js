@@ -1,10 +1,10 @@
 // Web App Manifest -> /manifest.webmanifest (Next tu chen <link rel="manifest">).
-// Cho phep "Cai dat" Nguyen Trong Dai nhu ung dung tren dien thoai / may tinh.
+// Cho phep "Cai dat" Website cua Trong Dai nhu ung dung tren dien thoai / may tinh.
 export default function manifest() {
   return {
     id: "/",
-    name: "Nguyễn Trọng Đại",
-    short_name: "Nguyễn Trọng Đại",
+    name: "Website của Trọng Đại",
+    short_name: "Trọng Đại",
     description: "Mọi tiện ích trong một trang web: Tử vi, Tarot, Kinh Dịch, xem ngày, AI viết, ghi chú, giá vàng, tỷ giá, rạp phim, trạm game, điện thoại trên mây…",
     lang: "vi",
     start_url: "/?source=pwa",

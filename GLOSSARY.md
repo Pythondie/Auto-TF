@@ -1,10 +1,11 @@
 # Auto-TF
 
-Trang web đa tiện ích mang tên **Nguyễn Trọng Đại**: bàn làm việc trên trình duyệt, mỗi tiện ích là một cửa sổ (Huyền học, AI Viết, Ghi chú, Tiện ích, Rạp phim, Điện thoại ảo…), kèm gói VIP. Không có tính năng nào là trung tâm.
+Trang web đa tiện ích mang tên **Website của Trọng Đại**: bàn làm việc trên trình duyệt, mỗi tiện ích là một cửa sổ (Huyền học, AI Viết, Ghi chú, Tiện ích, Rạp phim, Điện thoại ảo…), kèm gói VIP. Không có tính năng nào là trung tâm.
 
-**Nguyễn Trọng Đại**:
+**Website của Trọng Đại**:
 Tên hiển thị của site (`SITE_NAME` trong `lib/seo.js`). Tiền tố lưu trữ `tocvinhuni:` và các thẻ `app: "tocvinhuni"` là định danh nội bộ cũ, giữ nguyên để không mất dữ liệu.
-_Avoid_: Tộc vinhuni (tên cũ)
+Tên ngắn (manifest, câu văn): **Trọng Đại**.
+_Avoid_: Tộc vinhuni, Nguyễn Trọng Đại (tên cũ)
 
 ## Người dùng và quyền
 
