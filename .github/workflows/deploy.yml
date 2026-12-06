@@ -566,6 +566,10 @@ jobs:
                    -H "Sec-Fetch-Site: same-origin" "$site/api/tarot")
           if [ "$code" = 200 ] && ! jq -e '.quota.limit == 3 and (.quota.remaining | type == "number")' tarot.json >/dev/null 2>&1; then code="200-$(head -c 80 tarot.json)"; fi
           [ "$code" = 200 ] && ok+=("Tarot khach: con $(jq -r '.quota.remaining' tarot.json)/3 luot AI hom nay") || soft "/api/tarot han ngach khach" 200 "$code"
+          code=$(curl -s -o iching.json -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/tarot?kind=iching")
+          if [ "$code" = 200 ] && ! jq -e '.quota.limit == 3 and (.quota.remaining | type == "number")' iching.json >/dev/null 2>&1; then code="200-$(head -c 80 iching.json)"; fi
+          [ "$code" = 200 ] && ok+=("Kinh Dich khach (luot rieng): con $(jq -r '.quota.remaining' iching.json)/3 luot AI hom nay") || soft "/api/tarot?kind=iching han ngach khach" 200 "$code"
 
           # Anh nen toi gian (qua /_next/image tu wallpaperaccess.com): moi anh phai tra ve anh WebP
           if [ -f lib/wallpapers.js ]; then
