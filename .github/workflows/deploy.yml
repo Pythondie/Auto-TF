@@ -561,6 +561,18 @@ jobs:
           if [ "$code" = 200 ] && ! jq -e '.quote | length > 0' quote.json >/dev/null 2>&1; then code="200-khong-co-quote"; fi
           [ "$code" = 200 ] && ok+=("Daily Quote (nguon: $(jq -r '.source' quote.json))") || soft "/api/daily-quote" 200 "$code"
 
+          # Anh nen toi gian (qua /_next/image tu wallpaperaccess.com): moi anh phai tra ve anh WebP
+          if [ -f lib/wallpapers.js ]; then
+            wp_ok=0; wp_bad=()
+            for src in $(grep -oE 'https://wallpaperaccess\.com/full/[0-9]+\.(jpg|png)' lib/wallpapers.js); do
+              enc=$(jq -rn --arg u "$src" '$u|@uri')
+              r=$(curl -s -m 40 -o /dev/null -w '%{http_code} %{content_type}' -A "$BROWSER_UA" -H 'Accept: image/avif,image/webp,*/*' \
+                    "$site/_next/image?url=$enc&w=640&q=60" || echo "000 -")
+              case "$r" in "200 image/"*) wp_ok=$((wp_ok+1)) ;; *) wp_bad+=("${src##*/}=${r%% *}") ;; esac
+            done
+            [ ${#wp_bad[@]} -eq 0 ] && ok+=("Anh nen: $wp_ok anh OK") || bad+=("Anh nen loi: ${wp_bad[*]} (OK $wp_ok)")
+          fi
+
           # 5) Rate limit (chay cuoi cung: IP runner se bi chan 1 phut)
           codes=""
           # Gioi han API 60/phut/IP -> ban 75 request (8 song song) phai co 429

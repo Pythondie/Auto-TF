@@ -1,14 +1,19 @@
 "use client";
 
 // Tuy chon hinh nen + kinh (luu localStorage, dong bo moi component qua useSyncExternalStore):
-//   space   - hinh nen vu tru song (WebGL: Trai Dat xoay, mat trang, sao, tinh van, sao bang)
+//   bg      - "random" (moi lan mo trang 1 anh toi gian 4K) | "earth" (vu tru WebGL: Trai Dat xoay, mat trang,
+//             sao, tinh van, sao bang) | "none" (nen CSS cua theme) | id anh trong lib/wallpapers.js
+//   mono    - anh nen den trang (hop giao dien Pha Le)
 //   refract - kinh khuc xa "giot nuoc" (SVG displacement trong backdrop-filter - chi Chromium)
+//   space   - (cu) false = da tat hinh nen vu tru -> doc thanh bg "none"
 // Co Tu (giay sang, chu muc nau) KHONG dung nen vu tru: chu toi tren nen toi se khong doc duoc.
 import { useSyncExternalStore } from "react";
 import { readStore, writeStore } from "./storage";
+import { wallpaperById } from "@/lib/wallpapers";
 
 const KEY = "wallpaper.v1";
-export const WALLPAPER_DEFAULTS = Object.freeze({ space: true, refract: true });
+export const WALLPAPER_DEFAULTS = Object.freeze({ bg: "random", mono: false, space: true, refract: true });
+const BG_FIXED = new Set(["random", "earth", "none"]);
 export const SPACE_THEMES = new Set(["pha-le", "tro-tan", "huyet-nguyet", "bang-gia"]);
 
 const listeners = new Set();
@@ -17,8 +22,14 @@ let cache = null;
 function load() {
   if (cache) return cache;
   const saved = readStore(KEY, null);
+  const space = typeof saved?.space === "boolean" ? saved.space : WALLPAPER_DEFAULTS.space;
+  const bg = typeof saved?.bg === "string" && (BG_FIXED.has(saved.bg) || wallpaperById(saved.bg))
+    ? saved.bg
+    : space ? WALLPAPER_DEFAULTS.bg : "none";
   cache = Object.freeze({
-    space: typeof saved?.space === "boolean" ? saved.space : WALLPAPER_DEFAULTS.space,
+    bg,
+    mono: typeof saved?.mono === "boolean" ? saved.mono : WALLPAPER_DEFAULTS.mono,
+    space,
     refract: typeof saved?.refract === "boolean" ? saved.refract : WALLPAPER_DEFAULTS.refract,
   });
   return cache;
