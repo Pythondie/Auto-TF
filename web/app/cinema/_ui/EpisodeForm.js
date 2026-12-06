@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, CloudOff, Eye, EyeOff, Loader2, Plus, Save, ShieldCheck, Trash2, X } from "lucide-react";
-import UniversalPlayer from "../../_components/UniversalPlayer";
+import UniversalPlayer from "../../_components/LazyPlayer";
 import { analyzeUrl } from "../../_lib/universal";
 import { putItem, removeItem, useVaultStatus } from "../../_lib/vault";
 import { FormatChip, Glass } from "./ui";

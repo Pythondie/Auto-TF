@@ -58,7 +58,6 @@ export default function ImageBackground({ src, mono = false, onFail }) {
       alive = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
-      img.src = "";
     };
   }, [src, onFail]);
 

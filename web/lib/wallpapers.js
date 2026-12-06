@@ -23,8 +23,8 @@ export const WALLPAPERS = Object.freeze([
 const BY_ID = new Map(WALLPAPERS.map((w) => [w.id, w]));
 export const wallpaperById = (id) => BY_ID.get(id) || null;
 
-// Phai trung deviceSizes / imageSizes mac dinh cua Next (bo toi uu tu choi chieu rong khac)
-const WIDTHS = [256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840];
+// Phai trung images.imageSizes + deviceSizes trong next.config.js (bo toi uu tu choi chieu rong khac)
+export const WIDTHS = [256, 640, 1080, 1920, 2048, 3840];
 
 /** URL anh da toi uu (cung nguon). `w` duoc lam tron len kich thuoc hop le gan nhat. */
 export function wallpaperUrl(src, w, q = 75) {
