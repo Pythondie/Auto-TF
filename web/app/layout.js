@@ -27,7 +27,7 @@ export const metadata = {
   twitter: { card: "summary_large_image", title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   // PWA: icon / manifest tu app/icon.svg, app/apple-icon.png, app/manifest.js
-  appleWebApp: { capable: true, title: "Tộc vinhuni", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Nguyễn Trọng Đại", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 

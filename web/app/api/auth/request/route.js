@@ -33,7 +33,7 @@ export async function POST(request) {
 
   try {
     await sendTelegram(
-      `🔐 Mã OTP admin Tộc vinhuni: ${issued.code}\n` +
+      `🔐 Mã OTP admin Nguyễn Trọng Đại: ${issued.code}\n` +
       `Hết hạn sau ${CODE_TTL_SECONDS / 60} phút · dùng 1 lần. IP: ${clientIp(request)}\n` +
       `Không phải bạn? Bỏ qua tin nhắn này.`,
     );

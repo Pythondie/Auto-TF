@@ -6,7 +6,7 @@ import { B, Bullets, ContactLine, LegalDoc } from "../_components/LegalDoc";
 
 export const metadata = pageMeta({
   title: "Chính sách bảo mật",
-  description: "Tộc vinhuni thu thập dữ liệu gì, dùng để làm gì, lưu ở đâu, bao lâu và cách bạn yêu cầu xem, sửa, xoá dữ liệu cá nhân – kể cả khi dùng Cloud Phone.",
+  description: "Nguyễn Trọng Đại thu thập dữ liệu gì, dùng để làm gì, lưu ở đâu, bao lâu và cách bạn yêu cầu xem, sửa, xoá dữ liệu cá nhân – kể cả khi dùng Cloud Phone.",
   path: "/chinh-sach-bao-mat",
 });
 
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       id: "pham-vi", title: "Phạm vi",
       body: (
         <p>
-          Chính sách này áp dụng cho website Tộc vinhuni (bao gồm Cloud Phone, Rạp phim, Kho dữ liệu, Trạm Game và các ứng dụng khác trên
+          Chính sách này áp dụng cho website Nguyễn Trọng Đại (bao gồm các tiện ích Huyền học, AI Viết, Ghi chú, Giá vàng · Tỷ giá, Rạp phim, Kho dữ liệu, Trạm Game, Cloud Phone và các ứng dụng khác trên
           sảnh) và bot Telegram đi kèm. Chúng tôi xử lý dữ liệu cá nhân theo pháp luật Việt Nam, bao gồm Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
         </p>
       ),
@@ -143,7 +143,7 @@ export default function PrivacyPage() {
   ];
   return (
     <LegalDoc
-      kicker="Tộc vinhuni · Pháp lý"
+      kicker="Nguyễn Trọng Đại · Pháp lý"
       title="Chính sách bảo mật"
       updated={LEGAL_UPDATED}
       intro={<p>Tóm tắt: dùng website không cần tài khoản; dữ liệu cá nhân của bạn phần lớn nằm ngay trên trình duyệt. Khi đăng nhập, chúng tôi chỉ lưu Telegram ID, username và thông tin gói VIP. Chúng tôi không bán dữ liệu và không chạy quảng cáo theo dõi.</p>}

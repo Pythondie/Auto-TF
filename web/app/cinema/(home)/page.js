@@ -50,7 +50,7 @@ export default async function CinemaPage({ searchParams }) {
   // Song song: Thinh hanh (TMDB, Data Cache) + Thu vien (Turso) -> poster LCP nam san trong HTML
   const [trending, library] = await Promise.all([plain ? peekTrending(500) : null, peekLibrary(400)]);
   return (
-    <CinemaShell kicker="Tộc vinhuni · Rạp phim" title="Rạp phim">
+    <CinemaShell kicker="Nguyễn Trọng Đại · Rạp phim" title="Rạp phim">
       <CinemaHome initialTrending={trending} initialLibrary={library} />
     </CinemaShell>
   );

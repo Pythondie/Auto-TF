@@ -419,7 +419,7 @@ export default function PricingView({ phone = null }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm leading-relaxed text-stone-400">
-          Ủng hộ Tộc vinhuni bằng gói VIP: thanh toán một lần qua chuyển khoản VietQR, admin xác nhận trên Telegram,
+          Ủng hộ Nguyễn Trọng Đại bằng gói VIP: thanh toán một lần qua chuyển khoản VietQR, admin xác nhận trên Telegram,
           không tự động gia hạn, không lưu thông tin thẻ.
         </p>
         <div className="flex flex-wrap items-center gap-2">

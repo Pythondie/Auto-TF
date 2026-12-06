@@ -1,4 +1,4 @@
-/* Service worker Toc vinhuni (PWA): cai dat nhu ung dung + mo duoc khi mat mang.
+/* Service worker Nguyen Trong Dai (PWA): cai dat nhu ung dung + mo duoc khi mat mang.
  *
  * Nguyen tac (giu Vercel Free nhe va an toan):
  *  - CHI xu ly GET cung origin. KHONG BAO GIO chan /api/*, request RSC, Range (video), ten mien khac.
@@ -10,7 +10,7 @@
  *  - Icon / manifest / anh OG: stale-while-revalidate.
  *  - Thong bao day "Que sang" 07:00 (Web Push, ma hoa aes128gcm): hien thong bao; bam -> mo / chuyen toi dung muc.
  */
-const VERSION = "v5";
+const VERSION = "v6";
 const STATIC_CACHE = `atf-static-${VERSION}`;
 const FONT_CACHE = `atf-fonts-${VERSION}`;
 const PAGE_CACHE = `atf-pages-${VERSION}`;
@@ -89,7 +89,7 @@ async function trim(cache, max) {
 
 // Trang ngoai tuyen (khong co trang nao da luu) - tu chua, khong tai them gi
 const OFFLINE_HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000"><title>Ngoại tuyến · Tộc vinhuni</title>
+<meta name="theme-color" content="#000000"><title>Ngoại tuyến · Nguyễn Trọng Đại</title>
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}
 body{display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 20% 0%,rgba(255,255,255,.1),transparent 70%),radial-gradient(50% 50% at 100% 100%,rgba(255,255,255,.06),transparent 70%),#000;color:#e5e5e5;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -176,7 +176,7 @@ self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || "" }; }
   const url = typeof data.url === "string" && sameOrigin(data.url) ? data.url : "/?app=huyenhoc&tab=nhatky";
-  event.waitUntil(self.registration.showNotification(String(data.title || "Tộc vinhuni").slice(0, 120), {
+  event.waitUntil(self.registration.showNotification(String(data.title || "Nguyễn Trọng Đại").slice(0, 120), {
     body: String(data.body || "").slice(0, 300),
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",

@@ -66,7 +66,7 @@ const html = (nonce, cdn) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Trạm Game · Tộc vinhuni</title>
+<title>Trạm Game · Nguyễn Trọng Đại</title>
 <style nonce="${nonce}">
   html, body { margin: 0; height: 100%; background: #000000; color: #e5e5e5; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
   #game { position: absolute; inset: 0; }

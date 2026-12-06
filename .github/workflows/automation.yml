@@ -1,6 +1,6 @@
 name: Zero-Touch Automation
 
-# Bao tri + autopilot cho website Toc vinhuni. Moi job chi la 1 lenh curl (~10 giay) -> re phut Actions (repo private).
+# Bao tri + autopilot cho website Nguyen Trong Dai. Moi job chi la 1 lenh curl (~10 giay) -> re phut Actions (repo private).
 #   - 00:00 UTC (07:00 gio VN) moi ngay: /api/cron/maintenance
 #       xoa OTP het han, kiem tra suc khoe luong mo (tu chuyen nguon du phong), lich hen + tu chay lai,
 #       bao cao Telegram admin (workflow thanh cong / that bai 24h, luong song / chet).

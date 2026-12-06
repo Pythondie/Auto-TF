@@ -1,6 +1,10 @@
 # Auto-TF
 
-Bàn làm việc trên trình duyệt (các ứng dụng chạy dạng cửa sổ) xoay quanh Điện thoại ảo, có thêm Rạp phim, Huyền học và gói VIP.
+Trang web đa tiện ích mang tên **Nguyễn Trọng Đại**: bàn làm việc trên trình duyệt, mỗi tiện ích là một cửa sổ (Huyền học, AI Viết, Ghi chú, Tiện ích, Rạp phim, Điện thoại ảo…), kèm gói VIP. Không có tính năng nào là trung tâm.
+
+**Nguyễn Trọng Đại**:
+Tên hiển thị của site (`SITE_NAME` trong `lib/seo.js`). Tiền tố lưu trữ `tocvinhuni:` và các thẻ `app: "tocvinhuni"` là định danh nội bộ cũ, giữ nguyên để không mất dữ liệu.
+_Avoid_: Tộc vinhuni (tên cũ)
 
 ## Người dùng và quyền
 
@@ -22,7 +26,7 @@ Chủ site, đăng nhập bằng OTP Telegram. Có mọi quyền của **VIP**.
 ## Ứng dụng
 
 **Điện thoại ảo**:
-Ứng dụng chủ lực: điện thoại chạy ngay trong trình duyệt, gồm cả máy Android thật chạy trên mây.
+Một ứng dụng trong số các tiện ích: điện thoại chạy ngay trong trình duyệt, gồm cả máy Android thật chạy trên mây (VIP).
 _Avoid_: Cloud Phone (chỉ dùng trong chữ tiếp thị), máy ảo
 
 **Rạp phim**:

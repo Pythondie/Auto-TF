@@ -5,7 +5,7 @@ import { B, Bullets, ContactLine, LegalDoc } from "../_components/LegalDoc";
 
 export const metadata = pageMeta({
   title: "Điều khoản sử dụng",
-  description: "Điều khoản dùng Tộc vinhuni: Cloud Phone Android, gói VIP thanh toán VietQR, chính sách hoàn tiền, hành vi bị cấm, nội dung video và giới hạn trách nhiệm.",
+  description: "Điều khoản dùng Nguyễn Trọng Đại: các tiện ích miễn phí, tính năng AI, Cloud Phone Android, gói VIP thanh toán VietQR, chính sách hoàn tiền, hành vi bị cấm, nội dung video và giới hạn trách nhiệm.",
   path: "/dieu-khoan",
 });
 
@@ -14,13 +14,13 @@ export default function TermsPage() {
   const sections = [
     {
       id: "chap-nhan", title: "Chấp nhận điều khoản",
-      body: <p>Khi truy cập hoặc dùng Tộc vinhuni (website và bot Telegram), bạn đồng ý với các điều khoản này và <a href="/chinh-sach-bao-mat" className="text-accent-200 underline underline-offset-4">Chính sách bảo mật</a>. Nếu không đồng ý, vui lòng ngừng sử dụng.</p>,
+      body: <p>Khi truy cập hoặc dùng Nguyễn Trọng Đại (website và bot Telegram), bạn đồng ý với các điều khoản này và <a href="/chinh-sach-bao-mat" className="text-accent-200 underline underline-offset-4">Chính sách bảo mật</a>. Nếu không đồng ý, vui lòng ngừng sử dụng.</p>,
     },
     {
       id: "dich-vu", title: "Dịch vụ",
       body: (
         <>
-          <p>Tộc vinhuni là một hệ điều hành web. Tính năng chính là <B>Cloud Phone</B>: một máy Android 14 thật chạy trên đám mây, điều khiển ngay trong trình duyệt. Ngoài ra có các ứng dụng phụ (Rạp phim, Máy tính, Kho dữ liệu, Trạm Game, Góc Deal…).</p>
+          <p>Nguyễn Trọng Đại là một trang web đa tiện ích chạy trong trình duyệt: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết, ghi chú, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, Rạp phim, Trạm Game, Kho dữ liệu, Góc Deal… và <B>Cloud Phone</B> (máy Android 14 thật chạy trên đám mây, dành cho VIP).</p>
           <p>Phần lớn tính năng dùng miễn phí, không cần tài khoản. Cloud Phone, sao lưu Cloud và một số tính năng nâng cao dành cho gói VIP.</p>
         </>
       ),
@@ -83,7 +83,7 @@ export default function TermsPage() {
       id: "noi-dung", title: "Nội dung video và bản quyền",
       body: (
         <Bullets items={[
-          "Tộc vinhuni không lưu trữ hay phát tán phim. Thông tin phim (tên, poster, mô tả) lấy từ TMDB; video chỉ được phát từ đường link do người dùng tự dán hoặc từ nguồn công khai.",
+          "Nguyễn Trọng Đại không lưu trữ hay phát tán phim. Thông tin phim (tên, poster, mô tả) lấy từ TMDB; video chỉ được phát từ đường link do người dùng tự dán hoặc từ nguồn công khai.",
           "Bạn chịu trách nhiệm về đường link mình phát và phải có quyền xem nội dung đó.",
           <>Nếu bạn là chủ sở hữu bản quyền và thấy nội dung vi phạm trong thư viện, <ContactLine contact={contact} />. Chúng tôi gỡ nội dung trong vòng 72 giờ sau khi xác minh.</>,
         ]} />
@@ -91,7 +91,7 @@ export default function TermsPage() {
     },
     {
       id: "tiep-thi", title: "Liên kết tiếp thị",
-      body: <p>Góc Deal chứa liên kết tiếp thị liên kết (Shopee Affiliate). Khi bạn mua qua các liên kết này, Tộc vinhuni có thể nhận hoa hồng nhỏ từ Shopee; <B>giá bạn trả không thay đổi</B>. Giao dịch mua bán diễn ra trên Shopee và theo điều khoản của Shopee.</p>,
+      body: <p>Góc Deal chứa liên kết tiếp thị liên kết (Shopee Affiliate). Khi bạn mua qua các liên kết này, Nguyễn Trọng Đại có thể nhận hoa hồng nhỏ từ Shopee; <B>giá bạn trả không thay đổi</B>. Giao dịch mua bán diễn ra trên Shopee và theo điều khoản của Shopee.</p>,
     },
     {
       id: "trach-nhiem", title: "Giới hạn trách nhiệm",
@@ -120,7 +120,7 @@ export default function TermsPage() {
   ];
   return (
     <LegalDoc
-      kicker="Tộc vinhuni · Pháp lý"
+      kicker="Nguyễn Trọng Đại · Pháp lý"
       title="Điều khoản sử dụng"
       updated={LEGAL_UPDATED}
       intro={<p>Tóm tắt: dùng miễn phí phần lớn tính năng; VIP {vnd(f.amount)} / {f.days} ngày, trả một lần, không tự gia hạn. Cloud Phone là máy dùng xong xoá – không dùng cho tài khoản quan trọng và không dùng vào việc phạm pháp hay spam.</p>}

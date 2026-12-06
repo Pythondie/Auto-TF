@@ -1,4 +1,4 @@
-// Luat du lieu dung chung client + server cho kho "Toc vinhuni" (Turso + localStorage).
+// Luat du lieu dung chung client + server cho kho "Nguyen Trong Dai" (Turso + localStorage).
 // File thuan (khong secret, khong import server) -> client dung de kiem tra JSON nhap vao,
 // server dung de kiem tra MOI ban ghi truoc khi ghi Turso.
 

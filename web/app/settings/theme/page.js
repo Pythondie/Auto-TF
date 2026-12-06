@@ -7,7 +7,7 @@ import { accessFromCookies } from "@/lib/members";
 import ThemeCustomizer, { ThemePreview } from "./_ui/ThemeCustomizer";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata = pageMeta({ title: "Tuỳ biến giao diện", description: "Tuỳ biến kính, màu và ánh sáng cho giao diện Tộc vinhuni (VIP).", path: "/settings/theme", index: false });
+export const metadata = pageMeta({ title: "Tuỳ biến giao diện", description: "Tuỳ biến kính, màu và ánh sáng cho giao diện Nguyễn Trọng Đại (VIP).", path: "/settings/theme", index: false });
 export const dynamic = "force-dynamic";
 
 /** /settings/theme - chi VIP: chon mau kinh / vien / anh sang, luu users.theme_config (Turso). Quyen kiem tra tu server. */
@@ -15,7 +15,7 @@ export default async function ThemeSettingsPage() {
   const access = await accessFromCookies();
   const allowed = access.role === "vip" || access.role === "admin";
   return (
-    <CinemaShell kicker="Tộc vinhuni · Cài đặt" title="Tuỳ biến giao diện">
+    <CinemaShell kicker="Nguyễn Trọng Đại · Cài đặt" title="Tuỳ biến giao diện">
       {/* Dieu huong nhanh: 5 theme co san (Pha Le / Tro Tan / Huyet Nguyet / Bang Gia / Co Tu) nam o Hệ thống tren Desktop */}
       <nav aria-label="Điều hướng nhanh" className="mb-6 flex flex-wrap items-center gap-3 text-sm text-stone-400">
         <Link href="/?app=system&section=theme" prefetch={false} data-testid="theme-switcher-link" className={buttonClass({ variant: "secondary", size: "sm" })}>

@@ -1,6 +1,6 @@
 "use client";
 
-// Kho du lieu LOCAL-FIRST cho "Toc vinhuni", tach theo quyen:
+// Kho du lieu LOCAL-FIRST cho "Nguyen Trong Dai", tach theo quyen:
 //  - KHACH (chua nhap OTP): moi kenh / bookmark / lich su tu them CHI luu localStorage cua trinh duyet nay
 //    (khong bao gio gui len server). Danh sach kenh / phim DUNG CHUNG doc tu GET /api/sync?scope=public
 //    (Edge Cache s-maxage=30) - chi doc, khong sua / xoa duoc.
