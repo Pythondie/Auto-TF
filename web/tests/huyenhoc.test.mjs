@@ -187,3 +187,18 @@ test("tarot AI: kiem tra dau vao, prompt, chuan hoa ket qua", async () => {
     delete process.env.KEY1;
   }
 });
+
+test("tarot: moi la co anh RWS that trong public/tarot", async () => {
+  const { existsSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const pub = fileURLToPath(new URL("../public", import.meta.url));
+  assert.equal(new Set(tarot.DECK.map((c) => c.img)).size, 78);
+  for (const c of tarot.DECK) {
+    assert.match(c.img, /^\/tarot\/cards\/[mwcsp]\d\d\.webp$/, c.id);
+    assert.ok(existsSync(pub + c.img), `${c.id} -> ${c.img}`);
+  }
+  assert.equal(tarot.findCard("major-8").img, "/tarot/cards/m08.webp");
+  assert.equal(tarot.findCard("wands-11").img, "/tarot/cards/w11.webp");
+  assert.equal(tarot.findCard("pentacles-14").img, "/tarot/cards/p14.webp");
+  assert.ok(existsSync(pub + tarot.CARD_BACK) && existsSync(`${pub}/tarot/hand.webp`));
+});

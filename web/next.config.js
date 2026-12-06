@@ -83,6 +83,8 @@ const nextConfig = {
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Texture hinh nen vu tru (Trai Dat NASA Blue / Black Marble) - doi noi dung thi doi ten file
       { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
+      // Anh Tarot (78 la RWS, mat sau, ban tay) - tinh, doi ten khi thay
+      { source: "/tarot/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote va /api/sync?scope=public
       // tu dat Cache-Control (CDN cache noi dung cong khai)
       {

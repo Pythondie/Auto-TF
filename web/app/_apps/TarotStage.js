@@ -1,0 +1,369 @@
+"use client";
+
+// San khau Tarot: khong khi huyen bi (suong, nen, vong ma phap, tan lua) + xao bai, chia bai,
+// "ban tay quy" tu tren tha xuong nhon tung la roi lat. Chi CSS + framer-motion (khong WebGL).
+// Anh: /tarot/back.webp (mat sau, 1 file dung chung), /tarot/cards/*.webp (Rider–Waite–Smith),
+// /tarot/hand.webp (ban tay, nen trong suot). prefers-reduced-motion -> bo tay / xao, lat ngay.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useAnimate } from "framer-motion";
+import { CARD_BACK } from "@/lib/tarot";
+import useReducedMotion from "../_lib/useReducedMotion";
+
+const HAND_RATIO = 805 / 300; // cao / rong cua hand.webp
+const FAN = [-27, -18, -9, 0, 9, 18, 27];
+const EMBERS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: (i * 0.73) % 6, dur: 5 + ((i * 1.7) % 4), size: 2 + (i % 3) }));
+const SPARKS = Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2;
+  const r = 46 + ((i * 13) % 30);
+  return { x: Math.cos(a) * r, y: Math.sin(a) * r, s: 3 + (i % 3) };
+});
+const easeOut = [0.22, 1, 0.36, 1];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Mat sau la bai (dung lai 1 anh). */
+function Back({ className = "" }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- webp tinh 350x600 da toi uu, dung chung 1 file
+    <img
+      src={CARD_BACK}
+      alt=""
+      draggable={false}
+      decoding="async"
+      className={`h-full w-full select-none rounded-[inherit] object-cover ${className}`}
+    />
+  );
+}
+
+/** Lop nen: suong mu, vong ma phap xoay cham, 2 ngon nen, tan lua bay len. */
+function Atmosphere() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(91,33,182,0.28),transparent_60%),radial-gradient(ellipse_at_50%_110%,rgba(180,83,9,0.22),transparent_55%),linear-gradient(#07060b,#0b0812)]" />
+      <div className="tarot-fog absolute -inset-x-1/4 top-1/3 h-2/3 bg-[radial-gradient(ellipse_at_30%_50%,rgba(203,213,225,0.07),transparent_60%),radial-gradient(ellipse_at_75%_60%,rgba(167,139,250,0.08),transparent_55%)]" />
+      <svg viewBox="0 0 200 200" className="tarot-sigil absolute left-1/2 top-1/2 size-[min(560px,130%)] text-amber-200/[0.09]">
+        <g fill="none" stroke="currentColor" strokeWidth="0.6">
+          <circle cx="100" cy="100" r="96" />
+          <circle cx="100" cy="100" r="88" strokeDasharray="1 3" />
+          <circle cx="100" cy="100" r="62" />
+          <polygon points="100,12 168,154 30,66 170,66 32,154" />
+          <polygon points="100,38 154,131 46,131" />
+          <polygon points="100,162 46,69 154,69" />
+          {Array.from({ length: 36 }, (_, i) => {
+            const a = (i / 36) * Math.PI * 2;
+            return <line key={i} x1={100 + Math.cos(a) * 88} y1={100 + Math.sin(a) * 88} x2={100 + Math.cos(a) * 96} y2={100 + Math.sin(a) * 96} />;
+          })}
+        </g>
+      </svg>
+      {EMBERS.map((e, i) => (
+        <span
+          key={i}
+          className="tarot-ember absolute bottom-0 rounded-full bg-amber-300"
+          style={{ left: `${e.left}%`, width: e.size, height: e.size, animationDelay: `${e.delay}s`, animationDuration: `${e.dur}s` }}
+        />
+      ))}
+      <Candle className="left-4 sm:left-6" />
+      <Candle className="right-4 sm:right-6" tall />
+      <div className="absolute inset-0 shadow-[inset_0_0_120px_40px_rgba(0,0,0,0.85)]" />
+    </div>
+  );
+}
+
+function Candle({ className = "", tall = false }) {
+  return (
+    <div className={`absolute bottom-0 flex flex-col items-center ${className}`}>
+      <div className="tarot-halo absolute -top-10 size-24 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32),transparent_65%)]" />
+      <div className="tarot-flame h-5 w-2.5 rounded-[50%_50%_50%_50%/65%_65%_35%_35%] bg-[radial-gradient(ellipse_at_50%_75%,#fff7d6_0%,#fcd34d_35%,#f97316_70%,transparent_72%)]" />
+      <div className="h-1 w-px bg-stone-800" />
+      <div className={`${tall ? "h-16" : "h-11"} w-4 rounded-t-sm bg-gradient-to-r from-stone-400/70 via-stone-200/80 to-stone-500/70`} />
+    </div>
+  );
+}
+
+/** Bo bai xoe quat (cho trai bai) - bam vao de xao. */
+function DeckFan({ onClick }) {
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      aria-label="Xào và rút bài"
+      initial="rest"
+      animate="rest"
+      whileHover="hover"
+      whileTap={{ scale: 0.97 }}
+      className="relative mx-auto block h-[190px] w-[260px] focus-visible:outline-none"
+    >
+      {FAN.map((deg, i) => (
+        <motion.span
+          key={deg}
+          variants={{ rest: { rotate: deg, y: Math.abs(deg) / 4 }, hover: { rotate: deg * 1.35, y: Math.abs(deg) / 3 - 6 } }}
+          transition={{ type: "spring", stiffness: 260, damping: 20, delay: i * 0.015 }}
+          className="absolute bottom-0 left-1/2 -ml-[46px] aspect-[7/12] w-[92px] origin-bottom overflow-hidden rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.6)] ring-1 ring-slate-200/25"
+        >
+          <Back />
+        </motion.span>
+      ))}
+    </motion.button>
+  );
+}
+
+/** Xao bai: chia 2 xap, dan qua lai. */
+function Shuffling() {
+  return (
+    <div className="relative mx-auto h-[190px] w-[260px]" role="status" aria-label="Đang xào bài">
+      {Array.from({ length: 8 }, (_, i) => {
+        const side = i % 2 ? 1 : -1;
+        return (
+          <motion.span
+            key={i}
+            initial={{ x: 0, y: -i, rotate: 0 }}
+            animate={{ x: [0, side * 58, 0, side * 52, 0, 0], y: [-i, -i - 4, -i, -i - 4, -i, -i], rotate: [0, side * 9, 0, side * 7, 0, 0] }}
+            transition={{ duration: 1.15, ease: "easeInOut", delay: i * 0.025, times: [0, 0.22, 0.45, 0.67, 0.88, 1] }}
+            className="absolute bottom-0 left-1/2 -ml-[46px] aspect-[7/12] w-[92px] overflow-hidden rounded-lg shadow-[0_6px_18px_rgba(0,0,0,0.6)] ring-1 ring-slate-200/25"
+          >
+            <Back />
+          </motion.span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 1 la bai: lat 3D, mat truoc la anh RWS (xoay 180° neu nguoc), vien vang (An Chinh) / bac (An Phu). */
+function StageCard({ item, index, flipped, queued, onClick, liftRef }) {
+  const { card, reversed, position } = item;
+  const major = card.arcana === "major";
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -150, scale: 0.55, rotate: (index % 2 ? 1 : -1) * 24 }}
+      animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
+      transition={{ type: "spring", stiffness: 170, damping: 19, delay: 0.08 + index * 0.16 }}
+      className="flex w-[96px] flex-col items-center gap-1.5 sm:w-[118px]"
+    >
+      <span className="text-[10px] uppercase tracking-[0.14em] text-stone-400">{position}</span>
+      <div ref={liftRef} className="w-full [perspective:900px]">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={flipped ? `${card.name}${reversed ? " (ngược)" : ""}` : `Lật lá bài vị trí ${position}`}
+          className="group relative block aspect-[7/12] w-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300/70"
+        >
+          <motion.span
+            initial={false}
+            animate={{ rotateY: flipped ? 180 : 0 }}
+            transition={{ duration: 0.75, ease: easeOut }}
+            style={{ transformStyle: "preserve-3d" }}
+            className="absolute inset-0 rounded-xl"
+          >
+            <span
+              style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
+              className={`absolute inset-0 overflow-hidden rounded-xl shadow-[0_10px_30px_rgba(0,0,0,0.7)] ring-1 transition-[box-shadow] duration-300 ${queued ? "shadow-[0_0_28px_rgba(167,139,250,0.55)] ring-violet-300/60" : "ring-slate-200/25 group-hover:shadow-[0_0_24px_rgba(203,213,225,0.35)]"}`}
+            >
+              <Back />
+              <span className="absolute inset-0 bg-[linear-gradient(115deg,transparent_35%,rgba(255,255,255,0.14)_50%,transparent_65%)] bg-[length:250%_100%] bg-[position:120%_0] transition-[background-position] duration-700 group-hover:bg-[position:-20%_0]" />
+            </span>
+            <span
+              style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+              className={`absolute inset-0 overflow-hidden rounded-xl bg-black ring-1 ${major ? "shadow-[0_0_26px_-2px_rgba(251,191,36,0.6)] ring-amber-300/70" : "shadow-[0_0_22px_-4px_rgba(226,232,240,0.55)] ring-slate-200/60"}`}
+            >
+              {flipped && (
+                // eslint-disable-next-line @next/next/no-img-element -- webp tinh da toi uu, tai truoc khi lat
+                <img
+                  src={card.img}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  className={`h-full w-full select-none object-cover ${reversed ? "rotate-180" : ""}`}
+                />
+              )}
+            </span>
+          </motion.span>
+        </button>
+      </div>
+      <AnimatePresence>
+        {flipped && (
+          <motion.span initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="text-center leading-tight">
+            <span className={`block text-xs font-medium ${major ? "text-amber-100" : "text-slate-100"}`}>{card.name}</span>
+            {reversed && <span className="mt-0.5 inline-block rounded-full border border-blood-500/40 px-1.5 text-[10px] text-red-200">Ngược</span>}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+/** Tia sang toe ra khi la vua lat. */
+function Burst({ x, y, gold }) {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute z-30" style={{ left: x, top: y }}>
+      <motion.span
+        initial={{ opacity: 0.9, scale: 0.2 }}
+        animate={{ opacity: 0, scale: 2.4 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+        className={`absolute -left-10 -top-10 size-20 rounded-full ${gold ? "bg-[radial-gradient(circle,rgba(251,191,36,0.55),transparent_65%)]" : "bg-[radial-gradient(circle,rgba(226,232,240,0.5),transparent_65%)]"}`}
+      />
+      {SPARKS.map((s, i) => (
+        <motion.span
+          key={i}
+          initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+          animate={{ x: s.x, y: s.y, opacity: 0, scale: 0.3 }}
+          transition={{ duration: 0.9, ease: "easeOut" }}
+          className={`absolute rounded-full ${gold ? "bg-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.9)]" : "bg-slate-100 shadow-[0_0_8px_rgba(226,232,240,0.9)]"}`}
+          style={{ width: s.s, height: s.s, marginLeft: -s.s / 2, marginTop: -s.s / 2 }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * reading: { at, cards: [{ card, reversed, position }] } | null
+ * flipped: bool[] · pending: chi so la cho lat (theo thu tu) · onFlip(at, i) luc ban tay nhon la · onDone(i) xong 1 la.
+ */
+export default function TarotStage({ reading, flipped, pending, onRequest, onFlip, onDone, onShuffle }) {
+  const reduce = useReducedMotion();
+  const [scope, animate] = useAnimate();
+  const handRef = useRef(null);
+  const liftRefs = useRef([]);
+  const handOut = useRef(false);
+  const busy = useRef(false);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const [phase, setPhase] = useState("idle"); // idle | shuffle | ready
+  const [tick, setTick] = useState(0);
+  const [bursts, setBursts] = useState([]);
+  const at = reading?.at;
+  const count = reading?.cards.length || 0;
+
+  // Moi lan rut moi: xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lat la hien ngay.
+  useEffect(() => {
+    if (!at) { setPhase("idle"); return undefined; }
+    liftRefs.current = [];
+    handOut.current = false;
+    setBursts([]);
+    if (reduce) { setPhase("ready"); return undefined; }
+    setPhase("shuffle");
+    const t = setTimeout(() => setPhase("ready"), 1250);
+    return () => clearTimeout(t);
+  }, [at, reduce]);
+  useEffect(() => {
+    reading?.cards.forEach((c) => { const im = new Image(); im.decoding = "async"; im.src = c.card.img; });
+  }, [reading]);
+
+  const burstAt = useCallback((i) => {
+    const stage = scope.current;
+    const el = liftRefs.current[i];
+    if (!stage || !el || reduce) return;
+    const s = stage.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const id = `${Date.now()}-${i}`;
+    setBursts((b) => [...b, { id, x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, gold: reading?.cards[i]?.card.arcana === "major" }]);
+    setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 1000);
+  }, [scope, reduce, reading]);
+
+  // Ban tay: tha xuong tren la -> nhon (bop nhe + nhac la) -> lat -> nhac len (sang la ke) hoac rut ve.
+  const runHand = useCallback(async (i) => {
+    const stage = scope.current;
+    const hand = handRef.current;
+    const el = liftRefs.current[i];
+    if (!stage || !hand || !el) { onFlip(at, i); return; }
+    const s = stage.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const hw = Math.max(84, r.width * 0.92);
+    const hh = hw * HAND_RATIO;
+    const x = r.left - s.left + r.width / 2 - hw / 2;
+    const y = r.top - s.top + r.height * 0.34 - hh * 0.97;
+    hand.style.width = `${hw}px`;
+    if (!handOut.current) {
+      await animate(hand, { x: x + (i % 2 ? 26 : -26), y: -hh, opacity: 0, rotate: i % 2 ? 7 : -7, scaleX: 1, scaleY: 1 }, { duration: 0 });
+      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.75, ease: easeOut });
+    } else {
+      await animate(hand, { x, y: y - 26, rotate: 0 }, { duration: 0.42, ease: "easeInOut" });
+      await animate(hand, { y }, { duration: 0.18, ease: "easeOut" });
+    }
+    handOut.current = true;
+    // Nhon: cac ngon khep lai, la bai bi nhac theo
+    await Promise.all([
+      animate(hand, { scaleX: 0.88, scaleY: 0.96, y: y + 7 }, { duration: 0.16, ease: "easeIn" }),
+      animate(el, { y: -10, rotate: i % 2 ? -2.5 : 2.5 }, { duration: 0.18 }),
+    ]);
+    onFlip(at, i);
+    burstAt(i);
+    animate(el, { y: 0, rotate: 0 }, { type: "spring", stiffness: 300, damping: 16 });
+    await animate(hand, { scaleX: 1, scaleY: 1, y: y - 34 }, { duration: 0.3, ease: "easeOut" });
+    if (pendingRef.current.length <= 1) {
+      await animate(hand, { y: -hh - 20, opacity: 0, rotate: i % 2 ? -6 : 6 }, { duration: 0.6, ease: [0.55, 0, 0.8, 0.4] });
+      handOut.current = false;
+    } else {
+      await sleep(60);
+    }
+  }, [scope, animate, at, onFlip, burstAt]);
+
+  const next = pending[0];
+  useEffect(() => {
+    if (next == null || phase !== "ready" || busy.current) return;
+    busy.current = true;
+    let stale = false;
+    (async () => {
+      try {
+        if (reduce) onFlip(at, next);
+        else await runHand(next);
+      } catch {
+        onFlip(at, next);
+      } finally {
+        busy.current = false;
+        if (!stale) onDone(next);
+        setTick((t) => t + 1);
+      }
+    })();
+    return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chi chay lai khi la dau hang doi / pha / luot doi
+  }, [next, phase, tick]);
+
+  return (
+    <div
+      ref={scope}
+      className="relative isolate min-h-[400px] overflow-hidden rounded-3xl border border-white/[0.08] bg-black px-3 pb-16 pt-20 sm:min-h-[430px]"
+    >
+      <Atmosphere />
+
+      <div className="relative z-10 flex min-h-[290px] flex-col items-center justify-center">
+        {!reading ? (
+          <div className="flex flex-col items-center gap-4">
+            <DeckFan onClick={onShuffle} />
+            <p className="text-center font-serif text-sm italic tracking-wide text-stone-300/90">Tĩnh tâm, nghĩ về câu hỏi… rồi chạm vào bộ bài</p>
+          </div>
+        ) : phase === "shuffle" ? (
+          <Shuffling key={at} />
+        ) : (
+          <>
+            {reading.question && <p className="mb-4 max-w-md text-center font-serif text-sm italic text-stone-200/90">“{reading.question}”</p>}
+            <div className={`flex flex-wrap justify-center ${count > 3 ? "gap-2.5 sm:gap-3" : "gap-4 sm:gap-6"}`}>
+              {reading.cards.map((item, i) => (
+                <StageCard
+                  key={`${at}-${i}`}
+                  item={item}
+                  index={i}
+                  flipped={!!flipped[i]}
+                  queued={pending.includes(i)}
+                  liftRef={(el) => { liftRefs.current[i] = el; }}
+                  onClick={() => onRequest(i)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {bursts.map((b) => <Burst key={b.id} x={b.x} y={b.y} gold={b.gold} />)}
+
+      {!reduce && (
+        <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[110px] opacity-0 will-change-transform">
+          <div className="absolute inset-x-[-40%] bottom-[-6%] h-[38%] rounded-full bg-[radial-gradient(ellipse,rgba(167,139,250,0.35),transparent_65%)]" />
+          <div className="tarot-wisp absolute inset-x-[-25%] top-[10%] h-[55%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.16),transparent_60%)]" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- anh trong suot tinh */}
+          <img src="/tarot/hand.webp" alt="" draggable={false} decoding="async" className="relative w-full select-none" />
+        </div>
+      )}
+    </div>
+  );
+}
