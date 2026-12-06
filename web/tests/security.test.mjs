@@ -228,3 +228,41 @@ test("Bao cao CSP: ca 2 dinh dang, bo query (token) trong URL, gioi han so dong"
   assert.equal(cleanReportUrl("inline"), "inline");
   assert.equal(cleanReportUrl("data:text/html,<script>"), "data");
 });
+
+// ---------------------------------------------------------------- Task 70: fetch ra ngoai co timeout
+test("github(): mat mang / timeout -> Response loi (502 / 504), khong nem 500 trong; luon gan signal timeout", async () => {
+  const realFetch = globalThis.fetch;
+  let seen = null;
+  try {
+    globalThis.fetch = async (url, init) => { seen = init; throw Object.assign(new Error("timeout"), { name: "TimeoutError" }); };
+    const slow = await server.github("/actions/runs/1");
+    assert.equal(slow.status, 504);
+    assert.match((await slow.json()).message, /không phản hồi/);
+    assert.ok(seen.signal instanceof AbortSignal, "fetch GitHub phai co signal (timeout)");
+
+    globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+    const down = await server.github("/actions/workflows/x/dispatches", { method: "POST", body: "{}" });
+    assert.equal(down.status, 502);
+    assert.equal(down.ok, false);
+
+    // Nguoi goi tu huy -> giu nguyen loi huy
+    const ctrl = new AbortController();
+    ctrl.abort();
+    globalThis.fetch = async (url, init) => { throw init.signal.reason; };
+    await assert.rejects(server.github("/x", { signal: ctrl.signal }), { name: "AbortError" });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("sendTelegram(): fetch co signal timeout (Telegram treo khong giu function toi maxDuration)", async () => {
+  const realFetch = globalThis.fetch;
+  let seen = null;
+  try {
+    globalThis.fetch = async (url, init) => { seen = init; return new Response("{}", { status: 200 }); };
+    await server.sendTelegram("hi");
+    assert.ok(seen.signal instanceof AbortSignal);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

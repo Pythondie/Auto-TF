@@ -71,6 +71,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const videoRef = useRef(null);
   const skips = useRef(0);
   const playToken = useRef(0);
+  const skipTimer = useRef(null); // hen tu chuyen kenh khi nguon chet (huy khi doi kenh / dong app)
 
   const healthTick = useHealthVersion(hideDead); // chi ve lai theo suc khoe khi dang an kenh chet
 
@@ -266,11 +267,15 @@ export default function Cinema({ payload, mini, onMini }) {
     if (autoSkip && current?.list && skips.current < MAX_SKIP) {
       skips.current += 1;
       setError(`“${title}” ngoại tuyến (${reason}) → tự chuyển tiếp (${skips.current}/${MAX_SKIP})`);
-      setTimeout(() => step(1, false), 900);
+      clearTimeout(skipTimer.current);
+      skipTimer.current = setTimeout(() => step(1, false), 900);
     } else {
       setError(`“${title}” ngoại tuyến: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 lần lỗi" : ""}`);
     }
   }, [current, autoSkip]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Nguoi dung tu chon kenh khac / dong app trong 900ms cho -> huy hen tu chuyen (khong nhay de len lua chon moi)
+  useEffect(() => () => clearTimeout(skipTimer.current), [current]);
 
   const onEnded = useCallback(() => {
     if (current?.parts && current.partIndex < current.parts.length - 1) return playPart(current.partIndex + 1);
