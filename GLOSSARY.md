@@ -61,8 +61,11 @@ _Avoid_: cast (chỉ dùng trong code)
 Quẻ gieo được / quẻ sau khi đổi các **Hào động** / quẻ dựng từ hào 2 đến hào 5 của **Quẻ chủ** (diễn biến bên trong).
 
 **Bàn tay quỷ**:
-Bàn tay có khớp xuất hiện trên sân khấu, làm thay người dùng: cào rách mặt sau lá **Tarot** cho lộ mặt bài, và vơ xu, lắc, tung xu **Kinh Dịch**.
+Bàn tay có khớp xuất hiện trên sân khấu, làm thay người dùng: cào rách mặt sau lá **Tarot** cho lộ mặt bài, và vơ xu, lắc, tung xu **Kinh Dịch**. Ở Tarot là cả bầy: mỗi lá một **Cánh tay quỷ** riêng (tối đa 10, điện thoại 5), cùng lúc.
 _Avoid_: hand image, con trỏ
+
+**Cánh tay quỷ**:
+Cánh tay dài nhiều khớp xương nối vào **Bàn tay quỷ**, chui ra từ mép sân khấu (trên, dưới, trái, phải, xiên từ góc) và uốn éo. Hướng chui ra quyết định hướng vết cào: tay từ trên/dưới cào dọc, tay từ trái/phải cào ngang.
 
 **Pha trò**:
 Chế độ AI chèn từ lóng và meme đang hot của giới trẻ vào lời luận giải. Mặc định bật.
