@@ -732,3 +732,29 @@ video::cue {
     }
   }
 }
+
+/* Tarot: khong khi huyen bi (chi transform / opacity - nhe, GPU) */
+@keyframes tarot-fog { 0%, 100% { transform: translateX(-6%); } 50% { transform: translateX(6%); } }
+@keyframes tarot-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes tarot-ember {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translateY(-380px) translateX(24px) scale(0.3); opacity: 0; }
+}
+@keyframes tarot-flame {
+  0%, 100% { transform: scale(1, 1) rotate(-2deg); opacity: 1; }
+  30% { transform: scale(0.9, 1.12) rotate(3deg); opacity: 0.9; }
+  60% { transform: scale(1.05, 0.94) rotate(-1deg); }
+}
+@keyframes tarot-halo { 0%, 100% { opacity: 0.85; transform: scale(1); } 45% { opacity: 0.6; transform: scale(0.92); } }
+@keyframes tarot-wisp { 0%, 100% { transform: translateX(-8%) scale(1); opacity: 0.8; } 50% { transform: translateX(8%) scale(1.15); opacity: 0.4; } }
+.tarot-fog { animation: tarot-fog 18s ease-in-out infinite; }
+.tarot-sigil { transform: translate(-50%, -50%); animation: tarot-spin 140s linear infinite; }
+.tarot-ember { opacity: 0; filter: blur(0.3px); box-shadow: 0 0 6px 1px rgb(251 191 36 / 0.7); animation: tarot-ember 7s ease-in infinite; }
+.tarot-flame { transform-origin: 50% 100%; filter: drop-shadow(0 0 6px rgb(251 146 60 / 0.9)); animation: tarot-flame 1.6s ease-in-out infinite; }
+.tarot-halo { animation: tarot-halo 2.4s ease-in-out infinite; }
+.tarot-wisp { animation: tarot-wisp 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .tarot-fog, .tarot-sigil, .tarot-ember, .tarot-flame, .tarot-halo, .tarot-wisp { animation: none; }
+  .tarot-ember { display: none; }
+}

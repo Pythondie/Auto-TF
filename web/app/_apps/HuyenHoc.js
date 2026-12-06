@@ -3,7 +3,7 @@
 // Huyen hoc: Tu vi (lich am, menh, van trinh hom nay) · Phong thuy (cung phi Bat trach, huong, mau) · Tarot.
 // Tinh toan tren trinh duyet (lib/lunar, lib/tuvi, lib/tarot) - ngay sinh khong roi may. Rieng nut "Luan giai bang AI"
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Compass, Crown, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
@@ -14,6 +14,7 @@ import { api } from "../_lib/api";
 import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
 import Button, { buttonClass } from "../_ui/Button";
+import TarotStage from "./TarotStage";
 
 const TABS = [
   { id: "tuvi", label: "Tử vi", icon: MoonStar },
@@ -276,45 +277,6 @@ function PhongThuy({ form, setForm, p }) {
 }
 
 // ------------------------------------------------------------------ Tarot
-function TarotCard({ item, flipped, onFlip, index }) {
-  const { card, reversed, position } = item;
-  return (
-    <div className="flex w-[132px] flex-col items-center gap-1.5">
-      <span className="text-[11px] uppercase tracking-[0.12em] text-stone-500">{position}</span>
-      <motion.button
-        type="button"
-        onClick={onFlip}
-        aria-label={flipped ? `${card.name}${reversed ? " (ngược)" : ""}` : `Lật lá bài vị trí ${position}`}
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0, rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.5, delay: flipped ? 0 : index * 0.08 }}
-        style={{ transformStyle: "preserve-3d" }}
-        className="relative h-[200px] w-[124px]"
-      >
-        <span
-          aria-hidden="true"
-          style={{ backfaceVisibility: "hidden" }}
-          className="absolute inset-0 grid place-items-center rounded-xl border border-accent-400/30 bg-[radial-gradient(circle_at_50%_40%,color-mix(in_srgb,var(--glow-color)_30%,transparent),transparent_70%),repeating-linear-gradient(45deg,rgba(255,255,255,0.04)_0_6px,transparent_6px_12px)] bg-black/60"
-        >
-          <MoonStar className="size-8 text-accent-300/80" strokeWidth={1.25} />
-        </span>
-        <span
-          aria-hidden="true"
-          style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-          className="absolute inset-0 flex flex-col items-center justify-between rounded-xl border border-amber-300/30 bg-gradient-to-b from-stone-900 to-black p-2"
-        >
-          <span className="text-[10px] text-stone-500">{card.arcana === "major" ? `Ẩn Chính · ${card.number}` : card.element}</span>
-          <span className={`text-4xl ${reversed ? "rotate-180" : ""}`}>{card.icon}</span>
-          <span className="text-center">
-            <span className="block text-xs font-medium leading-tight text-amber-100">{card.name}</span>
-            <span className="block text-[10px] italic text-stone-500">{card.en}</span>
-          </span>
-        </span>
-      </motion.button>
-    </div>
-  );
-}
-
 const Chip = ({ children, tone = "stone" }) => (
   <span className={`rounded-full border px-2 py-0.5 text-[11px] ${tone === "red" ? "border-blood-500/30 text-red-200" : "border-amber-300/25 text-amber-100"}`}>{children}</span>
 );
@@ -335,7 +297,10 @@ function CardDetail({ item }) {
   return (
     <motion.article variants={fadeVariants} initial="hidden" animate="show" className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
       <div className="flex items-start gap-3">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-xl border border-amber-300/25 bg-black/40 text-2xl ${item.reversed ? "rotate-180" : ""}`} aria-hidden="true">{item.card.icon}</span>
+        <span className={`aspect-[7/12] w-14 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ${item.card.arcana === "major" ? "ring-amber-300/60 shadow-[0_0_14px_-2px_rgba(251,191,36,0.5)]" : "ring-slate-200/50 shadow-[0_0_12px_-3px_rgba(226,232,240,0.45)]"}`} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- webp tinh da toi uu */}
+          <img src={item.card.img} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${item.reversed ? "rotate-180" : ""}`} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="text-[11px] uppercase tracking-[0.12em] text-stone-500">{item.position}</div>
           <h4 className="text-base text-amber-100">
@@ -406,6 +371,7 @@ function Tarot() {
   const [question, setQuestion] = useState("");
   const [reading, setReading] = useState(null);
   const [flipped, setFlipped] = useState([]);
+  const [pending, setPending] = useState([]); // hang doi la cho "ban tay" lat
   const [history, setHistory] = useStoredState("huyenhoc.tarotHistory", []);
   const [showHistory, setShowHistory] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
@@ -425,17 +391,27 @@ function Tarot() {
     const at = Date.now();
     setReading({ spread, question: question.trim(), cards: r, at });
     setFlipped(r.map(() => false));
+    setPending([]);
     setAi({ status: "idle", data: null, error: "" });
     setShowHistory(false);
     setHistory((h) => [{ at, spread, question: question.trim(), cards: r.map((x) => ({ id: x.card.id, name: x.card.name, reversed: x.reversed, position: x.position })) }, ...(Array.isArray(h) ? h : [])].slice(0, 20));
   };
-  const flip = (i) => setFlipped((f) => f.map((v, j) => (j === i ? true : v)));
+  // Lat: xep hang -> TarotStage cho ban tay nhon tung la -> onFlip danh dau da lat
+  const enqueue = useCallback((idx) => setPending((p) => [...p, ...idx.filter((i) => !p.includes(i))]), []);
+  const requestFlip = useCallback((i) => { if (!flipped[i]) enqueue([i]); }, [flipped, enqueue]);
+  const flipAll = useCallback(() => enqueue(flipped.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0)), [flipped, enqueue]);
+  const onFlip = useCallback((at, i) => {
+    if (reading?.at !== at) return;
+    setFlipped((f) => f.map((v, j) => (j === i ? true : v)));
+  }, [reading?.at]);
+  const onFlipDone = useCallback((i) => setPending((p) => p.filter((x) => x !== i)), []);
+  const reset = () => { setReading(null); setFlipped([]); setPending([]); setAi({ status: "idle", data: null, error: "" }); };
   const allOpen = reading && flipped.every(Boolean);
   const notes = useMemo(() => (reading ? summarize(reading.cards) : []), [reading]);
 
   const askAi = async () => {
     if (!reading || ai.status === "loading") return;
-    setFlipped((f) => f.map(() => true));
+    flipAll();
     setAi({ status: "loading", data: null, error: "" });
     try {
       const res = await api("/api/tarot", {
@@ -502,18 +478,13 @@ function Tarot() {
             </>
           )}
         </Panel>
-      ) : !reading ? (
-        <EmptyState icon={Sparkles} title="Tĩnh tâm, nghĩ về câu hỏi" description="Bộ bài Rider–Waite đủ 78 lá, xào ngẫu nhiên bằng bộ sinh số mật mã của trình duyệt. Rút xong, lật từng lá để xem giải nghĩa chi tiết, hoặc nhờ AI luận giải cả trải bài theo câu hỏi của bạn." />
       ) : (
         <>
-          {reading.question && <p className="text-center text-sm italic text-stone-300">“{reading.question}”</p>}
-          <div className="flex flex-wrap justify-center gap-3 [perspective:1000px]">
-            {reading.cards.map((item, i) => (
-              <TarotCard key={`${reading.at}-${i}`} item={item} index={i} flipped={flipped[i]} onFlip={() => flip(i)} />
-            ))}
-          </div>
+          <TarotStage reading={reading} flipped={flipped} pending={pending} onRequest={requestFlip} onFlip={onFlip} onDone={onFlipDone} onShuffle={shuffleDraw} />
+          {reading && (
+          <>
           <div className="flex flex-wrap justify-center gap-2">
-            {!allOpen && <Button size="sm" variant="secondary" onClick={() => setFlipped((f) => f.map(() => true))}>Lật tất cả</Button>}
+            {!allOpen && <Button size="sm" variant="secondary" disabled={pending.length > 0} onClick={flipAll}>Lật tất cả</Button>}
             {exhausted ? (
               <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })} data-testid="tarot-ai-vip">
                 <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Hỏi tiếp với VIP
@@ -533,7 +504,7 @@ function Tarot() {
             >
               <span aria-hidden="true">{humor ? "😆" : "😐"}</span> Pha trò: {humor ? "Bật" : "Tắt"}
             </button>
-            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => { setReading(null); setFlipped([]); setAi({ status: "idle", data: null, error: "" }); }}>Trải lại</Button>
+            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={reset}>Trải lại</Button>
           </div>
 
           {ai.status === "loading" && <AiSkeleton />}
@@ -559,6 +530,8 @@ function Tarot() {
           <div className="flex flex-col gap-3">
             {reading.cards.map((item, i) => flipped[i] && <CardDetail key={`d-${reading.at}-${i}`} item={item} />)}
           </div>
+          </>
+          )}
         </>
       )}
     </div>

@@ -105,16 +105,21 @@ const MINOR = {
   ],
 };
 
-/** 78 la: { id, name, en, icon, arcana, suit?, upright, reversed }. */
+// Anh mat truoc (Rider–Waite–Smith 1909, public domain) - public/tarot/cards/*.webp 350x600 (7:12).
+const pad = (n) => String(n).padStart(2, "0");
+export const cardImage = (arcana, suit, number) => `/tarot/cards/${arcana === "major" ? "m" : suit[0]}${pad(number)}.webp`;
+export const CARD_BACK = "/tarot/back.webp";
+
+/** 78 la: { id, name, en, icon, img, arcana, suit?, upright, reversed }. */
 export const DECK = [
   ...MAJOR.map(([en, name, icon, upright, reversed], i) => {
     const [up, rev, symbol, love, work, advice] = MAJOR_DETAIL[i];
-    return { id: `major-${i}`, number: i, en, name, icon, arcana: "major", upright, reversed, keywords: { up, rev }, symbol, love, work, advice };
+    return { id: `major-${i}`, number: i, en, name, icon, img: cardImage("major", null, i), arcana: "major", upright, reversed, keywords: { up, rev }, symbol, love, work, advice };
   }),
   ...Object.entries(SUITS).flatMap(([suit, s]) => RANKS.map(([rEn, rVi], i) => {
     const [up, rev, advice] = MINOR_DETAIL[suit][i];
     return {
-      id: `${suit}-${i + 1}`, number: i + 1, en: `${rEn} of ${s.en}`, name: `${rVi} ${s.vi}`, icon: s.icon, arcana: "minor", suit,
+      id: `${suit}-${i + 1}`, number: i + 1, en: `${rEn} of ${s.en}`, name: `${rVi} ${s.vi}`, icon: s.icon, img: cardImage("minor", suit, i + 1), arcana: "minor", suit,
       element: s.element, domain: s.domain, upright: MINOR[suit][i][0], reversed: MINOR[suit][i][1],
       keywords: { up, rev }, rank: RANK_MEANING[i], advice,
     };
