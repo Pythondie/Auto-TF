@@ -92,11 +92,7 @@ jobs:
           BANK_ACCOUNT_NO: "90909090leakcanary"
         run: |
           npm run build
-          if grep -rlE 'leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|generativelanguage\.googleapis|x-goog-api-key|OPENROUTER_API_KEY|api\.instabox\.sh|X-Confirm-Delete' .next/static; then
-            echo "::error title=Secret leak::Bundle client chua secret / code server-only (xem danh sach file o tren)"
-            exit 1
-          fi
-          echo "OK: bundle client (.next/static) khong chua secret"
+          bash scripts/leak-scan.sh
 
       # Chan doan Turso (KHONG chan deploy, KHONG in secret): kiem tra dinh dang URL / token, han token (JWT exp)
       # va goi thu "SELECT 1" -> neu loi, annotation chi ro nguyen nhan (401 token sai/het han, 404 DB khong ton tai...)

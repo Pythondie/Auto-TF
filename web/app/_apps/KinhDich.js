@@ -17,6 +17,8 @@ import CreepyHand, { FIST, HAND_RATIO } from "./CreepyHand";
 const easeOut = [0.22, 1, 0.36, 1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COIN_X = [-64, 0, 64];
+const HAND_W = 180; // px - ban tay nam xu
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const LUCK_TONE = {
   "Đại cát": "border-amber-300/50 bg-amber-300/[0.12] text-amber-100",
   "Cát": "border-emerald-300/40 bg-emerald-300/[0.08] text-emerald-100",
@@ -88,6 +90,7 @@ export function HexFigure({ lines, moving = [], size = "md" }) {
 function LineRow({ n, value, show }) {
   const yang = isYang(value);
   const mv = isMoving(value);
+  const bar = `h-full rounded-sm ${mv ? "bg-red-300 shadow-[0_0_12px_rgba(252,165,165,0.8)]" : "bg-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]"}`;
   return (
     <div className="flex h-7 items-center gap-2">
       <span className="w-10 text-right text-[10px] uppercase tracking-[0.1em] text-stone-500">Hào {n}</span>
@@ -102,11 +105,11 @@ function LineRow({ n, value, show }) {
               className="absolute inset-0 flex justify-between"
             >
               {yang ? (
-                <span className={`h-full w-full rounded-sm ${mv ? "bg-red-300 shadow-[0_0_12px_rgba(252,165,165,0.8)]" : "bg-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]"}`} />
+                <span className={`${bar} w-full`} />
               ) : (
                 <>
-                  <span className={`h-full w-[43%] rounded-sm ${mv ? "bg-red-300 shadow-[0_0_12px_rgba(252,165,165,0.8)]" : "bg-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]"}`} />
-                  <span className={`h-full w-[43%] rounded-sm ${mv ? "bg-red-300 shadow-[0_0_12px_rgba(252,165,165,0.8)]" : "bg-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.45)]"}`} />
+                  <span className={`${bar} w-[43%]`} />
+                  <span className={`${bar} w-[43%]`} />
                 </>
               )}
             </motion.span>
@@ -218,42 +221,48 @@ export default function KinhDich() {
     }
     const s = stage.getBoundingClientRect();
     const t = tray.getBoundingClientRect();
-    const hw = 180;
+    const hw = HAND_W;
     const hh = hw * HAND_RATIO;
-    hand.style.width = `${hw}px`;
     // long nam tay dat ngay tren mam (xu roi ra tu day)
     const x = t.left - s.left + t.width / 2 - FIST.x * hw;
     const y = t.top - s.top - 24 - FIST.y * hh;
     rig.snap("fist");
     rig.twitch(true);
-    await animate(hand, { x: x + 30, y: -hh, opacity: 0, rotate: 8 }, { duration: 0 });
-    await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.8, ease: easeOut });
-    for (let i = 0; i < tosses.length; i += 1) {
-      if (!alive()) return;
-      // lac xu trong nam tay
-      rig.twitch(true);
-      await animate(hand, { rotate: [0, -7, 6, -5, 4, 0], y: [y, y - 8, y + 2, y - 6, y + 1, y] }, { duration: i ? 0.4 : 0.55, ease: "easeInOut" });
-      rig.twitch(false);
-      if (!alive()) return;
-      // nhac len, hat xuong, xoe ngon tha xu
-      await animate(hand, { y: y - 16, rotate: -6 }, { duration: 0.14, ease: "easeOut" });
-      rig.pose("throw", { speed: 2.4, maxMs: 300 });
-      setToss(i);
-      await animate(hand, { y: y + 8, rotate: 7 }, { duration: 0.14, ease: "easeIn" });
-      animate(hand, { y, rotate: 0 }, { duration: 0.3 });
-      await sleep(360);
-      if (!alive()) return;
-      // nam lai (gom xu cho lan sau)
-      rig.pose("fist", { speed: 1.3 });
-      await sleep(300);
-      setShown(i + 1);
-      await sleep(i === tosses.length - 1 ? 150 : 220);
-    }
-    if (alive()) {
-      rig.twitch(true);
-      rig.pose("relaxed", { speed: 0.9 });
-      await animate(hand, { y: -hh - 20, opacity: 0, rotate: -6 }, { duration: 0.7, ease: [0.55, 0, 0.8, 0.4] });
-      rig.twitch(false);
+    const castWithHand = async () => {
+      await animate(hand, { x: x + 30, y: -hh, opacity: 0, rotate: 8 }, { duration: 0 });
+      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.8, ease: easeOut });
+      for (let i = 0; i < tosses.length; i += 1) {
+        if (!alive()) return;
+        // lac xu trong nam tay
+        rig.twitch(true);
+        await animate(hand, { rotate: [0, -7, 6, -5, 4, 0], y: [y, y - 8, y + 2, y - 6, y + 1, y] }, { duration: i ? 0.4 : 0.55, ease: "easeInOut" });
+        rig.twitch(false);
+        if (!alive()) return;
+        // nhac len, hat xuong, xoe ngon tha xu
+        await animate(hand, { y: y - 16, rotate: -6 }, { duration: 0.14, ease: "easeOut" });
+        rig.pose("throw", { speed: 2.4, maxMs: 300 });
+        setToss(i);
+        await animate(hand, { y: y + 8, rotate: 7 }, { duration: 0.14, ease: "easeIn" });
+        animate(hand, { y, rotate: 0 }, { duration: 0.3 });
+        await sleep(360);
+        if (!alive()) return;
+        // nam lai (gom xu cho lan sau)
+        rig.pose("fist", { speed: 1.3 });
+        await sleep(300);
+        setShown(i + 1);
+        await sleep(i === tosses.length - 1 ? 150 : 220);
+      }
+      if (alive()) {
+        rig.twitch(true);
+        rig.pose("relaxed", { speed: 0.9 });
+        await animate(hand, { y: -hh - 20, opacity: 0, rotate: -6 }, { duration: 0.7, ease: [0.55, 0, 0.8, 0.4] });
+        rig.twitch(false);
+      }
+    };
+    try {
+      await castWithHand();
+    } finally {
+      if (!alive()) rig.twitch(false); // bi huy giua chung (Gieo lai / gieo moi)
     }
   }, [scope, animate, reduce]);
 
@@ -270,6 +279,8 @@ export default function KinhDich() {
     setShowHistory(false);
     setBusy(true);
     try {
+      await nextFrame(); // san khau co the vua hien lai (dong Lich su) -> cho ref gan xong
+      if (runId.current !== id) return;
       await play(id, tosses);
     } finally {
       if (runId.current === id) {
@@ -289,6 +300,7 @@ export default function KinhDich() {
     setBusy(false);
     setAi({ status: "idle", data: null, error: "" });
     if (handRef.current) handRef.current.style.opacity = "0";
+    rigRef.current?.twitch(false);
   };
 
   const askAi = async () => {
@@ -382,7 +394,7 @@ export default function KinhDich() {
               </div>
             </div>
             {!reduce && (
-              <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[160px] opacity-0 will-change-transform">
+              <div ref={handRef} aria-hidden="true" style={{ width: HAND_W }} className="pointer-events-none absolute left-0 top-0 z-20 opacity-0 will-change-transform">
                 <div className="tarot-wisp absolute inset-x-[-10%] top-[5%] h-[50%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.14),transparent_60%)]" />
                 <div className="absolute inset-x-[10%] top-[52%] h-[30%] rounded-full bg-[radial-gradient(ellipse,rgba(251,191,36,0.2),transparent_65%)]" />
                 <CreepyHand ref={rigRef} initial="fist" glow="amber" className="relative" />

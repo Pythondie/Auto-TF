@@ -21,7 +21,7 @@ const THUMB = { fan: 0, x: -18, y: 34, lens: [36, 26], w: 11, claw: 15 };
 const HOOK = 18; // mong cong ve phia long ban tay
 
 // Tu the: w = co tay, i/m/r/p = 3 khop moi ngon, t = 2 khop ngon cai (do)
-export const POSES = {
+const POSES = {
   relaxed: { w: 0, i: [12, 18, 12], m: [16, 20, 14], r: [22, 24, 14], p: [28, 26, 16], t: [38, 12] },
   open: { w: -10, i: [-15, -8, -4], m: [-10, -5, -2], r: [-5, -2, 0], p: [2, 0, 2], t: [70, -15] },
   claw: { w: -6, i: [25, 40, 30], m: [30, 45, 35], r: [35, 50, 35], p: [40, 50, 35], t: [55, 20] },
