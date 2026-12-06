@@ -5,7 +5,7 @@
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Compass, Crown, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
+import { Check, Coins, Compass, Crown, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune, profile as buildProfile } from "@/lib/tuvi";
 import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
@@ -15,11 +15,13 @@ import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
 import Button, { buttonClass } from "../_ui/Button";
 import TarotStage from "./TarotStage";
+import KinhDich from "./KinhDich";
 
 const TABS = [
   { id: "tuvi", label: "Tử vi", icon: MoonStar },
   { id: "phongthuy", label: "Phong thủy", icon: Compass },
   { id: "tarot", label: "Tarot", icon: Sparkles },
+  { id: "kinhdich", label: "Kinh Dịch", icon: Coins },
 ];
 
 function Segmented({ value, onChange, options, label }) {
@@ -366,6 +368,38 @@ function AiSkeleton() {
   );
 }
 
+const SPREAD_GROUPS = [...new Set(Object.values(SPREADS).map((s) => s.group))];
+
+/** Bo chon kieu trai: chip theo nhom, kem so la. */
+function SpreadPicker({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Kiểu trải bài" className="mt-3 flex flex-col gap-2">
+      {SPREAD_GROUPS.map((g) => (
+        <div key={g} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-[72px] shrink-0 text-[10px] uppercase tracking-[0.14em] text-stone-500">{g}</span>
+          {Object.entries(SPREADS).filter(([, s]) => s.group === g).map(([id, s]) => {
+            const on = value === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                title={s.label}
+                onClick={() => onChange(id)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-amber-300/50 bg-amber-300/[0.1] text-amber-100 shadow-[0_0_14px_-4px_rgba(251,191,36,0.6)]" : "border-white/[0.08] text-stone-400 hover:border-white/20 hover:text-stone-200"}`}
+              >
+                {s.short}
+                <span className={`grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] tabular-nums ${on ? "bg-amber-300/25" : "bg-white/[0.06]"}`}>{s.positions.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Tarot() {
   const [spread, setSpread] = useStoredState("huyenhoc.spread", "three");
   const [question, setQuestion] = useState("");
@@ -398,7 +432,8 @@ function Tarot() {
   };
   // Lat: xep hang -> TarotStage cho ban tay nhon tung la -> onFlip danh dau da lat
   const enqueue = useCallback((idx) => setPending((p) => [...p, ...idx.filter((i) => !p.includes(i))]), []);
-  const requestFlip = useCallback((i) => { if (!flipped[i]) enqueue([i]); }, [flipped, enqueue]);
+  // Chia bai xong -> ban tay tu lat lan luot tat ca (khong can cham)
+  const onDealt = useCallback((at) => { if (reading?.at === at) enqueue(reading.cards.map((_, i) => i)); }, [reading, enqueue]);
   const flipAll = useCallback(() => enqueue(flipped.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0)), [flipped, enqueue]);
   const onFlip = useCallback((at, i) => {
     if (reading?.at !== at) return;
@@ -443,19 +478,10 @@ function Tarot() {
               className="h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-sm text-stone-100 placeholder:text-stone-600 focus:border-accent-400/50 focus:outline-none"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-stone-400">
-            Kiểu trải bài
-            <select
-              value={spread}
-              onChange={(e) => setSpread(e.target.value)}
-              className="h-9 rounded-xl border border-white/[0.08] bg-black/30 px-2 text-sm text-stone-100 [color-scheme:dark] focus:outline-none"
-            >
-              {Object.entries(SPREADS).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
-            </select>
-          </label>
           <Button variant="primary" size="sm" icon={Shuffle} onClick={shuffleDraw}>Xào & rút bài</Button>
           <Button variant="ghost" size="sm" icon={History} aria-label="Lịch sử rút bài" aria-pressed={showHistory} onClick={() => setShowHistory((s) => !s)} />
         </div>
+        <SpreadPicker value={SPREADS[spread] ? spread : "three"} onChange={setSpread} />
       </Panel>
 
       {showHistory ? (
@@ -480,11 +506,10 @@ function Tarot() {
         </Panel>
       ) : (
         <>
-          <TarotStage reading={reading} flipped={flipped} pending={pending} onRequest={requestFlip} onFlip={onFlip} onDone={onFlipDone} onShuffle={shuffleDraw} />
+          <TarotStage reading={reading} flipped={flipped} pending={pending} onDealt={onDealt} onFlip={onFlip} onDone={onFlipDone} onShuffle={shuffleDraw} />
           {reading && (
           <>
           <div className="flex flex-wrap justify-center gap-2">
-            {!allOpen && <Button size="sm" variant="secondary" disabled={pending.length > 0} onClick={flipAll}>Lật tất cả</Button>}
             {exhausted ? (
               <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })} data-testid="tarot-ai-vip">
                 <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Hỏi tiếp với VIP
@@ -555,6 +580,7 @@ export default function HuyenHoc({ payload }) {
         {tab === "tuvi" && <TuVi form={form} setForm={setForm} p={p} />}
         {tab === "phongthuy" && <PhongThuy form={form} setForm={setForm} p={p} />}
         {tab === "tarot" && <Tarot />}
+        {tab === "kinhdich" && <KinhDich />}
       </div>
     </div>
   );

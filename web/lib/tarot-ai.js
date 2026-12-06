@@ -43,7 +43,7 @@ const SYSTEM = [
   '"tra_loi":"câu trả lời trực tiếp cho câu hỏi, 3-5 câu","loi_khuyen":["2-4 lời khuyên hành động ngắn"]}',
 ].join(" ");
 
-const HUMOR = [
+export const HUMOR = [
   "PHONG CÁCH: pha chút hài hước kiểu Gen Z Việt Nam cho bớt căng.",
   "Chèn TỰ NHIÊN 2–4 từ lóng / câu meme đang hot (ưu tiên danh sách trong <trend>, dùng ĐÚNG nghĩa), có thể chơi chữ với tên lá bài;",
   "mỗi đoạn tối đa 1 câu đùa, phần luận giải và lời khuyên vẫn phải thật sự hữu ích.",
@@ -98,7 +98,7 @@ export async function readTarot(parsed, { fetchImpl = fetch, timeoutMs = 28_000,
   const r = await aiChat({
     messages: buildMessages(parsed, { humor, slang }),
     temperature: humor ? 0.9 : 0.8,
-    maxTokens: 1800,
+    maxTokens: Math.min(3400, 1100 + 230 * parsed.cards.length), // Celtic Cross 10 la can dai hon
     json: true,
     timeoutMs,
     fetchImpl,

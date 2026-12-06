@@ -9,7 +9,8 @@ import { AnimatePresence, motion, useAnimate } from "framer-motion";
 import { CARD_BACK } from "@/lib/tarot";
 import useReducedMotion from "../_lib/useReducedMotion";
 
-const HAND_RATIO = 805 / 300; // cao / rong cua hand.webp
+export const HAND_RATIO = 805 / 300; // cao / rong cua hand.webp
+export const HAND_SRC = "/tarot/hand.webp";
 const FAN = [-27, -18, -9, 0, 9, 18, 27];
 const EMBERS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: (i * 0.73) % 6, dur: 5 + ((i * 1.7) % 4), size: 2 + (i % 3) }));
 const SPARKS = Array.from({ length: 14 }, (_, i) => {
@@ -35,7 +36,7 @@ function Back({ className = "" }) {
 }
 
 /** Lop nen: suong mu, vong ma phap xoay cham, 2 ngon nen, tan lua bay len. */
-function Atmosphere() {
+export function Atmosphere() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(91,33,182,0.28),transparent_60%),radial-gradient(ellipse_at_50%_110%,rgba(180,83,9,0.22),transparent_55%),linear-gradient(#07060b,#0b0812)]" />
@@ -129,7 +130,9 @@ function Shuffling() {
 }
 
 /** 1 la bai: lat 3D, mat truoc la anh RWS (xoay 180° neu nguoc), vien vang (An Chinh) / bac (An Phu). */
-function StageCard({ item, index, flipped, queued, onClick, liftRef }) {
+const CARD_W = (n) => (n > 5 ? "w-[66px] sm:w-[86px]" : n > 3 ? "w-[84px] sm:w-[104px]" : "w-[96px] sm:w-[118px]");
+
+function StageCard({ item, index, flipped, queued, liftRef, count }) {
   const { card, reversed, position } = item;
   const major = card.arcana === "major";
   return (
@@ -137,15 +140,14 @@ function StageCard({ item, index, flipped, queued, onClick, liftRef }) {
       initial={{ opacity: 0, y: -150, scale: 0.55, rotate: (index % 2 ? 1 : -1) * 24 }}
       animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: 0.08 + index * 0.16 }}
-      className="flex w-[96px] flex-col items-center gap-1.5 sm:w-[118px]"
+      className={`flex flex-col items-center gap-1.5 ${CARD_W(count)}`}
     >
-      <span className="text-[10px] uppercase tracking-[0.14em] text-stone-400">{position}</span>
+      <span className="line-clamp-1 text-center text-[10px] uppercase tracking-[0.12em] text-stone-400">{position}</span>
       <div ref={liftRef} className="w-full [perspective:900px]">
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label={flipped ? `${card.name}${reversed ? " (ngược)" : ""}` : `Lật lá bài vị trí ${position}`}
-          className="group relative block aspect-[7/12] w-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300/70"
+        <div
+          role="img"
+          aria-label={flipped ? `${position}: ${card.name}${reversed ? " (ngược)" : ""}` : `${position}: lá úp`}
+          className="group relative block aspect-[7/12] w-full rounded-xl"
         >
           <motion.span
             initial={false}
@@ -177,7 +179,7 @@ function StageCard({ item, index, flipped, queued, onClick, liftRef }) {
               )}
             </span>
           </motion.span>
-        </button>
+        </div>
       </div>
       <AnimatePresence>
         {flipped && (
@@ -219,7 +221,7 @@ function Burst({ x, y, gold }) {
  * reading: { at, cards: [{ card, reversed, position }] } | null
  * flipped: bool[] · pending: chi so la cho lat (theo thu tu) · onFlip(at, i) luc ban tay nhon la · onDone(i) xong 1 la.
  */
-export default function TarotStage({ reading, flipped, pending, onRequest, onFlip, onDone, onShuffle }) {
+export default function TarotStage({ reading, flipped, pending, onDealt, onFlip, onDone, onShuffle }) {
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate();
   const handRef = useRef(null);
@@ -228,23 +230,36 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
   const busy = useRef(false);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
-  const [phase, setPhase] = useState("idle"); // idle | shuffle | ready
+  const [stage, setStage] = useState({ at: null, phase: "idle" }); // phase: idle | shuffle | deal | ready
   const [tick, setTick] = useState(0);
   const [bursts, setBursts] = useState([]);
   const at = reading?.at;
   const count = reading?.cards.length || 0;
+  // Pha gan voi lan rut: lan rut moi chua kip xu ly -> coi nhu idle (khong lo bai / khong goi onDealt som)
+  const phase = at && stage.at === at ? stage.phase : "idle";
 
   // Moi lan rut moi: xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lat la hien ngay.
   useEffect(() => {
-    if (!at) { setPhase("idle"); return undefined; }
+    if (!at) return undefined;
     liftRefs.current = [];
     handOut.current = false;
     setBursts([]);
+    const setPhase = (p) => setStage({ at, phase: p });
     if (reduce) { setPhase("ready"); return undefined; }
     setPhase("shuffle");
-    const t = setTimeout(() => setPhase("ready"), 1250);
-    return () => clearTimeout(t);
+    // xao 1.25s -> chia (moi la tre 0.16s, bay ~0.6s) -> ban tay tu lat
+    const t1 = setTimeout(() => setPhase("deal"), 1250);
+    const t2 = setTimeout(() => setPhase("ready"), 1250 + 650 + count * 160);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- count co dinh theo moi lan rut (at)
   }, [at, reduce]);
+  // Chia xong -> bao Tarot xep hang lat het (khong can cham)
+  const dealtFor = useRef(null);
+  useEffect(() => {
+    if (phase !== "ready" || !at || dealtFor.current === at) return;
+    dealtFor.current = at;
+    onDealt?.(at);
+  }, [phase, at, onDealt]);
   useEffect(() => {
     reading?.cards.forEach((c) => { const im = new Image(); im.decoding = "async"; im.src = c.card.img; });
   }, [reading]);
@@ -268,6 +283,7 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
     if (!stage || !hand || !el) { onFlip(at, i); return; }
     const s = stage.getBoundingClientRect();
     const r = el.getBoundingClientRect();
+    const k = count > 5 ? 0.7 : 1; // trai nhieu la -> tay nhanh hon
     const hw = Math.max(84, r.width * 0.92);
     const hh = hw * HAND_RATIO;
     const x = r.left - s.left + r.width / 2 - hw / 2;
@@ -275,9 +291,9 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
     hand.style.width = `${hw}px`;
     if (!handOut.current) {
       await animate(hand, { x: x + (i % 2 ? 26 : -26), y: -hh, opacity: 0, rotate: i % 2 ? 7 : -7, scaleX: 1, scaleY: 1 }, { duration: 0 });
-      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.75, ease: easeOut });
+      await animate(hand, { x, y, opacity: 1, rotate: 0 }, { duration: 0.75 * k, ease: easeOut });
     } else {
-      await animate(hand, { x, y: y - 26, rotate: 0 }, { duration: 0.42, ease: "easeInOut" });
+      await animate(hand, { x, y: y - 26, rotate: 0 }, { duration: 0.42 * k, ease: "easeInOut" });
       await animate(hand, { y }, { duration: 0.18, ease: "easeOut" });
     }
     handOut.current = true;
@@ -289,14 +305,14 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
     onFlip(at, i);
     burstAt(i);
     animate(el, { y: 0, rotate: 0 }, { type: "spring", stiffness: 300, damping: 16 });
-    await animate(hand, { scaleX: 1, scaleY: 1, y: y - 34 }, { duration: 0.3, ease: "easeOut" });
+    await animate(hand, { scaleX: 1, scaleY: 1, y: y - 34 }, { duration: 0.3 * k, ease: "easeOut" });
     if (pendingRef.current.length <= 1) {
       await animate(hand, { y: -hh - 20, opacity: 0, rotate: i % 2 ? -6 : 6 }, { duration: 0.6, ease: [0.55, 0, 0.8, 0.4] });
       handOut.current = false;
     } else {
       await sleep(60);
     }
-  }, [scope, animate, at, onFlip, burstAt]);
+  }, [scope, animate, at, count, onFlip, burstAt]);
 
   const next = pending[0];
   useEffect(() => {
@@ -332,12 +348,12 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
             <DeckFan onClick={onShuffle} />
             <p className="text-center font-serif text-sm italic tracking-wide text-stone-300/90">Tĩnh tâm, nghĩ về câu hỏi… rồi chạm vào bộ bài</p>
           </div>
-        ) : phase === "shuffle" ? (
+        ) : phase === "shuffle" || phase === "idle" ? (
           <Shuffling key={at} />
         ) : (
           <>
             {reading.question && <p className="mb-4 max-w-md text-center font-serif text-sm italic text-stone-200/90">“{reading.question}”</p>}
-            <div className={`flex flex-wrap justify-center ${count > 3 ? "gap-2.5 sm:gap-3" : "gap-4 sm:gap-6"}`}>
+            <div className={`flex max-w-[620px] flex-wrap justify-center ${count > 5 ? "gap-2 sm:gap-2.5" : count > 3 ? "gap-2.5 sm:gap-3" : "gap-4 sm:gap-6"}`}>
               {reading.cards.map((item, i) => (
                 <StageCard
                   key={`${at}-${i}`}
@@ -345,8 +361,8 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
                   index={i}
                   flipped={!!flipped[i]}
                   queued={pending.includes(i)}
+                  count={count}
                   liftRef={(el) => { liftRefs.current[i] = el; }}
-                  onClick={() => onRequest(i)}
                 />
               ))}
             </div>
@@ -361,7 +377,7 @@ export default function TarotStage({ reading, flipped, pending, onRequest, onFli
           <div className="absolute inset-x-[-40%] bottom-[-6%] h-[38%] rounded-full bg-[radial-gradient(ellipse,rgba(167,139,250,0.35),transparent_65%)]" />
           <div className="tarot-wisp absolute inset-x-[-25%] top-[10%] h-[55%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.16),transparent_60%)]" />
           {/* eslint-disable-next-line @next/next/no-img-element -- anh trong suot tinh */}
-          <img src="/tarot/hand.webp" alt="" draggable={false} decoding="async" className="relative w-full select-none" />
+          <img src={HAND_SRC} alt="" draggable={false} decoding="async" className="relative w-full select-none" />
         </div>
       )}
     </div>
