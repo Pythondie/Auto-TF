@@ -12,8 +12,8 @@ import { accessOf } from "@/lib/members";
 import { DEVICE_COOKIE, FREE_PER_DAY, newDeviceId, quotaKeys, quotaKind, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
 import { throttle } from "@/lib/throttle";
 import { aiConfigured } from "@/lib/ai";
-import { TarotInputError, parseReading, readTarot } from "@/lib/tarot-ai";
-import { parseCast, readIching } from "@/lib/iching-ai";
+import { TarotInputError } from "@/lib/tarot-ai";
+import { readingKind } from "@/lib/reading-kind";
 import { getTrends, pickSlang } from "@/lib/trend-slang";
 
 export const dynamic = "force-dynamic";
@@ -69,17 +69,17 @@ export async function POST(request) {
   } catch {
     return json({ error: "JSON không hợp lệ", code: "bad_json" }, 400);
   }
-  const iching = body?.kind === "iching";
+  const reader = readingKind(body);
+  const { kind } = reader;
   let parsed;
   try {
-    parsed = iching ? parseCast(body) : parseReading(body);
+    parsed = reader.parse(body);
   } catch (err) {
     if (err instanceof TarotInputError) return json({ error: err.message, code: "bad_input" }, 400);
     throw err;
   }
-  if (!aiConfigured()) return json({ error: `AI luận giải đang tạm tắt – bạn vẫn xem được ${iching ? "lời quẻ" : "giải nghĩa từng lá"} bên dưới.`, code: "ai_off" }, 503);
+  if (!aiConfigured()) return json({ error: reader.offMessage, code: "ai_off" }, 503);
 
-  const kind = iching ? "iching" : "tarot";
   const { access, keys, newDevice } = await quotaContext(request, kind);
   // Chong spam theo nhip (moi instance): VIP / admin khong gioi han theo ngay nhung van co tran nhip cao hon
   const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : 6, 10 * 60_000);
@@ -99,7 +99,7 @@ export async function POST(request) {
   }
   if (!slot.ok) {
     return withDevice(json({
-      error: `Hôm nay bạn đã dùng hết ${slot.quota.limit} lượt ${iching ? "luận quẻ Kinh Dịch" : "luận giải Tarot"} bằng AI miễn phí. Quay lại sau 0 giờ, hoặc nâng cấp VIP để hỏi không giới hạn.`,
+      error: reader.quotaMessage(slot.quota.limit),
       code: "quota_exceeded",
       quota: slot.quota,
     }, 429, { "Retry-After": String(slot.retryAfter) }), newDevice);
@@ -117,7 +117,7 @@ export async function POST(request) {
   }
   try {
     const opts = { humor, slang: humor ? pickSlang(trend, 8) : [] };
-    const { reading } = iching ? await readIching(parsed, opts) : await readTarot(parsed, opts);
+    const { reading } = await reader.read(parsed, opts);
     return withDevice(json({ reading, quota: slot.quota }), newDevice);
   } catch (err) {
     await slot.release(); // AI loi -> khong tinh luot

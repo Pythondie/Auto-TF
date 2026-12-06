@@ -54,6 +54,9 @@ jobs:
       - name: Build (next build)
         run: npm run build
 
+      - name: Leak scan (bundle client khong chua secret / prompt server-only)
+        run: bash scripts/leak-scan.sh
+
       - name: Start production server
         env:
           # Token cron chi dung trong CI (khong phai secret that) -> kiem duong 401 / 200 cua /api/cron/maintenance
