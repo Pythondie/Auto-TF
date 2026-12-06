@@ -23,16 +23,22 @@ export function writeStore(key, value) {
 /** useState dong bo localStorage. Doc sau khi mount (khong lech hydrate). */
 export function useStoredState(key, initial) {
   const [value, setValue] = useState(initial);
-  const loaded = useRef(false);
+  // Khoa vua doc tu localStorage o commit nay -> bo qua 1 lan ghi (gia tri trong state luc do van la gia tri
+  // mac dinh / cua khoa cu; ghi vao se de len du lieu that, mat han neu tab dong ngay luc do)
+  const skipWrite = useRef(null);
 
   useEffect(() => {
     setValue(readStore(key, initial));
-    loaded.current = true;
+    skipWrite.current = key;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   useEffect(() => {
-    if (loaded.current) writeStore(key, value);
+    if (skipWrite.current === key) {
+      skipWrite.current = false;
+      return;
+    }
+    if (skipWrite.current !== null) writeStore(key, value);
   }, [key, value]);
 
   const update = useCallback((v) => setValue(v), []);

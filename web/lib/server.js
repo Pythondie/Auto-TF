@@ -223,6 +223,7 @@ export async function sendTelegram(text) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: ADMIN_CHAT_ID, text, disable_web_page_preview: true }),
     cache: "no-store",
+    signal: AbortSignal.timeout(8_000), // Telegram treo -> bao loi thay vi giu function toi maxDuration
   });
   if (!res.ok) throw new Error(`Telegram HTTP ${res.status}`);
 }
@@ -244,24 +245,38 @@ export async function telegramStatus() {
 // Cache ETag cho GET: gui If-None-Match -> GitHub tra 304 Not Modified (KHONG tru rate limit)
 // va dung lai body da luu. Bo nho theo instance, gioi han so muc (LRU don gian).
 const ETAG_MAX = 300;
+const GITHUB_TIMEOUT_MS = 10_000;
 const etagCache = new Map(); // path -> { etag, body, contentType }
 export const etagStats = { hits: 0, misses: 0 };
 
 export async function github(path, init = {}) {
   const method = (init.method || "GET").toUpperCase();
   const cachedEntry = method === "GET" ? etagCache.get(path) : undefined;
-  const res = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${GH_PAT}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "auto-tf-dashboard",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...(cachedEntry ? { "If-None-Match": cachedEntry.etag } : {}),
-    },
-    cache: "no-store",
-  });
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${GH_PAT}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "auto-tf-dashboard",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(cachedEntry ? { "If-None-Match": cachedEntry.etag } : {}),
+      },
+      cache: "no-store",
+      // GitHub treo -> loi TimeoutError (route bao 502) thay vi giu function toi het maxDuration
+      signal: init.signal || AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (init.signal?.aborted) throw err; // nguoi goi tu huy
+    // Mat mang / GitHub treo -> Response loi (moi route da xu ly !res.ok bang githubError) thay vi nem 500 trong
+    const timeout = err?.name === "TimeoutError";
+    return Response.json(
+      { message: timeout ? `GitHub không phản hồi (${GITHUB_TIMEOUT_MS / 1000}s)` : "Không kết nối được GitHub" },
+      { status: timeout ? 504 : 502 },
+    );
+  }
 
   if (method !== "GET") return res;
   if (res.status === 304 && cachedEntry) {

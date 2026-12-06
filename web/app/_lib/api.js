@@ -3,8 +3,21 @@ import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
 
 let csrfToken = null;
 
+/** fetch that bai (mat mang / chan boi extension) -> loi tieng Viet thay vi "Failed to fetch"; huy chu dong giu nguyen. */
+async function send(path, init) {
+  try {
+    return await fetch(path, init);
+  } catch (err) {
+    if (err?.name === "AbortError" || init.signal?.aborted) throw err;
+    const offline = new Error("Mất kết nối – kiểm tra mạng rồi thử lại.");
+    offline.status = 0;
+    offline.code = "network";
+    throw offline;
+  }
+}
+
 async function request(path, options) {
-  const res = await fetch(path, {
+  const res = await send(path, {
     ...options,
     credentials: "same-origin",
     cache: "no-store",
@@ -49,7 +62,7 @@ export async function api(path, options = {}) {
 const etags = new Map();
 export async function apiFresh(path) {
   const prev = etags.get(path);
-  const res = await fetch(path, {
+  const res = await send(path, {
     credentials: "same-origin",
     cache: "no-store",
     headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, ...(prev ? { "If-None-Match": prev } : {}) },
