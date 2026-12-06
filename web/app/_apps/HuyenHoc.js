@@ -15,7 +15,7 @@ import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
 import Button, { buttonClass } from "../_ui/Button";
 import TarotStage from "./TarotStage";
-import KinhDich from "./KinhDich";
+import { lazyModule, useLazy } from "../_lib/lazy";
 
 const TABS = [
   { id: "tuvi", label: "Tử vi", icon: MoonStar },
@@ -564,6 +564,15 @@ function Tarot() {
 }
 
 
+// Kinh Dich (mo phong xu 3D + am va dap tong hop) tai rieng: chi nap khi mo tab / luc ranh, khong lam nang Tarot
+const kinhDich = lazyModule(() => import("./KinhDich"));
+
+function KinhDichTab() {
+  const KinhDich = useLazy(kinhDich, true);
+  if (!KinhDich) return <div aria-busy="true" aria-label="Đang tải Kinh Dịch" className="ui-skel h-[420px] w-full rounded-2xl" />;
+  return <KinhDich />;
+}
+
 export default function HuyenHoc({ payload }) {
   const [tab, setTab] = useStoredState("huyenhoc.tab", TABS.some((t) => t.id === payload?.tab) ? payload.tab : "tuvi");
   const [form, setForm, p] = useProfile();
@@ -571,6 +580,13 @@ export default function HuyenHoc({ payload }) {
   useEffect(() => {
     if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);
   }, [payload?.tab, setTab]);
+  // nap truoc Kinh Dich luc ranh -> bam tab la hien ngay
+  useEffect(() => {
+    const ric = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const id = ric(() => { kinhDich.get().catch(() => {}); }, { timeout: 4000 });
+    return () => cancel(id);
+  }, []);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
@@ -580,7 +596,7 @@ export default function HuyenHoc({ payload }) {
         {tab === "tuvi" && <TuVi form={form} setForm={setForm} p={p} />}
         {tab === "phongthuy" && <PhongThuy form={form} setForm={setForm} p={p} />}
         {tab === "tarot" && <Tarot />}
-        {tab === "kinhdich" && <KinhDich />}
+        {tab === "kinhdich" && <KinhDichTab />}
       </div>
     </div>
   );

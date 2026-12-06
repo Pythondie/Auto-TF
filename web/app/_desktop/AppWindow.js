@@ -3,7 +3,8 @@
 // <AppWindow />: cua so ung dung kieu macOS cho WebOS.
 //  - Mo: phong to tu 90% + lo xo that (vuot nhe roi lang, kieu macOS Liquid Glass); thu gon: "Genie" - co hep
 //    ngang, ep doc, hut xuong Dock; dong: thu nho + mo dan nhanh.
-//  - Keo tha bang thanh tieu de (Framer Motion drag, transform ghi qua CSSOM -> hop CSP nonce).
+//  - Keo tha bang thanh tieu de (Framer Motion drag, transform ghi qua CSSOM -> hop CSP nonce), tha ra co quan tinh +
+//    ma sat + bien dan hoi (nem cua so truot di roi dung, cham mep thi nay ve).
 //  - 3 nut "den giao thong" (dong / thu gon / phong to), double-click thanh tieu de = phong to,
 //    keo goc duoi phai de doi kich thuoc, che do mini (goc man hinh) cho ung dung ho tro.
 // Cau truc 2 lop de 2 chuyen dong khong dung nhau:
@@ -154,12 +155,19 @@ export default function AppWindow({
       drag={!max && !mini}
       dragControls={controls}
       dragListener={false}
-      dragMomentum={false}
-      dragElastic={0}
+      // Quan tinh khi tha: cua so truot tiep theo van toc luc tha, cham dan theo ma sat nhot (tat ham mu, hang thoi
+      // gian 0,2 s); vuot mep thi gian nhu day cao su (dan hoi 10%) roi lo xo keo ve (giam chan ~0,7, khong rung).
+      dragMomentum
+      dragElastic={0.1}
+      dragTransition={{ power: 0.22, timeConstant: 200, bounceStiffness: 420, bounceDamping: 30 }}
       dragConstraints={constraintsRef}
       onDragStart={() => document.documentElement.classList.add("is-dragging")}
       onDragEnd={() => {
         document.documentElement.classList.remove("is-dragging");
+        saved.current = { x: x.get(), y: y.get() };
+        onMove?.(saved.current); // luu ngay (phong khi khong co pha quan tinh), cap nhat lai khi truot xong
+      }}
+      onDragTransitionEnd={() => {
         saved.current = { x: x.get(), y: y.get() };
         onMove?.(saved.current);
       }}

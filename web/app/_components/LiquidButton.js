@@ -33,7 +33,7 @@ const TONES = {
 
 const SHINE = new Set(["wine", "brass"]);
 
-const MOTION = "motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0 motion-safe:enabled:active:scale-[0.97]";
+const MOTION = "motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0";
 
 /** Nut kinh / giot ruou: gradient sau, vien tren bat sang, glow mo, vet sang luot qua khi hover. */
 export function LiquidButton({

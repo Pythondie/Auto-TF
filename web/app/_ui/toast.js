@@ -11,7 +11,8 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 export const getSnapshot = () => items;
-export const getServerSnapshot = () => [];
+const SERVER_ITEMS = Object.freeze([]); // tham chieu co dinh: useSyncExternalStore doi chieu bang ===
+export const getServerSnapshot = () => SERVER_ITEMS;
 
 export function dismiss(id) {
   items = items.map((t) => (t.id === id ? { ...t, leaving: true } : t));

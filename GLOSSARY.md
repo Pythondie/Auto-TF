@@ -71,5 +71,13 @@ Cánh tay dài nhiều khớp xương nối vào **Bàn tay quỷ**, chui ra t�
 Sau khi **Bàn tay quỷ** giật rách mặt sau lá **Tarot**, hai dải mép còn dính lại trên lá bị lửa bén từ chỗ rách và cháy rụi: lửa leo lên nhanh, liếm xuống chậm, để lại than đen, tàn lửa, khói và tro rồi lộ hẳn mặt bài. Mô phỏng trong `lib/burn-field.js` và `lib/burn-render.js`.
 _Avoid_: hiệu ứng lửa CSS, sprite lửa
 
+**Mâm xu**:
+Mâm gỗ tròn của **Kinh Dịch**, nơi 3 đồng xu rơi xuống, nảy, va vào nhau, lăn rồi nằm yên. Đây là mô phỏng vật rắn 3D tất định trong `lib/coin-physics.js`, kèm tiếng xu va đập được tổng hợp theo vật lý. Mặt xu hiện ra luôn khớp với quẻ đã gieo.
+_Avoid_: animation xu, xu xoay CSS
+
+**Vật lý chạm**:
+Lá **Tarot** phản ứng với móng của **Bàn tay quỷ** như vật thật trên vải: bị ấn thì lún và nghiêng, bị cào thì giật từng nhịp theo ma sát tĩnh rồi trượt, và kéo lệch tâm thì xoay (`lib/card-contact.js`). Trên toàn site, nút lún xuống theo áp lực ngón tay và nảy lại bằng lò xo (`_lib/pressPhysics.js`).
+_Avoid_: active:scale, whileTap
+
 **Pha trò**:
 Chế độ AI chèn từ lóng và meme đang hot của giới trẻ vào lời luận giải. Mặc định bật.
