@@ -9,6 +9,10 @@ import { useEffect, useId, useImperativeHandle, useRef } from "react";
 // Khung ve (don vi SVG). Goc (0,0) = co tay, ngon chi xuong (+y). Goc quay duong = co ve phia long ban tay (ben trai).
 const VB = { x: -100, y: -340, w: 190, h: 580 };
 export const HAND_RATIO = VB.h / VB.w;
+/** Diem co tay (goc khung ve) theo ti le khung ban tay - noi canh tay ngoai (ArmSwarm) noi vao. */
+export const WRIST = { x: -VB.x / VB.w, y: -VB.y / VB.h };
+/** Be ngang co tay theo ti le be ngang khung ban tay. */
+export const WRIST_W = 35.2 / VB.w;
 
 // [goc xoe co dinh, x, y, do dai 3 dot, be rong goc, mong]
 const FINGERS = {
@@ -101,7 +105,7 @@ function Finger({ f, slot, joints, skin, clawFill, init, segs = 3 }) {
  * Ban tay quy. Dat trong 1 the boc co chieu rong xac dinh (SVG gian theo chieu rong, cao = rong x HAND_RATIO).
  * glow: "violet" | "amber".
  */
-export default function CreepyHand({ ref, glow = "violet", initial = "relaxed", className = "" }) {
+export default function CreepyHand({ ref, glow = "violet", initial = "relaxed", className = "", forearm = true, shadow = "glow" }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = (n) => `${n}-${uid}`;
   const joints = useRef([]);
@@ -185,7 +189,7 @@ export default function CreepyHand({ ref, glow = "violet", initial = "relaxed", 
     <svg
       viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`}
       className={`block h-auto w-full overflow-visible ${className}`}
-      style={{ filter: `drop-shadow(0 0 10px ${tone}) drop-shadow(0 12px 18px rgba(0,0,0,0.7))` }}
+      style={{ filter: shadow === "glow" ? `drop-shadow(0 0 10px ${tone}) drop-shadow(0 12px 18px rgba(0,0,0,0.7))` : "drop-shadow(0 7px 6px rgba(0,0,0,0.6))" }}
       aria-hidden="true"
       focusable="false"
     >
@@ -222,8 +226,8 @@ export default function CreepyHand({ ref, glow = "violet", initial = "relaxed", 
         </mask>
       </defs>
 
-      {/* Canh tay gay guoc, mo dan vao bong toi */}
-      <g mask={`url(#${id("fade")})`}>
+      {/* Canh tay gay guoc, mo dan vao bong toi (ArmSwarm tu ve canh tay uon eo -> forearm=false) */}
+      <g mask={`url(#${id("fade")})`} display={forearm ? undefined : "none"}>
         <path d="M-17 4 C-21 -40 -17 -90 -22 -150 C-25 -200 -20 -260 -24 -340 L24 -340 C21 -270 25 -210 21 -150 C18 -95 22 -45 17 4 Z" fill={`url(#${id("arm")})`} stroke="rgba(18,8,28,0.55)" strokeWidth="1" />
         <path d="M-6 -300 C-10 -220 -2 -160 -8 -90 C-11 -50 -4 -20 -7 0 M8 -260 C4 -190 12 -120 6 -40" stroke="rgba(76,55,110,0.55)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
         <path d="M-14 -200 C-16 -150 -12 -100 -15 -60" stroke="rgba(255,255,255,0.18)" strokeWidth="1" fill="none" />

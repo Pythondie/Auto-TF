@@ -1,24 +1,22 @@
 "use client";
 
 // San khau Tarot: khong khi huyen bi (suong, nen, vong ma phap, tan lua) + xao bai, chia bai,
-// "ban tay quy" co khop (CreepyHand: ngon co duoi that) tha xuong, cam mong vao day la, cao nguoc len -> 4 vet cao
-// toe mau, mat sau rach thanh dai bi giat di -> lo mat truoc (khong lat xoay).
+// roi CA BAY canh tay quy (DemonArm: dai, nhieu khop, uon eo) chui ra tu moi phia - so tay theo so la, moi tay 1 la,
+// cung luc -> cam mong vao la, cao keo ve phia canh tay -> ranh rach + mau ri theo vet, nam chat, giat rach mat sau.
+// Mau theo hanh vi that (lib/blood-plan): khong ban tung toe; ri doc vet cao, chay xuong cham dan (nhot), nho giot o mep.
 // Chi CSS + SVG + framer-motion (khong WebGL). Anh: /tarot/back.webp (mat sau), /tarot/cards/*.webp (Rider–Waite–Smith).
 // prefers-reduced-motion -> bo tay / xao / mau, hien mat truoc ngay.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimate } from "framer-motion";
 import { CARD_BACK } from "@/lib/tarot";
 import useReducedMotion from "../_lib/useReducedMotion";
-import CreepyHand, { HAND_RATIO, RAKE, RAKE_TIPS } from "./CreepyHand";
+import { HAND_RATIO, RAKE, RAKE_TIPS, WRIST } from "./CreepyHand";
+import DemonArm from "./DemonArm";
+import { INWARD, anchorOf, rakePlan, sideFor } from "@/lib/arm-geometry";
+import { VB_H, VB_W, bloodPlan } from "@/lib/blood-plan";
 
 const FAN = [-27, -18, -9, 0, 9, 18, 27];
 const EMBERS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: (i * 0.73) % 6, dur: 5 + ((i * 1.7) % 4), size: 2 + (i % 3) }));
-const SPARKS = Array.from({ length: 14 }, (_, i) => {
-  const a = (i / 14) * Math.PI * 2;
-  const r = 46 + ((i * 13) % 30);
-  return { x: Math.cos(a) * r, y: Math.sin(a) * r, s: 3 + (i % 3) };
-});
-const easeOut = [0.22, 1, 0.36, 1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Mat sau la bai (dung lai 1 anh). */
@@ -129,107 +127,187 @@ function Shuffling() {
   );
 }
 
-/** 1 la bai: mat sau bi cao rach toe mau -> mat truoc (anh RWS, xoay 180° neu nguoc), vien vang (An Chinh) / bac (An Phu). */
+/** 1 la bai: mat sau bi cao rach -> mat truoc (anh RWS, xoay 180° neu nguoc), vien vang (An Chinh) / bac (An Phu). */
 const CARD_W = (n) => (n > 5 ? "w-[66px] sm:w-[86px]" : n > 3 ? "w-[84px] sm:w-[104px]" : "w-[96px] sm:w-[118px]");
-const DEFAULT_MARKS = [31, 45, 59, 72]; // % be ngang (khi khong co ban tay)
-const RAKE_FROM = 0.86; // vet cao: tu 86% chieu cao (day) keo nguoc len 10% (huong ve phia canh tay)
+const RAKE_FROM = 0.86; // mong cam vao o 86% doc truc (phia xa canh tay) roi keo ve 10% (phia canh tay)
 const RAKE_TO = 0.1;
 const RAKE_S = 0.42; // giay - khop voi nhip tay keo
+const RAKE_EASE = [0.5, 0, 0.9, 0.5];
+const DEFAULT_CLAW = { axis: "v", pull: [0, -1], marks: [31, 45, 59, 72].map((x) => ({ x1: x, y1: 86, x2: x, y2: 10 })) };
+const BLOOD = "#760606";
+const VISC = [0.12, 0.72, 0.25, 1]; // mau nhot: chay luc dau roi cham han lai, dong dan
+const PULL_DIR = { "0,-1": "to top", "0,1": "to bottom", "-1,0": "to left", "1,0": "to right" };
 const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const toVB = (m) => ({ x1: (m.x1 / 100) * VB_W, y1: (m.y1 / 100) * VB_H, x2: (m.x2 / 100) * VB_W, y2: (m.y2 / 100) * VB_H });
 
-/** 4 vet cao (ranh sau + mau tuoi) ve dan tu day len, git mau van ra hai ben, mau nho giot. */
-function ClawMarks({ marks, opened, seed }) {
-  const lo = RAKE_FROM * 100;
-  const hi = RAKE_TO * 100;
+/**
+ * Bo loc "mau uot" dung chung: gooey (blur + nguong alpha -> giot dinh vao nhau nhu chat long), mep sam hon long
+ * (mau mong o mep kho / sam truoc), feSpecularLighting (alpha lam ban do do cao -> vet bong uot).
+ * Vung loc co dinh = 1 la bai (70 x 120) cho nhe.
+ */
+function BloodDefs({ id }) {
   return (
-    <motion.span initial={false} animate={{ opacity: opened ? 0 : 1 }} transition={{ duration: 0.35 }} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-        {marks.map((x, k) => {
-          const d = `M${x} ${lo} Q${x + 1.6 - seeded(seed + k) * 3} ${(lo + hi) / 2} ${x - 2 - seeded(seed + k + 9) * 2} ${hi}`;
-          const tr = { duration: RAKE_S, ease: [0.5, 0, 0.9, 0.5], delay: k * 0.015 };
+    <svg aria-hidden="true" focusable="false" width="0" height="0" className="absolute">
+      <defs>
+        <filter id={id} filterUnits="userSpaceOnUse" x="-6" y="-6" width="82" height="132" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0.55" result="b" />
+          <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -6" result="g" />
+          <feGaussianBlur in="g" stdDeviation="0.9" result="h" />
+          <feColorMatrix in="h" type="matrix" values="0 0 0 0 0.12  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.5 1.15" result="edge" />
+          <feComposite in="edge" in2="g" operator="in" result="rim" />
+          <feComposite in="rim" in2="g" operator="over" result="gd" />
+          <feSpecularLighting in="h" surfaceScale="2.6" specularConstant="1.1" specularExponent="28" lightingColor="#ffffff" result="sp">
+            <fePointLight x="14" y="-30" z="40" />
+          </feSpecularLighting>
+          <feComposite in="sp" in2="g" operator="in" result="si" />
+          <feComposite in="gd" in2="si" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0" />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+/** Duong vet cao hoi lech (giay rach khong thang tap). */
+function cutPath(c, axis, j) {
+  const mx = (c.x1 + c.x2) / 2 + (axis === "v" ? j : 0);
+  const my = (c.y1 + c.y2) / 2 + (axis === "h" ? j : 0);
+  return `M${c.x1.toFixed(2)} ${c.y1.toFixed(2)} Q${mx.toFixed(2)} ${my.toFixed(2)} ${c.x2.toFixed(2)} ${c.y2.toFixed(2)}`;
+}
+
+/** Luc mong dang keo: ranh rach sau (xo giay sang o mep) ve theo mong; mau ri vao ranh ngay sau, dam o dau vet roi manh dan. */
+function ClawMarks({ claw, opened, seed, fx }) {
+  const cuts = claw.marks.map(toVB);
+  const ds = cuts.map((c, k) => cutPath(c, claw.axis, (seeded(seed + k) - 0.5) * 1.6));
+  return (
+    <motion.span initial={false} animate={{ opacity: opened ? 0 : 1 }} transition={{ duration: 0.25 }} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3]">
+      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="absolute inset-0 h-full w-full overflow-visible">
+        {ds.map((d, k) => {
+          const tr = { duration: RAKE_S, ease: RAKE_EASE, delay: k * 0.012 };
           return (
             <g key={k}>
-              <motion.path d={d} fill="none" stroke="#1a0303" strokeWidth={5.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
-              <motion.path d={d} fill="none" stroke="#7f1d1d" strokeWidth={3.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
-              <motion.path d={d} fill="none" stroke="#ef4444" strokeWidth={1.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
+              <motion.path d={d} fill="none" stroke="rgba(214,200,170,0.42)" strokeWidth={2.7} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
+              <motion.path d={d} fill="none" stroke="#080202" strokeWidth={1.7} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
             </g>
           );
         })}
+        <g filter={`url(#${fx})`}>
+          {ds.flatMap((d, k) => [[1.9, 0.5], [1.35, 0.8], [0.95, 1]].map(([w, len], n) => (
+            <motion.path
+              key={`${k}-${n}`}
+              d={d}
+              fill="none"
+              stroke={BLOOD}
+              strokeWidth={w}
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: len, opacity: 1 }}
+              transition={{ duration: RAKE_S * len, ease: RAKE_EASE, delay: 0.06 + k * 0.012 }}
+            />
+          )))}
+          {cuts.map((c, k) => (
+            <motion.circle key={`h${k}`} cx={c.x1} cy={c.y1} fill={BLOOD} initial={{ r: 0 }} animate={{ r: 1.9 }} transition={{ duration: 0.4, delay: 0.04 }} />
+          ))}
+        </g>
       </svg>
-      {marks.flatMap((x, k) => [0.25, 0.5, 0.75].map((f, n) => {
-        const y = lo + (hi - lo) * f;
-        const r = seeded(seed * 7 + k * 3 + n);
-        const dir = r < 0.5 ? -1 : 1;
-        const size = 2 + Math.round(r * 4);
-        return (
-          <motion.span
-            key={`${k}-${n}`}
-            initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
-            animate={{ opacity: [0, 1, 1, 0.85], x: dir * (6 + r * 14), y: [0, -6 - r * 8, 10 + r * 26], scale: [0.4, 1.2, 1] }}
-            transition={{ duration: 0.75, ease: "easeOut", delay: RAKE_S * f + 0.02 }}
-            className="absolute rounded-full bg-[radial-gradient(circle_at_35%_30%,#f87171,#991b1b_55%,#450a0a)]"
-            style={{ left: `${x}%`, top: `${y}%`, width: size, height: size + 1, marginLeft: -size / 2 }}
-          />
-        );
-      }))}
     </motion.span>
   );
 }
 
-/** Mau con dong lai tren mat la sau khi bi xe: vet chay tu mep tren + vai giot ban. */
-function BloodResidue({ marks, seed }) {
+/** Sau khi xe: mau ri doc vet cao, chay xuong thanh dong manh (dau dong tron, cham dan, dong lai), tham vao giay. */
+function BloodFlow({ plan, axis, fx }) {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] overflow-hidden rounded-xl">
-      {marks.map((x, k) => {
-        const r = seeded(seed + k * 5);
-        return (
-          <motion.span
-            key={k}
-            initial={{ height: 0 }}
-            animate={{ height: `${10 + r * 22}%` }}
-            transition={{ duration: 1.6 + r, ease: [0.2, 0.7, 0.3, 1], delay: 0.15 + k * 0.08 }}
-            className="absolute top-0 rounded-b-full bg-gradient-to-b from-[#450a0a] via-[#991b1b] to-[#dc2626] opacity-90 shadow-[0_0_4px_rgba(127,29,29,0.8)]"
-            style={{ left: `${x - 1}%`, width: 2 + Math.round(r * 2) }}
-          />
-        );
-      })}
-      {[0, 1, 2, 3, 4].map((n) => {
-        const r = seeded(seed * 3 + n);
-        return <span key={`s${n}`} className="absolute rounded-full bg-[#7f1d1d] opacity-80" style={{ left: `${8 + r * 84}%`, top: `${4 + seeded(seed + n * 11) * 30}%`, width: 2 + r * 3, height: 2 + r * 3 }} />;
-      })}
-      <span className="absolute inset-0 shadow-[inset_0_0_14px_rgba(127,29,29,0.55)]" />
+      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="absolute inset-0 h-full w-full">
+        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 0.24 }} transition={{ duration: 2.4, delay: 0.3 }}>
+          {plan.cuts.map((c, k) => <path key={k} d={cutPath(c, axis, 0)} fill="none" stroke="#7a1010" strokeWidth={2.6} strokeLinecap="round" />)}
+        </motion.g>
+        <g filter={`url(#${fx})`}>
+          {plan.smears.map((m, k) => (
+            <motion.path key={`m${k}`} d={m.d} fill={BLOOD} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: m.delay }} />
+          ))}
+          {plan.beads.map((b, k) => (
+            <motion.circle key={`b${k}`} cx={b.x} cy={b.y} fill={BLOOD} initial={{ r: 0 }} animate={{ r: b.r }} transition={{ duration: 0.55, delay: b.delay, ease: "easeOut" }} />
+          ))}
+          {plan.rivulets.map((r, k) => {
+            const tr = { delay: r.delay, duration: r.dur, ease: VISC };
+            return (
+              <g key={`r${k}`}>
+                <motion.path d={r.d} fill="none" stroke={BLOOD} strokeWidth={r.w} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr} />
+                <motion.path d={r.d} fill="none" stroke={BLOOD} strokeWidth={r.w * 1.45} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 0.28 }} transition={{ ...tr, duration: r.dur * 0.3 }} />
+                <motion.circle fill={BLOOD} initial={{ cx: r.x0, cy: r.y0, r: r.w * 0.55 }} animate={{ cx: r.x1, cy: r.y1, r: r.w * 0.95 + 0.3 }} transition={tr} />
+              </g>
+            );
+          })}
+          {plan.drips.map((d, k) => (
+            <motion.ellipse key={`p${k}`} cx={d.x} cy={VB_H - 0.4} fill="#640505" initial={{ rx: 0, ry: 0 }} animate={{ rx: 2.8, ry: 1.7 }} transition={{ delay: Math.max(0, d.at - 0.4), duration: 0.7 }} />
+          ))}
+        </g>
+      </svg>
     </span>
   );
 }
 
-/** Mep rach rang cua o tai x (%) - doc tu tren xuong. */
-function tornEdge(x, seed) {
+/** Giot don lai o mep duoi, phinh tre xuong (hinh qua le khi con dinh) roi dut ra, roi nhu hinh cau (tang toc). */
+function Drips({ drips }) {
+  return drips.map((d, k) => (
+    <motion.span
+      key={k}
+      aria-hidden="true"
+      className="pointer-events-none absolute z-0 rounded-full"
+      style={{
+        left: `${(d.x / VB_W) * 100}%`, top: "100%", width: d.size, height: d.size, marginLeft: -d.size / 2, marginTop: -d.size * 0.55,
+        background: "radial-gradient(circle at 34% 28%, rgba(255,235,235,0.9) 0 9%, #9b0d0d 20%, #5a0505 68%, #2a0101)",
+        transformOrigin: "50% 0%",
+      }}
+      initial={{ scaleX: 0, scaleY: 0, y: 0, opacity: 1 }}
+      animate={{ scaleX: [0, 0.9, 1], scaleY: [0, 1.4, 1], y: [0, 2.5, 60], opacity: [1, 1, 0] }}
+      transition={{ delay: d.at, duration: 1.2, times: [0, 0.7, 1], ease: ["easeOut", [0.55, 0, 1, 0.45]], repeat: 1, repeatDelay: 1.8 + k * 0.7 }}
+    />
+  ));
+}
+
+/** Mep rach rang cua o tai c (%) doc truc vet cao. */
+function tornEdge(c, seed, axis) {
   const pts = [];
-  for (let y = 0; y <= 100; y += 6) pts.push([Math.max(0, Math.min(100, x + (seeded(seed + y) - 0.5) * 5)), y]);
+  for (let t = 0; t <= 100; t += 6) {
+    const j = Math.max(0, Math.min(100, c + (seeded(seed + t) - 0.5) * 5));
+    pts.push(axis === "v" ? [j, t] : [t, j]);
+  }
   return pts;
 }
-/** Mat sau xe thanh dai doc theo vet cao, giat len theo tay roi roi lat vat xuong. */
-function TornBack({ marks, seed }) {
-  const cuts = [...marks].sort((a, b) => a - b);
-  const edges = [[[0, 0], [0, 100]], ...cuts.map((x, k) => tornEdge(x, seed + k * 31)), [[100, 0], [100, 100]]];
+/** Mat sau xe thanh dai doc theo vet cao, bi tay nam giat ve phia canh tay: dai co lai (boc) roi bien vao bong toi. */
+function TornBack({ claw, seed }) {
+  const { axis, pull } = claw;
+  const [px, py] = pull;
+  const cuts = claw.marks.map((m) => (axis === "v" ? m.x1 : m.y1)).sort((a, b) => a - b);
+  const lo = axis === "v" ? [[0, 0], [0, 100]] : [[0, 0], [100, 0]];
+  const hi = axis === "v" ? [[100, 0], [100, 100]] : [[0, 100], [100, 100]];
+  const edges = [lo, ...cuts.map((c, k) => tornEdge(c, seed + k * 31, axis)), hi];
+  const tint = `linear-gradient(${PULL_DIR[`${px},${py}`] || "to top"}, rgba(110,6,6,0.6), transparent 38%)`;
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[4]">
-      {edges.slice(0, -1).map((left, k) => {
-        const right = edges[k + 1];
-        const poly = [...left, ...[...right].reverse()].map(([x, y]) => `${x.toFixed(1)}% ${y}%`).join(", ");
+      {edges.slice(0, -1).map((a, k) => {
+        const b = edges[k + 1];
+        const poly = [...a, ...[...b].reverse()].map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(", ");
         const r = seeded(seed + k * 13);
         const dir = k < edges.length / 2 - 1 ? -1 : 1;
+        const far = 70 + r * 60;
+        const mid = axis === "v" ? (a[0][0] + b[0][0]) / 2 : (a[0][1] + b[0][1]) / 2;
+        const origin = axis === "v" ? `${mid}% ${py < 0 ? 0 : 100}%` : `${px < 0 ? 0 : 100}% ${mid}%`;
+        const move = axis === "v"
+          ? { y: [0, py * (10 + r * 8), py * far], x: [0, dir * 2, dir * (6 + r * 12)], scaleY: [1, 0.86, 0.2] }
+          : { x: [0, px * (10 + r * 8), px * far], y: [0, dir * 2, dir * (6 + r * 12)], scaleX: [1, 0.86, 0.2] };
         return (
           <motion.span
             key={k}
-            initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
-            animate={{ x: [0, dir * 3, dir * (18 + r * 30)], y: [0, -22 - r * 14, 150 + r * 60], rotate: [0, dir * (4 + r * 6), dir * (25 + r * 40)], opacity: [1, 1, 0] }}
-            transition={{ duration: 0.95, times: [0, 0.22, 1], ease: "easeIn", delay: k * 0.035 }}
+            initial={false}
+            animate={{ ...move, rotate: [0, dir * (2 + r * 4), dir * (10 + r * 20)], opacity: [1, 1, 0] }}
+            transition={{ duration: 0.62, times: [0, 0.28, 1], ease: "easeIn", delay: k * 0.022 }}
             className="absolute inset-0 overflow-hidden rounded-xl"
-            style={{ clipPath: `polygon(${poly})`, transformOrigin: `${(left[0][0] + right[0][0]) / 2}% 0%` }}
+            style={{ clipPath: `polygon(${poly})`, transformOrigin: origin }}
           >
             <Back />
-            <span className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(127,29,29,0.35),transparent_40%)]" />
+            <span className="absolute inset-0" style={{ background: tint }} />
           </motion.span>
         );
       })}
@@ -237,12 +315,13 @@ function TornBack({ marks, seed }) {
   );
 }
 
-function StageCard({ item, index, opened, marks, queued, liftRef, count, reduce }) {
+function StageCard({ item, index, opened, claw, queued, liftRef, count, reduce, fx }) {
   const { card, reversed, position } = item;
   const major = card.arcana === "major";
-  const clawed = !!marks;
-  const cuts = marks || DEFAULT_MARKS;
+  const clawed = !!claw;
+  const c = claw || DEFAULT_CLAW;
   const seed = index * 17 + 3;
+  const plan = useMemo(() => (opened && !reduce ? bloodPlan(c, seed) : null), [opened, reduce, c, seed]);
   return (
     <motion.div
       initial={{ opacity: 0, y: -150, scale: 0.55, rotate: (index % 2 ? 1 : -1) * 24 }}
@@ -263,7 +342,7 @@ function StageCard({ item, index, opened, marks, queued, liftRef, count, reduce 
               <img src={card.img} alt="" draggable={false} decoding="async" className={`h-full w-full select-none object-cover ${reversed ? "rotate-180" : ""}`} />
             </span>
           )}
-          {opened && !reduce && <BloodResidue marks={cuts} seed={seed} />}
+          {plan && <BloodFlow plan={plan} axis={c.axis} fx={fx} />}
           {!opened && (
             <span
               className={`absolute inset-0 z-[2] overflow-hidden rounded-xl shadow-[0_10px_30px_rgba(0,0,0,0.7)] ring-1 transition-[box-shadow] duration-300 ${queued ? "shadow-[0_0_28px_rgba(167,139,250,0.55)] ring-violet-300/60" : "ring-slate-200/25 group-hover:shadow-[0_0_24px_rgba(203,213,225,0.35)]"}`}
@@ -272,13 +351,14 @@ function StageCard({ item, index, opened, marks, queued, liftRef, count, reduce 
               <span className="absolute inset-0 bg-[linear-gradient(115deg,transparent_35%,rgba(255,255,255,0.14)_50%,transparent_65%)] bg-[length:250%_100%] bg-[position:120%_0] transition-[background-position] duration-700 group-hover:bg-[position:-20%_0]" />
             </span>
           )}
-          {opened && !reduce && <TornBack marks={cuts} seed={seed} />}
-          {clawed && !reduce && <ClawMarks marks={cuts} opened={opened} seed={seed} />}
+          {opened && !reduce && <TornBack claw={c} seed={seed} />}
+          {clawed && !reduce && <ClawMarks claw={c} opened={opened} seed={seed} fx={fx} />}
+          {plan && <Drips drips={plan.drips} />}
         </div>
       </div>
       <AnimatePresence>
         {opened && (
-          <motion.span initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="text-center leading-tight">
+          <motion.span initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="relative z-[1] text-center leading-tight">
             <span className={`block text-xs font-medium ${major ? "text-amber-100" : "text-slate-100"}`}>{card.name}</span>
             {reversed && <span className="mt-0.5 inline-block rounded-full border border-blood-500/40 px-1.5 text-[10px] text-red-200">Ngược</span>}
           </motion.span>
@@ -288,70 +368,60 @@ function StageCard({ item, index, opened, marks, queued, liftRef, count, reduce 
   );
 }
 
-/** Mau ban toe ra khi mat sau bi xe (quang vang neu An Chinh). */
-function Burst({ x, y, gold }) {
-  return (
-    <span aria-hidden="true" className="pointer-events-none absolute z-30" style={{ left: x, top: y }}>
-      <motion.span
-        initial={{ opacity: 0.9, scale: 0.2 }}
-        animate={{ opacity: 0, scale: 2.4 }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
-        className={`absolute -left-10 -top-10 size-20 rounded-full ${gold ? "bg-[radial-gradient(circle,rgba(251,191,36,0.5),rgba(153,27,27,0.35)_45%,transparent_70%)]" : "bg-[radial-gradient(circle,rgba(220,38,38,0.5),transparent_65%)]"}`}
-      />
-      {SPARKS.map((s, i) => (
-        <motion.span
-          key={i}
-          initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-          animate={{ x: s.x, y: [0, s.y * 0.7, s.y + 40], opacity: [1, 1, 0], scale: [1, 1.1, 0.6] }}
-          transition={{ duration: 0.95, ease: "easeOut" }}
-          className="absolute rounded-full bg-[radial-gradient(circle_at_35%_30%,#f87171,#991b1b_60%,#450a0a)] shadow-[0_0_6px_rgba(220,38,38,0.8)]"
-          style={{ width: s.s + 1, height: s.s + 2, marginLeft: -s.s / 2, marginTop: -s.s / 2 }}
-        />
-      ))}
-    </span>
-  );
-}
+const MAX_ARMS = 10;
+const armCap = (stageWidth) => (stageWidth < 480 ? 5 : MAX_ARMS); // dien thoai: it tay hon cho muot
+const ABORT = Symbol("abort");
+const rectIn = (el, S) => { const r = el.getBoundingClientRect(); return { left: r.left - S.left, top: r.top - S.top, width: r.width, height: r.height }; };
+const flip = () => (Math.random() < 0.5 ? -1 : 1);
 
 /**
  * reading: { at, cards: [{ card, reversed, position }] } | null
- * flipped: bool[] (da lo mat) · pending: chi so la cho lat (theo thu tu) · onFlip(at, i) luc mat sau bi xe · onDone(i) xong 1 la.
+ * flipped: bool[] (da lo mat) · pending: chi so la cho lat · onFlip(at, i) luc mat sau bi xe · onDone(i) xong 1 la.
+ * Moi la trong hang doi duoc 1 canh tay rieng (toi da 10, dien thoai 5) xu ly song song; het tay ranh thi tay xong truoc rut ve
+ * roi chui ra lai lay la con lai.
  */
 export default function TarotStage({ reading, flipped, pending, onDealt, onFlip, onDone, onShuffle }) {
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate();
-  const handRef = useRef(null);
-  const rigRef = useRef(null);
+  const fx = `blood${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const armRefs = useRef([]);
   const liftRefs = useRef([]);
-  const handOut = useRef(false);
-  const busy = useRef(false);
+  const gen = useRef(0); // doi moi lan rut -> tay cu tu huy
+  const claimed = useRef(new Set()); // la da co tay nhan
+  const busySlots = useRef(new Set()); // tay dang lam
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  const cb = useRef({ onFlip, onDone });
+  cb.current = { onFlip, onDone };
   const [stage, setStage] = useState({ at: null, phase: "idle" }); // phase: idle | shuffle | deal | ready
   const [tick, setTick] = useState(0);
-  const [bursts, setBursts] = useState([]);
-  const [claws, setClaws] = useState({ at: null, marks: {} }); // vet cao theo la (vi tri 4 mong, % be ngang)
+  const [claws, setClaws] = useState({ at: null, marks: {} }); // vet cao theo la: { axis, marks: [{x1,y1,x2,y2}] (%), pull }
   const at = reading?.at;
   const count = reading?.cards.length || 0;
+  const arms = reduce || !reading ? 0 : Math.min(count, MAX_ARMS);
   // Pha gan voi lan rut: lan rut moi chua kip xu ly -> coi nhu idle (khong lo bai / khong goi onDealt som)
   const phase = at && stage.at === at ? stage.phase : "idle";
 
-  // Moi lan rut moi: xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lat la hien ngay.
+  useEffect(() => () => { gen.current += 1; }, []);
+  // Moi lan rut moi: huy tay cu, xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lo la hien ngay.
   useEffect(() => {
     if (!at) return undefined;
+    gen.current += 1;
+    claimed.current = new Set();
+    busySlots.current = new Set();
+    armRefs.current.forEach((a) => a?.hide());
     liftRefs.current = [];
-    handOut.current = false;
-    setBursts([]);
     setClaws({ at, marks: {} });
     const setPhase = (p) => setStage({ at, phase: p });
     if (reduce) { setPhase("ready"); return undefined; }
     setPhase("shuffle");
-    // xao 1.25s -> chia (moi la tre 0.16s, bay ~0.6s) -> ban tay tu lat
+    // xao 1.25s -> chia (moi la tre 0.16s, bay ~0.6s) -> cac canh tay tu xe
     const t1 = setTimeout(() => setPhase("deal"), 1250);
     const t2 = setTimeout(() => setPhase("ready"), 1250 + 650 + count * 160);
     return () => { clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- count co dinh theo moi lan rut (at)
   }, [at, reduce]);
-  // Chia xong -> bao Tarot xep hang lat het (khong can cham)
+  // Chia xong -> bao Tarot xep hang xe het (khong can cham)
   const dealtFor = useRef(null);
   useEffect(() => {
     if (phase !== "ready" || !at || dealtFor.current === at) return;
@@ -362,107 +432,120 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
     reading?.cards.forEach((c) => { const im = new Image(); im.decoding = "async"; im.src = c.card.img; });
   }, [reading]);
 
-  const burstAt = useCallback((i) => {
-    const stage = scope.current;
+  // 1 canh tay xe 1 la: chui ra tu mep (vai ngoai khung) -> lo lung tren la -> cam mong -> cao ve phia canh tay
+  // -> nam chat -> giat rach mat sau. Tra ve diem "nha" ngoai mep de rut ve.
+  const rakeCard = useCallback(async (arm, i, alive) => {
+    const guard = async (p) => { const v = await p; if (!alive()) throw ABORT; return v; };
+    const stageEl = scope.current;
     const el = liftRefs.current[i];
-    if (!stage || !el || reduce) return;
-    const s = stage.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const id = `${Date.now()}-${i}`;
-    setBursts((b) => [...b, { id, x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * 0.22, gold: reading?.cards[i]?.card.arcana === "major" }]);
-    setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 1000);
-  }, [scope, reduce, reading]);
-
-  // Ban tay: tha xuong -> cam 4 mong vao day la -> cao nguoc len (vet cao + mau) -> xe mat sau -> rut / sang la ke.
-  const runHand = useCallback(async (i) => {
-    const stage = scope.current;
-    const hand = handRef.current;
-    const rig = rigRef.current;
-    const el = liftRefs.current[i];
-    if (!stage || !hand || !rig || !el) { onFlip(at, i); return; }
-    const s = stage.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const k = count > 5 ? 0.75 : 1; // trai nhieu la -> tay nhanh hon
-    const hw = Math.max(150, r.width * 1.7);
+    if (!stageEl || !el) { cb.current.onFlip(at, i); return { home: null }; }
+    const S = stageEl.getBoundingClientRect();
+    const rect = rectIn(el, S);
+    const all = liftRefs.current.filter(Boolean).map((e) => rectIn(e, S));
+    const side = sideFor(rect, all, { width: S.width, height: S.height }, i);
+    const k = count > 5 ? 0.8 : 1;
+    const hw = Math.max(100, Math.min(230, rect.width * 1.6));
     const hh = hw * HAND_RATIO;
-    const left = r.left - s.left;
-    // tam 4 mong dat giua be ngang la; doc: tu day (RAKE_FROM) keo len (RAKE_TO)
-    const x = left + r.width / 2 - RAKE.x * hw;
-    const yAt = (f) => r.top - s.top + r.height * f - RAKE.y * hh;
-    const yLow = yAt(RAKE_FROM);
-    const yHigh = yAt(RAKE_TO);
-    // vet cao nam dung duoi tung mong
-    const marks = RAKE_TIPS.map((t) => Math.max(6, Math.min(94, ((x + t.x * hw - left) / r.width) * 100)));
-    const side = i % 2 ? 1 : -1;
-    hand.style.width = `${hw}px`;
-    if (!handOut.current) {
-      rig.snap("claw");
-      rig.twitch(true);
-      await animate(hand, { x: x + side * 30, y: -hh, opacity: 0, rotate: side * 8 }, { duration: 0 });
-      rig.pose("open", { speed: 0.8, maxMs: 900 });
-      await animate(hand, { x, y: yLow - 34, opacity: 1, rotate: 0 }, { duration: 0.85 * k, ease: easeOut });
-    } else {
-      rig.twitch(true);
-      rig.pose("claw", { speed: 1.2 });
-      await animate(hand, { x, y: yLow - 50, rotate: 0 }, { duration: 0.45 * k, ease: "easeInOut" });
-      rig.pose("open", { speed: 1.5 });
-      await sleep(120 * k);
-    }
-    handOut.current = true;
-    rig.twitch(false);
-    // khung lai, cam mong xuong: la lun nhe vi bi an
-    await Promise.all([
-      animate(hand, { y: yLow }, { duration: 0.18 * k, ease: "easeIn" }),
-      rig.pose("rake", { speed: 2, maxMs: 260 }),
-    ]);
-    animate(el, { y: 3, scale: 0.97 }, { duration: 0.08 });
-    await sleep(110 * k);
-    // cao nguoc len (keo ve phia canh tay): vet cao ve dan theo mong, la bi giat theo
-    setClaws((c) => (c.at === at ? { at, marks: { ...c.marks, [i]: marks } } : c));
-    rig.twitch(true);
-    await Promise.all([
-      animate(hand, { y: yHigh, rotate: side * 2 }, { duration: RAKE_S, ease: [0.5, 0, 0.9, 0.5] }),
-      animate(el, { y: [3, -9, 0], x: [0, -2, 2, -1, 0], scale: [0.97, 1.01, 1], rotate: [0, -side * 2, 0] }, { duration: RAKE_S + 0.12 }),
-    ]);
-    rig.twitch(false);
-    // xe mat sau: tay nam lai (giat manh giay rach) roi vung xoe ra
-    onFlip(at, i);
-    burstAt(i);
-    await Promise.all([
-      animate(hand, { y: yHigh - 46, rotate: 0 }, { duration: 0.26, ease: "easeOut" }),
-      rig.pose("fist", { speed: 1.8, maxMs: 260 }),
-    ]);
-    rig.pose("open", { speed: 1.6 });
-    await animate(hand, { x: [x, x + side * 6, x - side * 4, x], rotate: [0, side * 5, -side * 3, 0] }, { duration: 0.3 * k });
-    if (pendingRef.current.length <= 1) {
-      rig.twitch(true);
-      rig.pose("relaxed", { speed: 0.9 });
-      await animate(hand, { y: -hh - 20, opacity: 0, rotate: -side * 6 }, { duration: 0.7, ease: [0.55, 0, 0.8, 0.4] });
-      rig.twitch(false);
-      handOut.current = false;
-    }
-  }, [scope, animate, at, count, onFlip, burstAt]);
+    const plan = rakePlan({ rect, side, hw, hh, tips: RAKE_TIPS, center: RAKE, wrist: WRIST, from: RAKE_FROM, to: RAKE_TO });
+    const [dx, dy] = INWARD[side];
+    const vert = dx === 0;
+    // vai lech ngau nhien doc mep (co the vuot qua goc) -> tay chui xien tu goc, uon de vao dung huong la
+    const along = (vert ? rect.left + rect.width / 2 : rect.top + rect.height / 2) + (Math.random() - 0.5) * (vert ? S.width : S.height) * 0.7;
+    const A = anchorOf(side, along, S.width, S.height, hw + 60);
+    const home = { x: A.x + dx * 40, y: A.y + dy * 40 };
+    const [px, py] = plan.pull;
+    const lean = (Math.random() - 0.5) * 16;
+    arm.show({ side, anchor: A, hw, at: home, theta: plan.theta });
+    arm.snap("claw");
+    arm.twitch(true);
+    arm.writhe(1);
+    arm.pose("open", { speed: 0.9, maxMs: 900 });
+    // bo toi, lo lung tren la (to hon chut = dang nhac khoi mat ban)
+    const hover = { x: plan.wFar.x + px * 14, y: plan.wFar.y + py * 14 };
+    await guard(arm.move(hover, { duration: (0.6 + Math.random() * 0.25) * k, ease: [0.3, 0.9, 0.4, 1], scale: 1.08, rot: lean }));
+    arm.twitch(false);
+    arm.writhe(0.35);
+    // ha xuong, cam mong: la lun nhe
+    await guard(Promise.all([
+      arm.move(plan.wFar, { duration: 0.15, ease: [0.6, 0, 1, 1], scale: 1, rot: lean * 0.2 }),
+      arm.pose("rake", { speed: 2, maxMs: 240 }),
+    ]));
+    animate(el, { scale: 0.97 }, { duration: 0.08 });
+    await guard(sleep(80 * k));
+    // cao ve phia canh tay: ranh rach + mau ve theo mong, la bi keo giat theo
+    setClaws((c) => (c.at === at ? { at, marks: { ...c.marks, [i]: { axis: plan.axis, marks: plan.marks, pull: plan.pull } } } : c));
+    arm.twitch(true);
+    arm.writhe(0.15);
+    await guard(Promise.all([
+      arm.move(plan.wNear, { duration: RAKE_S, ease: RAKE_EASE, rot: flip() * 2 }),
+      animate(el, { x: [0, px * 5, px * 2, 0], y: [0, py * 5, py * 2, 0], scale: [0.97, 1.01, 1], rotate: [0, flip() * 1.5, 0] }, { duration: RAKE_S + 0.12 }),
+    ]));
+    // nam chat mep giay rach (mau ri vao ranh) -> giat
+    await guard(Promise.all([arm.pose("fist", { speed: 1.8, maxMs: 230 }), sleep(160)]));
+    cb.current.onFlip(at, i);
+    arm.writhe(0.5);
+    const yank = (vert ? rect.height : rect.width) * 0.45;
+    await guard(arm.move({ x: plan.wNear.x + px * yank, y: plan.wNear.y + py * yank }, { duration: 0.28, ease: [0.2, 0.9, 0.3, 1], scale: 1.06, rot: flip() * 6 }));
+    return { home };
+  }, [scope, animate, at, count]);
 
-  const next = pending[0];
+  // Moi la trong hang doi -> giao cho 1 tay ranh (cung luc, so le nhau chut cho khoi may moc)
   useEffect(() => {
-    if (next == null || phase !== "ready" || busy.current) return;
-    busy.current = true;
-    let stale = false;
-    (async () => {
-      try {
-        if (reduce) onFlip(at, next);
-        else await runHand(next);
-      } catch {
-        onFlip(at, next);
-      } finally {
-        busy.current = false;
-        if (!stale) onDone(next);
-        setTick((t) => t + 1);
-      }
-    })();
-    return () => { stale = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chi chay lai khi la dau hang doi / pha / luot doi
-  }, [next, phase, tick]);
+    if (phase !== "ready" || !at) return;
+    const todo = pending.filter((i) => !claimed.current.has(i));
+    if (!todo.length) return;
+    if (reduce) {
+      todo.forEach((i) => { claimed.current.add(i); cb.current.onFlip(at, i); cb.current.onDone(i); });
+      return;
+    }
+    const g = gen.current;
+    const alive = () => g === gen.current;
+    const cap = Math.min(arms, armCap(scope.current?.getBoundingClientRect().width || 800));
+    const retreat = async (arm, home) => {
+      arm.twitch(true);
+      arm.writhe(1);
+      arm.pose("relaxed", { speed: 1.1 });
+      await arm.move(home, { duration: 0.5 + Math.random() * 0.2, ease: [0.55, 0, 0.8, 0.4], scale: 1, rot: 0 });
+      if (alive()) arm.hide();
+    };
+    let n = 0;
+    for (let slot = 0; slot < cap; slot += 1) {
+      if (busySlots.current.has(slot)) continue;
+      const first = pendingRef.current.find((i) => !claimed.current.has(i));
+      if (first == null) break;
+      claimed.current.add(first);
+      busySlots.current.add(slot);
+      const delay = n * 90 + Math.random() * 140;
+      n += 1;
+      (async () => {
+        const arm = armRefs.current[slot];
+        let i = first;
+        let home = null;
+        try {
+          await sleep(delay);
+          if (!alive()) return;
+          while (i != null) {
+            if (!arm) cb.current.onFlip(at, i);
+            else {
+              if (home) await retreat(arm, home); // rut ve mep, chui ra lai (co the tu phia khac) cho la tiep
+              if (!alive()) return;
+              ({ home } = await rakeCard(arm, i, alive));
+            }
+            cb.current.onDone(i);
+            i = pendingRef.current.find((x) => !claimed.current.has(x)) ?? null;
+            if (i != null) claimed.current.add(i);
+          }
+          if (arm && home && alive()) await retreat(arm, home);
+        } catch {
+          if (alive() && i != null) { cb.current.onFlip(at, i); cb.current.onDone(i); }
+          if (alive()) arm?.hide();
+        } finally {
+          if (alive()) { busySlots.current.delete(slot); setTick((t) => t + 1); }
+        }
+      })();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chay lai khi hang doi / pha / tay ranh thay doi
+  }, [pending, phase, tick, at, reduce]);
 
   return (
     <div
@@ -470,6 +553,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
       className="relative isolate min-h-[400px] overflow-hidden rounded-3xl border border-white/[0.08] bg-black px-3 pb-16 pt-20 sm:min-h-[430px]"
     >
       <Atmosphere />
+      <BloodDefs id={fx} />
 
       <div className="relative z-10 flex min-h-[290px] flex-col items-center justify-center">
         {!reading ? (
@@ -489,10 +573,11 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
                   item={item}
                   index={i}
                   opened={!!flipped[i]}
-                  marks={claws.at === at ? claws.marks[i] : undefined}
+                  claw={claws.at === at ? claws.marks[i] : undefined}
                   queued={pending.includes(i)}
                   count={count}
                   reduce={reduce}
+                  fx={fx}
                   liftRef={(el) => { liftRefs.current[i] = el; }}
                 />
               ))}
@@ -501,15 +586,13 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
         )}
       </div>
 
-      {bursts.map((b) => <Burst key={b.id} x={b.x} y={b.y} gold={b.gold} />)}
-
-      {!reduce && (
-        <div ref={handRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-20 w-[150px] opacity-0 will-change-transform">
-          <div className="tarot-wisp absolute inset-x-[-10%] top-[5%] h-[50%] rounded-full bg-[radial-gradient(ellipse,rgba(203,213,225,0.14),transparent_60%)]" />
-          <div className="absolute inset-x-[10%] top-[52%] h-[30%] rounded-full bg-[radial-gradient(ellipse,rgba(167,139,250,0.22),transparent_65%)]" />
-          <CreepyHand ref={rigRef} initial="claw" className="relative" />
+      {arms > 0 && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
+          {Array.from({ length: arms }, (_, k) => <DemonArm key={k} ref={(h) => { armRefs.current[k] = h; }} />)}
         </div>
       )}
+      {/* bong toi mep khung: canh tay nhu chui ra tu bong toi */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[25] rounded-3xl shadow-[inset_0_0_70px_26px_rgba(0,0,0,0.9)]" />
     </div>
   );
 }
