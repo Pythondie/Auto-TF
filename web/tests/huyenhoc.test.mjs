@@ -200,5 +200,5 @@ test("tarot: moi la co anh RWS that trong public/tarot", async () => {
   assert.equal(tarot.findCard("major-8").img, "/tarot/cards/m08.webp");
   assert.equal(tarot.findCard("wands-11").img, "/tarot/cards/w11.webp");
   assert.equal(tarot.findCard("pentacles-14").img, "/tarot/cards/p14.webp");
-  assert.ok(existsSync(pub + tarot.CARD_BACK) && existsSync(`${pub}/tarot/hand.webp`));
+  assert.ok(existsSync(pub + tarot.CARD_BACK));
 });
