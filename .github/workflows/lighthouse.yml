@@ -102,6 +102,19 @@ jobs:
           measure / "$RUNS"
           for p in ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do measure "$p" 2; done
 
+      - name: Vi pham CSP / Trusted Types (console Chrome, UA di dong nhu Lighthouse)
+        env:
+          SITE: ${{ inputs.build_ref != '' && 'http://localhost:3000' || inputs.site }}
+          PAGES: ${{ inputs.pages }}
+        run: |
+          UA="Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
+          for p in / ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do
+            timeout 60 google-chrome --headless=new --no-sandbox --disable-gpu --enable-logging=stderr --v=0 --window-size=412,823 \
+              --user-agent="$UA" --virtual-time-budget=10000 --dump-dom "$SITE$p" > /dev/null 2> "csp.log" || true
+            lines="$(grep -iE 'Content Security Policy|Trusted Type|Refused to|report-only' csp.log | sed -E 's/^.*CONSOLE[^"]*"//' | sort | uniq -c | sort -rn | head -n 6 | cut -c1-400)"
+            echo "::notice title=CSP $p::${lines:-khong co vi pham}" | tr '\n' ' '; echo
+          done
+
       - name: Tong hop
         run: |
           node - <<'EOF'
