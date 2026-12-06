@@ -1,7 +1,7 @@
 "use client";
 
 // Kinh Dich: ban tay quy tha xuong tung 3 dong xu 6 lan (duoi len) -> que chu, hao dong, que bien, que ho.
-// Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (dung chung luot AI).
+// Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (luot AI rieng, 3 / ngay).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimate } from "framer-motion";
 import { ArrowRight, Crown, History, RotateCcw, Trash2, WandSparkles } from "lucide-react";
@@ -191,7 +191,7 @@ export default function KinhDich() {
   const [quota, setQuota] = useState(null);
   useEffect(() => {
     let alive = true;
-    api("/api/tarot").then((r) => alive && setQuota(r.quota || null)).catch(() => {});
+    api("/api/tarot?kind=iching").then((r) => alive && setQuota(r.quota || null)).catch(() => {});
     return () => { alive = false; };
   }, []);
   useEffect(() => () => { runId.current += 1; }, []);

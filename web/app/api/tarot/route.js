@@ -1,14 +1,15 @@
 // POST /api/tarot { question?, spread, cards: [{ id, reversed }], humor? } -> AI luan giai trai bai Tarot (cong khai + CSRF).
-// POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (dung chung luot).
-// GET  /api/tarot -> { quota } so luot AI con lai hom nay.
-// Han ngach (lib/tarot-quota): khach / thanh vien thuong 3 luot moi ngay (00:00 gio VN), VIP + admin khong gioi han.
+// POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (luot rieng).
+// GET  /api/tarot[?kind=iching] -> { quota } so luot AI con lai hom nay cua Tarot / Kinh Dich.
+// Han ngach (lib/tarot-quota): Tarot va Kinh Dich dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay
+// (00:00 gio VN), VIP + admin khong gioi han.
 // humor (mac dinh true): AI chen tu long / meme dang hot cua gioi tre (lib/trend-slang, lam moi nen 6 gio / lan).
 // Moi lan goi ton 1 luot AI -> gioi han rieng theo IP (ngoai rate limit 60/phut cua middleware) + tran chung moi instance.
 // Khong luu cau hoi / ket qua tren may chu.
 import { NextResponse } from "next/server";
 import { clientIp, cookieOptions, guardMutation, guardRead } from "@/lib/server";
 import { accessOf } from "@/lib/members";
-import { DEVICE_COOKIE, FREE_PER_DAY, newDeviceId, quotaKeys, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
+import { DEVICE_COOKIE, FREE_PER_DAY, newDeviceId, quotaKeys, quotaKind, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
 import { throttle } from "@/lib/throttle";
 import { aiConfigured } from "@/lib/ai";
 import { TarotInputError, parseReading, readTarot } from "@/lib/tarot-ai";
@@ -24,7 +25,7 @@ const MAX_BODY = 4 * 1024;
 const DEVICE_MAX_AGE = 400 * 86400;
 
 /** Quyen + cac bo dem luot cua request. Cookie thiet bi moi (khach lan dau) -> tra kem de route dat vao response. */
-async function quotaContext(request) {
+async function quotaContext(request, kind) {
   let access;
   try {
     access = await accessOf(request);
@@ -33,7 +34,7 @@ async function quotaContext(request) {
   }
   const current = request.cookies.get(DEVICE_COOKIE)?.value;
   const deviceId = validDeviceId(current) ? current : newDeviceId();
-  return { access, keys: quotaKeys(access, { deviceId, ip: clientIp(request) }), newDevice: deviceId !== current ? deviceId : null };
+  return { access, keys: quotaKeys(access, { deviceId, ip: clientIp(request) }, kind), newDevice: deviceId !== current ? deviceId : null };
 }
 
 function withDevice(response, newDevice) {
@@ -44,7 +45,8 @@ function withDevice(response, newDevice) {
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  const { keys, newDevice } = await quotaContext(request);
+  const kind = quotaKind(request.nextUrl.searchParams.get("kind"));
+  const { keys, newDevice } = await quotaContext(request, kind);
   let quota;
   try {
     quota = await quotaStatus(keys);
@@ -77,9 +79,10 @@ export async function POST(request) {
   }
   if (!aiConfigured()) return json({ error: `AI luận giải đang tạm tắt – bạn vẫn xem được ${iching ? "lời quẻ" : "giải nghĩa từng lá"} bên dưới.`, code: "ai_off" }, 503);
 
-  const { access, keys, newDevice } = await quotaContext(request);
+  const kind = iching ? "iching" : "tarot";
+  const { access, keys, newDevice } = await quotaContext(request, kind);
   // Chong spam theo nhip (moi instance): VIP / admin khong gioi han theo ngay nhung van co tran nhip cao hon
-  const byIp = throttle(`tarot:${clientIp(request)}`, unlimited(access) ? 20 : 6, 10 * 60_000);
+  const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : 6, 10 * 60_000);
   if (!byIp.ok) {
     return json({ error: `Bạn hỏi hơi dồn dập – tĩnh tâm ${Math.ceil(byIp.retryAfter / 60)} phút rồi rút tiếp nhé.`, code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });
   }
@@ -96,7 +99,7 @@ export async function POST(request) {
   }
   if (!slot.ok) {
     return withDevice(json({
-      error: `Hôm nay bạn đã dùng hết ${slot.quota.limit} lượt luận giải AI miễn phí. Quay lại sau 0 giờ, hoặc nâng cấp VIP để hỏi không giới hạn.`,
+      error: `Hôm nay bạn đã dùng hết ${slot.quota.limit} lượt ${iching ? "luận quẻ Kinh Dịch" : "luận giải Tarot"} bằng AI miễn phí. Quay lại sau 0 giờ, hoặc nâng cấp VIP để hỏi không giới hạn.`,
       code: "quota_exceeded",
       quota: slot.quota,
     }, 429, { "Retry-After": String(slot.retryAfter) }), newDevice);

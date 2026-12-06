@@ -78,3 +78,22 @@ test("reserve: VIP khong gioi han", async () => {
   assert.deepEqual(r.quota, { unlimited: true });
   assert.deepEqual(await quotaStatus([]), { unlimited: true });
 });
+
+test("Tarot va Kinh Dich dem luot RIENG (moi loai 3 / ngay)", async () => {
+  memory.clear();
+  const now = Date.parse("2026-11-28T03:00:00Z");
+  const dev = newDeviceId();
+  const tarot = quotaKeys(guest, { deviceId: dev, ip: "7.7.7.7" });
+  const iching = quotaKeys(guest, { deviceId: dev, ip: "7.7.7.7" }, "iching");
+  assert.notEqual(tarot[0].key, iching[0].key);
+  assert.match(iching[0].key, /^kd:d:/);
+  assert.match(quotaKeys(member, {}, "iching")[0].key, /^kd:u:abc123$/);
+  assert.equal(quotaKeys(member, {}, "khac")[0].key, "u:abc123"); // loai la -> tarot
+  assert.deepEqual(quotaKeys(vip, { ip: "1.1.1.1" }, "iching"), []);
+  for (let i = 0; i < FREE_PER_DAY; i += 1) assert.equal((await reserve(tarot, now)).ok, true);
+  assert.equal((await reserve(tarot, now)).ok, false);
+  // Het luot Tarot van con du luot Kinh Dich
+  assert.deepEqual(await quotaStatus(iching, now), { unlimited: false, limit: FREE_PER_DAY, remaining: FREE_PER_DAY });
+  for (let i = FREE_PER_DAY - 1; i >= 0; i -= 1) assert.equal((await reserve(iching, now)).quota.remaining, i);
+  assert.equal((await reserve(iching, now)).ok, false);
+});

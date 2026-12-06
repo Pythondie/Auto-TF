@@ -1,4 +1,5 @@
-// Han ngach "Luan giai bang AI" cua Tarot: khach / thanh vien thuong 3 luot moi ngay (reset 00:00 gio Viet Nam),
+// Han ngach "Luan giai bang AI" (Tarot va Kinh Dich dem RIENG): khach / thanh vien thuong 3 luot moi ngay MOI LOAI
+// (reset 00:00 gio Viet Nam),
 // VIP con han + admin khong gioi han. CHI chay phia server.
 //
 // Dem theo:
@@ -15,6 +16,9 @@ import { db, dbConfigured } from "./db";
 export const FREE_PER_DAY = 3;
 export const IP_PER_DAY = 20;
 export const DEVICE_COOKIE = "atf_tid";
+/** Loai luot: tarot (khoa khong tien to - giu nguyen so dem cu) | iching (tien to "kd:"). */
+export const QUOTA_KINDS = { tarot: "", iching: "kd:" };
+export const quotaKind = (v) => (v === "iching" ? "iching" : "tarot");
 const DEVICE_RE = /^[A-Za-z0-9_-]{16,32}$/;
 const VN_OFFSET_MS = 7 * 3600_000;
 
@@ -40,12 +44,13 @@ const ipKey = (ip) => `ip:${crypto.createHash("sha256").update(`atf-tarot-ip|${p
  * Cac bo dem ap cho request: [{ key, limit }]. Phan tu dau la bo dem "chinh" (hien so luot con lai cho nguoi dung).
  * VIP / admin -> [] (khong gioi han).
  */
-export function quotaKeys(access, { deviceId, ip }) {
+export function quotaKeys(access, { deviceId, ip }, kind = "tarot") {
   if (unlimited(access)) return [];
-  if (access?.user?.id) return [{ key: `u:${access.user.id}`, limit: FREE_PER_DAY }];
+  const pre = QUOTA_KINDS[quotaKind(kind)];
+  if (access?.user?.id) return [{ key: `${pre}u:${access.user.id}`, limit: FREE_PER_DAY }];
   const keys = [];
-  if (validDeviceId(deviceId)) keys.push({ key: `d:${deviceId}`, limit: FREE_PER_DAY });
-  if (ip && ip !== "?") keys.push({ key: ipKey(ip), limit: keys.length ? IP_PER_DAY : FREE_PER_DAY });
+  if (validDeviceId(deviceId)) keys.push({ key: `${pre}d:${deviceId}`, limit: FREE_PER_DAY });
+  if (ip && ip !== "?") keys.push({ key: `${pre}${ipKey(ip)}`, limit: keys.length ? IP_PER_DAY : FREE_PER_DAY });
   return keys;
 }
 
