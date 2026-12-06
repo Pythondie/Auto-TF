@@ -207,7 +207,7 @@ function VipTools({ me }) {
     try {
       loadVault();
       const data = exportVault();
-      if (data.scope !== "guest") throw new Error("Đang ở phiên admin – dữ liệu admin đã đồng bộ Turso.");
+      if (data.scope !== "guest") throw new Error("Đang ở phiên admin – dữ liệu admin đã tự đồng bộ.");
       const res = await api("/api/me/vault", { method: "POST", body: JSON.stringify({ tables: data.tables }) });
       setMsg({ tone: "ok", text: `Đã sao lưu ${res.count} mục lên Cloud (${(res.size / 1024).toFixed(1)} KB) lúc ${fmtDate(res.updatedAt)}.` });
     } catch (err) {
@@ -238,7 +238,7 @@ function VipTools({ me }) {
       <h2 className="mt-1 font-display text-2xl text-stone-100">Phòng VIP của bạn</h2>
       <div className="mt-5 grid gap-4">
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><CloudUpload className="size-4 text-accent-400" aria-hidden="true" /> Sao lưu Cloud (Turso)</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-stone-200"><CloudUpload className="size-4 text-accent-400" aria-hidden="true" /> Sao lưu Cloud</p>
           <p className="mt-1 text-xs text-stone-400">Phim, kênh, bookmark và lịch sử trên trình duyệt này → Cloud. Khôi phục trên máy khác sau khi đăng nhập.</p>
           {vipOwner ? (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -246,7 +246,7 @@ function VipTools({ me }) {
               <GlassButton icon={busy === "down" ? Loader2 : CloudDownload} iconClassName={busy === "down" ? "animate-spin" : ""} onClick={restore} disabled={Boolean(busy)}>Khôi phục</GlassButton>
             </div>
           ) : (
-            <p className="mt-3 text-xs text-stone-500">Admin: dữ liệu đã tự đồng bộ Turso trong ứng dụng Kho dữ liệu.</p>
+            <p className="mt-3 text-xs text-stone-500">Admin: dữ liệu đã tự đồng bộ trong ứng dụng Kho dữ liệu.</p>
           )}
         </div>
       </div>
@@ -419,7 +419,7 @@ export default function PricingView({ phone = null }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm leading-relaxed text-stone-400">
-          Ủng hộ Nguyễn Trọng Đại bằng gói VIP: thanh toán một lần qua chuyển khoản VietQR, admin xác nhận trên Telegram,
+          Ủng hộ Trọng Đại bằng gói VIP: thanh toán một lần qua chuyển khoản VietQR, admin xác nhận trên Telegram,
           không tự động gia hạn, không lưu thông tin thẻ.
         </p>
         <div className="flex flex-wrap items-center gap-2">

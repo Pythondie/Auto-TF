@@ -12,7 +12,7 @@ import { Skeleton } from "../_ui/Skeleton";
 
 const KEY = "desktop.dailyQuote";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const OFFLINE = { quote: "Đêm nay mưa vẫn rơi, và ta vẫn thắp nến chờ những điều chưa kể.", author: "Nguyễn Trọng Đại" };
+const OFFLINE = { quote: "Đêm nay mưa vẫn rơi, và ta vẫn thắp nến chờ những điều chưa kể.", author: "Trọng Đại" };
 
 export default function DailyQuote({ initialQuote = null }) {
   const [data, setData] = useState(initialQuote);

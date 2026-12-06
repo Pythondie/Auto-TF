@@ -16,7 +16,7 @@ import JsonLd from "../_components/JsonLd";
 
 export const metadata = pageMeta({
   title: "Giới thiệu – mọi tiện ích trong một trang web",
-  description: "Nguyễn Trọng Đại là trang web đa tiện ích: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game và điện thoại Android trên mây. Miễn phí, không cần cài đặt.",
+  description: "Website của Trọng Đại là trang web đa tiện ích: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game và điện thoại Android trên mây. Miễn phí, không cần cài đặt.",
   path: "/gioi-thieu",
 });
 
@@ -52,7 +52,7 @@ const GROUPS = [
   {
     id: "giai-tri", title: "Giải trí", icon: Clapperboard,
     apps: [
-      { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", href: "/?app=cinema", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB, phòng xem chung." },
+      { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", href: "/?app=cinema", text: "Dán link là xem, thư viện phim, phòng xem chung." },
       { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", href: "/arcade", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
       { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; VIP bật được máy Android 14 thật chạy trên mây." },
     ],
@@ -95,7 +95,7 @@ export default function AboutPage() {
   const f = serviceFacts();
   const total = GROUPS.reduce((n, g) => n + g.apps.length, 0);
   return (
-    <CinemaShell kicker="Nguyễn Trọng Đại · Giới thiệu" title="Mọi tiện ích trong một trang web">
+    <CinemaShell kicker="Website của Trọng Đại · Giới thiệu" title="Mọi tiện ích trong một trang web">
       <JsonLd data={[
         { "@context": "https://schema.org", "@type": "AboutPage", name: `Giới thiệu · ${SITE_NAME}`, url: `${SITE_URL}/gioi-thieu`, inLanguage: "vi", description: metadata.description, isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL } },
         { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ(f).map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) },

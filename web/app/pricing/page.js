@@ -12,7 +12,7 @@ export const metadata = pageMeta({
 export default function PricingPage() {
   // Han muc Cloud Phone theo bien moi truong -> quyen loi VIP hien dung so dang ap dung
   return (
-    <CinemaShell kicker="Nguyễn Trọng Đại · Bảng giá" title="Nâng cấp VIP">
+    <CinemaShell kicker="Website của Trọng Đại · Bảng giá" title="Nâng cấp VIP">
       <PricingView phone={{ daily: vipDaily(), minutes: maxMinutes() }} />
     </CinemaShell>
   );

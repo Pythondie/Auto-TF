@@ -93,7 +93,7 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
 
   return (
     <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-36 pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
-      <h1 className="sr-only">Nguyễn Trọng Đại · Mọi tiện ích trong một trang web</h1>
+      <h1 className="sr-only">Website của Trọng Đại · Mọi tiện ích trong một trang web</h1>
       <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
         <Clock />
         <DailyQuote initialQuote={initialQuote} />

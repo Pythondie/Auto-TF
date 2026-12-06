@@ -20,7 +20,7 @@ export default function SiteFooter({ className = "" }) {
           </Link>
         ))}
       </nav>
-      <p className="mt-2 px-2">© Nguyễn Trọng Đại · Mọi tiện ích trong một trang web</p>
+      <p className="mt-2 px-2">© Website của Trọng Đại · Mọi tiện ích trong một trang web</p>
     </footer>
   );
 }

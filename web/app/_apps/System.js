@@ -114,7 +114,7 @@ export default function System({ active, payload }) {
 
   async function install() {
     const outcome = await promptInstall();
-    if (outcome === "accepted") toast.success("Đã cài đặt", { description: "Mở Nguyễn Trọng Đại từ màn hình chính." });
+    if (outcome === "accepted") toast.success("Đã cài đặt", { description: "Mở Website của Trọng Đại từ màn hình chính." });
     else toast.info(outcome === "dismissed" ? "Đã hủy cài đặt." : "Trình duyệt chưa cho phép cài đặt.");
   }
 

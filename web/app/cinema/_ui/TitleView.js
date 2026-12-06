@@ -175,7 +175,7 @@ export default function TitleView({ id }) {
   const nowLabel = trailer ? `Trailer · ${detail?.trailer?.name || ""}` : playing ? episodeLabel(playing, type) : "";
 
   useEffect(() => {
-    if (title) document.title = `${title} · Rạp phim · Nguyễn Trọng Đại`;
+    if (title) document.title = `${title} · Rạp phim · Website của Trọng Đại`;
   }, [title]);
 
   // Tap cua mua dang chon (TMDB) + link gan voi tung tap
