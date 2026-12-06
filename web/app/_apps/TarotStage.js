@@ -15,6 +15,8 @@ import DemonArm from "./DemonArm";
 import { INWARD, anchorOf, rakePlan, sideFor } from "@/lib/arm-geometry";
 import { VB_H, VB_W, bloodPlan } from "@/lib/blood-plan";
 import { clawSvg, cutPath, cutsSvg, dataUri, rivuletSvg } from "@/lib/blood-svg";
+import { seeded, tearEdges } from "@/lib/burn-field";
+import BurningBack, { burnReady, preloadBurn } from "./BurningBack";
 
 const FAN = [-27, -18, -9, 0, 9, 18, 27];
 const EMBERS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: (i * 0.73) % 6, dur: 5 + ((i * 1.7) % 4), size: 2 + (i % 3) }));
@@ -137,7 +139,6 @@ const RAKE_EASE = [0.5, 0, 0.9, 0.5];
 const DEFAULT_CLAW = { axis: "v", pull: [0, -1], marks: [31, 45, 59, 72].map((x) => ({ x1: x, y1: 86, x2: x, y2: 10 })) };
 const VISC = [0.12, 0.72, 0.25, 1]; // mau nhot: chay luc dau roi cham han lai, dong dan
 const PULL_DIR = { "0,-1": "to top", "0,1": "to bottom", "-1,0": "to left", "1,0": "to right" };
-const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const toVB = (m) => ({ x1: (m.x1 / 100) * VB_W, y1: (m.y1 / 100) * VB_H, x2: (m.x2 / 100) * VB_W, y2: (m.y2 / 100) * VB_H });
 const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
 /** clip-path "inset" lo dan theo huong cao: tu diem cam mong (from) ve phia canh tay. */
@@ -233,28 +234,22 @@ function Drips({ drips }) {
   ));
 }
 
-/** Mep rach rang cua o tai c (%) doc truc vet cao. */
-function tornEdge(c, seed, axis) {
-  const pts = [];
-  for (let t = 0; t <= 100; t += 6) {
-    const j = Math.max(0, Math.min(100, c + (seeded(seed + t) - 0.5) * 5));
-    pts.push(axis === "v" ? [j, t] : [t, j]);
-  }
-  return pts;
-}
 const tf = (x, y, r, sx, sy) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${sx}, ${sy})`;
-/** Mat sau xe thanh dai doc theo vet cao, bi tay nam giat ve phia canh tay: dai co lai (boc) roi bien vao bong toi. */
-function TornBack({ claw, seed }) {
+/**
+ * Mat sau xe thanh dai doc theo vet cao, bi tay nam giat ve phia canh tay: dai co lai (boc) roi bien vao bong toi.
+ * inner: chi cac dai GIUA cac vet cao bi giat di - 2 dai mep con dinh lai tren la va bi lua dot (BurningBack).
+ */
+function TornBack({ claw, seed, inner = false }) {
   const { axis, pull } = claw;
   const [px, py] = pull;
-  const cuts = claw.marks.map((m) => (axis === "v" ? m.x1 : m.y1)).sort((a, b) => a - b);
   const lo = axis === "v" ? [[0, 0], [0, 100]] : [[0, 0], [100, 0]];
   const hi = axis === "v" ? [[100, 0], [100, 100]] : [[0, 100], [100, 100]];
-  const edges = [lo, ...cuts.map((c, k) => tornEdge(c, seed + k * 31, axis)), hi];
+  const edges = [lo, ...tearEdges(claw, seed), hi];
   const tint = `linear-gradient(${PULL_DIR[`${px},${py}`] || "to top"}, rgba(110,6,6,0.6), transparent 38%)`;
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[4]">
       {edges.slice(0, -1).map((a, k) => {
+        if (inner && (k === 0 || k === edges.length - 2)) return null;
         const b = edges[k + 1];
         const poly = [...a, ...[...b].reverse()].map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(", ");
         const r = seeded(seed + k * 13);
@@ -295,12 +290,18 @@ const StageCard = memo(function StageCard({ item, index, opened, claw, queued, l
   const c = claw || DEFAULT_CLAW;
   const seed = index * 17 + 3;
   const plan = useMemo(() => (opened && !reduce ? bloodPlan(c, seed) : null), [opened, reduce, c, seed]);
+  // Lua: chot 1 lan luc la vua bi xe (anh mat sau da tai -> dot 2 dai mep con lai; chua tai -> xe kieu cu)
+  const [burn, setBurn] = useState("idle"); // idle | on (dang chay) | done (chay xong) | off (xe kieu cu)
+  if (opened && !reduce && burn === "idle") setBurn(burnReady() ? "on" : "off");
+  const burning = burn === "on";
+  const endBurn = useCallback(() => setBurn("done"), []);
+  const quality = count > 5 ? 0.6 : count > 3 ? 0.8 : 1;
   return (
     <motion.div
       initial={{ opacity: 0, y: -150, scale: 0.55, rotate: (index % 2 ? 1 : -1) * 24 }}
       animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: 0.08 + index * 0.16 }}
-      className={`flex flex-col items-center gap-1.5 ${CARD_W(count)}`}
+      className={`relative flex flex-col items-center gap-1.5 ${burning ? "z-10" : ""} ${CARD_W(count)}`}
     >
       <span className="line-clamp-1 text-center text-[10px] uppercase tracking-[0.12em] text-stone-400">{position}</span>
       <div ref={liftRef} className="w-full">
@@ -324,7 +325,8 @@ const StageCard = memo(function StageCard({ item, index, opened, claw, queued, l
               <span className="absolute inset-0 bg-[linear-gradient(115deg,transparent_35%,rgba(255,255,255,0.14)_50%,transparent_65%)] bg-[length:250%_100%] bg-[position:120%_0] transition-[background-position] duration-700 group-hover:bg-[position:-20%_0]" />
             </span>
           )}
-          {opened && !reduce && <TornBack claw={c} seed={seed} />}
+          {opened && !reduce && <TornBack claw={c} seed={seed} inner={burning || burn === "done"} />}
+          {burning && <BurningBack claw={c} seed={seed} quality={quality} onEnd={endBurn} />}
           {clawed && !reduce && <ClawMarks claw={c} opened={opened} seed={seed} />}
           {plan && <Drips drips={plan.drips} />}
         </div>
@@ -380,6 +382,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
   const phase = at && stage.at === at ? stage.phase : "idle";
 
   useEffect(() => () => { gen.current += 1; }, []);
+  useEffect(() => { if (!reduce) preloadBurn(); }, [reduce]);
   // Moi lan rut moi: huy tay cu, xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lo la hien ngay.
   useEffect(() => {
     if (!at) return undefined;

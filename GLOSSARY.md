@@ -67,5 +67,9 @@ _Avoid_: hand image, con trỏ
 **Cánh tay quỷ**:
 Cánh tay dài nhiều khớp xương nối vào **Bàn tay quỷ**, chui ra từ mép sân khấu (trên, dưới, trái, phải, xiên từ góc) và uốn éo. Hướng chui ra quyết định hướng vết cào: tay từ trên/dưới cào dọc, tay từ trái/phải cào ngang. Ở **Kinh Dịch** có một cánh tay chui từ mép trên hoặc xiên từ hai bên, cong xuống để bàn tay chĩa vào mâm xu.
 
+**Lửa đốt bài**:
+Sau khi **Bàn tay quỷ** giật rách mặt sau lá **Tarot**, hai dải mép còn dính lại trên lá bị lửa bén từ chỗ rách và cháy rụi: lửa leo lên nhanh, liếm xuống chậm, để lại than đen, tàn lửa, khói và tro rồi lộ hẳn mặt bài. Mô phỏng trong `lib/burn-field.js` và `lib/burn-render.js`.
+_Avoid_: hiệu ứng lửa CSS, sprite lửa
+
 **Pha trò**:
 Chế độ AI chèn từ lóng và meme đang hot của giới trẻ vào lời luận giải. Mặc định bật.
