@@ -3,7 +3,7 @@
 // Ban tay quy co khop (SVG): 4 ngon x 3 dot + ngon cai 2 dot + co tay, moi khop la 1 lo xo (co quan tinh, vuot nhe)
 // -> co / duoi / nhon / nam / hat tung nhu tay that. Co giat ron ron khi lo lung (twitch).
 // Khong React re-render khi chuyen dong: 1 vong requestAnimationFrame ghi thang thuoc tinh transform; tu dung khi dung yen.
-// API (ref): pose(ten, { speed, maxMs }) -> Promise (xong khi gan toi tu the) · twitch(bool).
+// API (ref): pose(ten, { speed, maxMs }) -> Promise (xong khi gan toi tu the) · twitch(bool) · snap(ten).
 import { useEffect, useId, useImperativeHandle, useRef } from "react";
 
 // Khung ve (don vi SVG). Goc (0,0) = co tay, ngon chi xuong (+y). Goc quay duong = co ve phia long ban tay (ben trai).
@@ -25,7 +25,8 @@ const POSES = {
   relaxed: { w: 0, i: [12, 18, 12], m: [16, 20, 14], r: [22, 24, 14], p: [28, 26, 16], t: [38, 12] },
   open: { w: -10, i: [-15, -8, -4], m: [-10, -5, -2], r: [-5, -2, 0], p: [2, 0, 2], t: [70, -15] },
   claw: { w: -6, i: [25, 40, 30], m: [30, 45, 35], r: [35, 50, 35], p: [40, 50, 35], t: [55, 20] },
-  pinch: { w: -25, i: [10, 65, 45], m: [55, 75, 50], r: [65, 80, 50], p: [70, 80, 50], t: [42, -10] },
+  // cao: dot cuoi gap sau, mong cam xuong mat la; ngon xoe deu de 4 vet cao cach nhau
+  rake: { w: 0, i: [16, 26, 22], m: [3, 22, 20], r: [-9, 20, 18], p: [-20, 18, 16], t: [64, 26] },
   fist: { w: -12, i: [62, 88, 55], m: [62, 90, 55], r: [64, 90, 55], p: [66, 90, 55], t: [-8, 30] },
   throw: { w: 16, i: [-28, -14, -6], m: [-22, -10, -4], r: [-16, -8, -2], p: [-8, -4, 0], t: [82, -22] },
 };
@@ -48,11 +49,11 @@ function tipOf(f, angles, wrist) {
   return { x: x * c - y * s, y: x * s + y * c };
 }
 const frac = (pt) => ({ x: (pt.x - VB.x) / VB.w, y: (pt.y - VB.y) / VB.h });
-const P = POSES.pinch;
-const a = tipOf(FINGERS.i, P.i, P.w);
-const b = tipOf(THUMB, P.t, P.w);
-/** Diem nhon (giua mong tro + mong cai) o tu the pinch, theo ti le khung ban tay. */
-export const GRAB = frac({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const R = POSES.rake;
+/** Dau 4 mong (tu the rake) theo ti le khung ban tay -> vi tri 4 vet cao tren la bai. */
+export const RAKE_TIPS = ["i", "m", "r", "p"].map((k) => frac(tipOf(FINGERS[k], R[k], R.w)));
+/** Diem giua 4 mong khi cao. */
+export const RAKE = { x: RAKE_TIPS.reduce((n, t) => n + t.x, 0) / 4, y: RAKE_TIPS.reduce((n, t) => n + t.y, 0) / 4 };
 /** Diem long nam tay (tu the fist) - noi dong xu roi ra. */
 const F = POSES.fist;
 const fistTips = [tipOf(FINGERS.i, F.i, F.w), tipOf(FINGERS.m, F.m, F.w), tipOf(FINGERS.r, F.r, F.w), tipOf(THUMB, F.t, F.w)];

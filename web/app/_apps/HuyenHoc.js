@@ -149,7 +149,7 @@ function TuVi({ form, setForm, p }) {
               <Row k="Năm âm lịch">{p.canChi} · tuổi {p.conGiap}</Row>
               <Row k="Ngày âm">{p.lunar.day}/{p.lunar.month}{p.lunar.leap ? " (nhuận)" : ""}/{p.lunar.year}</Row>
               <Row k="Mệnh">{p.menh.name} – {p.menh.meaning}</Row>
-              <Row k="Tính cách ({p.menh.element})">{p.element.trait}</Row>
+              <Row k={`Tính cách (${p.menh.element})`}>{p.element.trait}</Row>
               <Row k="Tam hợp · Lục hợp">{p.relations.tamHop.join(", ")} · {p.relations.lucHop}</Row>
               <Row k="Tứ hành xung">{p.relations.xung.join(", ")}</Row>
               <Row k="Cung hoàng đạo">{p.sign.name} ({p.sign.element}) – {p.sign.trait}</Row>

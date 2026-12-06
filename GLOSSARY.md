@@ -61,7 +61,7 @@ _Avoid_: cast (chỉ dùng trong code)
 Quẻ gieo được / quẻ sau khi đổi các **Hào động** / quẻ dựng từ hào 2 đến hào 5 của **Quẻ chủ** (diễn biến bên trong).
 
 **Bàn tay quỷ**:
-Bàn tay có khớp xuất hiện trên sân khấu, tự lật lá **Tarot** và gieo xu **Kinh Dịch** thay người dùng.
+Bàn tay có khớp xuất hiện trên sân khấu, làm thay người dùng: cào rách mặt sau lá **Tarot** cho lộ mặt bài, và vơ xu, lắc, tung xu **Kinh Dịch**.
 _Avoid_: hand image, con trỏ
 
 **Pha trò**:
