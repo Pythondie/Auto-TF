@@ -52,21 +52,77 @@ function cungPair(a, b) {
 
 const ZODIAC_EL = { Lửa: ["Lửa", "Khí"], Khí: ["Khí", "Lửa"], Đất: ["Đất", "Nước"], Nước: ["Nước", "Đất"] };
 
-export function verdictOf(total) {
-  if (total >= 8) return { id: "rat-hop", label: "Rất hợp", text: "Trời sinh một cặp – nâng đỡ nhau, càng ở lâu càng hợp." };
-  if (total >= 6) return { id: "hop", label: "Hợp", text: "Hợp nhau ở nhiều mặt, chỉ cần giữ lửa và lắng nghe." };
-  if (total >= 4) return { id: "tam-hop", label: "Tạm hợp", text: "Có điểm hợp có điểm vênh – vun đắp thì vẫn bền." };
-  return { id: "khac", label: "Khắc khẩu", text: "Dễ va chạm – cần nhiều nhường nhịn, nhưng không phải là hết đường." };
+// Ket luan theo tung loai quan he (cung thang 10 diem).
+const VERDICTS = {
+  doi: [
+    ["rat-hop", "Rất hợp", "Trời sinh một cặp – nâng đỡ nhau, càng ở lâu càng hợp."],
+    ["hop", "Hợp", "Hợp nhau ở nhiều mặt, chỉ cần giữ lửa và lắng nghe."],
+    ["tam-hop", "Tạm hợp", "Có điểm hợp có điểm vênh – vun đắp thì vẫn bền."],
+    ["khac", "Khắc khẩu", "Dễ va chạm – cần nhiều nhường nhịn, nhưng không phải là hết đường."],
+  ],
+  ban: [
+    ["rat-hop", "Tri kỷ", "Hợp cạ từ trong máu – kiểu bạn chơi cả đời, nói nửa câu đã hiểu."],
+    ["hop", "Hợp cạ", "Chơi vui, dễ chia sẻ; thỉnh thoảng lệch sóng nhưng nhanh làm lành."],
+    ["tam-hop", "Bạn xã giao", "Hợp ở vài chuyện – chơi lâu cần chịu khó hiểu cách nghĩ của nhau."],
+    ["khac", "Dễ cấn", "Hay khác ý, dễ giận vặt – giữ khoảng cách vừa đủ thì vẫn ổn."],
+  ],
+  laman: [
+    ["rat-hop", "Đại cát", "Hợp tác sinh tài – người này mở đường, người kia giữ lộc."],
+    ["hop", "Hợp tác tốt", "Làm ăn thuận, chỉ cần chia việc rõ ràng và minh bạch tiền nong."],
+    ["tam-hop", "Cần điều khoản rõ", "Có lợi có hại – nên ghi rõ phần vốn, phần việc và cách chia lợi nhuận."],
+    ["khac", "Nên cân nhắc", "Dễ bất đồng, hao tài – nếu vẫn hợp tác thì nên có người thứ ba đứng giữa."],
+  ],
+};
+
+export function verdictOf(total, relation = "doi") {
+  const v = VERDICTS[relation] || VERDICTS.doi;
+  const [id, label, text] = total >= 8 ? v[0] : total >= 6 ? v[1] : total >= 4 ? v[2] : v[3];
+  return { id, label, text };
 }
 
+// Sao Bat trach nhin theo goc lam an.
+const STAR_BIZ = {
+  "Sinh Khí": "vượng tài, làm gì cũng thuận", "Thiên Y": "có quý nhân, gặp khó có người đỡ", "Diên Niên": "hợp tác bền lâu, giữ chữ tín",
+  "Phục Vị": "ổn định, ít đột phá", "Họa Hại": "dễ hao hụt vặt, lục đục nhỏ", "Lục Sát": "dễ tranh chấp, kiện tụng",
+  "Ngũ Quỷ": "dễ mất lòng tin, thị phi", "Tuyệt Mệnh": "dễ đổ vỡ, thất thoát lớn",
+};
+// Cap nguyen to cung hoang dao ky nhau (Lua - Nuoc, Khi - Dat).
+const ZODIAC_OPP = { Lửa: "Nước", Nước: "Lửa", Khí: "Đất", Đất: "Khí" };
+
+/** Menh nap am theo goc tai loc: ai sinh ai = ai la quy nhan cua ai. */
+function bizMenh(pa, pb, nameA, nameB) {
+  const a = pa.menh.element;
+  const b = pb.menh.element;
+  if (a === b) return { score: 1, text: `cùng hành ${a} – cùng chí hướng, nhưng dễ giẫm chân nhau` };
+  if (SINH[a] === b) return { score: 2, text: `${a} sinh ${b} – ${nameA} là quý nhân, kéo tài lộc cho ${nameB}` };
+  if (SINH[b] === a) return { score: 2, text: `${b} sinh ${a} – ${nameB} là quý nhân, kéo tài lộc cho ${nameA}` };
+  if (KHAC[a] === b) return { score: 0, text: `${a} khắc ${b} – ${nameA} dễ lấn át, ${nameB} dễ thiệt` };
+  return { score: 0, text: `${b} khắc ${a} – ${nameB} dễ lấn át, ${nameA} dễ thiệt` };
+}
+
+function zodiacPair(sa, sb) {
+  if ((ZODIAC_EL[sa.element] || []).includes(sb.element)) return { score: 2, text: `${sa.name} và ${sb.name} cùng nhịp – hiểu ý nhau nhanh` };
+  if (ZODIAC_OPP[sa.element] === sb.element) return { score: 0.5, text: `${sa.name} (${sa.element}) và ${sb.name} (${sb.element}) trái tính – dễ lệch sóng` };
+  return { score: 1, text: `${sa.name} và ${sb.name} khác kiểu – bù trừ cho nhau` };
+}
+
+// Trong so tieu chi theo quan he: diem goc 0..2 duoc quy ve thang `max` (tong max = 10).
+const weigh = (c, max) => ({ ...c, score: Math.round((c.score / 2) * max * 100) / 100, max });
+
 /**
- * a, b: { birth: "YYYY-MM-DD", gender: "male" | "female" }. Tra null neu ngay sinh sai.
- * { a, b, criteria: [{ id, label, score, max, text }], total (0..10), verdict, zodiac }
+ * a, b: { birth: "YYYY-MM-DD", gender: "male" | "female", name? }; relation: "doi" | "ban" | "laman".
+ * Tra null neu ngay sinh sai. { a, b, relation, criteria: [{ id, label, score, max, text }], total (0..10), verdict, zodiac }
+ *  - doi:   5 tieu chi x 2 (menh, can, chi, cung phi Bat trach, thien menh) – kieu xem tuoi vo chong.
+ *  - ban:   con giap hop ca 3, menh 2.5, can 2, cung hoang dao (tinh cach) 1.5, cung phi 1.
+ *  - laman: menh tai loc 3 (ai sinh ai), con giap 2.5, can 2, cung phi theo goc tai van 2.5.
  */
-export function matchCouple(a, b) {
+export function matchCouple(a, b, relation = "doi") {
   const pa = profile(a?.birth, a?.gender);
   const pb = profile(b?.birth, b?.gender);
   if (!pa || !pb) return null;
+  const rel = VERDICTS[relation] ? relation : "doi";
+  const nameA = a?.name || "người A";
+  const nameB = b?.name || "người B";
   const canA = (((pa.lunar.year + 6) % 10) + 10) % 10;
   const canB = (((pb.lunar.year + 6) % 10) + 10) % 10;
   const menh = elementPair(pa.menh.element, pb.menh.element);
@@ -74,23 +130,42 @@ export function matchCouple(a, b) {
   const chi = chiPair(pa.chi, pb.chi);
   const cung = cungPair(pa, pb);
   const thienMenh = elementPair(pa.baTrach.element, pb.baTrach.element);
-  const criteria = [
-    { id: "menh", label: "Mệnh (ngũ hành nạp âm)", score: menh.score, max: 2, text: `${pa.menh.name} & ${pb.menh.name}: ${menh.text}` },
-    { id: "can", label: "Thiên can", score: can.score, max: 2, text: can.text },
-    { id: "chi", label: "Địa chi (con giáp)", score: chi.score, max: 2, text: chi.text },
-    { id: "cung", label: "Cung phi Bát Trạch", score: cung.score, max: 2, text: cung.text },
-    { id: "thienmenh", label: "Thiên mệnh (hành cung phi)", score: thienMenh.score, max: 2, text: `${pa.baTrach.element} & ${pb.baTrach.element}: ${thienMenh.text}` },
-  ];
+  const zp = zodiacPair(pa.sign, pb.sign);
+  let criteria;
+  if (rel === "ban") {
+    criteria = [
+      weigh({ id: "chi", label: "Con giáp (hợp cạ)", score: chi.score, text: chi.text }, 3),
+      weigh({ id: "menh", label: "Mệnh (ngũ hành nạp âm)", score: menh.score, text: `${pa.menh.name} & ${pb.menh.name}: ${menh.text}` }, 2.5),
+      weigh({ id: "can", label: "Thiên can", score: can.score, text: can.text }, 2),
+      weigh({ id: "tinhcach", label: "Tính cách (cung hoàng đạo)", score: zp.score, text: zp.text }, 1.5),
+      weigh({ id: "cung", label: "Cung phi", score: cung.score, text: cung.text }, 1),
+    ];
+  } else if (rel === "laman") {
+    const biz = bizMenh(pa, pb, nameA, nameB);
+    criteria = [
+      weigh({ id: "menh", label: "Mệnh – tài lộc", score: biz.score, text: `${pa.menh.name} & ${pb.menh.name}: ${biz.text}` }, 3),
+      weigh({ id: "chi", label: "Con giáp – hợp tác", score: chi.score, text: chi.score < 1 ? `${chi.text} – kỵ chung vốn` : chi.text }, 2.5),
+      weigh({ id: "can", label: "Thiên can – chí hướng", score: can.score, text: can.text }, 2),
+      weigh({ id: "cung", label: "Cung phi – vận khí chung", score: cung.score, text: `${cung.star}: ${STAR_BIZ[cung.star] || "bình thường"}` }, 2.5),
+    ];
+  } else {
+    criteria = [
+      { id: "menh", label: "Mệnh (ngũ hành nạp âm)", score: menh.score, max: 2, text: `${pa.menh.name} & ${pb.menh.name}: ${menh.text}` },
+      { id: "can", label: "Thiên can", score: can.score, max: 2, text: can.text },
+      { id: "chi", label: "Địa chi (con giáp)", score: chi.score, max: 2, text: chi.text },
+      { id: "cung", label: "Cung phi Bát Trạch", score: cung.score, max: 2, text: cung.text },
+      { id: "thienmenh", label: "Thiên mệnh (hành cung phi)", score: thienMenh.score, max: 2, text: `${pa.baTrach.element} & ${pb.baTrach.element}: ${thienMenh.text}` },
+    ];
+  }
   const total = Math.round(criteria.reduce((s, c) => s + c.score, 0) * 10) / 10;
-  const zEl = ZODIAC_EL[pa.sign.element] || [];
   const zodiac = {
     a: pa.sign, b: pb.sign,
-    good: zEl.includes(pb.sign.element),
-    text: zEl.includes(pb.sign.element)
+    good: zp.score === 2,
+    text: zp.score === 2
       ? `${pa.sign.name} (${pa.sign.element}) và ${pb.sign.name} (${pb.sign.element}) hút nhau tự nhiên`
       : `${pa.sign.name} (${pa.sign.element}) và ${pb.sign.name} (${pb.sign.element}) khác nhịp – bù trừ cho nhau`,
   };
-  return { a: pa, b: pb, criteria, total, verdict: verdictOf(total), zodiac };
+  return { a: pa, b: pb, relation: rel, criteria, total, verdict: verdictOf(total, rel), zodiac };
 }
 
 // ------------------------------------------------------------------ loi khuyen theo nam

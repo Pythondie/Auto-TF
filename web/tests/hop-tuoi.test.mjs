@@ -43,3 +43,28 @@ test("weddingYears: danh dau nam Kim Lau tuoi nu la khong nen cuoi", () => {
   assert.ok(ys.some((y) => y.ok));
   assert.equal(ys[0].canChi, "Bính Ngọ");
 });
+
+test("matchCouple theo quan he: ban / lam an doi tieu chi, trong so va ket luan; tong max 10", () => {
+  const A = { birth: "2007-04-13", gender: "male", name: "Đại" };
+  const B = { birth: "2007-04-13", gender: "female", name: "Nhi" };
+  const doi = matchCouple(A, B, "doi");
+  const ban = matchCouple(A, B, "ban");
+  const laman = matchCouple(A, B, "laman");
+  for (const m of [doi, ban, laman]) {
+    assert.equal(m.criteria.reduce((s, c) => s + c.max, 0), 10);
+    assert.ok(m.criteria.every((c) => c.score >= 0 && c.score <= c.max));
+    assert.equal(m.total, Math.round(m.criteria.reduce((s, c) => s + c.score, 0) * 10) / 10);
+  }
+  assert.deepEqual([doi.relation, ban.relation, laman.relation], ["doi", "ban", "laman"]);
+  assert.notDeepEqual(ban.criteria.map((c) => c.id), doi.criteria.map((c) => c.id));
+  assert.equal(laman.criteria.length, 4);
+  assert.notEqual(ban.total, doi.total); // cung sinh nhat: tinh cach (hoang dao) 1.5/1.5 keo diem ban be len
+  assert.equal(ban.verdict.label, verdictOf(ban.total, "ban").label);
+  assert.match(laman.verdict.label, /Đại cát|Hợp tác tốt|Cần điều khoản rõ|Nên cân nhắc/);
+  assert.match(laman.criteria.find((c) => c.id === "cung").text, /Ngũ Quỷ: dễ mất lòng tin/);
+  // Menh lam an co huong: Hoa (1987 Dinh Mao - Lo Trung Hoa) sinh Tho (1990 Canh Ngo - Lo Bang Tho)
+  const biz = matchCouple({ birth: "1987-06-01", gender: "male", name: "An" }, { birth: "1990-06-01", gender: "male", name: "Bình" }, "laman");
+  assert.match(biz.criteria[0].text, /An là quý nhân, kéo tài lộc cho Bình/);
+  assert.equal(biz.criteria[0].score, 3);
+  assert.equal(matchCouple(A, B, "zzz").relation, "doi");
+});
