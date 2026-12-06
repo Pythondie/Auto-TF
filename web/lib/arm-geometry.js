@@ -219,3 +219,44 @@ export function creasePath(pts, width, sgn, q) {
     return `M${f1(a.x)} ${f1(a.y)} Q${f1(p.x + (t.x / tl) * bow)} ${f1(p.y + (t.y / tl) * bow)} ${f1(b.x)} ${f1(b.y)}`;
   }).join(" ");
 }
+
+/**
+ * Bo loc chuyen dong bac 2 ("second-order dynamics", t3ssel8r): y duoi theo dich x nhu khoi co quan tinh.
+ * f = tan so tu nhien (Hz, toc do bat kip), z = he so tat dan (<1 vuot nhe, 1 vua khit), r = phan ung ban dau
+ * (>1 vuot truoc, <0 lay da). Van toc lien tuc giua cac doan tween -> het khung "dung - giat"; tich phan theo dt that
+ * (semi-implicit Euler + k2 on dinh) nen 30 / 60 / 120 Hz chay giong nhau, buoc dt lon cung khong no.
+ */
+export function follower({ f = 3, z = 0.8, r = 1 } = {}) {
+  let k1 = 0;
+  let k2 = 0;
+  let k3 = 0;
+  const set = (p) => {
+    const w = 2 * Math.PI * p.f;
+    k1 = p.z / (Math.PI * p.f);
+    k2 = 1 / (w * w);
+    k3 = (p.r * p.z) / w;
+  };
+  set({ f, z, r });
+  const s = {
+    y: 0,
+    v: 0,
+    xp: 0,
+    tune(p) { set({ f, z, r, ...p }); },
+    reset(x) { s.y = x; s.v = 0; s.xp = x; },
+    step(x, dt) {
+      if (!(dt > 0)) return s.y;
+      const n = Math.max(1, Math.ceil(dt / (1 / 120)));
+      const T = dt / n;
+      const xd = (x - s.xp) / dt;
+      for (let i = 0; i < n; i += 1) {
+        const xi = s.xp + ((x - s.xp) * (i + 1)) / n;
+        const k2s = Math.max(k2, (T * T) / 2 + (T * k1) / 2, T * k1);
+        s.y += T * s.v;
+        s.v += (T * (xi + k3 * xd - s.y - k1 * s.v)) / k2s;
+      }
+      s.xp = x;
+      return s.y;
+    },
+  };
+  return s;
+}

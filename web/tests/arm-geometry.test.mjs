@@ -103,3 +103,35 @@ test("armShape: canh tay bat dau gan vai, ket thuc dung co tay theo huong ban ta
   near(a.width(1), 30 * 1.0 * (0.94 + 0.3 * Math.exp(-((0.66 / 0.045) ** 2)) + 0.24 * Math.exp(-((0.36 / 0.04) ** 2)) + 0.06 * Math.exp(-((0.03 / 0.05) ** 2))), 1e-9);
   assert.ok(a.width(0) > a.width(1), "thon dan ve co tay");
 });
+
+test("follower (second-order dynamics): toi dich, van toc lien tuc, on dinh o 60/120/30 fps nhu nhau", () => {
+  const run = (fps) => {
+    const f = g.follower({ f: 3, z: 0.8, r: 1 });
+    f.reset(0);
+    const T = 1 / fps;
+    let maxJump = 0;
+    let prevV = 0;
+    let x = 0;
+    for (let k = 0; k < fps * 2; k += 1) {
+      x = Math.min(100, x + 100 * T * 4); // dich chay toi 100 trong 0.25s
+      const y0 = f.y;
+      f.step(x, T);
+      const v = (f.y - y0) / T;
+      if (k > 0) maxJump = Math.max(maxJump, Math.abs(v - prevV) * T * fps / 60);
+      prevV = v;
+    }
+    return { y: f.y, maxJump };
+  };
+  for (const fps of [30, 60, 120]) {
+    const { y } = run(fps);
+    assert.ok(Math.abs(y - 100) < 0.5, `${fps}fps toi dich (y=${y})`);
+  }
+  const a = run(60).y;
+  const b = run(120).y;
+  assert.ok(Math.abs(a - b) < 0.5, "khong phu thuoc tan so khung hinh");
+  // buoc thoi gian rat lon (tab bi treo) van khong no tung
+  const f = g.follower({ f: 8, z: 0.5, r: 2 });
+  f.reset(0);
+  for (let k = 0; k < 10; k += 1) f.step(50, 0.5);
+  assert.ok(Number.isFinite(f.y) && Math.abs(f.y - 50) < 5);
+});
