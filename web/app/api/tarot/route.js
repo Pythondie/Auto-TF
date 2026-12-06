@@ -1,7 +1,8 @@
 // POST /api/tarot { question?, spread, cards: [{ id, reversed }], humor? } -> AI luan giai trai bai Tarot (cong khai + CSRF).
 // POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (luot rieng).
-// GET  /api/tarot[?kind=iching] -> { quota } so luot AI con lai hom nay cua Tarot / Kinh Dich.
-// Han ngach (lib/tarot-quota): Tarot va Kinh Dich dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay
+// POST /api/tarot { kind: "dream" | "match" | "day" | "write", ... } -> Giai mong / Hop tuoi / Xem ngay / AI viet (lib/reading-kind).
+// GET  /api/tarot[?kind=...] -> { quota } so luot AI con lai hom nay cua loai do.
+// Han ngach (lib/tarot-quota): moi loai dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay (AI viet 10)
 // (00:00 gio VN), VIP + admin khong gioi han.
 // humor (mac dinh true): AI chen tu long / meme dang hot cua gioi tre (lib/trend-slang, lam moi nen 6 gio / lan).
 // Moi lan goi ton 1 luot AI -> gioi han rieng theo IP (ngoai rate limit 60/phut cua middleware) + tran chung moi instance.
@@ -9,7 +10,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, cookieOptions, guardMutation, guardRead } from "@/lib/server";
 import { accessOf } from "@/lib/members";
-import { DEVICE_COOKIE, FREE_PER_DAY, newDeviceId, quotaKeys, quotaKind, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
+import { DEVICE_COOKIE, kindLimit, newDeviceId, quotaKeys, quotaKind, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
 import { throttle } from "@/lib/throttle";
 import { aiConfigured } from "@/lib/ai";
 import { TarotInputError } from "@/lib/tarot-ai";
@@ -21,7 +22,7 @@ export const maxDuration = 40;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (data, status = 200, headers = {}) => NextResponse.json(data, { status, headers: { ...NO_STORE, ...headers } });
-const MAX_BODY = 4 * 1024;
+const MAX_BODY = 32 * 1024; // tran tuyet doi; tung loai co tran rieng (reader.maxBody)
 const DEVICE_MAX_AGE = 400 * 86400;
 
 /** Quyen + cac bo dem luot cua request. Cookie thiet bi moi (khach lan dau) -> tra kem de route dat vao response. */
@@ -52,7 +53,7 @@ export async function GET(request) {
     quota = await quotaStatus(keys);
   } catch (err) {
     console.error(`[tarot] quota: ${err?.message || err}`);
-    quota = { unlimited: false, limit: FREE_PER_DAY, remaining: null };
+    quota = { unlimited: false, limit: kindLimit(kind), remaining: null };
   }
   return withDevice(json({ quota }), newDevice);
 }
@@ -71,6 +72,7 @@ export async function POST(request) {
   }
   const reader = readingKind(body);
   const { kind } = reader;
+  if (JSON.stringify(body).length > reader.maxBody) return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);
   let parsed;
   try {
     parsed = reader.parse(body);
@@ -82,9 +84,9 @@ export async function POST(request) {
 
   const { access, keys, newDevice } = await quotaContext(request, kind);
   // Chong spam theo nhip (moi instance): VIP / admin khong gioi han theo ngay nhung van co tran nhip cao hon
-  const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : 6, 10 * 60_000);
+  const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : kind === "write" ? 12 : 6, 10 * 60_000);
   if (!byIp.ok) {
-    return json({ error: `Bạn hỏi hơi dồn dập – tĩnh tâm ${Math.ceil(byIp.retryAfter / 60)} phút rồi rút tiếp nhé.`, code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });
+    return json({ error: reader.busy(Math.ceil(byIp.retryAfter / 60)), code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });
   }
   const global = throttle("tarot:all", 200, 10 * 60_000);
   if (!global.ok) return json({ error: "Nhiều người đang xem bài quá – thử lại sau ít phút.", code: "busy" }, 429, { "Retry-After": String(global.retryAfter) });
@@ -106,7 +108,7 @@ export async function POST(request) {
   }
 
   // Pha tro (mac dinh bat): lay "muoi trend" dang co (khong cho lam moi - lam moi chay nen)
-  const humor = body.humor !== false;
+  const humor = reader.humor && body.humor !== false;
   let trend = null;
   if (humor) {
     try {

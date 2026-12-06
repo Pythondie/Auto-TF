@@ -15,6 +15,7 @@ export function appHref(id, payload = {}) {
   if (payload.url) qs.set("url", payload.url);
   if (payload.urls?.[0]) qs.set("url", payload.urls[0]);
   if (payload.expr) qs.set("expr", payload.expr);
+  if (payload.tab) qs.set("tab", payload.tab);
   return `/?${qs}`;
 }
 

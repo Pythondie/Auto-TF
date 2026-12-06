@@ -1,0 +1,192 @@
+"use client";
+
+// AI Viet: Caption mang xa hoi (3 phuong an) · Tom tat · Dich (11 ngon ngu) · Viet lai / sua chinh ta.
+// Goi /api/tarot { kind: "write" } (luot rieng 10 / ngay cho khach). Khong luu noi dung tren may chu;
+// 20 ket qua gan nhat luu tren may. Ket qua -> sao chep / dua sang Ghi chu.
+import { useEffect, useState } from "react";
+import { Copy, FileText, Languages, NotebookPen, PenLine, Sparkles, Trash2, WandSparkles } from "lucide-react";
+import { api } from "../_lib/api";
+import { useStoredState } from "../_lib/storage";
+import Button from "../_ui/Button";
+import { toast } from "../_ui/toast";
+import { AiStatus, INPUT, Panel, Segmented, TEXTAREA } from "./huyen-ui";
+
+const TABS = [
+  { id: "caption", label: "Caption", icon: Sparkles },
+  { id: "summary", label: "Tóm tắt", icon: FileText },
+  { id: "translate", label: "Dịch", icon: Languages },
+  { id: "rewrite", label: "Viết lại", icon: PenLine },
+];
+const LIMITS = { caption: 1500, summary: 8000, translate: 4000, rewrite: 4000 };
+const PLATFORMS = [["facebook", "Facebook"], ["tiktok", "TikTok"], ["instagram", "Instagram"], ["threads", "Threads"], ["shopee", "Shopee"]];
+const TONES = [["vui", "Vui vẻ"], ["genz", "Gen Z"], ["sang", "Sang chảnh"], ["chuyennghiep", "Chuyên nghiệp"], ["camxuc", "Cảm xúc"], ["banhang", "Bán hàng"]];
+const LANGS = [["en", "Tiếng Anh"], ["vi", "Tiếng Việt"], ["zh", "Tiếng Trung"], ["ko", "Tiếng Hàn"], ["ja", "Tiếng Nhật"], ["th", "Tiếng Thái"], ["fr", "Tiếng Pháp"], ["de", "Tiếng Đức"], ["es", "Tây Ban Nha"], ["ru", "Tiếng Nga"], ["id", "Indonesia"]];
+const LENGTHS = [["ngan", "Rất ngắn"], ["vua", "Vừa"], ["chitiet", "Chi tiết"]];
+const GOALS = [["haynhat", "Hay hơn"], ["gongon", "Gọn hơn"], ["chuyennghiep", "Chuyên nghiệp"], ["thanthien", "Thân thiện"], ["chinhta", "Sửa chính tả"]];
+const PLACEHOLDER = {
+  caption: "Mô tả ảnh / sản phẩm / khoảnh khắc… VD: đi Đà Lạt cuối tuần với hội bạn thân, săn mây lúc 5h sáng",
+  summary: "Dán bài báo, tài liệu, đoạn chat dài… cần tóm tắt",
+  translate: "Nhập đoạn văn cần dịch",
+  rewrite: "Dán đoạn văn cần viết lại",
+};
+const opts = (list) => list.map(([id, label]) => ({ id, label }));
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Đã sao chép");
+  } catch {
+    toast.error("Không sao chép được");
+  }
+}
+
+function resultText(r) {
+  if (!r) return "";
+  if (r.mode === "summary") return [r.tldr, ...(r.items || []).map((x) => `• ${x}`)].filter(Boolean).join("\n");
+  if (r.mode === "caption") return (r.items || []).join("\n\n");
+  return r.text;
+}
+
+function Result({ r, onNote }) {
+  if (r.mode === "caption") {
+    return (
+      <div className="space-y-2">
+        {r.items.map((c, i) => (
+          <div key={c} className="rounded-xl border border-white/[0.07] bg-black/25 p-3">
+            <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-stone-500">
+              Phương án {i + 1}
+              <Button size="icon" variant="ghost" icon={Copy} aria-label={`Sao chép phương án ${i + 1}`} onClick={() => copy(c)} />
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-100">{c}</p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const text = resultText(r);
+  return (
+    <div className="rounded-xl border border-white/[0.07] bg-black/25 p-3">
+      {r.mode === "summary" ? (
+        <>
+          {r.tldr && <p className="text-sm font-medium leading-relaxed text-white">{r.tldr}</p>}
+          <ul className="mt-2 space-y-1">{(r.items || []).map((x) => <li key={x} className="flex gap-2 text-sm text-stone-200"><span aria-hidden="true">•</span>{x}</li>)}</ul>
+        </>
+      ) : (
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-100">{r.text}</p>
+      )}
+      {r.note && <p className="mt-2 border-t border-white/[0.06] pt-2 text-xs text-stone-400">{r.note}</p>}
+      <div className="mt-2 flex flex-wrap justify-end gap-1">
+        <Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(text)}>Sao chép</Button>
+        <Button size="sm" variant="ghost" icon={NotebookPen} onClick={() => onNote(text)}>Lưu vào Ghi chú</Button>
+      </div>
+    </div>
+  );
+}
+
+export default function AiViet({ payload }) {
+  const [tab, setTab] = useStoredState("aiwrite.tab", "caption");
+  const [texts, setTexts] = useStoredState("aiwrite.drafts", {});
+  const [o, setO] = useStoredState("aiwrite.opts", { platform: "facebook", tone: "vui", lang: "en", length: "vua", goal: "haynhat", emoji: true, hashtags: true });
+  const [history, setHistory] = useStoredState("aiwrite.history", []);
+  const [, setNotes] = useStoredState("notes.items", []);
+  const [quota, setQuota] = useState(null);
+  const [state, setState] = useState({ status: "idle", data: null, error: "" });
+  useEffect(() => {
+    if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);
+  }, [payload, setTab]);
+  useEffect(() => {
+    let alive = true;
+    api("/api/tarot?kind=write").then((r) => alive && setQuota(r.quota || null)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const mode = TABS.some((t) => t.id === tab) ? tab : "caption";
+  const text = (texts && texts[mode]) || "";
+  const setText = (v) => setTexts((t) => ({ ...(t || {}), [mode]: v.slice(0, LIMITS[mode]) }));
+  const setOpt = (k, v) => setO((x) => ({ ...(x || {}), [k]: v }));
+  const limited = quota && !quota.unlimited && Number.isInteger(quota.remaining);
+
+  const run = async () => {
+    if (text.trim().length < 3 || state.status === "loading") return;
+    setState({ status: "loading", data: null, error: "" });
+    try {
+      const res = await api("/api/tarot", { method: "POST", body: JSON.stringify({ kind: "write", mode, text, ...o }) });
+      if (res.quota) setQuota(res.quota);
+      setState({ status: "done", data: res.reading, error: "" });
+      setHistory((h) => [{ at: Date.now(), mode, input: text.slice(0, 200), output: resultText(res.reading).slice(0, 1500) }, ...(Array.isArray(h) ? h : [])].slice(0, 20));
+    } catch (err) {
+      if (err.data?.quota) setQuota(err.data.quota);
+      setState({ status: "error", data: null, error: err.message || "AI chưa xử lý được", code: err.code });
+    }
+  };
+  const toNote = (body) => {
+    const title = `${TABS.find((t) => t.id === mode)?.label}: ${text.slice(0, 40).replace(/\s+/g, " ")}`;
+    setNotes((l) => [{ id: `n${Date.now().toString(36)}`, title, body, pinned: false, updated: Date.now() }, ...(Array.isArray(l) ? l : [])]);
+    toast.success("Đã lưu vào Ghi chú");
+  };
+  const k = { ai: state }; // cho AiStatus
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
+        <Segmented label="Công cụ" value={mode} onChange={(v) => { setTab(v); setState({ status: "idle", data: null, error: "" }); }} options={TABS} />
+      </div>
+      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <Panel>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[mode]} aria-label="Nội dung" rows={mode === "caption" ? 4 : 9} className={TEXTAREA} />
+            <div className="mt-2 flex flex-col gap-2">
+              {mode === "caption" && (
+                <>
+                  <Segmented label="Nền tảng" value={o.platform} onChange={(v) => setOpt("platform", v)} options={opts(PLATFORMS)} />
+                  <Segmented label="Giọng văn" value={o.tone} onChange={(v) => setOpt("tone", v)} options={opts(TONES)} />
+                  <div className="flex gap-2">
+                    <Segmented label="Emoji" value={o.emoji ? "1" : "0"} onChange={(v) => setOpt("emoji", v === "1")} options={[{ id: "1", label: "Có emoji" }, { id: "0", label: "Không emoji" }]} />
+                    <Segmented label="Hashtag" value={o.hashtags ? "1" : "0"} onChange={(v) => setOpt("hashtags", v === "1")} options={[{ id: "1", label: "Có hashtag" }, { id: "0", label: "Không" }]} />
+                  </div>
+                </>
+              )}
+              {mode === "summary" && <Segmented label="Độ dài" value={o.length} onChange={(v) => setOpt("length", v)} options={opts(LENGTHS)} />}
+              {mode === "translate" && (
+                <label className="flex items-center gap-2 text-xs text-stone-400">
+                  Dịch sang
+                  <select value={o.lang} onChange={(e) => setOpt("lang", e.target.value)} className={INPUT}>
+                    {LANGS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {mode === "rewrite" && <Segmented label="Mục tiêu" value={o.goal} onChange={(v) => setOpt("goal", v)} options={opts(GOALS)} />}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {quota && limited && quota.remaining <= 0 ? (
+                <a href="/pricing" className="text-sm text-stone-200 underline underline-offset-4">Hết lượt hôm nay · Dùng tiếp với VIP</a>
+              ) : (
+                <Button size="sm" variant="primary" icon={WandSparkles} busy={state.status === "loading"} disabled={text.trim().length < 3} onClick={run} data-testid="aiwrite-run">
+                  {mode === "caption" ? "Viết caption" : mode === "summary" ? "Tóm tắt" : mode === "translate" ? "Dịch" : "Viết lại"}
+                  {limited && <span className="ml-1 tabular-nums opacity-70">· còn {quota.remaining}/{quota.limit}</span>}
+                </Button>
+              )}
+              {text && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setText("")}>Xóa</Button>}
+            </div>
+          </Panel>
+        </div>
+        <div className="flex flex-col gap-3">
+          <AiStatus k={k} onRetry={run} loadingText="AI đang viết…" />
+          {state.status === "done" && state.data && <Result r={state.data} onNote={toNote} />}
+          {state.status === "idle" && Array.isArray(history) && history.filter((h) => h.mode === mode).length > 0 && (
+            <Panel title="Gần đây" action={<Button size="sm" variant="ghost" onClick={() => setHistory((h) => (Array.isArray(h) ? h : []).filter((x) => x.mode !== mode))}>Xóa</Button>}>
+              <ul className="space-y-2">
+                {history.filter((h) => h.mode === mode).slice(0, 8).map((h) => (
+                  <li key={h.at} className="rounded-xl bg-black/20 px-3 py-2">
+                    <div className="truncate text-[11px] text-stone-500">{new Date(h.at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })} · {h.input}</div>
+                    <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-xs text-stone-200">{h.output}</p>
+                    <div className="mt-1 flex justify-end"><Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(h.output)}>Sao chép</Button></div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

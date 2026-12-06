@@ -8,8 +8,9 @@
  *  - /_next/static/* (ten file hash, bat bien): cache-first, gioi han so muc.
  *  - /fonts/* + /space/* (texture hinh nen vu tru): cache-first (cache rieng, it file, doi ten khi doi noi dung).
  *  - Icon / manifest / anh OG: stale-while-revalidate.
+ *  - Thong bao day "Que sang" 07:00 (Web Push, ma hoa aes128gcm): hien thong bao; bam -> mo / chuyen toi dung muc.
  */
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC_CACHE = `atf-static-${VERSION}`;
 const FONT_CACHE = `atf-fonts-${VERSION}`;
 const PAGE_CACHE = `atf-pages-${VERSION}`;
@@ -168,4 +169,34 @@ self.addEventListener("fetch", (event) => {
   } else if (url.pathname.startsWith("/icons/") || url.pathname === "/icon.svg" || url.pathname === "/apple-icon.png" || url.pathname === "/manifest.webmanifest") {
     event.respondWith(staleWhileRevalidate(event, ASSET_CACHE));
   }
+});
+
+// ---------------------------------------------------------------- Web Push: "Que sang" moi ngay
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || "" }; }
+  const url = typeof data.url === "string" && sameOrigin(data.url) ? data.url : "/?app=huyenhoc&tab=nhatky";
+  event.waitUntil(self.registration.showNotification(String(data.title || "Tộc vinhuni").slice(0, 120), {
+    body: String(data.body || "").slice(0, 300),
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: String(data.tag || "atf-push"),
+    renotify: false,
+    data: { url },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/";
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const win = wins.find((w) => sameOrigin(w.url));
+    if (win) {
+      await win.focus();
+      win.postMessage({ type: "open-url", url });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
 });

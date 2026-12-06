@@ -56,6 +56,23 @@ function sunLongitude(jdn) {
   return L;
 }
 
+// 24 tiet khi, moi tiet 15 do kinh do mat troi, bat dau tu Xuan phan (0 do)
+export const TIET_KHI = [
+  "Xuân phân", "Thanh minh", "Cốc vũ", "Lập hạ", "Tiểu mãn", "Mang chủng", "Hạ chí", "Tiểu thử", "Đại thử", "Lập thu",
+  "Xử thử", "Bạch lộ", "Thu phân", "Hàn lộ", "Sương giáng", "Lập đông", "Tiểu tuyết", "Đại tuyết", "Đông chí", "Tiểu hàn",
+  "Đại hàn", "Lập xuân", "Vũ thủy", "Kinh trập",
+];
+
+/** Kinh do mat troi (do, 0..360) luc 12h trua gio VN cua ngay so jd. */
+export const sunLongitudeDeg = (jd) => (sunLongitude(jd - TZ / 24) * 180) / PI;
+/** Tiet khi cua ngay so jd: { index, name }. */
+export function solarTerm(jd) {
+  const index = Math.floor(sunLongitudeDeg(jd) / 15) % 24;
+  return { index, name: TIET_KHI[index] };
+}
+/** Chi cua thang theo tiet khi (Lap xuan 315 do -> thang Dan = 2): dung cho 12 Truc. */
+export const solarMonthChi = (jd) => (2 + Math.floor((((sunLongitudeDeg(jd) - 315) % 360) + 360) % 360 / 30)) % 12;
+
 const sunSector = (dayNumber) => Math.floor((sunLongitude(dayNumber - 0.5 - TZ / 24) / PI) * 6);
 
 function lunarMonth11(yy) {

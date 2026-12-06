@@ -15,6 +15,7 @@ import { tick } from "./autopilot";
 import { discoverAutomations } from "./workflow-catalog";
 import { instaboxDigest } from "./instabox";
 import { purgeOldQuota } from "./tarot-quota";
+import { sendMorning } from "./push";
 
 export const CHECK_TIMEOUT_MS = 4000;
 const MAX_CHECKS = 150;
@@ -170,6 +171,9 @@ export function formatReport(r) {
   else if (o) lines.push(`🔐 Đã xóa ${o.deleted} mã OTP hết hạn`);
   if (a?.error) lines.push(`🤖 Autopilot: ${a.error}`);
   else if (a) lines.push(`🤖 Autopilot: ${a.schedules.length} lịch đến hạn · ${a.retries.length} lần tự chạy lại`);
+  const mp = r.morningPush; // chi hien khi co nguoi dang ky "Que sang"
+  if (mp?.error) lines.push(`🌅 Quẻ sáng: lỗi – ${mp.error}`);
+  else if (mp?.total) lines.push(`🌅 Quẻ sáng: đã gửi ${mp.sent}/${mp.total}${mp.removed ? ` · xóa ${mp.removed} đăng ký hết hạn` : ""}`);
   const ib = r.instabox; // chi hien khi da cau hinh INSTABOX_API_KEY
   if (ib?.error) lines.push(`🧪 InstaBox: lỗi – ${ib.error}`);
   else if (ib && !ib.skipped) {
@@ -180,15 +184,16 @@ export function formatReport(r) {
 
 export async function runMaintenance({ notify = true } = {}) {
   const now = Date.now();
-  const [otp, streams, autopilot, instabox, tarotQuota] = await Promise.all([
+  const [otp, streams, autopilot, instabox, tarotQuota, morningPush] = await Promise.all([
     settle(() => purgeExpiredOtp(now)),
     settle(() => checkSharedStreams(now)),
     settle(() => tick({ notify: false })),
     settle(() => instaboxDigest(now)),
     settle(() => purgeOldQuota(now)),
+    settle(() => sendMorning({ now })),
   ]);
   const workflows = await settle(() => workflowStats24h(now));
-  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows, instabox, tarotQuota };
+  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows, instabox, tarotQuota, morningPush };
   report.text = formatReport(report);
   if (notify) {
     report.telegram = await settle(async () => {

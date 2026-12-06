@@ -1,13 +1,14 @@
 "use client";
 
-// Huyen hoc: Tu vi (lich am, menh, van trinh hom nay) · Phong thuy (cung phi Bat trach, huong, mau) · Tarot.
+// Huyen hoc: Tu vi (lich am, menh, van trinh hom nay) · Phong thuy (cung phi Bat trach, huong, mau) · Tarot · Kinh Dich
+// · Ngay tot (lich van su) · Hop tuoi · Giai mong · Nhat ky (+ que sang 07:00). Cac muc nang tai rieng khi mo tab.
 // Tinh toan tren trinh duyet (lib/lunar, lib/tuvi, lib/tarot) - ngay sinh khong roi may. Rieng nut "Luan giai bang AI"
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Coins, Compass, Crown, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
+import { BookHeart, CalendarDays, Check, CloudMoon, Coins, Compass, Crown, HeartHandshake, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
-import { dailyFortune, profile as buildProfile } from "@/lib/tuvi";
+import { dailyFortune } from "@/lib/tuvi";
 import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
 import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
@@ -16,50 +17,19 @@ import { EmptyState } from "../_ui/States";
 import Button, { buttonClass } from "../_ui/Button";
 import TarotStage from "./TarotStage";
 import { lazyModule, useLazy } from "../_lib/lazy";
+import { Panel, ProfileForm, Row, Segmented, useProfile } from "./huyen-ui";
+import ShareStory from "./ShareStory";
 
 const TABS = [
   { id: "tuvi", label: "Tử vi", icon: MoonStar },
   { id: "phongthuy", label: "Phong thủy", icon: Compass },
   { id: "tarot", label: "Tarot", icon: Sparkles },
   { id: "kinhdich", label: "Kinh Dịch", icon: Coins },
+  { id: "ngaytot", label: "Ngày tốt", icon: CalendarDays },
+  { id: "hoptuoi", label: "Hợp tuổi", icon: HeartHandshake },
+  { id: "giaimong", label: "Giải mộng", icon: CloudMoon },
+  { id: "nhatky", label: "Nhật ký", icon: BookHeart },
 ];
-
-function Segmented({ value, onChange, options, label }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full border border-white/[0.07] bg-black/30 p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={[
-            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-colors",
-            value === o.id ? "bg-white/[0.1] text-stone-100 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_15%,transparent)]" : "text-stone-500 hover:text-stone-200",
-          ].join(" ")}
-        >
-          {o.icon && <o.icon className="size-3.5" strokeWidth={1.75} aria-hidden="true" />}
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const Panel = ({ title, children, className = "" }) => (
-  <section className={`rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 ${className}`}>
-    {title && <h3 className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-stone-500">{title}</h3>}
-    {children}
-  </section>
-);
-
-const Row = ({ k, children }) => (
-  <div className="flex items-baseline justify-between gap-3 py-0.5 text-sm">
-    <span className="shrink-0 text-stone-500">{k}</span>
-    <span className="text-right text-stone-200">{children}</span>
-  </div>
-);
 
 function Stars({ n, label }) {
   return (
@@ -69,37 +39,6 @@ function Stars({ n, label }) {
       ))}
     </span>
   );
-}
-
-// ------------------------------------------------------------------ ho so (ngay sinh + gioi tinh)
-function ProfileForm({ value, onChange }) {
-  return (
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs text-stone-400">
-        Ngày sinh (dương lịch)
-        <input
-          type="date"
-          min="1900-01-01"
-          max="2100-12-31"
-          value={value.birth}
-          onChange={(e) => onChange({ ...value, birth: e.target.value })}
-          className="h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-sm text-stone-100 [color-scheme:dark] focus:border-accent-400/50 focus:outline-none"
-        />
-      </label>
-      <Segmented
-        label="Giới tính"
-        value={value.gender}
-        onChange={(gender) => onChange({ ...value, gender })}
-        options={[{ id: "male", label: "Nam" }, { id: "female", label: "Nữ" }]}
-      />
-    </div>
-  );
-}
-
-function useProfile() {
-  const [form, setForm] = useStoredState("huyenhoc.profile", { birth: "", gender: "male" });
-  const p = useMemo(() => buildProfile(form.birth, form.gender), [form.birth, form.gender]);
-  return [form, setForm, p];
 }
 
 // ------------------------------------------------------------------ Tu vi
@@ -368,6 +307,23 @@ function AiSkeleton() {
   );
 }
 
+/** Noi dung anh story 9:16 cua 1 lan trai bai (co AI thi dung loi AI, khong thi tu khoa tung la). */
+function tarotStory(reading, ai, notes) {
+  const blocks = ai
+    ? [{ title: "Thông điệp", text: ai.summary, maxLines: 5 }, { title: "Trả lời", text: ai.answer, maxLines: 6 }, { title: "Lời khuyên", text: (ai.advice || []).join(" · "), maxLines: 3 }]
+    : [
+      { title: "Các lá", text: reading.cards.map((c) => `${c.position}: ${c.card.name}${c.reversed ? " (ngược)" : ""} – ${(c.reversed ? c.card.keywords.rev : c.card.keywords.up).slice(0, 2).join(", ")}`).join(". "), maxLines: 7 },
+      { title: "Tổng quan", text: notes.join(" "), maxLines: 5 },
+    ];
+  return {
+    kicker: `Tarot · ${SPREADS[reading.spread]?.label || ""}`,
+    question: reading.question,
+    cards: reading.cards.map((c) => ({ img: c.card.img, name: c.card.name, reversed: c.reversed, position: c.position })),
+    blocks,
+    seed: reading.at,
+  };
+}
+
 const SPREAD_GROUPS = [...new Set(Object.values(SPREADS).map((s) => s.group))];
 
 /** Bo chon kieu trai: chip theo nhom, kem so la. */
@@ -529,6 +485,7 @@ function Tarot() {
             >
               <span aria-hidden="true">{humor ? "😆" : "😐"}</span> Pha trò: {humor ? "Bật" : "Tắt"}
             </button>
+            {allOpen && <ShareStory filename="tarot" spec={() => tarotStory(reading, ai.data, notes)} />}
             <Button size="sm" variant="ghost" icon={RotateCcw} onClick={reset}>Trải lại</Button>
           </div>
 
@@ -567,10 +524,18 @@ function Tarot() {
 // Kinh Dich (mo phong xu 3D + am va dap tong hop) tai rieng: chi nap khi mo tab / luc ranh, khong lam nang Tarot
 const kinhDich = lazyModule(() => import("./KinhDich"));
 
-function KinhDichTab() {
-  const KinhDich = useLazy(kinhDich, true);
-  if (!KinhDich) return <div aria-busy="true" aria-label="Đang tải Kinh Dịch" className="ui-skel h-[420px] w-full rounded-2xl" />;
-  return <KinhDich />;
+const LAZY_TABS = {
+  kinhdich: kinhDich,
+  ngaytot: lazyModule(() => import("./NgayTot")),
+  hoptuoi: lazyModule(() => import("./HopTuoi")),
+  giaimong: lazyModule(() => import("./GiaiMong")),
+  nhatky: lazyModule(() => import("./NhatKy")),
+};
+
+function LazyTab({ id, ...props }) {
+  const Comp = useLazy(LAZY_TABS[id], true);
+  if (!Comp) return <div aria-busy="true" aria-label="Đang tải" className="ui-skel h-[420px] w-full rounded-2xl" />;
+  return <Comp {...props} />;
 }
 
 export default function HuyenHoc({ payload }) {
@@ -579,7 +544,7 @@ export default function HuyenHoc({ payload }) {
   // Mo tu bang lenh voi tab cu the (payload.tab) -> uu tien hon tab da luu
   useEffect(() => {
     if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);
-  }, [payload?.tab, setTab]);
+  }, [payload, setTab]);
   // nap truoc Kinh Dich luc ranh -> bam tab la hien ngay
   useEffect(() => {
     const ric = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
@@ -596,7 +561,7 @@ export default function HuyenHoc({ payload }) {
         {tab === "tuvi" && <TuVi form={form} setForm={setForm} p={p} />}
         {tab === "phongthuy" && <PhongThuy form={form} setForm={setForm} p={p} />}
         {tab === "tarot" && <Tarot />}
-        {tab === "kinhdich" && <KinhDichTab />}
+        {LAZY_TABS[tab] && <LazyTab key={tab} id={tab} form={form} setForm={setForm} p={p} payload={payload} onTab={setTab} />}
       </div>
     </div>
   );

@@ -34,3 +34,4 @@ export function verify(token) {
 export const cookieOptions = (maxAge) => ({ httpOnly: true, secure: false, sameSite: "strict", path: "/", maxAge });
 export const sessionClaims = (_request, maxAge) => ({ sid: crypto.randomUUID(), ia: Date.now(), exp: Math.floor(Date.now() / 1000) + maxAge });
 export async function activeSession() { return null; }
+export const keyedHash = (data) => mac(`keyed|${data}`);

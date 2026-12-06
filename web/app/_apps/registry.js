@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Database, Gem, MoonStar, TabletSmartphone, Timer, Workflow } from "lucide-react";
+import { Activity, Calculator, Clapperboard, Coins, Database, Gem, MoonStar, NotebookPen, PenLine, TabletSmartphone, Timer, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -75,8 +75,35 @@ export const APPS = [
     icon: MoonStar,
     tint: "text-violet-300",
     size: "w-[920px] h-[700px]",
-    keywords: "tu vi phong thuy tarot boi bai lich am am lich can chi menh ngu hanh con giap cung hoang dao huong nha mau hop van trinh hom nay gio hoang dao kinh dich gieo que xin que 64 que bat quai chu dich celtic cross",
+    keywords: "tu vi phong thuy tarot boi bai lich am am lich can chi menh ngu hanh con giap cung hoang dao huong nha mau hop van trinh hom nay gio hoang dao kinh dich gieo que xin que 64 que bat quai chu dich celtic cross ngay tot xau lich van su xem ngay cuoi hoi khai truong dong tho xuat hanh cat toc tuoi xung hop tuoi doi lua vo chong nguoi yeu giai mong giac mo nam mo nhat ky que sang",
     component: lazyApp(() => import("./HuyenHoc")),
+  },
+  {
+    id: "notes",
+    title: "Ghi chú & Việc cần làm",
+    icon: NotebookPen,
+    tint: "text-stone-200",
+    size: "w-[860px] h-[640px]",
+    keywords: "ghi chu note todo viec can lam danh sach checklist nhac viec han pomodoro tap trung",
+    component: lazyApp(() => import("./GhiChu")),
+  },
+  {
+    id: "aiwrite",
+    title: "AI Viết",
+    icon: PenLine,
+    tint: "text-violet-200",
+    size: "w-[960px] h-[660px]",
+    keywords: "ai viet caption facebook tiktok instagram tom tat dich thuat translate viet lai sua chinh ta van ban",
+    component: lazyApp(() => import("./AiViet")),
+  },
+  {
+    id: "tienich",
+    title: "Giá vàng · Tỷ giá · Đổi đơn vị",
+    icon: Coins,
+    tint: "text-amber-200",
+    size: "w-[820px] h-[660px]",
+    keywords: "gia vang sjc pnj nhan tron vang the gioi ty gia ngoai te usd do la doi tien doi don vi chieu dai khoi luong luong chi dien tich sao mau nhiet do",
+    component: lazyApp(() => import("./TienIch")),
   },
   {
     id: "cinema",
