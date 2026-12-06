@@ -156,12 +156,25 @@ export function explain({ card, reversed, position }) {
 }
 export { SUITS };
 
+// group: nhom hien thi o bo chon. Ten vi tri trong 1 kieu trai phai khac nhau (AI ghep theo ten vi tri).
 export const SPREADS = {
-  one: { label: "1 lá – Thông điệp hôm nay", positions: ["Thông điệp"] },
-  three: { label: "3 lá – Quá khứ · Hiện tại · Tương lai", positions: ["Quá khứ", "Hiện tại", "Tương lai"] },
-  love: { label: "3 lá – Tình yêu", positions: ["Bạn", "Người ấy", "Mối quan hệ"] },
-  choice: { label: "3 lá – Lựa chọn", positions: ["Phương án A", "Phương án B", "Lời khuyên"] },
-  five: { label: "5 lá – Tổng quan", positions: ["Hiện trạng", "Thử thách", "Gốc rễ", "Lời khuyên", "Kết quả"] },
+  one: { label: "1 lá – Thông điệp hôm nay", short: "Thông điệp", group: "Nhanh", positions: ["Thông điệp"] },
+  yesno: { label: "1 lá – Có hay Không", short: "Có / Không", group: "Nhanh", positions: ["Câu trả lời"] },
+  three: { label: "3 lá – Quá khứ · Hiện tại · Tương lai", short: "Thời gian", group: "3 lá", positions: ["Quá khứ", "Hiện tại", "Tương lai"] },
+  love: { label: "3 lá – Tình yêu", short: "Tình yêu", group: "3 lá", positions: ["Bạn", "Người ấy", "Mối quan hệ"] },
+  choice: { label: "3 lá – Lựa chọn", short: "Lựa chọn", group: "3 lá", positions: ["Phương án A", "Phương án B", "Lời khuyên"] },
+  mind: { label: "3 lá – Tâm · Thân · Trí", short: "Tâm Thân Trí", group: "3 lá", positions: ["Tâm hồn", "Cơ thể", "Lý trí"] },
+  situation: { label: "3 lá – Vấn đề · Nguyên nhân · Hướng giải", short: "Gỡ rối", group: "3 lá", positions: ["Vấn đề", "Nguyên nhân", "Hướng giải"] },
+  career: { label: "4 lá – Sự nghiệp & học tập", short: "Sự nghiệp", group: "Chuyên sâu", positions: ["Vị trí hiện tại", "Điểm mạnh", "Trở ngại", "Bước tiếp theo"] },
+  five: { label: "5 lá – Tổng quan", short: "Tổng quan", group: "Chuyên sâu", positions: ["Hiện trạng", "Thử thách", "Gốc rễ", "Lời khuyên", "Kết quả"] },
+  relationship: { label: "5 lá – Tình yêu chuyên sâu", short: "Tình sâu", group: "Chuyên sâu", positions: ["Cảm xúc của bạn", "Cảm xúc người ấy", "Sợi dây kết nối", "Rào cản", "Hướng đi"] },
+  horseshoe: { label: "7 lá – Móng ngựa", short: "Móng ngựa", group: "Chuyên sâu", positions: ["Quá khứ", "Hiện tại", "Điều sắp tới", "Điều ẩn giấu", "Người xung quanh", "Nên làm", "Kết quả"] },
+  celtic: {
+    label: "10 lá – Celtic Cross (Thập tự Celtic)",
+    short: "Celtic Cross",
+    group: "Chuyên sâu",
+    positions: ["Hiện trạng", "Thử thách", "Gốc rễ", "Quá khứ gần", "Mục tiêu", "Tương lai gần", "Bản thân", "Môi trường", "Hy vọng & nỗi sợ", "Kết quả"],
+  },
 };
 
 /** So nguyen ngau nhien [0, n) – crypto khi co, khong lech modulo. */
@@ -198,6 +211,12 @@ export function summarize(reading) {
   for (const r of reading) if (r.card.suit) suitCount[r.card.suit] = (suitCount[r.card.suit] || 0) + 1;
   const top = Object.entries(suitCount).sort((a, b) => b[1] - a[1])[0];
   const notes = [];
+  // Co / Khong (1 la): xuoi -> nghieng Co, nguoc -> nghieng Khong; An Chinh -> cau tra loi manh hon
+  if (reading.length === 1 && reading[0].position === "Câu trả lời") {
+    const r = reading[0];
+    const strong = r.card.arcana === "major" ? "rõ" : "nhẹ";
+    notes.push(r.reversed ? `Nghiêng về KHÔNG (${strong}) – hoặc chưa phải lúc, cần tháo gỡ trước.` : `Nghiêng về CÓ (${strong}) – năng lượng đang ủng hộ bạn.`);
+  }
   if (majors >= Math.ceil(reading.length / 2)) notes.push("Nhiều lá Ẩn Chính – giai đoạn mang tính bước ngoặt, bài học lớn.");
   if (top && top[1] >= 2) notes.push(`Chất ${SUITS[top[0]].vi} (${SUITS[top[0]].element}) nổi bật – trọng tâm là ${SUITS[top[0]].domain}.`);
   if (rev > reading.length / 2) notes.push("Nhiều lá ngược – năng lượng đang bị chặn, hãy nhìn lại bên trong trước khi hành động.");

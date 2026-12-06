@@ -71,11 +71,11 @@ export const APPS = [
   },
   {
     id: "huyenhoc",
-    title: "Tử vi & Tarot",
+    title: "Tử vi · Tarot · Kinh Dịch",
     icon: MoonStar,
     tint: "text-violet-300",
     size: "w-[920px] h-[700px]",
-    keywords: "tu vi phong thuy tarot boi bai lich am am lich can chi menh ngu hanh con giap cung hoang dao huong nha mau hop van trinh hom nay gio hoang dao",
+    keywords: "tu vi phong thuy tarot boi bai lich am am lich can chi menh ngu hanh con giap cung hoang dao huong nha mau hop van trinh hom nay gio hoang dao kinh dich gieo que xin que 64 que bat quai chu dich celtic cross",
     component: lazyApp(() => import("./HuyenHoc")),
   },
   {

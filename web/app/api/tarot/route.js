@@ -1,4 +1,5 @@
 // POST /api/tarot { question?, spread, cards: [{ id, reversed }], humor? } -> AI luan giai trai bai Tarot (cong khai + CSRF).
+// POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (dung chung luot).
 // GET  /api/tarot -> { quota } so luot AI con lai hom nay.
 // Han ngach (lib/tarot-quota): khach / thanh vien thuong 3 luot moi ngay (00:00 gio VN), VIP + admin khong gioi han.
 // humor (mac dinh true): AI chen tu long / meme dang hot cua gioi tre (lib/trend-slang, lam moi nen 6 gio / lan).
@@ -11,6 +12,7 @@ import { DEVICE_COOKIE, FREE_PER_DAY, newDeviceId, quotaKeys, quotaStatus, reser
 import { throttle } from "@/lib/throttle";
 import { aiConfigured } from "@/lib/ai";
 import { TarotInputError, parseReading, readTarot } from "@/lib/tarot-ai";
+import { parseCast, readIching } from "@/lib/iching-ai";
 import { getTrends, pickSlang } from "@/lib/trend-slang";
 
 export const dynamic = "force-dynamic";
@@ -65,14 +67,15 @@ export async function POST(request) {
   } catch {
     return json({ error: "JSON không hợp lệ", code: "bad_json" }, 400);
   }
+  const iching = body?.kind === "iching";
   let parsed;
   try {
-    parsed = parseReading(body);
+    parsed = iching ? parseCast(body) : parseReading(body);
   } catch (err) {
     if (err instanceof TarotInputError) return json({ error: err.message, code: "bad_input" }, 400);
     throw err;
   }
-  if (!aiConfigured()) return json({ error: "AI luận giải đang tạm tắt – bạn vẫn xem được giải nghĩa từng lá bên dưới.", code: "ai_off" }, 503);
+  if (!aiConfigured()) return json({ error: `AI luận giải đang tạm tắt – bạn vẫn xem được ${iching ? "lời quẻ" : "giải nghĩa từng lá"} bên dưới.`, code: "ai_off" }, 503);
 
   const { access, keys, newDevice } = await quotaContext(request);
   // Chong spam theo nhip (moi instance): VIP / admin khong gioi han theo ngay nhung van co tran nhip cao hon
@@ -110,7 +113,8 @@ export async function POST(request) {
     }
   }
   try {
-    const { reading } = await readTarot(parsed, { humor, slang: humor ? pickSlang(trend, 8) : [] });
+    const opts = { humor, slang: humor ? pickSlang(trend, 8) : [] };
+    const { reading } = iching ? await readIching(parsed, opts) : await readTarot(parsed, opts);
     return withDevice(json({ reading, quota: slot.quota }), newDevice);
   } catch (err) {
     await slot.release(); // AI loi -> khong tinh luot
