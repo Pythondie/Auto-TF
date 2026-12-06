@@ -155,7 +155,7 @@ const settle = async (fn) => {
 
 export function formatReport(r) {
   const s = r.streams, w = r.workflows, o = r.otp, a = r.autopilot;
-  const lines = [`🕯️ Báo cáo bảo trì Tộc vinhuni · ${new Date(r.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`];
+  const lines = [`🕯️ Báo cáo bảo trì Nguyễn Trọng Đại · ${new Date(r.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`];
   if (w?.error) lines.push(`⚙️ Workflow 24h: lỗi đọc GitHub (${w.error})`);
   else if (w) {
     lines.push(`⚙️ Workflow 24h: ✅ ${w.success} thành công · ❌ ${w.failure} thất bại${w.running ? ` · ⏳ ${w.running} đang chạy` : ""}`);

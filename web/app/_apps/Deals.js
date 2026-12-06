@@ -158,7 +158,7 @@ export default function Deals() {
       {listing && (
         <p className="mb-3 flex items-start gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-stone-400" data-testid="deals-disclosure">
           <Info className="mt-px size-3.5 shrink-0 text-accent-300/80" aria-hidden="true" />
-          <span className="min-w-0">Các link là <b className="font-medium text-stone-300">liên kết tiếp thị</b> (Shopee Affiliate): Tộc vinhuni có thể nhận hoa hồng nhỏ, giá bạn trả không đổi. Link mở ở tab mới.</span>
+          <span className="min-w-0">Các link là <b className="font-medium text-stone-300">liên kết tiếp thị</b> (Shopee Affiliate): Nguyễn Trọng Đại có thể nhận hoa hồng nhỏ, giá bạn trả không đổi. Link mở ở tab mới.</span>
         </p>
       )}
 

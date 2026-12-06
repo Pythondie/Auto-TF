@@ -3,53 +3,68 @@
 // (khong style inline -> hop CSP nonce). Noi dung tieng Viet, giu tinh than "Loi sam" / Hau Tuoc Tro Tan.
 import Link from "next/link";
 import {
-  Activity, ArrowRight, BadgeCheck, Calculator, Clapperboard, Code2, Command, Database, Flame, Gamepad2, Gem, Keyboard,
-  LogIn, MonitorSmartphone, MoonStar, Palette, Power, QrCode, ShieldCheck, Smartphone, Sparkles, TestTubeDiagonal,
-  Timer, UserRoundCog, Workflow,
+  Activity, ArrowRight, BadgeCheck, BookHeart, Calculator, CalendarDays, Clapperboard, CloudMoon, Coins, Command, Database,
+  Flame, Gamepad2, HeartHandshake, Keyboard, LayoutGrid, MoonStar, NotebookPen, Palette, PenLine, ShieldCheck, Smartphone,
+  Sparkles, Timer,
 } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import { buttonClass } from "../_ui/Button";
 import { THEMES } from "@/lib/themes";
 import { SITE_NAME, SITE_URL, pageMeta } from "@/lib/seo";
-import { serviceFacts, vnd } from "@/lib/legal";
+import { serviceFacts } from "@/lib/legal";
 import JsonLd from "../_components/JsonLd";
 
 export const metadata = pageMeta({
-  title: "Cloud Phone – điện thoại Android trên mây",
-  description: "Tộc vinhuni Cloud Phone: máy Android 14 thật chạy trên đám mây, mở ngay trong trình duyệt trên máy tính, iPhone hay Chromebook. Không cài đặt, dùng xong tự xoá. Kèm Rạp phim, Máy tính, Kho dữ liệu và Trạm Game.",
+  title: "Giới thiệu – mọi tiện ích trong một trang web",
+  description: "Nguyễn Trọng Đại là trang web đa tiện ích: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game và điện thoại Android trên mây. Miễn phí, không cần cài đặt.",
   path: "/gioi-thieu",
 });
 
-const USES = [
-  { icon: MonitorSmartphone, title: "Chạy app chỉ có trên Android", text: "Dùng ứng dụng Android ngay trên máy tính, iPhone, iPad hay Chromebook – không cần mua thêm điện thoại." },
-  { icon: TestTubeDiagonal, title: "Thử app lạ mà không lo", text: "Cài thử ứng dụng, mở link đáng ngờ trên một máy riêng. Hết phiên, máy bị xoá sạch, điện thoại thật không bị ảnh hưởng." },
-  { icon: UserRoundCog, title: "Tách biệt khỏi máy chính", text: "Một môi trường Android sạch, không dính danh bạ, ảnh hay tài khoản trên điện thoại của bạn." },
-  { icon: Code2, title: "Kiểm thử cho lập trình viên", text: "Xem web hoặc app của bạn chạy trên Android 14 thật, chụp màn hình, thử giao diện cảm ứng." },
-];
-
-const STEPS = [
-  { icon: LogIn, title: "Đăng nhập Telegram", text: "Bấm Start trong bot – không mật khẩu, không số điện thoại." },
-  { icon: QrCode, title: "Nâng cấp VIP", text: "Quét VietQR bằng app ngân hàng bất kỳ, admin duyệt qua Telegram." },
-  { icon: Power, title: "Bấm “Bật máy”", text: "Khoảng 1 phút sau, màn hình Android hiện ngay trong cửa sổ trình duyệt." },
+// Nhom tinh nang: { id, title, icon, apps: [{ icon, name, tint, text, href }] } - href mo thang ung dung (Desktop doc ?app=)
+const GROUPS = [
+  {
+    id: "huyen-hoc", title: "Huyền học", icon: MoonStar,
+    apps: [
+      { icon: MoonStar, name: "Tử vi · Tarot · Kinh Dịch", tint: "text-violet-300", href: "/?app=huyenhoc", text: "Lịch âm, mệnh, vận trình hôm nay, Tarot Rider–Waite 78 lá nhiều kiểu trải, gieo quẻ Kinh Dịch 64 quẻ, AI luận giải." },
+      { icon: CalendarDays, name: "Ngày tốt · Lịch vạn sự", tint: "text-amber-200", href: "/?app=huyenhoc&tab=ngaytot", text: "Hoàng đạo, giờ tốt, tuổi xung; tìm ngày cưới hỏi, khai trương, động thổ, xuất hành theo tuổi bạn." },
+      { icon: HeartHandshake, name: "Hợp tuổi", tint: "text-rose-300", href: "/?app=huyenhoc&tab=hoptuoi", text: "Chấm 5 tiêu chí cho đôi lứa, bạn bè, đối tác; xem năm cưới Kim Lâu, Tam Tai." },
+      { icon: CloudMoon, name: "Giải mộng", tint: "text-sky-300", href: "/?app=huyenhoc&tab=giaimong", text: "Từ điển giấc mơ và AI giải theo dân gian lẫn tâm lý học." },
+      { icon: BookHeart, name: "Nhật ký · Quẻ sáng", tint: "text-stone-200", href: "/?app=huyenhoc&tab=nhatky", text: "Lưu mọi lần xem, nhận quẻ sáng 7:00 mỗi ngày qua thông báo." },
+    ],
+  },
+  {
+    id: "ai-nang-suat", title: "AI & năng suất", icon: PenLine,
+    apps: [
+      { icon: PenLine, name: "AI Viết", tint: "text-violet-200", href: "/?app=aiwrite", text: "Viết caption Facebook / TikTok / Instagram, tóm tắt văn bản dài, dịch 11 ngôn ngữ, viết lại cho hay hơn." },
+      { icon: NotebookPen, name: "Ghi chú & Việc cần làm", tint: "text-stone-200", href: "/?app=notes", text: "Ghi chú ghim, việc cần làm có hạn và mức ưu tiên, tạo việc từ ghi chú." },
+      { icon: Timer, name: "Pomodoro", tint: "text-orange-300", href: "/?app=pomodoro", text: "Chế độ học 25/5 dùng chung danh sách việc, âm nền mưa / sóng, thống kê 7 ngày." },
+      { icon: Calculator, name: "Máy tính", tint: "text-accent-300", href: "/?app=calculator", text: "Biểu thức, đổi hệ DEC / HEX / BIN, lịch sử phép tính." },
+    ],
+  },
+  {
+    id: "tien-ich", title: "Tiện ích hằng ngày", icon: Coins,
+    apps: [
+      { icon: Coins, name: "Giá vàng · Tỷ giá · Đổi đơn vị", tint: "text-amber-200", href: "/?app=tienich", text: "Giá SJC, PNJ, vàng thế giới; tỷ giá 18 ngoại tệ; đổi độ dài, khối lượng, lượng / chỉ, sào / mẫu, nhiệt độ…" },
+      { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", href: "/?app=vault", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
+      { icon: Activity, name: "Hệ thống", tint: "text-sky-300", href: "/?app=system", text: "Bộ nhớ, ngoại tuyến, cài như ứng dụng, đổi giao diện." },
+    ],
+  },
+  {
+    id: "giai-tri", title: "Giải trí", icon: Clapperboard,
+    apps: [
+      { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", href: "/?app=cinema", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB, phòng xem chung." },
+      { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", href: "/arcade", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
+      { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; VIP bật được máy Android 14 thật chạy trên mây." },
+    ],
+  },
 ];
 
 const FAQ = (f) => [
-  { q: "Có phải cài phần mềm gì không?", a: "Không. Cloud Phone chạy trên máy chủ, bạn chỉ cần Chrome, Edge, Safari hoặc Firefox bản mới trên máy tính hay điện thoại. Có thể bật toàn màn hình và dán chữ từ máy của bạn vào." },
-  { q: "Dữ liệu trong máy có được giữ lại không?", a: `Không. Mỗi phiên là một máy mới; khi hết ${f.minutes} phút, khi bạn bấm tắt hoặc rời tab quá 5 phút, máy và mọi thứ bên trong bị xoá. Hãy tự lưu những gì cần giữ.` },
-  { q: "Có nên đăng nhập ngân hàng hay tài khoản chính không?", a: "Không nên. Máy chạy trên hạ tầng đám mây dùng chung – chỉ dùng cho việc thử nghiệm, app phụ, tài khoản không quan trọng." },
-  { q: "Vì sao đôi khi phải chờ máy?", a: "Số máy có hạn và dùng chung cho mọi VIP. Giờ cao điểm có thể phải chờ vài phút để có máy trống." },
-  { q: "Không mua VIP thì dùng được gì?", a: "Điện thoại ảo trên trình duyệt (ghi chú, danh bạ, đồng hồ), Rạp phim, Pomodoro, Tử vi · Tarot · Kinh Dịch, Máy tính, Kho dữ liệu… đều miễn phí, không cần tài khoản." },
-];
-
-const APPS = [
-  { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", text: "Dán link YouTube, HLS, kênh TV mở; thư viện phim TMDB, phòng xem chung." },
-  { icon: Timer, name: "Pomodoro", tint: "text-orange-300", text: "Chế độ học 25/5: việc cần làm, mục tiêu ngày, âm nền mưa / sóng, thống kê 7 ngày." },
-  { icon: MoonStar, name: "Tử vi · Tarot · Kinh Dịch", tint: "text-violet-300", text: "Lịch âm, mệnh, vận trình hôm nay, hướng nhà Bát Trạch, Tarot Rider–Waite 78 lá với 12 kiểu trải và gieo quẻ Kinh Dịch 64 quẻ." },
-  { icon: Calculator, name: "Máy tính", tint: "text-accent-300", text: "Biểu thức, đổi hệ DEC / HEX / BIN, lịch sử phép tính." },
-  { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
-  { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
-  { icon: Activity, name: "Hệ thống", tint: "text-sky-300", text: "Bộ nhớ, ngoại tuyến, đổi giao diện và kiểm tra sức khỏe máy chủ." },
-  { icon: Workflow, name: "Automation Control", tint: "text-violet-400", text: "Dành cho admin: chạy và theo dõi workflow, xác thực qua Telegram." },
+  { q: "Có mất phí không?", a: "Hầu hết tiện ích miễn phí, không cần tài khoản. Các tính năng AI có lượt miễn phí mỗi ngày; gói VIP mở không giới hạn lượt AI, đồng bộ dữ liệu và máy Android trên mây." },
+  { q: "Có phải cài đặt gì không?", a: "Không. Mở bằng Chrome, Edge, Safari hay Firefox trên máy tính hoặc điện thoại. Muốn nhanh hơn, bấm \"Cài đặt\" để thêm ra màn hình chính như một ứng dụng – dùng được cả khi mất mạng." },
+  { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi bật đồng bộ VIP mới lưu lên máy chủ." },
+  { q: "Lượt AI tính thế nào?", a: "Mỗi loại (Tarot, Kinh Dịch, giải mộng, hợp tuổi, xem ngày) có 3 lượt miễn phí mỗi ngày, AI Viết có 10 lượt; đặt lại lúc 0 giờ. AI lỗi thì không trừ lượt." },
+  { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Dành cho VIP.` },
 ];
 
 const SHORTCUTS = [
@@ -78,23 +93,11 @@ function Section({ icon: Icon, title, id, children }) {
 
 export default function AboutPage() {
   const f = serviceFacts();
-  const specs = [
-    ["Hệ điều hành", "Android 14 thật (không phải giả lập trên trình duyệt)"],
-    ["Truy cập", "Mọi trình duyệt hiện đại – máy tính, điện thoại, máy tính bảng"],
-    ["Chất lượng hình", "Mượt 960×600 · Cân bằng 1280×800 · Nét 1600×1000"],
-    ["Thời lượng", `Tối đa ${f.minutes} phút / phiên · ${f.daily} phiên / ngày (đặt lại 07:00 giờ VN)`],
-    ["Dữ liệu", "Xoá sạch khi kết thúc phiên – mỗi lần bật là một máy mới"],
-    ["Điều khiển", "Chuột, cảm ứng, bàn phím, clipboard, toàn màn hình"],
-  ];
+  const total = GROUPS.reduce((n, g) => n + g.apps.length, 0);
   return (
-    <CinemaShell kicker="Tộc vinhuni · Cloud Phone" title="Android trên mây">
+    <CinemaShell kicker="Nguyễn Trọng Đại · Giới thiệu" title="Mọi tiện ích trong một trang web">
       <JsonLd data={[
         { "@context": "https://schema.org", "@type": "AboutPage", name: `Giới thiệu · ${SITE_NAME}`, url: `${SITE_URL}/gioi-thieu`, inLanguage: "vi", description: metadata.description, isPartOf: { "@type": "WebSite", name: SITE_NAME, url: SITE_URL } },
-        {
-          "@context": "https://schema.org", "@type": "Service", name: "Cloud Phone", serviceType: "Điện thoại Android trên đám mây", provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-          areaServed: "VN", url: `${SITE_URL}/gioi-thieu`,
-          offers: { "@type": "Offer", price: String(f.amount), priceCurrency: "VND", url: `${SITE_URL}/pricing`, description: `Gói VIP ${f.days} ngày` },
-        },
         { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ(f).map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) },
         { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
           { "@type": "ListItem", position: 1, name: "Sảnh", item: SITE_URL },
@@ -102,24 +105,23 @@ export default function AboutPage() {
         ] },
       ]} />
 
-      {/* Hero: Cloud Phone la gi + 2 nut hanh dong */}
+      {/* Hero: web da tien ich + 2 nut hanh dong */}
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300 sm:text-xl">
-          <strong className="font-semibold text-stone-100">Cloud Phone</strong> là một chiếc điện thoại <strong className="font-semibold text-stone-100">Android 14 thật</strong> chạy
-          trên máy chủ đám mây. Bạn điều khiển nó ngay trong trình duyệt – trên máy tính, iPhone hay Chromebook – không cài đặt gì, dùng xong tự xoá sạch.
+          <strong className="font-semibold text-stone-100">{SITE_NAME}</strong> gom <strong className="font-semibold text-stone-100">{total}+ tiện ích</strong> vào
+          một trang web: xem bói và ngày tốt, AI viết, ghi chú, giá vàng, tỷ giá, rạp phim, trò chơi… Mở là dùng, không cài đặt, không cần tài khoản.
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          {/* Tai lai toan trang: Desktop doc ?app=phone khi khoi dong -> mo thang ung dung Dien thoai */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/?app=phone" className={buttonClass({ variant: "primary" })} data-testid="about-open-phone">
-            <Smartphone className="size-4" aria-hidden="true" /> Mở Cloud Phone
-          </a>
-          <Link href="/pricing" prefetch={false} className={buttonClass({ variant: "secondary" })}>
-            <Gem className="size-4" aria-hidden="true" /> VIP {vnd(f.amount)} / {f.days} ngày
+          <Link href="/" prefetch={false} className={buttonClass({ variant: "primary" })} data-testid="about-open-home">
+            <LayoutGrid className="size-4" aria-hidden="true" /> Vào sảnh tiện ích
           </Link>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/?app=huyenhoc&tab=nhatky" className={buttonClass({ variant: "secondary" })}>
+            <Sparkles className="size-4" aria-hidden="true" /> Quẻ sáng hôm nay
+          </a>
         </div>
         <ul className="mt-7 flex flex-wrap gap-2 text-sm text-stone-300" aria-label="Điểm nổi bật">
-          {["Android 14 thật", "Không cài đặt", `${f.minutes} phút / phiên`, "Dùng xong xoá sạch", "Thanh toán VietQR"].map((t) => (
+          {["Miễn phí", "Không cài đặt", "Dữ liệu trên máy bạn", "Dùng được khi mất mạng", "AI tiếng Việt"].map((t) => (
             <li key={t} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
               <BadgeCheck className="size-3.5 text-emerald-300" aria-hidden="true" /> {t}
             </li>
@@ -128,46 +130,26 @@ export default function AboutPage() {
       </div>
 
       <div className="mt-14">
-        <Section icon={Sparkles} title="Dùng Cloud Phone để làm gì?" id="cong-dung">
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {USES.map((u) => (
-              <li key={u.title} className="glass-fill neon-frame flex gap-4 rounded-panel p-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-white/10 bg-white/[0.04]">
-                  <u.icon className="size-5 text-emerald-300" strokeWidth={1.5} aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block font-medium text-stone-100">{u.title}</span>
-                  <span className="mt-1 block text-sm leading-normal text-stone-400">{u.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section icon={Power} title="Bắt đầu trong 3 bước" id="bat-dau">
-          <ol className="grid gap-3 sm:grid-cols-3">
-            {STEPS.map((st, i) => (
-              <li key={st.title} className="glass-fill neon-frame rounded-panel p-4">
-                <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-accent-300">
-                  <st.icon className="size-4" aria-hidden="true" /> Bước {i + 1}
-                </span>
-                <span className="mt-2 block font-medium text-stone-100">{st.title}</span>
-                <span className="mt-1 block text-sm leading-normal text-stone-400">{st.text}</span>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        <Section icon={Timer} title="Thông số và hạn mức" id="thong-so">
-          <dl className="glass-fill neon-frame divide-y divide-[var(--hairline)] rounded-panel">
-            {specs.map(([k, v]) => (
-              <div key={k} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:gap-6">
-                <dt className="shrink-0 text-sm font-medium text-stone-200 sm:w-40">{k}</dt>
-                <dd className="text-sm text-stone-300">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
+        {GROUPS.map((g) => (
+          <Section key={g.id} icon={g.icon} title={g.title} id={g.id}>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {g.apps.map((a) => (
+                <li key={a.name}>
+                  {/* Tai lai toan trang: Desktop doc ?app= khi khoi dong -> mo thang ung dung */}
+                  <a href={a.href} className="glass-fill neon-frame flex h-full gap-4 rounded-panel p-4 transition hover:neon-frame-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-white/10 bg-white/[0.04]">
+                      <a.icon className={`size-5 ${a.tint}`} strokeWidth={1.5} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block font-medium text-stone-100">{a.name}</span>
+                      <span className="mt-1 block text-sm leading-normal text-stone-400">{a.text}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ))}
 
         <Section icon={ShieldCheck} title="Câu hỏi thường gặp" id="hoi-dap">
           <div className="space-y-2">
@@ -181,25 +163,6 @@ export default function AboutPage() {
               </details>
             ))}
           </div>
-        </Section>
-
-        <Section icon={Command} title="Ngoài Cloud Phone" id="ung-dung">
-          <p className="mb-5 max-w-3xl leading-relaxed text-stone-300">
-            Cloud Phone nằm trong một hệ điều hành web nhỏ phong cách dark-fantasy. Mở sảnh là có đồng hồ, Lời sấm mỗi ngày và các ứng dụng miễn phí:
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {APPS.map((a) => (
-              <li key={a.name} className="glass-fill neon-frame flex gap-4 rounded-panel p-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-white/10 bg-white/[0.04]">
-                  <a.icon className={`size-5 ${a.tint}`} strokeWidth={1.5} aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block font-medium text-stone-100">{a.name}</span>
-                  <span className="mt-1 block text-sm leading-normal text-stone-400">{a.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
         </Section>
 
         <Section icon={Palette} title="Bốn giao diện" id="giao-dien">
@@ -243,7 +206,7 @@ export default function AboutPage() {
 
         <Section icon={ShieldCheck} title="Riêng tư và dữ liệu" id="rieng-tu">
           <ul className="max-w-3xl list-disc space-y-2 pl-5 leading-relaxed text-stone-300 marker:text-accent-400">
-            <li>Không cần tài khoản để dùng sảnh: phim, bookmark, ghi chú và giao diện lưu trong trình duyệt của bạn.</li>
+            <li>Không cần tài khoản: ghi chú, việc cần làm, nhật ký, phim, bookmark và giao diện lưu trong trình duyệt của bạn.</li>
             <li>Đăng nhập chỉ lưu Telegram ID và username. Không quảng cáo theo dõi, không bán dữ liệu.</li>
             <li>
               Chi tiết trong{" "}
@@ -255,14 +218,13 @@ export default function AboutPage() {
 
         <section aria-label="Bắt đầu" className="glass-fill neon-frame mt-14 flex flex-col items-start gap-4 rounded-panel p-6 sm:flex-row sm:items-center">
           <Flame className="size-6 shrink-0 text-accent-300" aria-hidden="true" />
-          <p className="flex-1 text-stone-300">Một chiếc Android thật đang chờ trong đám mây.</p>
+          <p className="flex-1 text-stone-300">Mọi thứ bạn cần mỗi ngày, gói gọn trong một trang.</p>
           <div className="flex flex-wrap gap-2">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/?app=phone" className={buttonClass({ variant: "primary" })}>
-              <Smartphone className="size-4" aria-hidden="true" /> Mở Cloud Phone
-            </a>
-            <Link href="/" prefetch={false} className={buttonClass({ variant: "secondary" })}>
+            <Link href="/" prefetch={false} className={buttonClass({ variant: "primary" })}>
               Vào sảnh <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+            <Link href="/pricing" prefetch={false} className={buttonClass({ variant: "secondary" })}>
+              <Command className="size-4" aria-hidden="true" /> Gói VIP
             </Link>
           </div>
         </section>

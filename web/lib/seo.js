@@ -3,17 +3,18 @@
 import { siteOrigin } from "./site";
 
 export const SITE_URL = siteOrigin();
-export const SITE_NAME = "Tộc vinhuni";
-export const SITE_TAGLINE = "Cloud Phone Android ngay trong trình duyệt";
+export const SITE_NAME = "Nguyễn Trọng Đại";
+export const SITE_TAGLINE = "Mọi tiện ích trong một trang web";
 export const SITE_DESCRIPTION =
-  "Tộc vinhuni Cloud Phone: điện thoại Android 14 thật trên đám mây, mở ngay trong trình duyệt trên máy tính hay iPhone – không cài đặt, dùng xong tự xoá. Kèm Rạp phim, Máy tính, Kho dữ liệu, Trạm Game trong một WebOS dark-fantasy.";
+  "Nguyễn Trọng Đại: trang web đa tiện ích chạy ngay trong trình duyệt – Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game, điện thoại Android trên mây và nhiều hơn nữa. Không cần cài đặt.";
 export const SITE_KEYWORDS = [
-  "Tộc vinhuni", "cloud phone", "điện thoại ảo Android", "Android online", "Android trên trình duyệt", "cloud Android",
-  "máy ảo Android", "Android 14", "WebOS", "rạp phim online", "trạm game cổ điển", "PWA",
+  "Nguyễn Trọng Đại", "web tiện ích", "tiện ích online", "tử vi", "tarot", "kinh dịch", "xem ngày tốt", "lịch vạn niên",
+  "hợp tuổi", "giải mộng", "AI viết caption", "dịch thuật AI", "ghi chú", "pomodoro", "giá vàng", "tỷ giá", "đổi đơn vị",
+  "rạp phim online", "trạm game cổ điển", "cloud phone", "PWA",
 ];
-export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Tộc vinhuni – Cloud Phone Android ngay trong trình duyệt, trong một WebOS dark-fantasy" };
+export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Nguyễn Trọng Đại – mọi tiện ích trong một trang web" };
 
-/** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Tộc vinhuni"), canonical, OG/Twitter. */
+/** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Nguyễn Trọng Đại"), canonical, OG/Twitter. */
 export function pageMeta({ title, description, path, index = true }) {
   return {
     title,

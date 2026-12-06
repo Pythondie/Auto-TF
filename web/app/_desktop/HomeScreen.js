@@ -4,7 +4,7 @@
 // Moi chuc nang khac nam trong cua so ung dung (mo tu icon / Dock / Ctrl K).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Gamepad2, Smartphone } from "lucide-react";
+import { ArrowRight, BookHeart, CalendarDays, Clapperboard, Coins, Gamepad2, NotebookPen, PenLine } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { useDesktop } from "./DesktopContext";
 import { useDealsHidden } from "../_lib/deals";
@@ -43,30 +43,40 @@ const FOOTER = [
   { href: "/dieu-khoan", label: "Điều khoản" },
 ];
 
-/** The gioi thieu tinh nang chu luc ngay o sanh: nguoi moi thay ngay web dung de lam gi. Render tu server (khong CLS). */
-function CloudPhoneCard({ onOpen, onPrefetch }) {
+// Loi tat toi cac tien ich hay dung nhat (web da tien ich). payload.tab -> mo dung tab trong ung dung.
+const QUICK = [
+  { app: "huyenhoc", tab: "nhatky", label: "Quẻ sáng", icon: BookHeart },
+  { app: "huyenhoc", tab: "ngaytot", label: "Ngày tốt", icon: CalendarDays },
+  { app: "aiwrite", label: "AI Viết", icon: PenLine },
+  { app: "notes", label: "Ghi chú", icon: NotebookPen },
+  { app: "tienich", label: "Giá vàng", icon: Coins },
+  { app: "cinema", label: "Rạp phim", icon: Clapperboard },
+];
+
+/** The "Moi tien ich trong mot trang": nguoi moi thay ngay web dung de lam gi. Render tu server (khong CLS). */
+function QuickCard({ onOpen, onPrefetch }) {
   return (
-    <section aria-labelledby="cloud-phone-h" data-testid="home-cloud-phone"
+    <section aria-labelledby="quick-h" data-testid="home-quick"
       className="glass-fill neon-frame w-full max-w-md rounded-panel p-4 text-left backdrop-blur-md motion-safe:animate-icon-in [animation-delay:120ms]">
-      <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-emerald-300/20 bg-emerald-400/[0.08]">
-          <Smartphone className="size-5 text-emerald-300" strokeWidth={1.5} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h2 id="cloud-phone-h" className="font-medium text-stone-100">Cloud Phone</h2>
-          <p className="mt-0.5 text-sm leading-snug text-stone-400">Điện thoại Android 14 thật trên đám mây – mở ngay trong trình duyệt, không cài đặt.</p>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onOpen} onPointerEnter={onPrefetch} onFocus={onPrefetch}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-emerald-300/30 bg-emerald-400/[0.12] px-3.5 text-sm font-medium text-emerald-100 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-          <Smartphone className="size-4" aria-hidden="true" /> Mở Cloud Phone
-        </button>
-        <Link href="/gioi-thieu" prefetch={false}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.04] px-3.5 text-sm text-stone-300 transition hover:text-accent-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-          Tìm hiểu <ArrowRight className="size-4" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="quick-h" className="font-medium text-stone-100">Mọi tiện ích trong một trang</h2>
+        <Link href="/gioi-thieu" prefetch={false} aria-label="Xem tất cả tiện ích"
+          className="inline-flex min-h-9 items-center gap-1 rounded-control px-2 text-sm text-stone-300 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          Tất cả <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
+      <ul className="mt-3 grid grid-cols-3 gap-2">
+        {QUICK.map((q) => (
+          <li key={q.label}>
+            <button type="button" onClick={() => onOpen(q)} onPointerEnter={() => onPrefetch(q.app)} onFocus={() => onPrefetch(q.app)}
+              data-testid={`home-quick-${q.tab || q.app}`}
+              className="flex min-h-16 w-full flex-col items-center justify-center gap-1.5 rounded-control border border-white/10 bg-white/[0.04] px-2 py-2 text-xs text-stone-200 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+              <q.icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
+              {q.label}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -83,11 +93,11 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
 
   return (
     <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-36 pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
-      <h1 className="sr-only">Tộc vinhuni · Cloud Phone Android ngay trong trình duyệt</h1>
+      <h1 className="sr-only">Nguyễn Trọng Đại · Mọi tiện ích trong một trang web</h1>
       <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
         <Clock />
         <DailyQuote initialQuote={initialQuote} />
-        <CloudPhoneCard onOpen={() => openApp("phone")} onPrefetch={() => prefetchApp?.("phone")} />
+        <QuickCard onOpen={(q) => openApp(q.app, q.tab ? { tab: q.tab } : undefined)} onPrefetch={(id) => prefetchApp?.(id)} />
       </section>
 
       <nav aria-label="Ứng dụng" data-testid="desktop-icons"

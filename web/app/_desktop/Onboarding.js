@@ -17,8 +17,8 @@ const Kbd = ({ children }) => (
 const STEPS = [
   {
     icon: Flame,
-    title: "Chào mừng tới Tộc vinhuni",
-    description: "Cloud Phone Android và một hệ điều hành nhỏ ngay trong trình duyệt.",
+    title: "Chào mừng tới Nguyễn Trọng Đại",
+    description: "Mọi tiện ích bạn cần mỗi ngày, gói gọn trong một trang web.",
     body: (
       <ul className="space-y-3">
         <li className="flex gap-3">
@@ -27,7 +27,7 @@ const STEPS = [
         </li>
         <li className="flex gap-3">
           <MousePointerClick className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />
-          <span><strong className="text-stone-100">Cloud Phone</strong>: điện thoại Android 14 thật trên đám mây, mở trong ứng dụng Điện thoại ảo. Kèm Rạp phim, Máy tính, Kho dữ liệu…</span>
+          <span><strong className="text-stone-100">Tử vi, Tarot, xem ngày tốt</strong>, AI viết, ghi chú, Pomodoro, giá vàng, tỷ giá, rạp phim, trạm game… mỗi thứ là một cửa sổ.</span>
         </li>
         <li className="flex gap-3">
           <Flame className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />

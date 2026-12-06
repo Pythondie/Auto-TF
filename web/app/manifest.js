@@ -1,11 +1,11 @@
 // Web App Manifest -> /manifest.webmanifest (Next tu chen <link rel="manifest">).
-// Cho phep "Cai dat" Toc vinhuni nhu ung dung tren dien thoai / may tinh.
+// Cho phep "Cai dat" Nguyen Trong Dai nhu ung dung tren dien thoai / may tinh.
 export default function manifest() {
   return {
     id: "/",
-    name: "Tộc vinhuni · Auto-TF",
-    short_name: "Tộc vinhuni",
-    description: "Cloud Phone: điện thoại Android 14 thật trên đám mây, mở ngay trong trình duyệt. Kèm Rạp phim, Máy tính, Kho dữ liệu, Trạm Game.",
+    name: "Nguyễn Trọng Đại",
+    short_name: "Nguyễn Trọng Đại",
+    description: "Mọi tiện ích trong một trang web: Tử vi, Tarot, Kinh Dịch, xem ngày, AI viết, ghi chú, giá vàng, tỷ giá, rạp phim, trạm game, điện thoại trên mây…",
     lang: "vi",
     start_url: "/?source=pwa",
     scope: "/",
@@ -21,11 +21,11 @@ export default function manifest() {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Cloud Phone", url: "/?app=phone", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Quẻ sáng · Nhật ký", url: "/?app=huyenhoc&tab=nhatky", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "AI Viết", url: "/?app=aiwrite", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Ghi chú", url: "/?app=notes", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Giá vàng · Tỷ giá", url: "/?app=tienich", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Rạp phim", url: "/?app=cinema", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Pomodoro", url: "/?app=pomodoro", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Hệ thống", url: "/?app=system", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Giới thiệu", url: "/gioi-thieu", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

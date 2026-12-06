@@ -6,7 +6,7 @@
 const W = 1080;
 const H = 1920;
 const PAD = 84;
-const SITE = "Tộc vinhuni";
+const SITE = "Nguyễn Trọng Đại";
 
 const loadImage = (src) => new Promise((resolve) => {
   const img = new Image();

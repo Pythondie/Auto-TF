@@ -76,7 +76,7 @@ function LibraryRow({ initial = null }) {
     return (
       <section className="mt-10" aria-labelledby="lib-h" aria-busy={!ready}>
         <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-display text-2xl text-stone-100">
-          <Library className="size-5 text-accent-200/80" /> Thư viện Tộc vinhuni
+          <Library className="size-5 text-accent-200/80" /> Thư viện Nguyễn Trọng Đại
         </h2>
         {ready ? (
           <div className="relative grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -105,7 +105,7 @@ function LibraryRow({ initial = null }) {
   return (
     <section className="mt-10" aria-labelledby="lib-h">
       <h2 id="lib-h" className="mb-4 flex items-center gap-2 font-display text-2xl text-stone-100">
-        <Library className="size-5 text-accent-200/80" /> Thư viện Tộc vinhuni
+        <Library className="size-5 text-accent-200/80" /> Thư viện Nguyễn Trọng Đại
         <span className="font-mono text-xs text-stone-500">{titles.length} tựa</span>
       </h2>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
