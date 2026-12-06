@@ -1,5 +1,6 @@
 "use client";
 // PWA phia trinh duyet: dang ky service worker, bat su kien "Cai dat ung dung", trang thai offline / bo nho.
+import { trustedScriptURL } from "./trusted-types";
 import { useSyncExternalStore } from "react";
 
 let state = {
@@ -52,7 +53,7 @@ export function initPwa() {
   }
   update({ sw: "registering" });
   const register = () => navigator.serviceWorker
-    .register("/sw.js", { scope: "/" })
+    .register(trustedScriptURL("/sw.js"), { scope: "/" })
     .then((reg) => navigator.serviceWorker.ready.then(() => reg))
     .then((reg) => {
       update({ sw: "active" });
