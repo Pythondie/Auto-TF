@@ -65,7 +65,7 @@ Bàn tay có khớp xuất hiện trên sân khấu, làm thay người dùng: c
 _Avoid_: hand image, con trỏ
 
 **Cánh tay quỷ**:
-Cánh tay dài nhiều khớp xương nối vào **Bàn tay quỷ**, chui ra từ mép sân khấu (trên, dưới, trái, phải, xiên từ góc) và uốn éo. Hướng chui ra quyết định hướng vết cào: tay từ trên/dưới cào dọc, tay từ trái/phải cào ngang.
+Cánh tay dài nhiều khớp xương nối vào **Bàn tay quỷ**, chui ra từ mép sân khấu (trên, dưới, trái, phải, xiên từ góc) và uốn éo. Hướng chui ra quyết định hướng vết cào: tay từ trên/dưới cào dọc, tay từ trái/phải cào ngang. Ở **Kinh Dịch** có một cánh tay chui từ mép trên hoặc xiên từ hai bên, cong xuống để bàn tay chĩa vào mâm xu.
 
 **Pha trò**:
 Chế độ AI chèn từ lóng và meme đang hot của giới trẻ vào lời luận giải. Mặc định bật.

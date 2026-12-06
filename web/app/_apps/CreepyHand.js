@@ -189,7 +189,7 @@ export default function CreepyHand({ ref, glow = "violet", initial = "relaxed", 
     <svg
       viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`}
       className={`block h-auto w-full overflow-visible ${className}`}
-      style={{ filter: shadow === "glow" ? `drop-shadow(0 0 10px ${tone}) drop-shadow(0 12px 18px rgba(0,0,0,0.7))` : "drop-shadow(0 7px 6px rgba(0,0,0,0.6))" }}
+      style={shadow === "glow" ? { filter: `drop-shadow(0 0 10px ${tone}) drop-shadow(0 12px 18px rgba(0,0,0,0.7))` } : undefined}
       aria-hidden="true"
       focusable="false"
     >
