@@ -5,7 +5,7 @@
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Compass, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
+import { Check, Compass, Crown, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune, profile as buildProfile } from "@/lib/tuvi";
 import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
@@ -13,7 +13,7 @@ import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
 import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
-import Button from "../_ui/Button";
+import Button, { buttonClass } from "../_ui/Button";
 
 const TABS = [
   { id: "tuvi", label: "Tử vi", icon: MoonStar },
@@ -410,6 +410,15 @@ function Tarot() {
   const [showHistory, setShowHistory] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
   const [humor, setHumor] = useStoredState("huyenhoc.humor", true);
+  // Luot AI hom nay: { unlimited } (VIP / admin) | { limit, remaining } (khach / thanh vien: 3 luot / ngay)
+  const [quota, setQuota] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    api("/api/tarot").then((r) => alive && setQuota(r.quota || null)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const limited = quota && !quota.unlimited && Number.isInteger(quota.remaining);
+  const exhausted = limited && quota.remaining <= 0;
 
   const shuffleDraw = () => {
     const r = draw(spread);
@@ -434,10 +443,12 @@ function Tarot() {
         body: JSON.stringify({ question: reading.question, spread: reading.spread, humor, cards: reading.cards.map((c) => ({ id: c.card.id, reversed: c.reversed })) }),
       });
       const data = res.reading;
+      if (res.quota) setQuota(res.quota);
       setAi({ status: "done", data, error: "" });
       setHistory((h) => (Array.isArray(h) ? h : []).map((x) => (x.at === reading.at ? { ...x, ai: data } : x)));
     } catch (err) {
-      setAi({ status: "error", data: null, error: err.message || "Không gọi được AI" });
+      if (err.data?.quota) setQuota(err.data.quota);
+      setAi({ status: "error", data: null, error: err.message || "Không gọi được AI", code: err.code });
     }
   };
 
@@ -503,9 +514,16 @@ function Tarot() {
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             {!allOpen && <Button size="sm" variant="secondary" onClick={() => setFlipped((f) => f.map(() => true))}>Lật tất cả</Button>}
-            <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
-              {ai.status === "done" ? "Luận giải lại bằng AI" : "Luận giải bằng AI"}
-            </Button>
+            {exhausted ? (
+              <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })} data-testid="tarot-ai-vip">
+                <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Hỏi tiếp với VIP
+              </a>
+            ) : (
+              <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
+                {ai.status === "done" ? "Luận giải lại bằng AI" : "Luận giải bằng AI"}
+                {limited && <span className="ml-1 tabular-nums opacity-70">· còn {quota.remaining}/{quota.limit}</span>}
+              </Button>
+            )}
             <button
               type="button"
               aria-pressed={humor}
@@ -522,7 +540,13 @@ function Tarot() {
           {ai.status === "error" && (
             <div role="alert" className="rounded-2xl border border-blood-500/30 bg-blood-500/[0.06] px-4 py-3 text-sm text-red-200">
               {ai.error}
-              <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
+              {ai.code === "quota_exceeded" ? (
+                <a href="/pricing" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}>
+                  <Crown className="size-4" aria-hidden="true" /> Xem gói VIP
+                </a>
+              ) : (
+                <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
+              )}
             </div>
           )}
           {ai.status === "done" && ai.data && <AiReading data={ai.data} />}

@@ -14,6 +14,7 @@ export const FREE_PERKS = [
   "Xem phim tối đa 720p",
   `Lưu tối đa ${FREE_LIMITS.media_items} phim / kênh và ${FREE_LIMITS.browser_bookmarks} bookmark – chỉ trên trình duyệt này (localStorage)`,
   "Vào phòng xem chung khi được mời (cần đăng nhập Telegram)",
+  "Tarot: 3 lượt luận giải bằng AI mỗi ngày",
   "Có banner giới thiệu VIP",
 ];
 
@@ -28,7 +29,8 @@ export function vipPerks(phone) {
     "Đồng bộ dữ liệu Cloud (Turso) tự động – dùng lại trên mọi thiết bị",
     "Mở khoá 1080p / 4K, Picture-in-Picture và phòng xem phim chung",
     "Trạm Game cổ điển: NES, SNES, GBA, Mega Drive…",
-    "Tự chỉnh màu kính & ánh sáng giao diện + theme “Hoàng kim”",
+    "Tarot: luận giải bằng AI không giới hạn mỗi ngày",
+    "Tự chỉnh màu kính & ánh sáng giao diện",
     `Lưu tới ${VIP_LIMITS.media_items.toLocaleString("vi-VN")} phim / kênh và ${VIP_LIMITS.browser_bookmarks} bookmark, không banner`,
   ];
 }

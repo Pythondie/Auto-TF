@@ -11,11 +11,10 @@ import { api } from "./api";
 import { readStore, writeStore } from "./storage";
 
 const KEY = "plan.v1";
-const THEME_KEY = "theme.pref"; // "gold" | "classic"
 const REFRESH_MS = 6 * 3_600_000; // kiem tra lai quyen / han VIP moi 6 gio
 const MEMBER_REFRESH_MS = 30 * 60_000; // thanh vien: 30 phut (VIP vua duoc duyet -> mo khoa nhanh)
 
-const GUEST = Object.freeze({ role: "guest", vip: false, until: null, at: 0, theme: "gold", name: "", themeConfig: null });
+const GUEST = Object.freeze({ role: "guest", vip: false, until: null, at: 0, name: "", themeConfig: null });
 let state = null;
 const listeners = new Set();
 
@@ -23,8 +22,8 @@ function emit() {
   listeners.forEach((fn) => fn());
 }
 
-function sanitize(raw, theme) {
-  if (!raw || typeof raw !== "object") return { ...GUEST, theme };
+function sanitize(raw) {
+  if (!raw || typeof raw !== "object") return { ...GUEST };
   const role = ["guest", "user", "vip", "admin"].includes(raw.role) ? raw.role : "guest";
   const until = Number(raw.until) || null;
   const vip = role === "admin" || (Boolean(raw.vip) && Boolean(until) && until > Date.now());
@@ -33,7 +32,6 @@ function sanitize(raw, theme) {
     vip,
     until,
     at: Number(raw.at) || 0,
-    theme,
     name: typeof raw.name === "string" ? raw.name.slice(0, 64) : "",
     themeConfig: vip ? parseThemeConfig(raw.themeConfig) : null, // het VIP -> bo theme tuy bien
   };
@@ -42,14 +40,13 @@ function sanitize(raw, theme) {
 function current() {
   if (state === null) {
     if (typeof window === "undefined") return GUEST;
-    const theme = readStore(THEME_KEY, "gold") === "classic" ? "classic" : "gold";
-    state = sanitize(readStore(KEY, null), theme);
+    state = sanitize(readStore(KEY, null));
   }
   return state;
 }
 
 /**
- * Ap theme len <html>: class "theme-gold" + bien CSS tuy bien cua VIP (--glass-bg, --glass-border, --glow-color).
+ * Ap theme len <html>: bien CSS tuy bien cua VIP (--glass-bg, --glass-border, --glow-color).
  * Ghi qua CSSOM (classList / style.setProperty) - KHONG phai thuoc tinh style inline trong HTML -> hop CSP nonce.
  * `preview` (trang /settings/theme): ap tam cau hinh dang chinh, chua luu.
  */
@@ -57,7 +54,7 @@ export function applyTheme(preview) {
   if (typeof document === "undefined") return;
   const p = current();
   const root = document.documentElement;
-  root.classList.toggle("theme-gold", p.vip && p.theme === "gold");
+  root.classList.remove("theme-gold"); // theme "Hoang kim" da bo - don class con sot tu phien cu
   // Mau kinh tuy bien cua VIP chi ap tren theme mac dinh (Tro Tan): 3 theme con lai co bang mau rieng
   // (vd. Co Tu nen giay sang) -> ghi de --glass-bg toi se lam vo theme.
   const siteTheme = root.dataset.theme || "pha-le";
@@ -81,7 +78,6 @@ export function setThemeConfig(config) {
 
 /** Cap nhat ban sao tu phan hoi /api/me. */
 export function setPlan(me) {
-  const prev = current();
   state = sanitize({
     role: me?.role,
     vip: me?.vip,
@@ -89,16 +85,8 @@ export function setPlan(me) {
     at: Date.now(),
     name: me?.role === "admin" ? "Admin" : me?.user?.username || "",
     themeConfig: me?.user?.themeConfig || null,
-  }, prev.theme);
+  });
   writeStore(KEY, { role: state.role, vip: state.vip, until: state.until, at: state.at, name: state.name, themeConfig: state.themeConfig });
-  applyTheme();
-  emit();
-}
-
-export function setThemePref(theme) {
-  const p = current();
-  state = { ...p, theme: theme === "classic" ? "classic" : "gold" };
-  writeStore(THEME_KEY, state.theme);
   applyTheme();
   emit();
 }

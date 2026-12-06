@@ -14,6 +14,7 @@ import { github, sendTelegram } from "./server";
 import { tick } from "./autopilot";
 import { discoverAutomations } from "./workflow-catalog";
 import { instaboxDigest } from "./instabox";
+import { purgeOldQuota } from "./tarot-quota";
 
 export const CHECK_TIMEOUT_MS = 4000;
 const MAX_CHECKS = 150;
@@ -179,14 +180,15 @@ export function formatReport(r) {
 
 export async function runMaintenance({ notify = true } = {}) {
   const now = Date.now();
-  const [otp, streams, autopilot, instabox] = await Promise.all([
+  const [otp, streams, autopilot, instabox, tarotQuota] = await Promise.all([
     settle(() => purgeExpiredOtp(now)),
     settle(() => checkSharedStreams(now)),
     settle(() => tick({ notify: false })),
     settle(() => instaboxDigest(now)),
+    settle(() => purgeOldQuota(now)),
   ]);
   const workflows = await settle(() => workflowStats24h(now));
-  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows, instabox };
+  const report = { at: new Date(now).toISOString(), otp, streams, autopilot, workflows, instabox, tarotQuota };
   report.text = formatReport(report);
   if (notify) {
     report.telegram = await settle(async () => {

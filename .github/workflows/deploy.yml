@@ -561,6 +561,12 @@ jobs:
           if [ "$code" = 200 ] && ! jq -e '.quote | length > 0' quote.json >/dev/null 2>&1; then code="200-khong-co-quote"; fi
           [ "$code" = 200 ] && ok+=("Daily Quote (nguon: $(jq -r '.source' quote.json))") || soft "/api/daily-quote" 200 "$code"
 
+          # Tarot: khach co han ngach 3 luot AI / ngay (doc trang thai, khong ton luot)
+          code=$(curl -s -o tarot.json -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/tarot")
+          if [ "$code" = 200 ] && ! jq -e '.quota.limit == 3 and (.quota.remaining | type == "number")' tarot.json >/dev/null 2>&1; then code="200-$(head -c 80 tarot.json)"; fi
+          [ "$code" = 200 ] && ok+=("Tarot khach: con $(jq -r '.quota.remaining' tarot.json)/3 luot AI hom nay") || soft "/api/tarot han ngach khach" 200 "$code"
+
           # Anh nen toi gian (qua /_next/image tu wallpaperaccess.com): moi anh phai tra ve anh WebP
           if [ -f lib/wallpapers.js ]; then
             wp_ok=0; wp_bad=()

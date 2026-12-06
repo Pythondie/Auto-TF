@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           <Bullets items={[
             <>Địa chỉ IP: dùng tạm để chống spam (giới hạn số lượt truy cập mỗi phút) và trong nhật ký kỹ thuật của nhà cung cấp hosting.</>,
             <>Phim, bookmark, ghi chú, lịch sử máy tính, giao diện bạn chọn, ngày sinh bạn nhập ở Tử vi, việc cần làm và thống kê Pomodoro: <B>chỉ lưu trên trình duyệt của bạn</B> (localStorage / IndexedDB), không gửi lên máy chủ.</>,
-            <>Khi bạn bấm <B>Luận giải bằng AI</B> ở Tarot: câu hỏi bạn gõ và tên các lá bài được gửi tới nhà cung cấp AI để tạo câu trả lời (không kèm ngày sinh hay tài khoản). Chúng tôi không lưu câu hỏi hay câu trả lời trên máy chủ.</>,
+            <>Khi bạn bấm <B>Luận giải bằng AI</B> ở Tarot: câu hỏi bạn gõ và tên các lá bài được gửi tới nhà cung cấp AI để tạo câu trả lời (không kèm ngày sinh hay tài khoản). Chúng tôi không lưu câu hỏi hay câu trả lời trên máy chủ; chỉ lưu số lượt đã dùng trong ngày (theo tài khoản, hoặc mã trình duyệt và địa chỉ IP đã băm một chiều với khách), tự xoá sau 1 ngày.</>,
           ]} />
           <p><B>Khi bạn đăng nhập bằng Telegram:</B></p>
           <Bullets items={[
@@ -75,6 +75,7 @@ export default function PrivacyPage() {
             <><Code>atf_csrf</Code>: chống tấn công giả mạo yêu cầu (CSRF).</>,
             <><Code>atf_theme2</Code>: nhớ giao diện bạn chọn.</>,
             <><Code>atf_onb</Code>: nhớ bạn đã xem hướng dẫn lần đầu.</>,
+            <><Code>atf_tid</Code>: mã ngẫu nhiên của trình duyệt để đếm lượt luận giải Tarot bằng AI miễn phí mỗi ngày (không gắn với danh tính).</>,
           ]} />
           <p>Không có cookie quảng cáo. Khi bạn bấm vào link mua hàng ở Góc Deal, Shopee có thể đặt cookie riêng của họ (xem mục Liên kết tiếp thị trong Điều khoản).</p>
         </>
