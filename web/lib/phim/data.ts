@@ -8,6 +8,7 @@ import { cache } from "react";
 import type { PhimDetail, PhimFilters, PhimList, PhimListParams } from "./types";
 import { detailRequest, EMPTY_FILTERS, filtersRequest, listRequest, normalizeDetail, normalizeFilters, normalizeList, sourceConfig, type SourceConfig } from "./normalize";
 import { fetchJson, PhimError, toPhimError } from "./upstream";
+import { checkHealth, HEALTH_TTL, probe, type Health } from "./health";
 import { SITE_URL } from "@/lib/seo";
 
 export const LIST_TTL = 3600;
@@ -15,24 +16,24 @@ export const DETAIL_TTL = 6 * 3600;
 const USER_AGENT = `PhimModule/1.0 (+${SITE_URL}/phim)`;
 
 const cachedList = unstable_cache(
-  async (cfg: SourceConfig, p: PhimListParams): Promise<PhimList> => normalizeList(await fetchJson(listRequest(p, cfg.base), { userAgent: USER_AGENT }), p.page),
-  ["phim-list-v2"],
+  async (cfg: SourceConfig, p: PhimListParams): Promise<PhimList> => normalizeList(await fetchJson(listRequest(p, cfg.base), { userAgent: USER_AGENT }), p.page, cfg.base),
+  ["phim-list-v3"],
   { revalidate: LIST_TTL, tags: ["phim"] },
 );
 
 const cachedDetail = unstable_cache(
   async (cfg: SourceConfig, slug: string): Promise<PhimDetail> => {
-    const d = normalizeDetail(await fetchJson(detailRequest(slug, cfg.base), { userAgent: USER_AGENT }), slug, cfg.embedHosts);
+    const d = normalizeDetail(await fetchJson(detailRequest(slug, cfg.base), { userAgent: USER_AGENT }), slug, cfg.embedHosts, cfg.base);
     if (!d) throw new PhimError("NOT_FOUND");
     return d;
   },
-  ["phim-detail-v2"],
+  ["phim-detail-v3"],
   { revalidate: DETAIL_TTL, tags: ["phim"] },
 );
 
 const cachedFilters = unstable_cache(
-  async (cfg: SourceConfig): Promise<PhimFilters> => normalizeFilters(await fetchJson(filtersRequest(cfg.base), { userAgent: USER_AGENT, retries: 0 })),
-  ["phim-filters-v2"],
+  async (url: string): Promise<PhimFilters> => normalizeFilters(await fetchJson(url, { userAgent: USER_AGENT, retries: 0 })),
+  ["phim-filters-v3"],
   { revalidate: DETAIL_TTL, tags: ["phim"] },
 );
 
@@ -63,13 +64,27 @@ export const getDetail = cache(async (slug: string): Promise<PhimDetail> => {
   }
 });
 
-/** Bo loc the loai / quoc gia (endpoint tuy chon cua nguon). Loi / khong co -> chi con loc theo nam. */
+/** Bo loc the loai / quoc gia (neu nguon co endpoint). Loi / khong co -> chi con loc theo nam, khong goi mang. */
 export const getFilters = cache(async (): Promise<PhimFilters> => {
   const cfg = sourceConfig();
-  if (!cfg) return EMPTY_FILTERS;
+  const url = cfg ? filtersRequest(cfg.base) : null;
+  if (!url) return EMPTY_FILTERS;
   try {
-    return await cachedFilters(cfg);
+    return await cachedFilters(url);
   } catch {
     return EMPTY_FILTERS;
   }
 });
+
+// Health-check link nhung: cache 6 gio / URL (ca "unknown"); referer = trang goc cua minh.
+const cachedProbe = unstable_cache(async (url: string): Promise<Health> => probe(url, { referer: `${SITE_URL}/` }), ["phim-health-v1"], {
+  revalidate: HEALTH_TTL,
+  tags: ["phim"],
+});
+
+/** { [urlHash]: ok|dead|unknown }. Nguon chua cau hinh -> {}. */
+export async function getEmbedHealth(urls: unknown[]): Promise<Record<string, Health>> {
+  const cfg = sourceConfig();
+  if (!cfg) return {};
+  return checkHealth(urls, { embedHosts: cfg.embedHosts, referer: `${SITE_URL}/`, probeFn: cachedProbe });
+}

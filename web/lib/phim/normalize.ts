@@ -1,22 +1,25 @@
 // ============================================================================
-// NGUON PHIM - file DUY NHAT biet ve nguon: URL truy van + map JSON tho -> shape chuan (lib/phim/types.ts).
-// KHONG co nguon mac dinh: ENV trong / sai dinh dang -> sourceConfig() = null -> module o trang thai BAO TRI
-// (khong am tham fallback sang nguon khac -> loi cau hinh ENV luon lo ra).
+// NGUON PHIM (adapter nguonc) - file DUY NHAT biet ve nguon: URL truy van + map JSON tho -> shape chuan (lib/phim/types.ts).
+// KHONG co nguon mac dinh: ENV trong / sai dinh dang -> sourceConfig() = null -> module o trang thai BAO TRI.
 //
 // ENV (chi doc phia server):
-//   PHIM_SOURCE_URL   bat buoc. Goc API metadata JSON, https. Vd: https://api.vi-du.com/v1
-//   PHIM_EMBED_HOSTS  tuy chon. Danh sach host duoc phep nhung iframe, cach nhau dau phay. Trong = moi host https.
+//   PHIM_SOURCE_URL   bat buoc. Goc API, https. Vd: https://phim.nguonc.com/api
+//   PHIM_EMBED_HOSTS  tuy chon. Host duoc phep nhung iframe, cach nhau dau phay (gom subdomain). Trong = moi host https.
 //
-// Hop dong goi (sua listRequest / detailRequest neu API that khac path):
-//   GET {PHIM_SOURCE_URL}/list?page=&q=&cat=&country=&year=   -> { items[], pagination }
-//   GET {PHIM_SOURCE_URL}/detail/{slug}                        -> { slug, title, servers[] ... }
-//   GET {PHIM_SOURCE_URL}/filters  (tuy chon)                  -> { categories[], countries[] }
-// Doi nguon co shape khac: chi sua cac ham normalize* trong file nay, giu nguyen chu ky ham.
+// Path goi (theo uu tien, chi 1 bo loc / lan vi nguon khong ho tro ket hop):
+//   q       -> GET {base}/films/search?keyword=&page=
+//   cat     -> GET {base}/films/the-loai/{cat}?page=
+//   country -> GET {base}/films/quoc-gia/{country}?page=
+//   year    -> GET {base}/films/nam-phat-hanh/{year}?page=
+//   (khong) -> GET {base}/films/phim-moi-cap-nhat?page=
+//   chi tiet-> GET {base}/film/{slug}
+//   bo loc  -> nguon khong co endpoint -> chi loc theo nam (khong goi mang).
+// Truong m3u8 cua nguon bi BO QUA (chi nhung iframe "embed", khong bao gio dung luong video truc tiep).
 // ============================================================================
 import type { FilterOption, PhimDetail, PhimEpisode, PhimFilters, PhimList, PhimListItem, PhimListParams, PhimServer } from "./types";
 import { urlHash } from "./hash";
 
-export const PAGE_SIZE = 24;
+export const PAGE_SIZE = 10;
 
 export interface SourceConfig {
   base: string;
@@ -26,10 +29,10 @@ export interface SourceConfig {
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** URL hop le: https, hoac http CHI cho may cuc bo (kiem thu). */
-export function safeUrl(raw: unknown): URL | null {
+export function safeUrl(raw: unknown, relativeTo?: string): URL | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
-    const u = new URL(raw.trim());
+    const u = new URL(raw.trim(), relativeTo);
     if (u.username || u.password) return null;
     if (u.protocol === "https:") return u;
     if (u.protocol === "http:" && LOCAL_HOSTS.has(u.hostname)) return u;
@@ -49,16 +52,17 @@ export function sourceConfig(env: Record<string, string | undefined> = process.e
 
 // ---------------------------------------------------------------------------- URL truy van
 export function listRequest(p: PhimListParams, base: string): string {
-  const s = new URLSearchParams({ page: String(p.page) });
-  if (p.q) s.set("q", p.q);
-  if (p.cat) s.set("cat", p.cat);
-  if (p.country) s.set("country", p.country);
-  if (p.year) s.set("year", String(p.year));
-  return `${base}/list?${s}`;
+  const page = `page=${p.page}`;
+  if (p.q) return `${base}/films/search?${new URLSearchParams({ keyword: p.q })}&${page}`;
+  if (p.cat) return `${base}/films/the-loai/${encodeURIComponent(p.cat)}?${page}`;
+  if (p.country) return `${base}/films/quoc-gia/${encodeURIComponent(p.country)}?${page}`;
+  if (p.year) return `${base}/films/nam-phat-hanh/${p.year}?${page}`;
+  return `${base}/films/phim-moi-cap-nhat?${page}`;
 }
 
-export const detailRequest = (slug: string, base: string): string => `${base}/detail/${encodeURIComponent(slug)}`;
-export const filtersRequest = (base: string): string => `${base}/filters`;
+export const detailRequest = (slug: string, base: string): string => `${base}/film/${encodeURIComponent(slug)}`;
+/** Nguon khong co endpoint bo loc -> null (data.ts tra EMPTY_FILTERS, khong goi mang). */
+export const filtersRequest = (_base: string): string | null => null;
 
 // ---------------------------------------------------------------------------- tien ich doc JSON tho
 type Dict = Record<string, unknown>;
@@ -85,8 +89,11 @@ const yearOf = (v: unknown): number | null => {
 const SLUG_RE = /^[A-Za-z0-9][\w.-]{0,99}$/;
 const VALUE_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-/** Anh: chi https (CSP img-src https:) - tai TRUC TIEP tu nguon, khong proxy. */
-const imageUrl = (v: unknown): string => safeUrl(v)?.href ?? "";
+
+/** Anh: chi https (CSP img-src https:) - trinh duyet tai TRUC TIEP tu nguon, khong proxy. Duong dan tuong doi -> theo goc nguon. */
+const imageUrl = (v: unknown, base?: string): string => safeUrl(v, base)?.href ?? "";
+/** Poster: ban webp (nhe ~10 lan) truoc, png/jpg goc lam du phong. */
+const posterOf = (d: Dict, base?: string): string => imageUrl(d.poster_url_webp, base) || imageUrl(d.poster_url, base);
 
 /** Iframe: https + (neu co PHIM_EMBED_HOSTS) host nam trong danh sach cho phep. */
 export function embedAllowed(raw: unknown, hosts: string[]): string {
@@ -96,30 +103,43 @@ export function embedAllowed(raw: unknown, hosts: string[]): string {
   return u.href;
 }
 
+// nguonc: movie.category = { "1": { group: { name: "Thể loại" }, list: [{ name }] }, ... }
+function categoryGroup(cat: unknown, re: RegExp): string[] {
+  const groups = isDict(cat) ? Object.values(cat) : Array.isArray(cat) ? cat : [];
+  for (const g of groups) {
+    if (isDict(g) && isDict(g.group) && re.test(str(g.group.name, 40))) return list(g.list, 12);
+  }
+  return [];
+}
+const GROUP_GENRE = /th[eể]\s*lo[aạ]i/i;
+const GROUP_COUNTRY = /qu[oố]c\s*gia/i;
+const GROUP_YEAR = /^n[aă]m/i;
+
 // ---------------------------------------------------------------------------- danh sach
-function listItem(d: unknown): PhimListItem | null {
+function listItem(d: unknown, base?: string): PhimListItem | null {
   if (!isDict(d)) return null;
   const slug = str(d.slug, 100);
-  const title = str(d.title, 200);
+  const title = str(d.name, 200);
   if (!SLUG_RE.test(slug) || !title) return null;
   return {
     slug,
     title,
-    originalTitle: str(d.originalTitle, 200),
-    poster: imageUrl(d.poster),
-    year: yearOf(d.year),
+    originalTitle: str(d.original_name, 200),
+    poster: posterOf(d, base),
+    year: yearOf(d.year) ?? yearOf(categoryGroup(d.category, GROUP_YEAR)[0]),
     quality: str(d.quality, 12),
-    lang: str(d.lang, 24),
-    episodeCount: intOrNull(d.episodeCount, 0, 100000),
+    lang: str(d.language, 24),
+    episodeCount: intOrNull(d.total_episodes, 0, 100000),
   };
 }
 
-export function normalizeList(raw: unknown, page: number): PhimList {
+export function normalizeList(raw: unknown, page: number, base?: string): PhimList {
   const root = isDict(raw) ? raw : {};
-  const items = (Array.isArray(root.items) ? root.items : []).map(listItem).filter((x): x is PhimListItem => x !== null).slice(0, 60);
-  const pg = isDict(root.pagination) ? root.pagination : {};
-  const totalItems = intOrNull(pg.totalItems, 0, 10_000_000) ?? items.length;
-  const totalPages = Math.min(500, Math.max(1, intOrNull(pg.totalPages, 1, 100000) ?? Math.ceil(totalItems / PAGE_SIZE)));
+  const items = (Array.isArray(root.items) ? root.items : []).map((d) => listItem(d, base)).filter((x): x is PhimListItem => x !== null).slice(0, 60);
+  const pg = isDict(root.paginate) ? root.paginate : {};
+  const perPage = intOrNull(pg.items_per_page, 1, 100) ?? PAGE_SIZE;
+  const totalItems = intOrNull(pg.total_items, 0, 10_000_000) ?? items.length;
+  const totalPages = Math.min(500, Math.max(1, intOrNull(pg.total_page, 1, 100000) ?? Math.ceil(totalItems / perPage)));
   return { items, pagination: { page, totalPages, totalItems } };
 }
 
@@ -173,11 +193,12 @@ export function durationText(v: unknown): string {
   return h ? `${h} giờ${m ? ` ${m} phút` : ""}` : `${m} phút`;
 }
 
+// nguonc: movie.episodes[] = { server_name, items: [{ name, slug, embed, m3u8 }] } -> chi lay "embed".
 function episodes(v: unknown, hosts: string[]): PhimEpisode[] {
   const out: PhimEpisode[] = [];
   for (const e of Array.isArray(v) ? v : []) {
     if (!isDict(e)) continue;
-    const embedUrl = embedAllowed(e.embedUrl, hosts);
+    const embedUrl = embedAllowed(e.embed, hosts);
     if (!embedUrl || out.some((o) => o.embedUrl === embedUrl)) continue;
     out.push({ id: urlHash(embedUrl), name: str(e.name, 40) || `Tập ${out.length + 1}`, embedUrl });
     if (out.length >= 500) break;
@@ -185,35 +206,36 @@ function episodes(v: unknown, hosts: string[]): PhimEpisode[] {
   return out;
 }
 
-/** JSON chi tiet tho -> PhimDetail; null = khong hop le / sai slug (route tra NOT_FOUND). Server khong co tap hop le bi bo. */
-export function normalizeDetail(raw: unknown, slug: string, hosts: string[] = []): PhimDetail | null {
-  if (!isDict(raw)) return null;
-  const s = str(raw.slug, 100);
-  const title = str(raw.title, 200);
+/** JSON chi tiet tho ({ movie }) -> PhimDetail; null = khong hop le / sai slug (route tra NOT_FOUND). Server khong co tap hop le bi bo. */
+export function normalizeDetail(raw: unknown, slug: string, hosts: string[] = [], base?: string): PhimDetail | null {
+  const m = isDict(raw) && isDict(raw.movie) ? raw.movie : null;
+  if (!m) return null;
+  const s = str(m.slug, 100);
+  const title = str(m.name, 200);
   if (s !== slug || !SLUG_RE.test(s) || !title) return null;
 
-  const rawServers = Array.isArray(raw.servers) ? raw.servers : Array.isArray(raw.episodes) ? [{ name: "Server 1", episodes: raw.episodes }] : [];
   const servers: PhimServer[] = [];
-  rawServers.forEach((sv, i) => {
+  (Array.isArray(m.episodes) ? m.episodes : []).forEach((sv, i) => {
     if (!isDict(sv)) return;
-    const eps = episodes(sv.episodes, hosts);
-    if (eps.length) servers.push({ name: str(sv.name, 40) || `Server ${i + 1}`, episodes: eps });
+    const eps = episodes(sv.items, hosts);
+    if (eps.length) servers.push({ name: str(sv.server_name, 40) || `Server ${i + 1}`, episodes: eps });
   });
 
+  const poster = posterOf(m, base);
   return {
     slug: s,
     title,
-    originalTitle: str(raw.originalTitle, 200),
-    poster: imageUrl(raw.poster),
-    backdrop: imageUrl(raw.backdrop) || imageUrl(raw.poster),
-    description: plainText(str(raw.description, 20000)),
-    year: yearOf(raw.year),
-    duration: durationText(raw.duration),
-    quality: str(raw.quality, 12),
-    cast: list(raw.cast, 12),
-    director: list(raw.director, 3).join(", "),
-    genres: list(raw.genres, 8),
-    countries: list(raw.countries, 4),
+    originalTitle: str(m.original_name, 200),
+    poster,
+    backdrop: poster,
+    description: plainText(str(m.description, 20000)),
+    year: yearOf(m.year) ?? yearOf(categoryGroup(m.category, GROUP_YEAR)[0]),
+    duration: durationText(m.time),
+    quality: str(m.quality, 12),
+    cast: list(m.casts, 12),
+    director: list(m.director, 3).join(", "),
+    genres: categoryGroup(m.category, GROUP_GENRE).slice(0, 8),
+    countries: categoryGroup(m.category, GROUP_COUNTRY).slice(0, 4),
     episodes: servers[0]?.episodes ?? [],
     servers: servers.slice(0, 8),
   };

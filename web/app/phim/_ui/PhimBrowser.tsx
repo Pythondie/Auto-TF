@@ -280,7 +280,11 @@ export default function PhimBrowser({ filters, initialKey, initialData, initialE
             <SearchX className="size-8 text-stone-400" strokeWidth={1.5} aria-hidden="true" />
             <p className="font-display text-xl text-stone-100">Không có phim nào khớp</p>
             <p className="max-w-sm text-sm leading-relaxed text-stone-300">
-              {params.page > 1 ? "Trang này không còn phim – quay về trang đầu nhé." : "Thử từ khoá ngắn hơn, bỏ bớt bộ lọc hoặc chọn một thể loại gợi ý bên dưới."}
+              {params.page > 1
+                ? "Trang này không còn phim – quay về trang đầu nhé."
+                : filters.categories.length
+                  ? "Thử từ khoá ngắn hơn, bỏ bớt bộ lọc hoặc chọn một thể loại gợi ý bên dưới."
+                  : "Thử từ khoá ngắn hơn hoặc bỏ bớt bộ lọc."}
             </p>
             <div className="mt-1 flex flex-wrap justify-center gap-2">
               {active && <button type="button" onClick={clearAll} className={`${PILL} ${PILL_IDLE}`}>Xoá bộ lọc</button>}

@@ -1,7 +1,13 @@
 // The phim + khung xuong cung kich thuoc (poster 2/3 + tieu de 2 dong + dong phu) -> thay the khong dich bo cuc (CLS ~ 0).
-// Anh: <img> thuong, width/height co dinh, tai TRUC TIEP tu nguon (khong qua server / next/image -> khong proxy anh).
+// Anh: next/image `unoptimized` - width/height co dinh + sizes, lazy duoi man hinh dau, 3 poster dau preload.
+// unoptimized = trinh duyet tai TRUC TIEP ban webp cua nguon (KHONG qua /_next/image -> khong proxy anh qua server).
+// Referrer mac dinh (chi gui origin) nhu moi trang nhung anh binh thuong.
+import Image from "next/image";
 import Link from "next/link";
 import type { PhimListItem } from "@/lib/phim/types";
+
+/** Do rong hien thi thuc te cua the theo luoi 2/3/4/6 cot (390/640/1024/1440). */
+const CARD_SIZES = "(min-width: 90rem) 16vw, (min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 50vw";
 
 export const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 min-[90rem]:grid-cols-6";
 
@@ -17,16 +23,17 @@ export function PhimCard({ item, priority = false }: { item: PhimListItem; prior
       <div className="relative aspect-[2/3] overflow-hidden bg-gradient-to-br from-ink-800 via-ink-900 to-black">
         <span aria-hidden="true" className="absolute inset-0 grid place-items-center font-display text-5xl text-stone-600">{item.title.slice(0, 1)}</span>
         {item.poster ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={item.poster}
             alt=""
             width={300}
             height={450}
+            sizes={CARD_SIZES}
+            unoptimized
+            preload={priority}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "low"}
             decoding="async"
-            referrerPolicy="no-referrer"
             className="relative size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.04]"
           />
         ) : null}

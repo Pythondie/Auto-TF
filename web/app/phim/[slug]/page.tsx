@@ -112,7 +112,7 @@ export default async function PhimDetailPage({ params }: { params: Params }) {
           <header className="flex min-w-0 gap-4">
             {d.poster ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={d.poster} alt={`Poster ${d.title}`} width={96} height={144} decoding="async" referrerPolicy="no-referrer"
+              <img src={d.poster} alt={`Poster ${d.title}`} width={96} height={144} decoding="async"
                 className="h-36 w-24 shrink-0 rounded-xl border border-white/10 bg-ink-900 object-cover" />
             ) : null}
             <div className="min-w-0">
