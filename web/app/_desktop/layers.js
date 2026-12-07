@@ -12,7 +12,7 @@ export const windowLayer = lazyModule(() => import("./WindowLayer"));
 export const paletteLayer = lazyModule(() => import("./CommandPalette"));
 // Dock chi render phia client (sau mount) va co hieu ung truot vao -> tai rieng ngay sau hydrate
 export const dockLayer = lazyModule(() => import("./Dock"));
-// Huong dan nhap mon (chi lan ghe dau) - tai khi trinh duyet ranh, sau khi trang da ve xong
+// Huong dan nhap mon (chi lan ghe dau, chua co localStorage) - tai ngay sau hydrate
 export const onboardingLayer = lazyModule(() => import("./Onboarding"));
 
 const swallow = () => {};

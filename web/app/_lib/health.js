@@ -6,14 +6,14 @@ import { parseMedia } from "./media";
 import { fetchWithTimeout } from "./iptv";
 
 export const HEALTH_TIMEOUT = 4000;
-const TTL = 30 * 60 * 1000;
+const TTL = 6 * 60 * 60 * 1000; // nho ket qua 6 gio
 const PERSIST_KEY = "tocvinhuni:health.v1";
 const PERSIST_MAX = 4000;
 const cache = new Map(); // url -> { state: "ok" | "dead", reason, at }
 let restored = false;
 let saveTimer = null;
 
-// Nho ket qua 30 phut qua localStorage: mo lai trang khong phai kiem tra lai hang nghin luong
+// Nho ket qua 6 gio qua localStorage: mo lai trang khong phai kiem tra lai hang nghin luong
 function restore() {
   if (restored || typeof window === "undefined") return;
   restored = true;

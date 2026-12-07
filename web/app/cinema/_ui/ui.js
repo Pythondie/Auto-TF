@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { ErrorState } from "../../_ui/States";
@@ -52,20 +52,35 @@ export function Glass({ as: Tag = "section", className = "", children, ...props 
 export function PosterCard({ item, badge, priority = false }) {
   const TypeIcon = item.type === "tv" ? Tv : Film;
   const [broken, setBroken] = useState(false); // anh loi (mat mang / TMDB CDN) -> nen gradient + chu cai dau
+  // loading="lazy" cua Chrome tai truoc ca 1250-2500px -> gan nhu ca luoi. Chi gan <img> khi the cach man hinh <= 200px.
+  const [near, setNear] = useState(priority);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (near || !el) return undefined;
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); }
+    }, { rootMargin: "200px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
   return (
     <Link
       href={`/cinema/${item.id}`}
       prefetch={false}
       className="group relative block overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[0_20px_40px_-24px_rgb(var(--shade)/0.95)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition duration-300 ease-[var(--ease-liquid)] hover:-translate-y-1.5 hover:border-accent-200/25 hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent),0_0_42px_-10px_color-mix(in_srgb,var(--color-accent-400)_50%,transparent),0_30px_60px_-28px_rgb(var(--shade)/0.95)] focus-visible:border-accent-200/50 focus-visible:shadow-[0_0_36px_-8px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
     >
-      <div className="relative aspect-[2/3] overflow-hidden">
-        {item.poster && !broken ? (
+      <div ref={boxRef} className="relative aspect-[2/3] overflow-hidden">
+        {item.poster && !broken ? (near ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img {...(priority ? { src: posterSources(item.poster).src } : posterSources(item.poster))} alt={`Poster ${item.title}`} width={342} height={513}
             loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" onError={() => setBroken(true)}
             className="size-full object-cover transition duration-300 ease-[var(--ease-liquid)] group-hover:scale-[1.06] group-hover:brightness-[0.55]"
           />
         ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <noscript><img src={posterSources(item.poster).src} alt={`Poster ${item.title}`} width={342} height={513} className="size-full object-cover" /></noscript>
+        )) : (
           <div className="grid size-full place-items-center bg-gradient-to-br from-blood-950 via-ink-800 to-ink-950 transition group-hover:brightness-75">
             <span className="font-display text-6xl text-stone-500">{item.title.slice(0, 1)}</span>
           </div>
