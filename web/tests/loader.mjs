@@ -14,6 +14,7 @@ export async function resolve(specifier, context, next) {
   if (specifier.startsWith(".") && context.parentURL?.startsWith("file:")) {
     let path = fileURLToPath(new URL(specifier, context.parentURL));
     if (!/\.[cm]?js$/.test(path) && existsSync(`${path}.js`)) path = `${path}.js`;
+    else if (!/\.[cm]?[jt]s$/.test(path) && existsSync(`${path}.ts`)) path = `${path}.ts`; // lib/phim/*.ts (Node tu bo kieu)
     if (path.startsWith(LIB)) {
       const mock = MOCKS[path.slice(LIB.length)];
       if (mock && !process.env.NO_MOCK) return { url: new URL(`./mocks/${mock}`, import.meta.url).href, shortCircuit: true };

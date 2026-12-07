@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Film, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
@@ -22,6 +22,7 @@ const RECENT_MAX = 5;
 const PAGES = [
   { path: "/", icon: House, title: "Về sảnh chính", keywords: "trang chu home desktop man hinh chinh" },
   { path: "/cinema", icon: Clapperboard, title: "Thư viện phim TMDB", keywords: "phim movie tv series rap chieu" },
+  { path: "/phim", icon: Film, title: "Phim – xem phim online", keywords: "phim xem online movie the loai quoc gia nam tap" },
   { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
   { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
   { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
