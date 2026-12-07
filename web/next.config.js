@@ -51,6 +51,7 @@ const nextConfig = {
     remotePatterns: WALLPAPER_PATHS.map((pathname) => ({ protocol: "https", hostname: "wallpaperaccess.com", pathname })),
     deviceSizes: [640, 1080, 1920, 2048, 3840],
     imageSizes: [256],
+    formats: ["image/avif", "image/webp"], // AVIF nhe hon WebP ~30-40% cung chat luong (ma hoa 1 lan, cache 31 ngay)
     qualities: [60, 75], // Next 16 chi cho phep cac muc chat luong khai bao (60 = thumbnail, 75 = anh nen)
     minimumCacheTTL: 2678400, // 31 ngay
   },

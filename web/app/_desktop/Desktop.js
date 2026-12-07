@@ -6,7 +6,7 @@ import { readStore, writeStore } from "../_lib/storage";
 import { api } from "../_lib/api";
 import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
-import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, windowLayer } from "./layers";
+import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, warmUp, windowLayer } from "./layers";
 import { isOnboarded } from "../_lib/onboarding";
 import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
@@ -116,6 +116,21 @@ export default function Desktop({ children, dealsMeta = null }) {
       .then((s) => alive && setAuthed(s?.role === "admin" || Boolean(s?.authenticated)))
       .catch(() => {});
     return () => { alive = false; };
+  }, []);
+
+  // Lam nong lop cua so + app chu luc khi trang da ranh -> lan mo app dau tien nhanh hon (xem layers.warmUp)
+  useEffect(() => {
+    let idle = 0, timer = 0;
+    const run = () => { idle = window.requestIdleCallback ? window.requestIdleCallback(warmUp, { timeout: 4000 }) : setTimeout(warmUp, 0); };
+    const schedule = () => { timer = setTimeout(run, 3000); };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", schedule);
+      clearTimeout(timer);
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
   }, []);
 
   // Goc Deal: meta server vua render (hoac ban nho lan truoc) -> Dock / bang lenh biet co hien icon khong
