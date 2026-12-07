@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import {
   Activity, Archive, Clapperboard, Layers, ListPlus, Loader2, PictureInPicture2, Play, RefreshCw, Search, SkipBack,
-  SkipForward, Star, TriangleAlert, Tv,
+  Shuffle, SkipForward, Star, TriangleAlert, Tv,
 } from "lucide-react";
 import { api } from "../_lib/api";
 import { COLLECTIONS, SORTS, detailsOf, formatLength, resolveArchive, thumbOf } from "../_lib/archive";
@@ -54,7 +54,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const [storedTab, setTab] = useStoredState("cinema.tab", "tv");
   const tab = TABS.some((t) => t.id === storedTab) ? storedTab : storedTab === "movies" ? "open" : "tv";
   const [autoSkip, setAutoSkip] = useStoredState("cinema.autoskip", true);
-  const [hideDead, setHideDead] = useStoredState("cinema.hidedead", false);
+  const [hideDead, setHideDead] = useStoredState("cinema.hidedead", true);
   const [autoCheck, setAutoCheck] = useStoredState("cinema.autocheck", true);
   const [queries, setQueries] = useState({ tv: "", open: "", saved: "" });
   const query = queries[tab];
@@ -67,6 +67,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const [iaSources, setIaSources] = useState({}); // id Internet Archive -> nguon da phan giai
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
+  const [dead, setDead] = useState(false); // het nguon, khong tu chuyen nua -> lop phu trong khung phat
   const [busy, setBusy] = useState(false);
   const videoRef = useRef(null);
   const skips = useRef(0);
@@ -153,6 +154,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const playEntry = useCallback(async (entry, manual = true) => {
     if (manual) skips.current = 0;
     setError("");
+    setDead(false);
     const token = ++playToken.current;
     if (entry.ia && !entry.parts) {
       setBusy(true);
@@ -259,6 +261,7 @@ export default function Cinema({ payload, mini, onMini }) {
   function playPart(i) {
     if (!current?.parts?.[i]) return;
     setError("");
+    setDead(false);
     setCurrent((c) => ({ ...c, partIndex: i, sources: c.parts[i].sources }));
   }
 
@@ -271,8 +274,17 @@ export default function Cinema({ payload, mini, onMini }) {
       skipTimer.current = setTimeout(() => step(1, false), 900);
     } else {
       setError(`“${title}” ngoại tuyến: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 lần lỗi" : ""}`);
+      setDead(true);
     }
   }, [current, autoSkip]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Thu nguon khac": kenh ke tiep chua biet chet; ca danh sach da biet chet -> van thu kenh ke tiep (thu cong)
+  function tryOther() {
+    skips.current = 0;
+    setDead(false);
+    const hasLive = list.some((e) => e.key !== current?.key && e.sources.length && sourcesHealth(e.sources) !== "dead");
+    step(1, !hasLive);
+  }
 
   // Nguoi dung tu chon kenh khac / dong app trong 900ms cho -> huy hen tu chuyen (khong nhay de len lua chon moi)
   useEffect(() => () => clearTimeout(skipTimer.current), [current]);
@@ -318,7 +330,22 @@ export default function Cinema({ payload, mini, onMini }) {
       <div className={mini ? "flex flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
         <div className={mini ? "relative aspect-video w-full bg-black" : "relative min-h-[200px] flex-1 bg-black"}>
           {playerItem ? (
-            <Player item={playerItem} videoRef={videoRef} onDead={onDead} onEnded={onEnded} />
+            <>
+              <Player item={playerItem} videoRef={videoRef} onDead={onDead} onEnded={onEnded} />
+              {dead && (
+                <div data-testid="cinema-dead" className="absolute inset-0 z-10 grid place-items-center bg-black/75 p-4 text-center backdrop-blur-sm">
+                  <div>
+                    <TriangleAlert className="mx-auto size-6 text-stone-400" strokeWidth={1.5} aria-hidden="true" />
+                    <p className="mt-2 text-sm text-stone-200">Nguồn này đang tạm ngừng phát</p>
+                    {list.length > 1 && (
+                      <Button size="sm" variant="secondary" icon={Shuffle} className="mt-3" onClick={tryOther}>
+                        Thử nguồn khác
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
           ) : mini ? (
             <button type="button" onClick={onMini} className="grid h-full w-full place-items-center text-xs text-stone-500">Chưa phát gì · bấm để mở</button>
           ) : (

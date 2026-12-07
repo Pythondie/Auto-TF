@@ -61,22 +61,10 @@ export default function Desktop({ children, dealsMeta = null }) {
       const qs = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
     } else if (params.has("app") || isOnboarded()) return undefined;
-    // De nguoi dung thay sanh truoc (~2.5s sau khi trang tai xong), roi moi chao - khong che khung hinh dau
-    let idle = 0, timer = 0;
-    const show = () => setOnboarding(true);
-    const schedule = () => {
-      timer = setTimeout(() => {
-        idle = window.requestIdleCallback ? window.requestIdleCallback(show, { timeout: 2000 }) : setTimeout(show, 0);
-      }, forced ? 300 : 2500);
-    };
-    if (document.readyState === "complete") schedule();
-    else window.addEventListener("load", schedule, { once: true });
-    return () => {
-      window.removeEventListener("load", schedule);
-      clearTimeout(timer);
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      clearTimeout(idle);
-    };
+    // Chua co trang thai trong localStorage -> tai chunk huong dan ngay + hien o khung hinh ke tiep sau hydrate (khong cho load + 2.5s)
+    onboardingLayer.get().catch(() => {});
+    const raf = window.requestAnimationFrame(() => setOnboarding(true));
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   // Khoi phuc bo cuc cua so lan truoc (khong luu payload)

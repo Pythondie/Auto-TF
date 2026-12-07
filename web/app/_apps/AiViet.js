@@ -130,16 +130,16 @@ export default function AiViet({ payload }) {
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2">
         <Segmented label="Công cụ" value={mode} onChange={(v) => { setTab(v); setState({ status: "idle", data: null, error: "" }); }} options={TABS} />
       </div>
-      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-2">
-        <div className="flex flex-col gap-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto overflow-x-hidden p-3 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <Panel>
             <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[mode]} aria-label="Nội dung" rows={mode === "caption" ? 4 : 9} className={TEXTAREA} />
-            <div className="mt-2 flex flex-col gap-2">
+            <div className="mt-2 flex min-w-0 flex-col gap-2">
               {mode === "caption" && (
                 <>
                   <Segmented label="Nền tảng" value={o.platform} onChange={(v) => setOpt("platform", v)} options={opts(PLATFORMS)} />
                   <Segmented label="Giọng văn" value={o.tone} onChange={(v) => setOpt("tone", v)} options={opts(TONES)} />
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Segmented label="Emoji" value={o.emoji ? "1" : "0"} onChange={(v) => setOpt("emoji", v === "1")} options={[{ id: "1", label: "Có emoji" }, { id: "0", label: "Không emoji" }]} />
                     <Segmented label="Hashtag" value={o.hashtags ? "1" : "0"} onChange={(v) => setOpt("hashtags", v === "1")} options={[{ id: "1", label: "Có hashtag" }, { id: "0", label: "Không" }]} />
                   </div>
@@ -169,7 +169,7 @@ export default function AiViet({ payload }) {
             </div>
           </Panel>
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <AiStatus k={k} onRetry={run} loadingText="AI đang viết…" />
           {state.status === "done" && state.data && <Result r={state.data} onNote={toNote} />}
           {state.status === "idle" && Array.isArray(history) && history.filter((h) => h.mode === mode).length > 0 && (

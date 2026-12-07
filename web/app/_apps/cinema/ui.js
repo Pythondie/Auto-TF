@@ -25,10 +25,16 @@ export function HealthDot({ sources }) {
   );
 }
 
+// Host hay tra 429 khi tai hang loat logo -> dung avatar chu cai, khong goi mang
+const LOGO_SKIP_HOSTS = /(^|\.)imgur\.com$/i;
+function logoAllowed(src) {
+  try { return !LOGO_SKIP_HOSTS.test(new URL(src, "https://local.invalid").hostname); } catch { return false; }
+}
+
 export function Logo({ src, label, wide = false }) {
   const [bad, setBad] = useState(false);
   const size = wide ? "h-8 w-12" : "size-8";
-  if (!src || bad) {
+  if (!src || bad || !logoAllowed(src)) {
     return <span className={`grid ${size} shrink-0 place-items-center rounded-lg bg-white/[0.05] font-mono text-xs text-stone-500`}>{label.slice(0, 2).toUpperCase()}</span>;
   }
   // Anh tai THANG tu CDN nguon (khong qua server)
