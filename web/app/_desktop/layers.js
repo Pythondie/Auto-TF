@@ -22,3 +22,15 @@ export function prefetchApp(id) {
   windowLayer.get().catch(swallow);
   findApp(id)?.component?.preload?.().catch?.(swallow);
 }
+
+/**
+ * Lam nong khi trang da ranh (~3s sau load): tai san lop cua so (framer-motion) -> lan bam mo app dau tien
+ * khong phai cho tai + chay ~45 KB JS (tren dien thoai khong co hover nen prefetch theo hover khong chay).
+ * Mang nhanh (4G / khong ro) them app chu luc Huyen hoc. Tiet kiem du lieu / 2G-3G: bo qua.
+ */
+export function warmUp() {
+  const c = typeof navigator !== "undefined" ? navigator.connection : null;
+  if (c?.saveData || /(^|-)2g|3g/.test(c?.effectiveType || "")) return;
+  windowLayer.get().catch(swallow);
+  if (!c || c.effectiveType === "4g") findApp("huyenhoc")?.component?.preload?.().catch?.(swallow);
+}

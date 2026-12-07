@@ -27,7 +27,7 @@ const GROUPS = [
     apps: [
       { icon: MoonStar, name: "Tử vi · Tarot · Kinh Dịch", tint: "text-violet-300", href: "/?app=huyenhoc", text: "Lịch âm, mệnh, vận trình hôm nay, Tarot Rider–Waite 78 lá nhiều kiểu trải, gieo quẻ Kinh Dịch 64 quẻ, AI luận giải." },
       { icon: CalendarDays, name: "Ngày tốt · Lịch vạn sự", tint: "text-amber-200", href: "/?app=huyenhoc&tab=ngaytot", text: "Hoàng đạo, giờ tốt, tuổi xung; tìm ngày cưới hỏi, khai trương, động thổ, xuất hành theo tuổi bạn." },
-      { icon: HeartHandshake, name: "Hợp tuổi", tint: "text-rose-300", href: "/?app=huyenhoc&tab=hoptuoi", text: "Chấm 5 tiêu chí cho đôi lứa, bạn bè, đối tác; xem năm cưới Kim Lâu, Tam Tai." },
+      { icon: HeartHandshake, name: "Hợp tuổi", tint: "text-rose-300", href: "/?app=huyenhoc&tab=hoptuoi", text: "Chấm điểm riêng cho đôi lứa, bạn bè, đối tác làm ăn; xem năm cưới Kim Lâu, Tam Tai." },
       { icon: CloudMoon, name: "Giải mộng", tint: "text-sky-300", href: "/?app=huyenhoc&tab=giaimong", text: "Từ điển giấc mơ và AI giải theo dân gian lẫn tâm lý học." },
       { icon: BookHeart, name: "Nhật ký · Quẻ sáng", tint: "text-stone-200", href: "/?app=huyenhoc&tab=nhatky", text: "Lưu mọi lần xem, nhận quẻ sáng 7:00 mỗi ngày qua thông báo." },
     ],
