@@ -14,7 +14,20 @@ jobs:
       UA: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
       API: https://phim.nguonc.com/api
     steps:
+      - name: why 403
+        continue-on-error: true
+        run: |
+          note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
+          U="$API/films/phim-moi-cap-nhat?page=1"
+          r(){ curl -s -m 15 -D hdr.txt -o body.txt -w '%{http_code}' "$@" "$U"; echo " | $(grep -iE '^(server|cf-ray|cf-mitigated|content-type|x-powered-by):' hdr.txt | tr -d '\r' | tr '\n' ' ') | $(head -c 160 body.txt | tr -d '\n')"; }
+          note "$(r)" "bare curl"
+          note "$(r -A "$UA")" "UA"
+          note "$(r -A "$UA" -H 'Accept: application/json')" "UA+json"
+          note "$(r -A "$UA" -H 'Accept: application/json' -H 'Referer: https://phim.nguonc.com/' -H 'Accept-Language: vi-VN,vi;q=0.9')" "UA+json+ref+lang"
+          note "$(r -A 'PhimModule/1.0 (+https://diejj.vercel.app/phim)' -H 'Accept: application/json')" "module UA"
+          note "$(curl -s -m 10 -o /dev/null -w '%{http_code}' -A "$UA" https://phim.nguonc.com/) home ; ip=$(curl -s -m 5 https://api.ipify.org)" "home"
       - name: list + detail shape
+        continue-on-error: true
         run: |
           note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
           curl -sS -m 15 -A "$UA" "$API/films/phim-moi-cap-nhat?page=1" -o list.json -w '%{http_code}' > code.txt || true
@@ -34,6 +47,7 @@ jobs:
           jq -r '.movie.episodes[0].items[0].embed' d.json > embed.txt
           jq -r '.items[0] | (.poster_url_webp // ""), .poster_url, .thumb_url' list.json > img.txt
       - name: embed headers
+        continue-on-error: true
         run: |
           note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
           E=$(cat embed.txt)
@@ -48,6 +62,7 @@ jobs:
           note "GET no-Referer x3:$c" "REPEAT"
           D=$(dirname "$E"); note "dead-path=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' "${E%/*}/khong-ton-tai-0000")" "DEAD PATH"
       - name: poster headers
+        continue-on-error: true
         run: |
           note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
           while read -r u; do
