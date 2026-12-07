@@ -1,4 +1,4 @@
-# TAM THOI - tham do nguon phim (shape JSON + header nhung iframe). Xoa sau khi co ket qua.
+# TAM THOI - tham do header host embed / anh. Xoa sau khi co ket qua.
 name: phim-probe
 on:
   push:
@@ -12,60 +12,16 @@ jobs:
     timeout-minutes: 5
     env:
       UA: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-      API: https://phim.nguonc.com/api
     steps:
-      - name: why 403
-        continue-on-error: true
+      - name: headers
         run: |
           note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
-          U="$API/films/phim-moi-cap-nhat?page=1"
-          r(){ curl -s -m 15 -D hdr.txt -o body.txt -w '%{http_code}' "$@" "$U"; echo " | $(grep -iE '^(server|cf-ray|cf-mitigated|content-type|x-powered-by):' hdr.txt | tr -d '\r' | tr '\n' ' ') | $(head -c 160 body.txt | tr -d '\n')"; }
-          note "$(r)" "bare curl"
-          note "$(r -A "$UA")" "UA"
-          note "$(r -A "$UA" -H 'Accept: application/json')" "UA+json"
-          note "$(r -A "$UA" -H 'Accept: application/json' -H 'Referer: https://phim.nguonc.com/' -H 'Accept-Language: vi-VN,vi;q=0.9')" "UA+json+ref+lang"
-          note "$(r -A 'PhimModule/1.0 (+https://diejj.vercel.app/phim)' -H 'Accept: application/json')" "module UA"
-          note "$(curl -s -m 10 -o /dev/null -w '%{http_code}' -A "$UA" https://phim.nguonc.com/) home ; ip=$(curl -s -m 5 https://api.ipify.org)" "home"
-      - name: list + detail shape
-        continue-on-error: true
-        run: |
-          note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
-          curl -sS -m 15 -A "$UA" "$API/films/phim-moi-cap-nhat?page=1" -o list.json -w '%{http_code}' > code.txt || true
-          note "http=$(cat code.txt) top=$(jq -c 'keys' list.json) paginate=$(jq -c '.paginate' list.json) n=$(jq '.items|length' list.json)" LIST
-          note "$(jq -c '.items[0]' list.json | cut -c1-1800)" LIST_ITEM0
-          SLUG=$(jq -r '.items[0].slug' list.json); echo "SLUG=$SLUG" >> $GITHUB_ENV
-          curl -sS -m 15 -A "$UA" "$API/film/$SLUG" -o d.json -w '%{http_code}' > code.txt || true
-          note "http=$(cat code.txt) top=$(jq -c 'keys' d.json) movie=$(jq -c '.movie|keys' d.json)" DETAIL
-          note "$(jq -c '.movie|del(.episodes,.description)' d.json | cut -c1-1800)" DETAIL_MOVIE
-          note "$(jq -c '[.movie.episodes[]|{server_name,n:(.items|length),first:.items[0]}]' d.json | cut -c1-1800)" DETAIL_EPISODES
-          curl -sS -m 15 -A "$UA" "$API/film/khong-ton-tai-xyz-123" -o nf.json -w '%{http_code}' > code.txt || true
-          note "notfound http=$(cat code.txt) body=$(head -c 300 nf.json)" DETAIL_404
-          for u in "films/search?keyword=yeu&page=1" "films/nam-phat-hanh/2024?page=1" "films/the-loai/hanh-dong?page=1" "films/quoc-gia/han-quoc?page=1"; do
-            c=$(curl -sS -m 15 -A "$UA" "$API/$u" -o x.json -w '%{http_code}' || true)
-            note "$u http=$c paginate=$(jq -c '.paginate' x.json 2>/dev/null) n=$(jq '.items|length' x.json 2>/dev/null) first=$(jq -r '.items[0].slug' x.json 2>/dev/null)" ROUTES
+          h(){ grep -iE '^(HTTP/|x-frame-options|content-security-policy|cross-origin-resource-policy|cross-origin-embedder-policy|location|server|content-type|cf-mitigated):' | tr -d '\r'; }
+          for E in "https://embed12.streamc.xyz/" "https://embed12.streamc.xyz/embed.php?hash=0000000000"; do
+            note "$(curl -sI -m 10 -A 'Mozilla/5.0' "$E" | h)" "HEAD no-Ref $E"
+            note "$(curl -sI -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' -H 'Accept: text/html' "$E" | h)" "HEAD UA+Ref $E"
+            note "$(curl -s -o /dev/null -D - -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' -H 'Accept: text/html' -H 'Range: bytes=0-1024' "$E" | h)" "GET Range UA+Ref $E"
           done
-          jq -r '.movie.episodes[0].items[0].embed' d.json > embed.txt
-          jq -r '.items[0] | (.poster_url_webp // ""), .poster_url, .thumb_url' list.json > img.txt
-      - name: embed headers
-        continue-on-error: true
-        run: |
-          note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
-          E=$(cat embed.txt)
-          h(){ grep -iE '^(HTTP/|x-frame-options|content-security-policy|cross-origin-resource-policy|cross-origin-embedder-policy|cross-origin-opener-policy|location|server|content-type):' | tr -d '\r'; }
-          note "embed=$E" EMBED_URL
-          note "$(curl -sI -m 10 -A "Mozilla/5.0" "$E" | h)" "HEAD UA=Mozilla/5.0 (no Referer)"
-          note "$(curl -sI -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' -H 'Accept: text/html' "$E" | h)" "HEAD UA+Referer diejj"
-          note "$(curl -sI -m 10 -A "$UA" -H 'Referer: https://tndie34-ig8vbo0mz-pythondies-projects.vercel.app/' -H 'Accept: text/html' "$E" | h)" "HEAD UA+Referer preview"
-          note "$(curl -s -o /dev/null -D - -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' -H 'Accept: text/html' -H 'Range: bytes=0-1024' "$E" | h)" "GET Range UA+Referer"
-          note "$(curl -s -o /dev/null -D - -m 10 -A "$UA" -H 'Accept: text/html' "$E" | h)" "GET UA no Referer"
-          for i in 1 2 3; do c="$c $(curl -s -o /dev/null -w '%{http_code}' -m 10 -A "$UA" "$E")"; done
-          note "GET no-Referer x3:$c" "REPEAT"
-          D=$(dirname "$E"); note "dead-path=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -A "$UA" -H 'Referer: https://diejj.vercel.app/' "${E%/*}/khong-ton-tai-0000")" "DEAD PATH"
-      - name: poster headers
-        continue-on-error: true
-        run: |
-          note(){ m="${1//'%'/'%25'}"; m="${m//$'\r'/}"; echo "::notice title=$2::${m//$'\n'/'%0A'}"; }
-          while read -r u; do
-            [ -z "$u" ] && continue
-            note "$u => $(curl -sI -m 10 -A "$UA" "$u" | grep -iE '^(HTTP/|content-type|content-length|cross-origin-resource-policy|cache-control):' | tr -d '\r')" IMG
-          done < img.txt
+          for I in "https://phim.nguonc.com/public/images/Film/" "https://phim.nguonc.com/favicon.ico"; do
+            note "$(curl -sI -m 10 -A "$UA" "$I" | h)" "IMG $I"
+          done
