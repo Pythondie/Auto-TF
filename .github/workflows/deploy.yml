@@ -7,13 +7,18 @@ on:
       - "web/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
+    inputs:
+      preview:
+        description: "Deploy PREVIEW (khong --prod, khong doi alias production / Telegram webhook / smoke test)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   deployments: write
 
 concurrency:
-  group: vercel-production
+  group: vercel-${{ inputs.preview && 'preview' || 'production' }}
   cancel-in-progress: true
 
 env:
@@ -209,7 +214,7 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
-      - name: Deploy to Vercel (production)
+      - name: Deploy to Vercel (${{ inputs.preview && 'preview' || 'production' }})
         id: deploy
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -344,7 +349,8 @@ jobs:
             annotate notice "Rate limit dung bo nho tam" "Chua co ${optional_missing[*]} -> rate limit theo tung instance. Them Upstash Redis de dung chung."
           fi
 
-          if ! vercel deploy --prod --yes "${runtime_env[@]}" --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
+          prod_flag="--prod"; [ "${{ inputs.preview }}" = "true" ] && prod_flag=""
+          if ! vercel deploy $prod_flag --yes "${runtime_env[@]}" --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
             cat deploy-log.txt
             annotate error "Vercel deploy failed" "$(tail -n 25 deploy-log.txt)"
             exit 1
@@ -367,6 +373,7 @@ jobs:
       # Telegram gui lai secret trong header X-Telegram-Bot-Api-Secret-Token -> route tu choi request gia mao.
       # KHONG chan deploy, KHONG in token / secret.
       - name: Telegram webhook
+        if: ${{ !inputs.preview }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
@@ -407,6 +414,7 @@ jobs:
 
       # Kiem tra bao mat tren ban production vua deploy
       - name: Security smoke test
+        if: ${{ !inputs.preview }}
         env:
           # Co secret TMDB -> tim phim tren production BAT BUOC thanh cong (khong chi canh bao)
           TMDB_SET: ${{ secrets.TMDB_API_KEY != '' }}
@@ -608,6 +616,7 @@ jobs:
   # /cinema/abc 404 that, route chinh 200, CSP nonce day du, API chan bot, cron tu choi token sai.
   http-check:
     needs: deploy
+    if: ${{ !inputs.preview }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
