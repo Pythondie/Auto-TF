@@ -6,16 +6,15 @@ import { Command, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import { useDealsHidden } from "../_lib/deals";
-import usePointerGlow from "./usePointerGlow";
-import useLiquidRefraction from "../_components/useLiquidRefraction";
-import { useStreaming } from "../_lib/streamMode";
+import { GlassShellLayers } from "../_components/glass";
 import useReducedMotion from "../_lib/useReducedMotion";
 import Tooltip from "../_ui/Tooltip";
 
 // Hieu ung Magnification kieu macOS: icon gan con tro phong to + nhay len (spring), xa dan thi nho lai.
-const MAGNIFY = 1.38; // ti le phong to toi da ("phong to nhe")
-const LIFT = 12; //      do nhay len (px) cua icon ngay duoi con tro
-const RANGE = 140; //    ban kinh anh huong (px)
+// Spec v4 §1.6: toi da 1.15x trong ban kinh 80px (tinh te, khong "nhay mua").
+const MAGNIFY = 1.15; // ti le phong to toi da
+const LIFT = 6; //       do nhay len (px) cua icon ngay duoi con tro
+const RANGE = 80; //     ban kinh anh huong (px)
 const STIFF = 520; //    lo xo that (k) - cang lon cang bam con tro nhanh
 const DAMP = 34; //      giam chan (zeta ~0.75: vuot nhe roi lang, cam giac "giot kinh" nhu macOS)
 
@@ -97,7 +96,7 @@ function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce,
 
   return (
     <div className="group/item relative flex flex-col items-center">
-      <span aria-hidden="true" className="pointer-events-none absolute -top-12 translate-y-1 scale-95 whitespace-nowrap rounded-full border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-ink-950)_82%,transparent)] px-3 py-1 text-xs font-medium text-stone-100 opacity-0 shadow-[var(--lg-inset),0_8px_24px_-10px_rgb(var(--shade)/0.8)] backdrop-blur-md backdrop-saturate-[1.8] transition-[opacity,translate,scale] duration-300 ease-[var(--ease-spring)] group-hover/item:translate-y-0 group-hover/item:scale-100 group-hover/item:opacity-100 group-has-[:focus-visible]/item:scale-100 group-has-[:focus-visible]/item:translate-y-0 group-has-[:focus-visible]/item:opacity-100">
+      <span aria-hidden="true" className="lg lg-solid pointer-events-none absolute -top-12 translate-y-1 scale-95 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium text-stone-100 opacity-0 transition-[opacity,translate,scale] duration-300 ease-[var(--ease-spring)] group-hover/item:translate-y-0 group-hover/item:scale-100 group-hover/item:opacity-100 group-has-[:focus-visible]/item:scale-100 group-has-[:focus-visible]/item:translate-y-0 group-has-[:focus-visible]/item:opacity-100">
         {label}
       </span>
       <div className="will-change-transform">
@@ -112,14 +111,14 @@ function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce,
             data-testid={testId}
             style={{ width: base, height: base }}
             className={[
-              // Icon kinh long (squircle): KHONG backdrop-blur rieng - Dock da lam mo nen phia sau; 14 lop blur long nhau
-              // phai ve lai moi khung khi phong to -> bo di cho muot. Vien khuc xa + bong trong tao do day cua kinh.
+              // Icon kinh long (squircle): KHONG backdrop-filter rieng (kinh long kinh chi tint + hairline - §1.3) - Dock da
+              // lam mo nen phia sau; 14 lop blur long nhau phai ve lai moi khung khi phong to.
               "relative grid place-items-center overflow-hidden rounded-[30%] border",
               "bg-[linear-gradient(160deg,rgb(var(--lg-fill)/0.16),rgb(var(--lg-fill)/0.03)_55%,rgb(var(--lg-fill)/0.08))]",
-              "transition-[border-color,box-shadow] duration-300 ease-[var(--ease-spring)]",
+              "transition-[border-color] duration-300 ease-[var(--ease-spring)]", // khong animate box-shadow (§1.12)
               state === "active"
-                ? "border-[rgb(var(--lg-fill)/0.32)] shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--glow-color)_85%,transparent),var(--lg-inset)]"
-                : "border-[rgb(var(--lg-fill)/0.13)] shadow-[var(--lg-inset),0_6px_14px_-8px_rgb(var(--shade)/0.7)] hover:border-[rgb(var(--lg-fill)/0.28)] hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--glow-color)_70%,transparent),var(--lg-inset)]",
+                ? "border-[rgb(var(--lg-fill)/0.32)] shadow-[0_0_22px_-6px_color-mix(in_srgb,var(--glow-color)_85%,transparent),var(--glass-bevel)]"
+                : "border-[rgb(var(--lg-fill)/0.13)] shadow-[var(--glass-bevel),0_6px_14px_-8px_rgb(var(--shade)/0.7)] hover:border-[rgb(var(--lg-fill)/0.28)] hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--glow-color)_70%,transparent),var(--glass-bevel)]",
             ].join(" ")}
           >
             <span aria-hidden="true" className="absolute inset-x-[10%] top-[2%] h-[48%] rounded-[40%_40%_50%_50%/60%_60%_40%_40%] bg-gradient-to-b from-[rgb(var(--lg-spec)/0.28)] to-transparent" />
@@ -155,7 +154,7 @@ function ProfileChip({ plan, compact, floating = false }) {
       <a href="/tai-khoan" data-testid="dock-profile"
         className={floating
           // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
-          ? "group/profile glass-fill flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
+          ? "group/profile lg lg-2 flex items-center rounded-full p-1"
           : "group/profile relative flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] py-1 pl-1 pr-1 transition hover:border-white/20 sm:pr-2.5"}
       >
         <span className={`relative grid size-8 shrink-0 place-items-center rounded-full border font-display text-sm ${premium
@@ -184,12 +183,9 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const dealsHidden = useDealsHidden();
   const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden));
   const reduce = useReducedMotion();
-  const { ref, onPointerMove } = usePointerGlow();
+  const ref = useRef(null);
   const [base, setBase] = useState(46);
   useMagnify(ref, base, reduce);
-  // Giot nuoc trong: vien be cong anh nen (Trai Dat / sao) - icon da du tuong phan nen chi mo rat nhe
-  const stream = useStreaming(); // dang xem may ao -> tat khuc xa SVG (bo loc dat nhat), nhuong GPU cho iframe
-  useLiquidRefraction(ref, { blur: 2.5, saturate: 1.9, strength: 1.1, enabled: !stream });
 
     useEffect(() => {
     // >= 44px de cham (WCAG 2.5.5); man hinh hep: hang icon cuon ngang ben trong Dock (trang khong cuon ngang)
@@ -210,19 +206,17 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
       aria-label="Dock ứng dụng"
       className="pointer-events-none fixed inset-x-0 bottom-3 z-[60] flex justify-center px-3 motion-safe:animate-dock-in"
     >
+      {/* Signature "giot nuoc": vo kinh level 2 co khuc xa vien (T0) + specular bam con tro + phong to lo xo */}
       <div
         ref={ref}
-        onPointerMove={onPointerMove}
         data-testid="dock"
+        data-glass=""
         className={[
-          "group/dock pointer-events-auto relative flex max-w-full items-end gap-1.5 rounded-panel px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
-          "glass-fill neon-frame backdrop-blur-2xl backdrop-saturate-[1.8]",
+          "group/dock lg-shell lg-2 pointer-events-auto flex max-w-full items-end gap-1.5 rounded-[var(--glass-radius-lg)] px-2.5 pb-1.5 pt-2.5 sm:gap-2 sm:px-3",
         ].join(" ")}
       >
-        <div aria-hidden="true" className="glass-rim" />
-        <div aria-hidden="true" className="glass-edge inset-0 h-auto" />
+        <GlassShellLayers />
         <div aria-hidden="true" className="gold-hairline" />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/dock:opacity-100" />
         <div data-testid="dock-scroller" className="contents max-sm:-mt-3 max-sm:flex max-sm:min-w-0 max-sm:snap-x max-sm:items-end max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:pt-3 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start">
         {apps.map((a, i) => (
           <Fragment key={a.id}>

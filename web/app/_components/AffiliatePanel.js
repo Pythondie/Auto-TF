@@ -261,7 +261,7 @@ export default function AffiliatePanel() {
 
   return (
     <details
-      className="group rounded-panel border border-white/[0.08] bg-white/[0.02] backdrop-blur-md open:bg-white/[0.03]"
+      className="lg group rounded-[var(--glass-radius-lg)]"
       data-testid="affiliate-panel"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >

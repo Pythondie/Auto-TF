@@ -277,7 +277,7 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
       {screen}
       {loading && src && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <span className="flex items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-xs text-stone-300 backdrop-blur-md">
+          <span className="flex items-center gap-2 lg-chip rounded-full px-3 py-1.5 text-xs text-stone-200">
             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             Đang kết nối{total > 1 ? ` · nguồn ${idx + 1}/${total}` : ""}…
           </span>
@@ -292,7 +292,7 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
             animate="show"
             exit="exit"
             role="status"
-            className="pointer-events-none absolute inset-x-3 top-3 flex items-center gap-1.5 rounded-xl border border-accent-400/25 bg-black/70 px-3 py-1.5 text-xs text-accent-300 backdrop-blur-md"
+            className="pointer-events-none absolute inset-x-3 top-3 flex items-center gap-1.5 lg-chip rounded-xl px-3 py-1.5 text-xs text-accent-300"
           >
             <Shuffle className="size-3 shrink-0" aria-hidden="true" /> {note}
           </motion.p>
@@ -302,7 +302,7 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
         <button
           type="button"
           onClick={() => { if (videoRef.current) { videoRef.current.muted = false; videoRef.current.play().catch(() => {}); } setMuted(false); }}
-          className="absolute bottom-14 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-xs text-stone-100 backdrop-blur-md hover:bg-black/90"
+          className="absolute bottom-14 left-3 inline-flex items-center gap-1.5 lg-chip rounded-full px-3 py-1.5 text-xs text-stone-100 hover:bg-black/90"
         >
           <Volume2 className="size-3.5" aria-hidden="true" /> Bật tiếng
         </button>

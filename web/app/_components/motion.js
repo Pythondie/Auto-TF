@@ -21,7 +21,6 @@ export const glassSpring = spring(380, 30);
 export const snappySpring = spring(560, 34);
 export const softSpring = spring(260, 28);
 export const drawerSpring = spring(340, 36);
-export const pointerSpring = { stiffness: 140, damping: 20, mass: 0.6 }; // useSpring bam con tro (khong phai transition)
 
 /** The workflow: nhac nhe khi hover. */
 export const cardVariants = { hover: { y: -4, scale: 1.01, transition: glassSpring } };

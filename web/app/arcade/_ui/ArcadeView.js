@@ -5,7 +5,7 @@
 // Truoc khi bam "Choi", trang KHONG tai bat ky byte EmulatorJS nao.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, FileUp, Gamepad2, Keyboard, Loader2, Maximize2, MousePointerClick, Play, RotateCcw, ShieldCheck } from "lucide-react";
-import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
 import { ARCADE_ACCEPT, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, ROM_HEADER_BYTES, guessCore, systemOf, validateRom } from "@/lib/arcade";
 import VirtualPad from "./VirtualPad";
 import Button from "../../_ui/Button";
@@ -29,8 +29,8 @@ function detectTouch() {
 
 function Panel({ className = "", children }) {
   return (
-    <div className={`${GLASS_SURFACE} rounded-3xl ${className}`}>
-      <GlassLayers />
+    <div className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)] ${className}`}>
+      <GlassShellLayers />
       <div className="relative z-10">{children}</div>
     </div>
   );
@@ -208,7 +208,7 @@ export default function ArcadeView() {
 
           {session && phase === "loading" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-xs text-stone-300 backdrop-blur">
+              <span className="inline-flex items-center gap-2 lg-chip rounded-full px-3 py-1.5 text-xs text-stone-200">
                 <Loader2 className="size-3.5 animate-spin" /> Đang tải trình giả lập {system?.label}…
               </span>
             </div>
@@ -218,9 +218,9 @@ export default function ArcadeView() {
 
           {/* Loi: thay man hinh den bang thong bao ro rang */}
           {session && phase === "error" && (
-            <div data-testid="arcade-stage-error" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-6 backdrop-blur-md">
-              <div className={`${GLASS_SURFACE} max-w-sm rounded-3xl p-6 text-center`}>
-                <GlassLayers />
+            <div data-testid="arcade-stage-error" className="absolute inset-0 z-30 grid place-items-center lg-scrim bg-black/70 p-6">
+              <div className={`${GLASS_PANEL} max-w-sm rounded-[var(--glass-radius-lg)] p-6 text-center`}>
+                <GlassShellLayers />
                 <div className="relative z-10">
                   <ErrorState
                     compact

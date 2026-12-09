@@ -418,7 +418,7 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-2">
             <a href="/quyen-gop" aria-label="Quyên góp"
-              className="inline-flex min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
+              className="inline-flex min-w-11 shrink-0 items-center justify-center gap-2 lg lg-i lg-tint rounded-full px-3 py-2 text-sm font-medium text-accent-200 transition-colors hover:text-accent-100 sm:px-4" data-glass-interactive="">
               <HeartHandshake className="size-4" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">Quyên góp</span>
             </a>

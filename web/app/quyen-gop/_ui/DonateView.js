@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, HeartHandshake } from "lucide-react";
 import Link from "next/link";
-import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
 
 const AMOUNTS = [20_000, 50_000, 100_000, 200_000];
 const MEMO = "UNG HO TRONG DAI";
@@ -14,8 +14,8 @@ const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
 
 function Panel({ className = "", children, ...props }) {
   return (
-    <section className={`${GLASS_SURFACE} rounded-panel ${className}`} {...props}>
-      <GlassLayers />
+    <section className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)] ${className}`} {...props}>
+      <GlassShellLayers />
       <div className="relative z-10">{children}</div>
     </section>
   );

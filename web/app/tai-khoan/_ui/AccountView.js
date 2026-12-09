@@ -12,7 +12,7 @@ import { api } from "../../_lib/api";
 import { refreshPlan, setPlan } from "../../_lib/plan";
 import { exportVault, importVault, loadVault } from "../../_lib/vault";
 import { purgePrivateCache } from "../../_lib/pwa";
-import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
 import { GlassButton, LiquidButton } from "../../_components/LiquidButton";
 import { useFormGuard } from "../../_lib/form-guard";
 
@@ -35,8 +35,8 @@ function useVisible() {
 
 function Panel({ className = "", children, ...props }) {
   return (
-    <section className={`${GLASS_SURFACE} rounded-panel ${className}`} {...props}>
-      <GlassLayers />
+    <section className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)] ${className}`} {...props}>
+      <GlassShellLayers />
       <div className="relative z-10">{children}</div>
     </section>
   );
@@ -73,7 +73,7 @@ function StatusChip({ me }) {
   if (!me) return <span className="skeleton h-7 w-40 rounded-full" />;
   const t = STATUS[statusKey(me)] || STATUS.guest;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border bg-black/30 px-3 py-1 text-xs font-medium backdrop-blur-md ${t.cls}`} data-testid="account-status">
+    <span className={`inline-flex items-center gap-1.5 lg-chip rounded-full border px-3 py-1 text-xs font-medium ${t.cls}`} data-testid="account-status">
       <t.icon className="size-3.5" aria-hidden="true" />
       {t.label}{me.user?.username ? ` · @${me.user.username}` : ""}
     </span>

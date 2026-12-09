@@ -228,7 +228,7 @@ export default function TitleView({ id }) {
               )}
               {detail?.trailer && (
                 <button type="button" onClick={() => { setTrailer(true); setUserPicked(true); playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-5 py-2.5 text-sm text-stone-200 backdrop-blur-md hover:bg-white/[0.1]"
+                  className="inline-flex items-center gap-1.5 lg lg-i rounded-full px-5 py-2.5 text-sm text-stone-100"
                 >
                   <MonitorPlay className="size-4" /> Trailer
                 </button>

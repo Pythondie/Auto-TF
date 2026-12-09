@@ -77,7 +77,8 @@ export default function Modal({
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
-      className={`ui-dialog ${className}`}
+      aria-modal="true"
+      className={`ui-dialog lg lg-3 ${className}`}
       aria-labelledby={title ? titleId : undefined}
       aria-describedby={description ? descId : undefined}
       onCancel={(e) => { e.preventDefault(); requestClose(); }}

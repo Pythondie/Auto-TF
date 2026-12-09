@@ -13,7 +13,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { motion, useDragControls, useMotionValue } from "framer-motion";
 import { Maximize2, Minimize2, Minus, PictureInPicture2, X } from "lucide-react";
-import usePointerGlow from "./usePointerGlow";
 import Tooltip from "../_ui/Tooltip";
 import { liquidSpring, tween } from "../_components/motion";
 
@@ -63,11 +62,10 @@ export default function AppWindow({
   const x = useMotionValue(win.x);
   const y = useMotionValue(win.y);
   const saved = useRef({ x: win.x, y: win.y });
-  const { ref: glowRef, onPointerMove } = usePointerGlow();
   const shellRef = useRef(null);
   const glassRef = useRef(null);
-  // KHONG dung kinh khuc xa SVG (useLiquidRefraction) cho cua so: tren Chrome co GPU, backdrop-filter url(#svg) o phan tu
-  // chua iframe / vung cuon lam mo luon NOI DUNG ben trong (Dien thoai ao, Trinh duyet...). Chi giu kinh mo + vien sang CSS.
+  // KHONG dung kinh khuc xa SVG cho cua so: tren Chrome co GPU, bo loc url(#svg) o phan tu lon chua iframe / vung cuon
+  // lam mo luon NOI DUNG ben trong (Dien thoai ao, Trinh duyet...). Cua so = kinh level 3 khong khuc xa (glass.css).
   const Icon = app.icon;
   const max = win.maximized || compact;
   const mini = win.mini && !compact;
@@ -126,7 +124,6 @@ export default function AppWindow({
 
   const setGlassRef = (el) => {
     glassRef.current = el;
-    glowRef.current = el;
   };
 
   const shellFrame = max
@@ -179,20 +176,15 @@ export default function AppWindow({
       <motion.div
         ref={setGlassRef}
         variants={glassVariants}
-        onPointerMove={onPointerMove}
+        data-glass=""
         className={[
-          "group/win relative isolate flex origin-[50%_85%] flex-col overflow-hidden rounded-window",
-          "glass-fill-strong backdrop-saturate-[1.8]",
-          // Cua so phia sau: blur nhe hon (bi che phan lon) -> bot chi phi GPU khi nhieu cua so chong nhau
-          active ? "backdrop-blur-3xl" : "backdrop-blur-xl",
-          active ? "neon-frame-active" : "neon-frame",
+          "group/win lg lg-3 flex origin-[50%_85%] flex-col overflow-hidden rounded-window",
+          // Cua so phia sau (bi che phan lon): mat dac, KHONG backdrop-filter -> <= 3 vung kinh / man hinh (§1.12)
+          active ? "" : "lg-solid lg-flat",
           glassFrame,
         ].join(" ")}
       >
-        <div aria-hidden="true" className="glass-rim" />
-        <div aria-hidden="true" className={`glass-edge transition-opacity duration-300 ${active ? "opacity-100" : "opacity-50"}`} />
         <span aria-hidden="true" className={`gold-hairline transition-opacity duration-300 ${active ? "opacity-100" : "opacity-30"}`} />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover/win:opacity-60" />
 
         {/* Thanh tieu de = tay nam keo */}
         <header

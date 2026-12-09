@@ -9,7 +9,7 @@ export function LegalDoc({ kicker, title, updated, intro, sections, related }) {
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-stone-500">Cập nhật lần cuối: {updated}</p>
         <div className="mt-5 space-y-3 text-base leading-relaxed text-stone-300">{intro}</div>
 
-        <nav aria-label="Mục lục" className="glass-fill neon-frame mt-8 rounded-panel p-5">
+        <nav aria-label="Mục lục" className="lg lg-2 mt-8 rounded-[var(--glass-radius-lg)] p-5">
           <p className="text-sm font-semibold text-stone-200">Mục lục</p>
           <ol className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
             {sections.map((s, i) => (

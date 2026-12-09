@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, CircleCheck, CircleX, Gauge, Layers, RefreshCw } from "lucide-react";
 import { TZ_LABEL, formatTime } from "@/lib/schedule";
-import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "./glass";
 import { GlassButton } from "./LiquidButton";
 import { PulseDot } from "./StatusBadge";
 import { fadeVariants } from "./motion";
@@ -40,8 +40,8 @@ function rateTone(rate) {
 export default function OverviewBar({ total, stats, rate, fetchedAt, loading, polling, authed, onRefresh }) {
   const dash = "—";
   return (
-    <div className={`${GLASS_SURFACE} rounded-3xl border border-white/[0.07]`}>
-      <GlassLayers />
+    <div className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)]`}>
+      <GlassShellLayers />
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center">
         <div className="grid flex-1 grid-cols-2 divide-white/[0.06] sm:grid-cols-5 sm:divide-x">
           <Stat icon={Layers} label="Workflow" value={total} tone="text-stone-300" />

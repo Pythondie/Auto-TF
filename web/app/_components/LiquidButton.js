@@ -19,14 +19,14 @@ const TONES = {
   ].join(" "),
   // Do tham — huy run
   crimson: [
-    "border border-blood-500/50 text-red-200 bg-blood-500/[0.12] backdrop-blur-md",
+    "lg lg-i lg-tint border border-blood-500/50 text-red-200",
     "shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-blood-500)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_8%,transparent)]",
     "hover:border-blood-500/80 hover:bg-blood-500/[0.22] hover:text-white",
     "hover:shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--color-blood-500)_80%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent)]",
   ].join(" "),
   // Khoa (dang gui / dang cho / dang chay)
   muted: [
-    "border border-white/10 text-white/60 bg-white/[0.04] backdrop-blur-md",
+    "lg text-white/70",
     "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_8%,transparent)]",
   ].join(" "),
 };
@@ -48,7 +48,7 @@ export function LiquidButton({
       className={[
         "group relative isolate inline-flex shrink-0 select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap",
         "min-h-11 rounded-control px-5 py-2.5 text-sm font-semibold tracking-tight",
-        "transition-[transform,box-shadow,background-color,border-color,color,filter] duration-200 ease-[var(--ease-standard)]",
+        "transition-[transform,background-color,border-color,color] duration-200 ease-[var(--ease-standard)]",
         MOTION,
         "disabled:cursor-not-allowed disabled:opacity-70",
         TONES[tone] || TONES.wine,
@@ -86,10 +86,9 @@ export function GlassButton({ children, icon: Icon, iconClassName = "", classNam
     <button
       type="button"
       className={[
-        "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-white/10 bg-white/[0.04] px-4 py-2",
-        "text-sm font-medium text-stone-300/80 backdrop-blur-md",
-        "shadow-[var(--lg-inset),0_8px_20px_-10px_rgb(var(--shade)/0.8)] backdrop-saturate-[1.8]",
-        "transition-[transform,background-color,border-color,color] duration-200 ease-[var(--ease-standard)] hover:border-white/20 hover:bg-white/[0.08] hover:text-white",
+        // Kinh level 1 (glass.css) - nam trong panel kinh thi chi tint + hairline, khong blur lan 2
+        "lg lg-i inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2",
+        "text-sm font-medium text-stone-200 transition-colors duration-200 hover:text-white",
         MOTION,
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,

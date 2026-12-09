@@ -236,7 +236,7 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
             {searching && state.page < state.totalPages && (
               <div className="mt-8 text-center">
                 <button type="button" onClick={loadMore} disabled={moreLoading}
-                  className="inline-flex items-center gap-2 rounded-control border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100"
+                  className="inline-flex items-center gap-2 lg lg-i rounded-full px-5 py-2.5 text-sm text-stone-200 transition-colors hover:text-accent-100"
                 >
                   {moreLoading && <Loader2 className="size-4 animate-spin" />} Xem thêm
                 </button>

@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Palette, RotateCcw, Save, Sparkles } from "lucide-react";
-import { GLASS_SURFACE, GlassLayers } from "../../../_components/GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "../../../_components/glass";
 import { api } from "../../../_lib/api";
 import { applyTheme, setThemeConfig, usePlan } from "../../../_lib/plan";
 import { THEME_DEFAULTS, THEME_PRESETS, THEME_RANGES, sanitizeThemeConfig } from "@/lib/theme";
@@ -23,8 +23,8 @@ const same = (a, b) => Object.keys(THEME_DEFAULTS).every((k) => a?.[k] === b?.[k
 export function ThemePreview() {
   return (
     <div className="grid gap-4 p-1 sm:grid-cols-2" data-testid="theme-preview">
-      <div className={`${GLASS_SURFACE} rounded-2xl p-5`}>
-        <GlassLayers />
+      <div className={`${GLASS_PANEL} rounded-[var(--glass-radius)] p-5`}>
+        <GlassShellLayers />
         <div className="relative z-10">
           <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Xem trước</p>
           <h3 className="mt-2 font-display text-2xl text-stone-50">Đêm Gothic</h3>
@@ -38,8 +38,7 @@ export function ThemePreview() {
           </div>
         </div>
       </div>
-      <div className="glass-fill relative overflow-hidden rounded-2xl border border-[var(--glass-border)] p-5 backdrop-blur-2xl">
-        <div aria-hidden="true" className="glass-edge" />
+      <div className="lg lg-2 overflow-hidden rounded-[var(--glass-radius)] p-5">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-stone-500">Cửa sổ</p>
         <div className="mt-3 space-y-2">
           {["Rạp phim", "Thư viện", "Trạm Game"].map((t, i) => (
@@ -127,8 +126,8 @@ export default function ThemeCustomizer({ initial, cloud = false }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className={`${GLASS_SURFACE} rounded-3xl p-5 sm:p-6`}>
-        <GlassLayers />
+      <div className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)] p-5 sm:p-6`}>
+        <GlassShellLayers />
         <div className="relative z-10 space-y-5">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-full border border-accent-200/30 bg-accent-300/10 text-accent-100 shadow-[0_0_24px_-6px_var(--glow-color)]">

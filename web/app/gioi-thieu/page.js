@@ -136,7 +136,7 @@ export default function AboutPage() {
               {g.apps.map((a) => (
                 <li key={a.name}>
                   {/* Tai lai toan trang: Desktop doc ?app= khi khoi dong -> mo thang ung dung */}
-                  <a href={a.href} className="glass-fill neon-frame flex h-full gap-4 rounded-panel p-4 transition hover:neon-frame-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+                  <a href={a.href} className="lg lg-flat lg-i flex h-full gap-4 rounded-[var(--glass-radius-lg)] p-4">
                     <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-white/10 bg-white/[0.04]">
                       <a.icon className={`size-5 ${a.tint}`} strokeWidth={1.5} aria-hidden="true" />
                     </span>
@@ -154,7 +154,7 @@ export default function AboutPage() {
         <Section icon={ShieldCheck} title="Câu hỏi thường gặp" id="hoi-dap">
           <div className="space-y-2">
             {FAQ(f).map((x) => (
-              <details key={x.q} className="glass-fill neon-frame group rounded-panel px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
+              <details key={x.q} className="lg lg-flat group rounded-[var(--glass-radius)] px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-4 font-medium text-stone-100">
                   {x.q}
                   <span aria-hidden="true" className="text-accent-300 transition group-open:rotate-45">+</span>
@@ -192,7 +192,7 @@ export default function AboutPage() {
         </Section>
 
         <Section icon={Keyboard} title="Phím tắt" id="phim-tat">
-          <dl className="glass-fill neon-frame divide-y divide-[var(--hairline)] rounded-panel">
+          <dl className="lg lg-2 divide-y divide-[var(--hairline)] rounded-[var(--glass-radius-lg)]">
             {SHORTCUTS.map((s) => (
               <div key={s.text} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
                 <dt className="flex shrink-0 items-center gap-1 sm:w-48">
@@ -216,7 +216,7 @@ export default function AboutPage() {
           </ul>
         </Section>
 
-        <section aria-label="Bắt đầu" className="glass-fill neon-frame mt-14 flex flex-col items-start gap-4 rounded-panel p-6 sm:flex-row sm:items-center">
+        <section aria-label="Bắt đầu" className="lg lg-2 mt-14 flex flex-col items-start gap-4 rounded-[var(--glass-radius-lg)] p-6 sm:flex-row sm:items-center">
           <Flame className="size-6 shrink-0 text-accent-300" aria-hidden="true" />
           <p className="flex-1 text-stone-300">Mọi thứ bạn cần mỗi ngày, gói gọn trong một trang.</p>
           <div className="flex flex-wrap gap-2">

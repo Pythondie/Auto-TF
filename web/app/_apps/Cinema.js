@@ -333,13 +333,14 @@ export default function Cinema({ payload, mini, onMini }) {
 
   return (
     <div className={mini ? "flex flex-col" : "flex h-full flex-col md:flex-row"}>
-      <div className={mini ? "flex flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-        <div className={mini ? "relative aspect-video w-full bg-black" : "relative min-h-[200px] flex-1 bg-black"}>
+      <div className={mini ? "flex flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col max-md:overflow-y-auto"}>
+        {/* Man trong (chua phat) khong duoc co nho hon noi dung - 390px CTA tran xuong hang dan link */}
+        <div className={mini ? "relative aspect-video w-full bg-black" : `relative flex-1 bg-black ${playerItem ? "min-h-[200px]" : "min-h-max"}`}>
           {playerItem ? (
             <>
               <Player item={playerItem} videoRef={videoRef} onDead={onDead} onEnded={onEnded} />
               {dead && (
-                <div data-testid="cinema-dead" className="absolute inset-0 z-10 grid place-items-center bg-black/75 p-4 text-center backdrop-blur-sm">
+                <div data-testid="cinema-dead" className="absolute inset-0 z-10 grid place-items-center lg-scrim bg-black/75 p-4 text-center">
                   <div>
                     <TriangleAlert className="mx-auto size-6 text-stone-400" strokeWidth={1.5} aria-hidden="true" />
                     <p className="mt-2 text-sm text-stone-200">Kênh này đang tạm ngừng phát</p>
@@ -355,7 +356,7 @@ export default function Cinema({ payload, mini, onMini }) {
           ) : mini ? (
             <button type="button" onClick={onMini} className="grid h-full w-full place-items-center text-xs text-stone-500">Chưa phát gì · bấm để mở</button>
           ) : (
-            <div className="grid h-full place-items-center p-6 text-center">
+            <div className="grid h-full place-items-center p-4 text-center sm:p-6">
               <div>
                 <Clapperboard className="mx-auto size-8 text-rose-300/70" strokeWidth={1.25} aria-hidden="true" />
                 <p className="mt-2 font-display text-3xl font-semibold text-stone-300">Rạp phim</p>

@@ -348,7 +348,7 @@ function LocalPhone({ cloudOpen, openCloud }) {
 
   return (
     <div className="mx-auto w-full max-w-[340px]" data-testid="phone-local">
-      <div className="relative rounded-[2.6rem] border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] p-2.5 shadow-[0_30px_80px_-30px_var(--glow-color),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_20%,transparent)] backdrop-blur-xl">
+      <div className="lg lg-2 rounded-[2.6rem] p-2.5">
         <div className={`relative flex aspect-[9/18.5] flex-col overflow-hidden rounded-[2.1rem] border border-black/60 ${WALLPAPERS[data.wallpaper].cls}`}>
           {/* thanh trang thai */}
           <div className="relative z-10 flex items-center justify-between px-6 pt-2.5 text-[11px] font-medium text-stone-200">
@@ -356,7 +356,7 @@ function LocalPhone({ cloudOpen, openCloud }) {
             <span className="absolute left-1/2 top-2 h-5 w-20 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
             <span className="flex items-center gap-1 text-stone-300">Tộc 5G <span className="inline-block h-2.5 w-5 rounded-[3px] border border-stone-300/70 p-px"><span className="block h-full w-4/5 rounded-[1px] bg-emerald-300" /></span></span>
           </div>
-          <div className="relative min-h-0 flex-1 bg-black/20 backdrop-blur-[2px]">
+          <div className="lg-scrim relative min-h-0 flex-1 bg-black/20">
             {calling ? <Calling contact={calling} end={endCall} />
               : screen === "notes" ? <Notes data={data} update={update} back={back} />
               : screen === "contacts" ? <Contacts data={data} update={update} back={back} call={setCalling} />
@@ -398,7 +398,7 @@ function CloudLocked({ available, message, onUnlocked }) {
     }
   };
   return (
-    <div className="mx-auto w-full max-w-md rounded-3xl border border-white/15 bg-white/[0.03] p-6 text-center backdrop-blur-xl" data-testid="cloud-locked">
+    <div className="lg lg-2 mx-auto w-full max-w-md rounded-[var(--glass-radius-lg)] p-6 text-center" data-testid="cloud-locked">
       <span className="mx-auto grid size-14 place-items-center rounded-full border border-white/25 bg-white/[0.06] text-stone-100 shadow-[0_0_40px_-8px_var(--glow-color)]">
         <Lock className="size-6" aria-hidden="true" />
       </span>

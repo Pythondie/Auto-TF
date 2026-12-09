@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Film, KeyRound, Star, Tv } from "lucide-react";
-import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { GLASS_PANEL, GlassNav, GlassShellLayers } from "../../_components/glass";
 import { ErrorState } from "../../_ui/States";
 import SiteFooter from "../../_ui/SiteFooter";
 import { posterSources } from "@/lib/poster";
@@ -12,14 +12,15 @@ import { posterSources } from "@/lib/poster";
 export function CinemaShell({ title, kicker, actions, children }) {
   return (
     <main id="noi-dung" tabIndex={-1} data-touch-scope="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
-      <nav className="mb-8 flex items-center justify-between gap-3">
+      {/* Thanh dieu huong kinh dinh tren, "co lai" khi cuon (GlassNav) */}
+      <GlassNav label="Rạp phim" className="sticky top-3 z-40 mb-8 flex items-center justify-between gap-3 p-1.5">
         <Link href="/" prefetch={false}
-          className="inline-flex min-h-11 items-center gap-2 rounded-control border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100 hover:shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--color-accent-400)_60%,transparent)]"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm text-stone-200 transition-colors hover:bg-white/[0.07] hover:text-accent-100"
         >
           <ArrowLeft className="size-4" aria-hidden="true" /> Sảnh
         </Link>
         {actions}
-      </nav>
+      </GlassNav>
       {(title || kicker) && (
         <header className="mb-8">
           {kicker && <p className="font-mono text-xs uppercase tracking-[0.4em] text-stone-500">{kicker}</p>}
@@ -37,8 +38,8 @@ export function CinemaShell({ title, kicker, actions, children }) {
 
 export function Glass({ as: Tag = "section", className = "", children, ...props }) {
   return (
-    <Tag className={`${GLASS_SURFACE} rounded-2xl ${className}`} {...props}>
-      <GlassLayers />
+    <Tag className={`${GLASS_PANEL} rounded-[var(--glass-radius)] ${className}`} {...props}>
+      <GlassShellLayers />
       <div className="relative z-10">{children}</div>
     </Tag>
   );
@@ -86,18 +87,17 @@ export function PosterCard({ item, badge, priority = false }) {
           </div>
         )}
         {/* Lop kinh bong + mo ta hien khi hover */}
-        <div aria-hidden="true" className="glass-edge opacity-0 transition duration-300 group-hover:opacity-100" />
         <div className="absolute inset-x-0 bottom-0 translate-y-3 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-3 pt-10 opacity-0 transition duration-300 ease-[var(--ease-liquid)] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
           <p className="line-clamp-5 text-xs leading-relaxed text-stone-300">{item.overview || "Chưa có mô tả."}</p>
         </div>
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/60 px-2 py-0.5 text-xs text-stone-300 backdrop-blur-md">
+          <span className="lg-chip inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-stone-200">
             <TypeIcon className="size-3" /> {item.type === "tv" ? "Phim bộ" : "Phim lẻ"}
           </span>
-          {badge && <span className="rounded-full border border-accent-200/30 bg-accent-300/15 px-2 py-0.5 text-xs text-accent-100 backdrop-blur-md">{badge}</span>}
+          {badge && <span className="lg-chip rounded-full px-2 py-0.5 text-xs text-accent-100">{badge}</span>}
         </div>
         {item.rating ? (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/60 px-2 py-0.5 font-mono text-xs text-accent-100 backdrop-blur-md">
+          <span className="lg-chip absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs text-accent-100">
             <Star className="size-3 fill-accent-300 text-accent-300" /> {item.rating.toFixed(1)}
           </span>
         ) : null}

@@ -1,13 +1,12 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useMotionValueEvent, useReducedMotion, useSpring } from "framer-motion";
+import { motion } from "framer-motion";
 import { CalendarClock, ChevronRight, Loader2, Lock, TriangleAlert } from "lucide-react";
 import { describeSchedule, formatDateTime, formatDuration, runDuration } from "@/lib/schedule";
-import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
 import RunActions from "./RunActions";
 import StatusBadge from "./StatusBadge";
-import { cardVariants, nudgeVariants, pointerSpring } from "./motion";
+import { cardVariants, nudgeVariants } from "./motion";
 import { SCHEDULE_ICON, visualFor } from "./visuals";
 import Tooltip from "../_ui/Tooltip";
 
@@ -94,11 +93,6 @@ export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm 
  */
 export default function WorkflowCard({ automation, index, session, run, state, ui, now, onOpen, onRun, onCancel, onDisarm, onToggle }) {
   const ref = useRef(null);
-  const reduce = useReducedMotion();
-  const px = useSpring(0, pointerSpring);
-  const py = useSpring(0, pointerSpring);
-  useMotionValueEvent(px, "change", (v) => ref.current?.style.setProperty("--px", v.toFixed(4)));
-  useMotionValueEvent(py, "change", (v) => ref.current?.style.setProperty("--py", v.toFixed(4)));
 
   const v = visualFor(automation.id);
   const Icon = v.icon;
@@ -106,12 +100,6 @@ export default function WorkflowCard({ automation, index, session, run, state, u
   const schedule = describeSchedule(automation, now || undefined);
   const duration = run && !run.error ? runDuration(run, now || Date.now()) : null;
 
-  function onPointerMove(e) {
-    if (reduce || e.pointerType !== "mouse") return;
-    const r = e.currentTarget.getBoundingClientRect();
-    px.set((e.clientX - r.left) / r.width - 0.5);
-    py.set((e.clientY - r.top) / r.height - 0.5);
-  }
 
   return (
     <li className={`list-none motion-safe:animate-rise ${RISE_DELAY[index % RISE_DELAY.length]}`}>
@@ -119,21 +107,14 @@ export default function WorkflowCard({ automation, index, session, run, state, u
         ref={ref}
         variants={cardVariants}
         whileHover="hover"
-        onPointerMove={onPointerMove}
-        onPointerLeave={() => { px.set(0); py.set(0); }}
+        data-glass-interactive=""
         className={[
-          GLASS_SURFACE,
-          "group flex h-full min-h-[280px] flex-col rounded-panel border border-white/[0.07]",
-          "transition-[border-color,box-shadow] duration-300 ease-[var(--ease-standard)] hover:border-white/[0.16]",
-          "hover:shadow-[0_32px_70px_-20px_rgb(var(--shade)/0.95),0_0_60px_-24px_color-mix(in_srgb,var(--color-blood-700)_70%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_10%,transparent)]",
-          "has-[button[data-open]:focus-visible]:border-white/30",
+          // The trong luoi: kinh level 1 khong khuc xa (luoi nhieu the = nhieu vung backdrop -> §1.12 chi khung ngoai la kinh)
+          "lg lg-i group flex h-full min-h-[280px] flex-col overflow-hidden rounded-[var(--glass-radius-lg)]",
+          "has-[button[data-open]:focus-visible]:outline has-[button[data-open]:focus-visible]:outline-2 has-[button[data-open]:focus-visible]:outline-[var(--glass-ring)]",
         ].join(" ")}
       >
-        {/* Lop kinh */}
-        <div aria-hidden="true" className="glass-specular opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-        <div aria-hidden="true" className="glass-rim-glow opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <div aria-hidden="true" className={`pointer-events-none absolute -right-16 -top-16 size-48 rounded-full blur-3xl opacity-40 transition-opacity duration-300 group-hover:opacity-80 ${v.halo}`} />
-        <GlassLayers />
 
         {/* Ca the = nut mo drawer */}
         <button

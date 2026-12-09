@@ -216,7 +216,7 @@ export default function SandboxEmulator() {
 
   return (
     <details
-      className="group rounded-panel border border-white/[0.08] bg-white/[0.02] backdrop-blur-md open:bg-white/[0.03]"
+      className="lg group rounded-[var(--glass-radius-lg)]"
       data-testid="sandbox-emulator"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
@@ -295,7 +295,7 @@ export default function SandboxEmulator() {
         </div>
 
         {phase === "launching" && (
-          <div className="relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] backdrop-blur-md" aria-live="polite" data-testid="emulator-loading">
+          <div className="lg-field relative overflow-hidden rounded-xl" aria-live="polite" data-testid="emulator-loading">
             <div className="skeleton motion-safe:animate-shimmer h-[70vh] max-h-[520px] w-full" />
             <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-stone-300">{progress}</p>
           </div>

@@ -25,7 +25,7 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
       data-testid={testId}
       className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 motion-safe:animate-icon-in sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
     >
-      <span className="glass-fill neon-frame lift-glow relative grid size-14 place-items-center overflow-hidden rounded-tile backdrop-blur-md backdrop-saturate-[1.8] group-hover/icon:neon-frame-active group-hover/icon:scale-105 group-focus-visible/icon:neon-frame-active group-focus-visible/icon:scale-105 motion-reduce:!scale-100 sm:size-16">
+      <span className="lg lg-flat grid size-14 place-items-center overflow-hidden rounded-tile transition-transform duration-[var(--glass-dur)] ease-[var(--glass-ease)] group-hover/icon:scale-105 group-focus-visible/icon:scale-105 group-active/icon:scale-[0.985] motion-reduce:!scale-100 sm:size-16">
         <span aria-hidden="true" className="absolute inset-x-1.5 top-px h-1/2 rounded-[calc(var(--radius-tile)-3px)] rounded-b-[50%] bg-gradient-to-b from-[rgb(var(--lg-spec)/0.22)] to-transparent" />
         <Icon className={`relative size-7 ${tint} drop-shadow-[0_0_10px_currentColor] sm:size-8`} strokeWidth={1.4} aria-hidden="true" />
       </span>
@@ -57,7 +57,7 @@ const QUICK = [
 function QuickCard({ onOpen, onPrefetch }) {
   return (
     <section aria-labelledby="quick-h" data-testid="home-quick"
-      className="glass-fill neon-frame w-full max-w-md rounded-panel p-4 text-left backdrop-blur-md motion-safe:animate-icon-in [animation-delay:120ms]">
+      className="lg lg-2 w-full max-w-md rounded-[var(--glass-radius-lg)] p-4 text-left motion-safe:animate-icon-in [animation-delay:120ms]">
       <div className="flex items-center justify-between gap-3">
         <h2 id="quick-h" className="font-medium text-stone-100">Mọi tiện ích trong một trang</h2>
         <Link href="/gioi-thieu" prefetch={false} aria-label="Xem tất cả tiện ích"
