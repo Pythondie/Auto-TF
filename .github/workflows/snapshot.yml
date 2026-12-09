@@ -12,6 +12,10 @@ name: Data snapshot
 on:
   schedule:
     - cron: "*/30 * * * *"
+  # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Moi job deu bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/snapshot.yml"
   workflow_dispatch:
     inputs:
       task:
