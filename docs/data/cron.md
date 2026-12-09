@@ -85,8 +85,8 @@ Giá trị lưu cho mỗi resource:
 
 | Mục | Nguồn lịch sử công khai | Trạng thái |
 |---|---|---|
-| Vàng PNJ, 7 mục | `edge-api.pnj.io/…/get-gold-price-history?date=YYYYMMDD` | Có. Mẫu thật từ 09/12/2024 tới 08/12/2026 |
-| Ngoại tệ, 20 mã VCB | `vietcombank.com.vn/api/exchangerates?date=YYYY-MM-DD` | Có. Mẫu thật từ 09/12/2024 tới 08/12/2026 |
+| Vàng PNJ, 7 mục | `edge-api.pnj.io/…/get-gold-price-history?date=YYYYMMDD` | Có. Đã nạp 365 ngày: **305 ngày có dữ liệu từ 09/12/2025**, Chủ nhật và ngày nghỉ PNJ không cập nhật nên bỏ trống |
+| Ngoại tệ, 20 mã VCB | `vietcombank.com.vn/api/exchangerates?date=YYYY-MM-DD` | Có. Đã nạp **365/365 ngày từ 09/12/2025** |
 | `world-xau`, TWD/LAK/KHR (open.er-api), lãi suất | không có | **Không backfill được, bắt đầu tích luỹ từ ngày cron chạy lần đầu.** Trang dùng `X-Data-Since` để hiện "dữ liệu từ dd/mm/yyyy" |
 
 Ngày mà nguồn không trả, hoặc trả bản của ngày khác (ví dụ ngày nghỉ), được **bỏ qua** và ghi vào danh sách "thiếu" của báo cáo.

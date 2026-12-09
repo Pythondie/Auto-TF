@@ -32,7 +32,28 @@ Lệnh: `scripts/snapshot-acceptance.ts http://127.0.0.1:3100 <token>`
 
 ## 2. Nghiệm thu với Turso thật và nguồn thật (GitHub Actions)
 
-_Kết quả workflow `snapshot.yml` (task `acceptance` / `backfill`) được ghi ở commit tiếp theo._
+**Backfill:** run 48346832711, job `backfill`, `--days 365`, 1 request/giây/nguồn, khoảng 9 phút.
+
+**Nghiệm thu:** run 48349059930, job `acceptance`: `next start` trên runner, Turso thật, nguồn thật, đọc qua annotation check-run.
+
+| Kiểm tra | Kết quả | Chi tiết |
+|---|---|---|
+| Token sai → 401, không ghi | PASS | HTTP 401, dòng **9.427 → 9.427** |
+| Cron lần 1 / 2 / 3 | PASS | `ok=true items=67` [gold ok/8, fx ok/23, interest ok/36]; ms 1920 / 288 / 187 |
+| **count(*) sau 3 lần** | PASS | trước 9.427 → **9.494 → 9.494 → 9.494** (tăng 67 ở lần 1, không tăng sau lần 2) |
+| History 30d fx/USD | PASS | API **30 ngày** = DB 30 ngày (2026-11-10 → 2026-12-09) |
+| History 30d gold/pnj-sjc | PASS | API **26 ngày** = DB 26 ngày. PNJ không cập nhật Chủ nhật → ngày đó bỏ trống, không fill |
+| History 30d interest/vietinbank-12m | PASS | API 1 ngày = DB 1 ngày (bắt đầu tích luỹ 09/12/2026) |
+
+Thống kê DB sau nghiệm thu:
+
+| resource | Dòng | Ngày | Khoảng |
+|---|---|---|---|
+| gold | 2.135 | 306 | 2025-12-09 → 2026-12-09 |
+| fx | 7.323 (= 365 × 20 VCB + 23 hôm nay) | 366 | 2025-12-09 → 2026-12-09 |
+| interest | 36 | 1 | 2026-12-09 |
+
+**Phase 5, chỉ số 10:** "Cron snapshot: số dòng DB sau 3 lần chạy = **9.494** (không tăng sau lần 2)".
 
 ## 3. Nguồn chết / DB chết (module không crash)
 
