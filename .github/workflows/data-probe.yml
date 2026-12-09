@@ -3,6 +3,10 @@
 # (push bang GITHUB_TOKEN khong kich hoat workflow khac nen khong lap).
 name: data-probe
 on:
+  # Chi de GitHub dang ky lai workflow khi file doi tren nhanh chua merge (de chay tay duoc). Job bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/data-probe.yml"
   workflow_dispatch:
     inputs:
       commit:
@@ -21,6 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   probe:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
