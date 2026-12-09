@@ -24,6 +24,11 @@ SOURCES=(
   "interest-agribank|GET|https://www.agribank.com.vn/vn/lai-suat"
   "interest-vietinbank|GET|https://www.vietinbank.vn/web/home/vn/lai-suat"
   "interest-html-webgia|GET|https://webgia.com/lai-suat/"
+  "interest-agribank-tg|GET|https://www.agribank.com.vn/vn/lai-suat-tien-gui"
+  "interest-vcb-khcn|GET|https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-tien-ich/KHCN---Lai-suat"
+  "interest-vietinbank-khcn|GET|https://www.vietinbank.vn/ca-nhan/cong-cu-tien-ich/lai-suat-khcn"
+  "interest-acb|GET|https://acb.com.vn/lai-suat-tien-gui"
+  "interest-bidv-https|GET|https://www.bidv.com.vn/ServicesBIDV/InterestDetailServlet"
 )
 printf "name\tmethod\thttp\tcontent_type\tbytes\tseconds\tcloudflare_challenge\tfinal_url\n" > "$OUT/report.tsv"
 for row in "${SOURCES[@]}"; do
@@ -37,5 +42,15 @@ for row in "${SOURCES[@]}"; do
   printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$name" "$method" "$code" "${ctype:--}" "$size" "$secs" "$cf" "$final" >> "$OUT/report.tsv"
   sleep 1
 done
+# Agribank nap bang lai suat ca nhan bang $('.tab1').load('<duong dan>') -> lay duong dan tu chinh trang roi goi 1 lan.
+frag=$(grep -oE "\\$\\(\\s*['\"]\\.tab1['\"]\\s*\\)\\s*\\.load\\(\\s*['\"][^'\"]+" "$OUT/interest-agribank-tg.body" 2>/dev/null | head -1 | sed -E "s/.*load\\(\\s*['\"]//; s/&amp;/\\&/g")
+if [ -n "$frag" ]; then
+  case "$frag" in http*) furl="$frag" ;; *) furl="https://www.agribank.com.vn$frag" ;; esac
+  name="interest-agribank-fragment"
+  meta=$(curl -sS -L --max-time 15 -A "$UA" -H "Accept: */*" -D "$OUT/$name.headers" -o "$OUT/$name.body" \
+    -w '%{http_code}\t%{content_type}\t%{size_download}\t%{time_total}\t%{url_effective}' "$furl" 2>"$OUT/$name.err" || true)
+  IFS=$'\t' read -r code ctype size secs final <<< "$(printf "%b" "$meta")"
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$name" "GET" "$code" "${ctype:--}" "$size" "$secs" "no" "$final" >> "$OUT/report.tsv"
+fi
 date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/probed-at.txt"
-column -t -s $'\t' "$OUT/report.tsv"
+cat "$OUT/report.tsv"
