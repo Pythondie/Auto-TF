@@ -38,6 +38,8 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
 
 const FOOTER = [
   { href: "/gioi-thieu", label: "Giới thiệu" },
+  { href: "/gia-vang", label: "Giá vàng" },
+  { href: "/ty-gia", label: "Tỷ giá" },
   { href: "/quyen-gop", label: "Quyên góp" },
   { href: "/chinh-sach-bao-mat", label: "Bảo mật" },
   { href: "/dieu-khoan", label: "Điều khoản" },

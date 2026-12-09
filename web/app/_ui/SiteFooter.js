@@ -4,6 +4,7 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/gioi-thieu", label: "Giới thiệu" },
+  { href: "/tai-chinh", label: "Công cụ tài chính" },
   { href: "/tai-khoan", label: "Tài khoản" },
   { href: "/quyen-gop", label: "Quyên góp" },
   { href: "/chinh-sach-bao-mat", label: "Chính sách bảo mật" },
