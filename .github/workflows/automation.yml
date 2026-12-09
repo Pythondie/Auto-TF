@@ -43,10 +43,11 @@ env:
 jobs:
   call:
     # Bo qua (khong ton phut Actions): nhip moi gio khi khong co lich hen; workflow_run khong that bai
+    # hoac den tu PR cua fork (repo public: nguoi la khong kich hoat duoc tick)
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '0 0 * * *') ||
       (github.event_name == 'schedule' && github.event.schedule == '5 * * * *' && vars.ATF_TICK == '1') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository) ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
