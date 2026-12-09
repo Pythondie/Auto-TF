@@ -7,7 +7,6 @@ const PAGES = [
   { path: "/tu-vi", changeFrequency: "daily", priority: 0.8 }, // lich am + ngay tot hom nay
   { path: "/gia-vang", changeFrequency: "hourly", priority: 0.8 }, // bang gia vang + ty gia
   { path: "/cinema", changeFrequency: "weekly", priority: 0.7 },
-  { path: "/phim", changeFrequency: "daily", priority: 0.7 },
   { path: "/arcade", changeFrequency: "monthly", priority: 0.6 },
   { path: "/quyen-gop", changeFrequency: "monthly", priority: 0.5 },
   { path: "/chinh-sach-bao-mat", changeFrequency: "yearly", priority: 0.3 },

@@ -3,21 +3,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Shuffle, Volume2 } from "lucide-react";
-import { healthOf, markHealth, sourceKind } from "../../_lib/health";
+import { healthOf, isGone, markHealth, sourceKind } from "../../_lib/health";
 import { parseMedia, tiktokEmbed, youtubeEmbed } from "../../_lib/media";
 import { fadeVariants } from "../../_components/motion";
 
-const START_TIMEOUT = 12_000; // khong hinh trong 12s -> coi la treo, chuyen nguon
+const START_TIMEOUT = 8_000; // khong hinh trong 8s -> coi la treo, chuyen nguon (spec 0.4)
 const STALL_TIMEOUT = 6_000; // dang phat ma dung hinh (buffer can) qua 6s -> chuyen nguon du phong
 
 /**
  * <video> cho file truc tiep / HLS. Trinh duyet ket noi THANG toi CDN nguon (khong qua Vercel).
- * hls.js chi tai khi can, worker tat (CSP worker-src 'self'), timeout manifest 4s.
+ * hls.js chi tai khi can, worker tat (CSP worker-src 'self'), timeout manifest 4s, lowLatencyMode tat
+ * (kenh IPTV cong khai hiem khi ho tro LL-HLS -> bat se giat), huy han khi unmount / doi nguon.
+ * onFail(reason, status): reason = cau tieng Viet than thien (KHONG lo ma loi hls.js), status = HTTP neu biet.
  */
+function hlsReason(data) {
+  const code = data?.response?.code || 0;
+  if (isGone(code)) return { reason: "kênh đã ngừng phát", status: code };
+  const d = String(data?.details || "");
+  if (/TimeOut/i.test(d)) return { reason: "nguồn phản hồi quá chậm", status: code };
+  if (data?.type === "networkError") return { reason: "không kết nối được nguồn", status: code };
+  if (data?.type === "mediaError") return { reason: "định dạng luồng không hỗ trợ", status: code };
+  return { reason: "nguồn đang gặp sự cố", status: code };
+}
+
 function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted }) {
   // Callback qua ref: cha render lai KHONG lam khoi dong lai video
   const cb = useRef({});
   cb.current = { onReady, onFail, onMuted };
+  const hlsRef = useRef(null);
+  const [levels, setLevels] = useState([]); // [{ index, label }] - chon chat luong (HLS nhieu muc)
+  const [level, setLevel] = useState(-1); // -1 = tu dong
 
   useEffect(() => {
     const video = videoRef.current;
@@ -27,18 +42,18 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
     let readied = false;
     // Loi ca TRUOC va SAU khi da phat (luong chet giua chung) -> deu chuyen nguon du phong
     let stallTimer = null;
-    const fail = (reason) => {
+    const fail = (reason, status = 0) => {
       if (cancelled) return;
       cancelled = true;
       clearTimeout(watchdog);
       clearTimeout(stallTimer);
-      cb.current.onFail(reason);
+      cb.current.onFail(reason, status);
     };
     // Treo giua chung: "waiting" ma khong co tien trien -> het STALL_TIMEOUT thi doi nguon
     const onWaiting = () => {
       if (!readied || video.paused) return;
       clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => fail("luồng bị treo quá 6 giây"), STALL_TIMEOUT);
+      stallTimer = setTimeout(() => fail("luồng bị đứng hình"), STALL_TIMEOUT);
     };
     const onProgress = () => clearTimeout(stallTimer);
     const ready = () => {
@@ -47,7 +62,7 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
       clearTimeout(watchdog);
       cb.current.onReady();
     };
-    const watchdog = setTimeout(() => fail("không phản hồi sau 12 giây"), START_TIMEOUT);
+    const watchdog = setTimeout(() => fail("nguồn phản hồi quá chậm"), START_TIMEOUT);
 
     const start = () => {
       video.play().catch((err) => {
@@ -66,7 +81,7 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
     video.addEventListener("timeupdate", onProgress);
     video.addEventListener("pause", onProgress);
 
-    const onError = () => fail("không phát được (định dạng / CORS / link hỏng)");
+    const onError = () => fail("không phát được nguồn này");
     video.addEventListener("error", onError);
     // Uu tien hls.js (MSE) de kiem soat timeout / loi chi tiet; trinh duyet khong co MSE (iOS cu) -> HLS goc
     const hasMse = typeof window !== "undefined" && Boolean(window.MediaSource || window.ManagedMediaSource);
@@ -76,16 +91,32 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
     } else {
       import("hls.js").then(({ default: Hls }) => {
         if (cancelled) return;
-        if (!Hls.isSupported()) return fail("trình duyệt không hỗ trợ HLS");
+        if (!Hls.isSupported()) return fail("trình duyệt không hỗ trợ luồng này");
         hls = new Hls({
           enableWorker: false,
+          lowLatencyMode: false,
           manifestLoadingTimeOut: 4000,
           manifestLoadingMaxRetry: 1,
           levelLoadingTimeOut: 8000,
           fragLoadingTimeOut: 15000,
         });
-        hls.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) fail(data.details || data.type); });
-        hls.on(Hls.Events.MANIFEST_PARSED, start);
+        hlsRef.current = hls;
+        hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (!data.fatal) return;
+          const { reason, status } = hlsReason(data);
+          fail(reason, status);
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+          // Danh sach muc chat luong (cao -> thap, bo trung chieu cao)
+          const seen = new Set();
+          const opts = (data?.levels || [])
+            .map((l, index) => ({ index, height: l.height || 0, bitrate: l.bitrate || 0 }))
+            .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)
+            .filter((l) => l.height && !seen.has(l.height) && seen.add(l.height))
+            .map((l) => ({ index: l.index, label: `${l.height}p` }));
+          setLevels(opts.length > 1 ? opts : []);
+          start();
+        });
         hls.loadSource(src);
         hls.attachMedia(video);
       }).catch(() => fail("không tải được bộ phát HLS"));
@@ -103,14 +134,41 @@ function VideoEngine({ src, kind, videoRef, onReady, onFail, onEnded, onMuted })
       video.removeEventListener("playing", ready);
       video.removeEventListener("error", onError);
       hls?.destroy();
+      hlsRef.current = null;
+      setLevels([]);
+      setLevel(-1);
       video.removeAttribute("src");
       video.load();
     };
   }, [src, kind, videoRef]);
 
-  // Kenh truyen hinh truc tiep (IPTV): nguon khong kem phu de -> khong co <track>
-  // eslint-disable-next-line jsx-a11y/media-has-caption
-  return <video ref={videoRef} controls playsInline onEnded={onEnded} className="h-full w-full bg-black object-contain" />;
+  const pickLevel = (value) => {
+    const n = Number(value);
+    setLevel(n);
+    if (hlsRef.current) hlsRef.current.currentLevel = n; // -1 = tu dong theo bang thong
+  };
+
+  return (
+    <>
+      {/* Kenh truyen hinh truc tiep (IPTV): nguon khong kem phu de -> khong co <track> */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video ref={videoRef} controls playsInline onEnded={onEnded} className="h-full w-full bg-black object-contain" />
+      {levels.length > 0 && (
+        <label className="absolute right-3 top-3 z-10">
+          <span className="sr-only">Chất lượng</span>
+          <select
+            value={level}
+            onChange={(e) => pickLevel(e.target.value)}
+            data-testid="tv-quality"
+            className="min-h-9 rounded-full border border-white/15 bg-black/70 px-3 text-xs text-stone-100 focus:border-white/40 focus:outline-none"
+          >
+            <option value={-1}>Tự động</option>
+            {levels.map((l) => <option key={l.index} value={l.index}>{l.label}</option>)}
+          </select>
+        </label>
+      )}
+    </>
+  );
 }
 
 /**
@@ -144,12 +202,13 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
     setNote((n) => (n ? `Đang phát nguồn dự phòng ${idxRef.current + 1}/${total}` : ""));
   }, [src, total]);
 
-  const onFail = useCallback((reason) => {
-    markHealth(src, "dead", reason);
+  const onFail = useCallback((reason, status = 0) => {
+    // CHI 404/410 = kenh da go ("dead"); loi khac -> "warn" (van hien trong danh sach, lan sau thu lai)
+    markHealth(src, isGone(status) ? "dead" : "warn", reason);
     const next = idxRef.current + 1;
     if (next < total) {
       idxRef.current = next;
-      setNote(`Nguồn ${next}/${total} lỗi (${reason}) → chuyển nguồn dự phòng ${next + 1}/${total}`);
+      setNote(`Nguồn ${next}/${total}: ${reason} → chuyển nguồn dự phòng ${next + 1}/${total}`);
       setIdx(next);
       setLoading(true);
     } else {
@@ -165,7 +224,7 @@ export default function Player({ item, videoRef, onDead, onEnded }) {
   const failRef = useRef(onFail);
   failRef.current = onFail;
   useEffect(() => {
-    if (blockedHttp) failRef.current("luồng http không an toàn – bị chặn");
+    if (blockedHttp) failRef.current("luồng không bảo mật – trình duyệt chặn");
   }, [blockedHttp, src]);
 
   let screen = null;

@@ -14,6 +14,7 @@ import { exportVault, importVault, loadVault } from "../../_lib/vault";
 import { purgePrivateCache } from "../../_lib/pwa";
 import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
 import { GlassButton, LiquidButton } from "../../_components/LiquidButton";
+import { useFormGuard } from "../../_lib/form-guard";
 
 const LOGIN_POLL_MS = 4000;
 const STATUS_POLL_MS = 60_000; // dang cho duyet: hoi lai moi phut (khi tab dang mo)
@@ -176,6 +177,7 @@ export default function AccountView() {
   const [busy, setBusy] = useState(""); // login | check | logout
   const pendingSince = useRef(0);
   const visible = useVisible();
+  const { guard, honeypot } = useFormGuard();
 
   const loadMe = useCallback(async () => {
     try {
@@ -200,7 +202,7 @@ export default function AccountView() {
     setBusy("login");
     setError("");
     try {
-      const res = await api("/api/auth/telegram/start", { method: "POST" });
+      const res = await api("/api/auth/telegram/start", { method: "POST", body: JSON.stringify(guard()) });
       setLogin({ link: res.link, bot: res.bot, challenge: res.challenge, match: res.match, expiresAt: Date.now() + res.expiresIn * 1000 });
       window.open(res.link, "_blank", "noopener,noreferrer");
     } catch (err) {
@@ -299,7 +301,8 @@ export default function AccountView() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-stone-400">
           Mọi tiện ích đều dùng được ngay, không cần tài khoản. Đăng ký bằng Telegram để lưu dữ liệu lên Cloud và dùng lại trên mọi thiết bị – tài khoản mới cần admin duyệt.
         </p>
-        <div className="mt-6 max-w-sm">
+        <div className="relative mt-6 max-w-sm">
+          {honeypot}
           {me.loginAvailable
             ? <LiquidButton tone="brass" icon={Send} busy={busy === "login"} onClick={startLogin} className="w-full" data-testid="account-login">Đăng ký / đăng nhập bằng Telegram</LiquidButton>
             : <LiquidButton tone="muted" disabled className="w-full">Đăng nhập tạm thời không khả dụng</LiquidButton>}

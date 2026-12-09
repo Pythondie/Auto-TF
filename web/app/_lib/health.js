@@ -1,16 +1,23 @@
-// Kiem tra suc khoe luong phat NGAY TREN TRINH DUYET (khong qua server), timeout 4 giay / nguon.
+// Kiem tra suc khoe luong phat - uu tien NGAY TREN TRINH DUYET, timeout 4 giay / nguon.
 //  - HLS (.m3u8 / khong ro duoi): tai manifest, chi doc goi du lieu dau, phai bat dau bang #EXTM3U
 //  - File (.mp4/.webm...): <video preload=metadata> an, cho loadedmetadata (khong can CORS)
 //  - YouTube / TikTok: trinh nhung chinh thuc -> coi la song
+// Trang thai: "ok" | "dead" (CHI khi HTTP 404/410 - kenh da go) | "warn" (loi khac: 403/5xx/het gio/CORS - VAN hien).
+// Trinh duyet khong doc duoc ma trang thai (CORS / mang chan) -> hoi /api/tv/health (server HEAD, cache 6 gio),
+// gom lo toi da 24 URL, toi da 4 lan / phut (middleware cho 5) - het luot thi giu "warn".
 import { parseMedia } from "./media";
 import { fetchWithTimeout } from "./iptv";
+import { api } from "./api";
+import { urlHash } from "@/lib/tv/hash";
 
 export const HEALTH_TIMEOUT = 4000;
-const TTL = 6 * 60 * 60 * 1000; // nho ket qua 6 gio
-const PERSIST_KEY = "tocvinhuni:health.v1";
+const TTL = 3 * 60 * 60 * 1000; // nho ket qua 3 gio tren may (server nho 6 gio)
+const PERSIST_KEY = "tocvinhuni:health.v2";
 const PERSIST_MAX = 4000;
 const cache = new Map(); // url -> { state: "ok" | "dead", reason, at }
 let restored = false;
+const STATE_CODE = { dead: 0, ok: 1, warn: 2 };
+const CODE_STATE = ["dead", "ok", "warn"];
 let saveTimer = null;
 
 // Nho ket qua 6 gio qua localStorage: mo lai trang khong phai kiem tra lai hang nghin luong
@@ -19,8 +26,9 @@ function restore() {
   restored = true;
   try {
     const now = Date.now();
-    for (const [url, state, at] of JSON.parse(window.localStorage.getItem(PERSIST_KEY) || "[]")) {
-      if (now - at < TTL && !cache.has(url)) cache.set(url, { state: state ? "ok" : "dead", reason: state ? "" : "đã lỗi gần đây", at });
+    for (const [url, code, at] of JSON.parse(window.localStorage.getItem(PERSIST_KEY) || "[]")) {
+      const state = CODE_STATE[code];
+      if (state && now - at < TTL && !cache.has(url)) cache.set(url, { state, reason: state === "ok" ? "" : "đã lỗi gần đây", at });
     }
   } catch { /* du lieu hong -> bo qua */ }
 }
@@ -31,7 +39,7 @@ function persistSoon() {
     try {
       const now = Date.now();
       const rows = [...cache.entries()].filter(([, h]) => now - h.at < TTL).slice(-PERSIST_MAX)
-        .map(([url, h]) => [url, h.state === "ok" ? 1 : 0, h.at]);
+        .map(([url, h]) => [url, STATE_CODE[h.state] ?? 2, h.at]);
       window.localStorage.setItem(PERSIST_KEY, JSON.stringify(rows));
     } catch { /* het dung luong */ }
   }, 1500);
@@ -71,9 +79,25 @@ export function sourceKind(url) {
   return m?.kind || "hls";
 }
 
+/** Loi kem trang thai: 404/410 -> "dead", con lai -> "warn". `opaque` = trinh duyet khong doc duoc ma (CORS / mang). */
+class ProbeError extends Error {
+  constructor(message, { status = 0, opaque = false } = {}) {
+    super(message);
+    this.status = status;
+    this.opaque = opaque;
+  }
+}
+export const isGone = (status) => status === 404 || status === 410;
+
 async function probeHls(url) {
-  const res = await fetchWithTimeout(url, HEALTH_TIMEOUT, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  let res;
+  try {
+    res = await fetchWithTimeout(url, HEALTH_TIMEOUT, { cache: "no-store" });
+  } catch (err) {
+    if (err?.name === "AbortError") throw new ProbeError("nguồn phản hồi quá chậm");
+    throw new ProbeError("trình duyệt không kiểm tra được", { opaque: true });
+  }
+  if (!res.ok) throw new ProbeError(isGone(res.status) ? "kênh đã ngừng phát" : "nguồn đang bận", { status: res.status });
   const reader = res.body?.getReader();
   let head = "";
   if (reader) {
@@ -83,7 +107,7 @@ async function probeHls(url) {
   } else {
     head = (await res.text()).slice(0, 64);
   }
-  if (!head.trimStart().startsWith("#EXTM3U")) throw new Error("không phải luồng HLS");
+  if (!head.trimStart().startsWith("#EXTM3U")) throw new ProbeError("định dạng luồng không hỗ trợ");
 }
 
 function probeFile(url) {
@@ -97,14 +121,50 @@ function probeFile(url) {
       v.load();
       fn(arg);
     };
-    const timer = setTimeout(() => done(reject, new Error("quá 4 giây")), HEALTH_TIMEOUT);
+    const timer = setTimeout(() => done(reject, new ProbeError("nguồn phản hồi quá chậm")), HEALTH_TIMEOUT);
     v.onloadedmetadata = () => done(resolve);
-    v.onerror = () => done(reject, new Error("không tải được"));
+    v.onerror = () => done(reject, new ProbeError("trình duyệt không kiểm tra được", { opaque: true }));
     v.src = url;
   });
 }
 
-/** Kiem tra 1 nguon. Dung cache 30 phut. */
+// ---- hoi server cho URL trinh duyet khong tu kiem duoc (gom lo, gioi han luot / phut)
+const SERVER_BATCH = 24;
+const SERVER_PER_MIN = 4;
+const serverCalls = [];
+let serverQueue = []; // [{ url, resolve }]
+let serverTimer = null;
+
+function serverBudget() {
+  const now = Date.now();
+  while (serverCalls.length && now - serverCalls[0] > 60_000) serverCalls.shift();
+  return serverCalls.length < SERVER_PER_MIN;
+}
+
+async function flushServer() {
+  serverTimer = null;
+  const batch = serverQueue.splice(0, SERVER_BATCH);
+  if (!batch.length) return;
+  if (serverQueue.length) serverTimer = setTimeout(flushServer, 400);
+  if (!serverBudget()) { batch.forEach((b) => b.resolve("unknown")); return; }
+  serverCalls.push(Date.now());
+  try {
+    const { results = {} } = await api("/api/tv/health", { method: "POST", body: JSON.stringify({ urls: batch.map((b) => b.url) }) });
+    batch.forEach((b) => b.resolve(results[urlHash(b.url)] || "unknown"));
+  } catch {
+    batch.forEach((b) => b.resolve("unknown"));
+  }
+}
+
+function serverCheck(url) {
+  if (typeof window === "undefined" || !serverBudget()) return Promise.resolve("unknown");
+  return new Promise((resolve) => {
+    serverQueue.push({ url, resolve });
+    if (!serverTimer) serverTimer = setTimeout(flushServer, 400);
+  });
+}
+
+/** Kiem tra 1 nguon. Dung cache 3 gio. */
 export async function checkSource(url, { force = false } = {}) {
   const hit = !force && healthOf(url);
   if (hit) return hit;
@@ -112,13 +172,18 @@ export async function checkSource(url, { force = false } = {}) {
   let result;
   try {
     if (kind === "youtube" || kind === "tiktok") result = { state: "ok" };
-    // CSP (connect-src / media-src https:) + mixed content: luong http khong bao gio phat duoc -> loai ngay, khong ton request
-    else if (url.startsWith("http:")) throw new Error("luồng http không an toàn – bị chặn");
+    // CSP + mixed content: luong http khong phat duoc o day -> "warn" ngay, khong ton request (khong ket luan kenh da go)
+    else if (url.startsWith("http:")) throw new ProbeError("luồng không bảo mật – trình duyệt chặn");
     else if (kind === "file") await probeFile(url);
     else await probeHls(url);
     result ??= { state: "ok", reason: "" };
   } catch (err) {
-    result = { state: "dead", reason: err.name === "AbortError" ? "quá 4 giây" : err.message || "lỗi mạng / CORS" };
+    if (err?.opaque) {
+      const verdict = await serverCheck(url);
+      result = verdict === "ok" ? { state: "ok", reason: "" } : { state: verdict === "dead" ? "dead" : "warn", reason: verdict === "dead" ? "kênh đã ngừng phát" : "chưa chắc phát được" };
+    } else {
+      result = { state: isGone(err?.status) ? "dead" : "warn", reason: err?.message || "nguồn đang gặp sự cố" };
+    }
   }
   markHealth(url, result.state, result.reason);
   return healthOf(url);
@@ -130,18 +195,23 @@ export async function checkSources(sources, opts) {
     const h = await checkSource(sources[i], opts);
     if (h?.state === "ok") return { state: "ok", index: i };
   }
-  return { state: "dead", index: -1 };
+  return { state: sourcesHealth(sources), index: -1 };
 }
 
-/** Trang thai tong hop tu cache (khong goi mang): "ok" | "dead" | "unknown". */
+/**
+ * Trang thai tong hop tu cache (khong goi mang): "ok" | "dead" | "warn" | "unknown".
+ * "dead" CHI khi MOI nguon deu da xac nhan 404/410; con nguon chua kiem -> "unknown"; con lai loi khac -> "warn".
+ */
 export function sourcesHealth(sources) {
   let unknown = false;
+  let warn = false;
   for (const s of sources) {
     const h = healthOf(s);
     if (h?.state === "ok") return "ok";
     if (!h) unknown = true;
+    else if (h.state === "warn") warn = true;
   }
-  return unknown ? "unknown" : "dead";
+  return unknown ? "unknown" : warn ? "warn" : "dead";
 }
 
 /** Chay cac tac vu voi gioi han dong thoi (khong ban 100 request cung luc). */

@@ -13,6 +13,7 @@ import { api } from "../_lib/api";
 import { usePlan } from "../_lib/plan";
 import { readStore, writeStore } from "../_lib/storage";
 import Button from "../_ui/Button";
+import { useFormGuard } from "../_lib/form-guard";
 
 const KEY = "phone.v1";
 const LIMITS = { notes: 50, contacts: 100, calls: 30, note: 2000 };
@@ -380,13 +381,14 @@ function CloudLocked({ available, message, onUnlocked }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { guard, honeypot } = useFormGuard();
   const submit = async (e) => {
     e.preventDefault();
     if (!code.trim() || busy) return;
     setBusy(true);
     setError("");
     try {
-      await api("/api/phone/access", { method: "POST", body: JSON.stringify({ code: code.trim() }) });
+      await api("/api/phone/access", { method: "POST", body: JSON.stringify({ code: code.trim(), ...guard() }) });
       setCode("");
       onUnlocked();
     } catch (err) {
@@ -406,6 +408,7 @@ function CloudLocked({ available, message, onUnlocked }) {
       </p>
       {available && (
         <form onSubmit={submit} className="mx-auto mt-5 flex max-w-xs flex-col gap-2" data-testid="cloud-code-form">
+          {honeypot}
           <label htmlFor="cloud-code" className="sr-only">Mã truy cập</label>
           <input id="cloud-code" type="password" autoComplete="off" spellCheck={false} maxLength={128} value={code}
             onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã truy cập" data-testid="cloud-code-input"

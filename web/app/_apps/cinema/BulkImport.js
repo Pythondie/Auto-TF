@@ -51,7 +51,7 @@ export default function BulkImport({ saved, authed, onPlayList, onClose }) {
         onChange={(e) => { setText(e.target.value); setNote(""); }}
         rows={5}
         spellCheck={false}
-        placeholder={"https://example.com/live/index.m3u8\nPhim hay | https://example.com/phim.mp4\nhttps://youtu.be/aqz-KE-bpKQ"}
+        placeholder={"https://example.com/live/index.m3u8\nPhim hay | https://example.com/video.mp4\nhttps://youtu.be/aqz-KE-bpKQ"}
         className="w-full resize-y rounded-lg border border-white/[0.07] bg-black/30 p-2 font-mono text-xs leading-relaxed text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:text-stone-500 focus:border-white/20"
       />
       {text.trim() && (

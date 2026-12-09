@@ -28,7 +28,8 @@ import { EmptyState, ErrorState } from "../_ui/States";
 import Tooltip from "../_ui/Tooltip";
 
 const MAX_SKIP = 5; // tu chuyen toi da 5 kenh lien tiep khi ngoai tuyen
-const PROBE_LIMIT = 4; // so luong kiem tra dong thoi
+const PROBE_LIMIT = 4; // so luong kiem tra dong thoi (spec: 2-6)
+const DEAD_SHOWN = 200; // muc "Nguon loi": hien toi da 200 kenh (danh sach thuong, khong ao)
 
 const TABS = [
   { id: "tv", label: "Kênh TV", icon: Tv },
@@ -54,7 +55,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const [storedTab, setTab] = useStoredState("cinema.tab", "tv");
   const tab = TABS.some((t) => t.id === storedTab) ? storedTab : storedTab === "movies" ? "open" : "tv";
   const [autoSkip, setAutoSkip] = useStoredState("cinema.autoskip", true);
-  const [hideDead, setHideDead] = useStoredState("cinema.hidedead", true);
+  const [deadOpen, setDeadOpen] = useState(false); // muc "Nguon loi" (kenh 404/410) dong mac dinh
   const [autoCheck, setAutoCheck] = useStoredState("cinema.autocheck", true);
   const [queries, setQueries] = useState({ tv: "", open: "", saved: "" });
   const query = queries[tab];
@@ -74,7 +75,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const playToken = useRef(0);
   const skipTimer = useRef(null); // hen tu chuyen kenh khi nguon chet (huy khi doi kenh / dong app)
 
-  const healthTick = useHealthVersion(hideDead); // chi ve lai theo suc khoe khi dang an kenh chet
+  const healthTick = useHealthVersion(tab === "tv" && !mini); // kenh 404/410 chuyen xuong muc "Nguon loi"
 
   // ------------------------------------------------------------ Kenh TV (bo gom nhieu playlist, client tai thang)
   const ch = useChannels(tab === "tv" && !mini);
@@ -86,20 +87,25 @@ export default function Cinema({ payload, mini, onMini }) {
   }), [ch.channels]);
   const sourceLabel = useMemo(() => Object.fromEntries(ch.sources.map((s) => [s.id, s.label])), [ch.sources]);
 
-  const tvChannels = useMemo(() => {
+  // Kenh khop bo loc -> tach 2 nhom: dang hien (ok / chua kiem / loi tam "warn") va "Nguon loi" (MOI nguon 404/410)
+  const [tvChannels, deadChannels] = useMemo(() => {
     const toks = tokens(tvQuery);
     const { group, origin, country } = filters;
-    return ch.channels.filter((c) => (!group || c.groups.includes(group))
-      && (!origin || c.origins.includes(origin))
-      && (!country || c.country === country)
-      && (!toks.length || matches(c.search, toks))
-      && (!hideDead || sourcesHealth(c.sources) !== "dead"));
-  }, [ch.channels, tvQuery, filters, hideDead, healthTick]); // eslint-disable-line react-hooks/exhaustive-deps
+    const live = [];
+    const gone = [];
+    for (const c of ch.channels) {
+      if ((group && !c.groups.includes(group)) || (origin && !c.origins.includes(origin)) || (country && c.country !== country) || (toks.length && !matches(c.search, toks))) continue;
+      (sourcesHealth(c.sources) === "dead" ? gone : live).push(c);
+    }
+    return [live, gone];
+  }, [ch.channels, tvQuery, filters, healthTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tvEntries = useMemo(() => tvChannels.map((c) => ({
+  const toEntry = useCallback((c) => ({
     key: `tv:${c.id}`, ref: c.id, title: c.name, sources: c.sources, logo: c.logo, list: "tv",
     subtitle: [c.groups.slice(0, 2).join("/"), c.country, c.quality, c.sources.length > 1 ? `${c.sources.length} nguồn` : "", ...c.tags.slice(0, 2), sourceLabel[c.origins[0]]].filter(Boolean).join(" · "),
-  })), [tvChannels, sourceLabel]);
+  }), [sourceLabel]);
+  const tvEntries = useMemo(() => tvChannels.map(toEntry), [tvChannels, toEntry]);
+  const deadEntries = useMemo(() => (deadOpen ? deadChannels.slice(0, DEAD_SHOWN).map(toEntry) : []), [deadOpen, deadChannels, toEntry]);
 
   // Kiem tra suc khoe CHI cac kenh dang hien tren man hinh (bat / tat duoc), toi da 4 cung luc, 4s / nguon
   const [range, setRange] = useState([0, 0]);
@@ -269,11 +275,11 @@ export default function Cinema({ payload, mini, onMini }) {
     const title = current?.title || "Nguồn";
     if (autoSkip && current?.list && skips.current < MAX_SKIP) {
       skips.current += 1;
-      setError(`“${title}” ngoại tuyến (${reason}) → tự chuyển tiếp (${skips.current}/${MAX_SKIP})`);
+      setError(`“${title}” tạm thời không phát được (${reason}) → tự chuyển kênh (${skips.current}/${MAX_SKIP})`);
       clearTimeout(skipTimer.current);
       skipTimer.current = setTimeout(() => step(1, false), 900);
     } else {
-      setError(`“${title}” ngoại tuyến: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 lần lỗi" : ""}`);
+      setError(`“${title}” tạm thời không phát được: ${reason}${skips.current >= MAX_SKIP ? " · đã dừng tự chuyển sau 5 lần lỗi" : ""}`);
       setDead(true);
     }
   }, [current, autoSkip]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -336,10 +342,10 @@ export default function Cinema({ payload, mini, onMini }) {
                 <div data-testid="cinema-dead" className="absolute inset-0 z-10 grid place-items-center bg-black/75 p-4 text-center backdrop-blur-sm">
                   <div>
                     <TriangleAlert className="mx-auto size-6 text-stone-400" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="mt-2 text-sm text-stone-200">Nguồn này đang tạm ngừng phát</p>
+                    <p className="mt-2 text-sm text-stone-200">Kênh này đang tạm ngừng phát</p>
                     {list.length > 1 && (
-                      <Button size="sm" variant="secondary" icon={Shuffle} className="mt-3" onClick={tryOther}>
-                        Thử nguồn khác
+                      <Button size="sm" variant="secondary" icon={Shuffle} className="mt-3" onClick={tryOther} data-testid="tv-try-other">
+                        Thử kênh khác
                       </Button>
                     )}
                   </div>
@@ -392,7 +398,7 @@ export default function Cinema({ payload, mini, onMini }) {
               id="cinema-url"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Dán link: youtu.be/…  ·  …/index.m3u8  ·  …/phim.mp4"
+              placeholder="Dán link: youtu.be/…  ·  …/index.m3u8  ·  …/video.mp4"
               spellCheck={false}
               autoComplete="off"
               className="min-w-0 flex-1 rounded-full border border-white/[0.08] bg-black/40 px-4 py-2 font-mono text-xs text-stone-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] placeholder:font-sans placeholder:text-stone-500 focus:border-white/20"
@@ -517,7 +523,6 @@ export default function Cinema({ payload, mini, onMini }) {
                 <Chip active={autoCheck} onClick={() => setAutoCheck(!autoCheck)} title="Tự kiểm tra kênh đang hiện trên màn hình (4 giây / nguồn)">
                   <Activity className="size-3" aria-hidden="true" /> Kiểm tra
                 </Chip>
-                <Chip active={hideDead} onClick={() => setHideDead(!hideDead)} title="Ẩn kênh đã biết là ngoại tuyến">Ẩn chết</Chip>
                 <Tooltip label="Kiểm tra lại các kênh đang hiện" side="bottom">
                   <button type="button" onClick={recheckVisible} disabled={checking || !tvChannels.length} className="hover:text-stone-200 disabled:opacity-40">
                     <RefreshCw className="size-3.5" aria-hidden="true" /><span className="sr-only">Kiểm tra lại kênh đang hiện</span>
@@ -543,6 +548,19 @@ export default function Cinema({ payload, mini, onMini }) {
                       ? <ErrorState compact title="Mọi nguồn playlist đều im lặng" description="Không tải được nguồn nào – có thể mạng chập chờn." onRetry={ch.reload} busy={ch.loading} />
                       : emptyMsg("Bật ít nhất một nguồn playlist để xem kênh truyền hình.", { title: "Chưa thắp nguồn nào", action: <Button size="sm" variant="primary" icon={Layers} onClick={() => setPanel("sources")}>Chọn nguồn</Button> })}
               />
+              {deadChannels.length > 0 && (
+                <details className="mx-2 mb-2 rounded-xl border border-white/[0.07]" open={deadOpen} onToggle={(e) => setDeadOpen(e.currentTarget.open)} data-testid="tv-dead-section">
+                  <summary className="flex min-h-11 cursor-pointer select-none items-center gap-2 px-3 text-xs text-stone-400 hover:text-stone-200">
+                    <TriangleAlert className="size-3.5" aria-hidden="true" /> Nguồn lỗi
+                    <span className="font-mono text-stone-500">{deadChannels.length.toLocaleString("vi-VN")}</span>
+                  </summary>
+                  {deadOpen && (
+                    <ul className="max-h-36 space-y-0.5 overflow-y-auto px-1 pb-1" aria-label="Kênh đã ngừng phát">
+                      {deadEntries.map(renderRow)}
+                    </ul>
+                  )}
+                </details>
+              )}
             </>
           )}
 

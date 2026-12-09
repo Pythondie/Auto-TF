@@ -1,8 +1,9 @@
 __pycache__/
 *.png
-# Anh nghiem thu module Phim (bao cao phase) - DUOC commit
-!docs/phim-p1/
-!docs/phim-p1/*.png
+# Anh nghiem thu ban nang cap (bao cao tung phase) - DUOC commit
+!docs/upgrade/
+!docs/upgrade/**/
+!docs/upgrade/**/*.png
 # Phien dang nhap Shopee - KHONG BAO GIO commit
 shopee_state*.json
 shopee_state*.b64

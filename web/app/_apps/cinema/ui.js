@@ -16,8 +16,8 @@ export function useHealthVersion(active = true) {
 export function HealthDot({ sources }) {
   useHealthVersion();
   const h = sourcesHealth(sources);
-  const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_color-mix(in_srgb,var(--color-emerald-400)_80%,transparent)]" : h === "dead" ? "bg-blood-500" : "bg-stone-600";
-  const label = h === "ok" ? "Đang phát được" : h === "dead" ? "Ngoại tuyến / không phát được" : "Chưa kiểm tra";
+  const cls = h === "ok" ? "bg-emerald-400 shadow-[0_0_6px_color-mix(in_srgb,var(--color-emerald-400)_80%,transparent)]" : h === "dead" ? "bg-blood-500" : h === "warn" ? "bg-amber-400/80" : "bg-stone-600";
+  const label = h === "ok" ? "Đang phát được" : h === "dead" ? "Kênh đã ngừng phát" : h === "warn" ? "Chưa chắc phát được – bấm để thử" : "Chưa kiểm tra";
   return (
     <Tooltip label={label}>
       <span role="img" aria-label={label} data-health={h} className={`size-2 shrink-0 rounded-full ${cls}`} />
@@ -109,7 +109,7 @@ export function VirtualList({ items, renderRow, onRange, resetKey, empty, label 
     <div
       ref={ref}
       onScroll={(e) => { const top = e.currentTarget.scrollTop; setView((v) => (v.top === top ? v : { ...v, top })); }}
-      className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+      className="min-h-36 flex-1 overflow-y-auto px-2 pb-2"
     >
       {items.length === 0 ? empty : (
         <div className="relative" style={{ height: items.length * ROW_HEIGHT }}>

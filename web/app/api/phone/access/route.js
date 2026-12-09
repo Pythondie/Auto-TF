@@ -5,6 +5,10 @@
 import { NextResponse, after } from "next/server";
 import { clearGrantCookie, codeAttempt, codeMatches, issueGrant, phoneCodeConfigured, phoneGrantOf, setGrantCookie } from "@/lib/phone-access";
 import { clientIp, guardMutation, guardRead, roleOf, sendTelegram } from "@/lib/server";
+import * as z from "zod/mini";
+import { formFields, formGuard, readJson } from "@/lib/api-guard";
+
+const Body = z.object({ code: z.string().check(z.maxLength(128)), ...formFields });
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
@@ -28,13 +32,11 @@ export async function POST(request) {
   if (!limit.ok) {
     return json({ error: `Thử quá nhiều lần – đợi khoảng ${Math.ceil(limit.retryAfter / 60)} phút.`, code: "too_many" }, 429, { "Retry-After": String(limit.retryAfter) });
   }
-  let body = {};
-  try {
-    body = await request.json();
-  } catch {
-    /* body rong -> sai ma */
-  }
-  const code = typeof body?.code === "string" ? body.code : "";
+  const parsed = await readJson(request, Body);
+  if (!parsed.ok) return parsed.response;
+  const botDenied = formGuard(parsed.data);
+  if (botDenied) return botDenied;
+  const { code } = parsed.data;
   if (!code || !codeMatches(code)) {
     await new Promise((ok) => setTimeout(ok, 400)); // lam cham do ma
     return json({ error: "Mã không đúng.", code: "code_invalid" }, 403);

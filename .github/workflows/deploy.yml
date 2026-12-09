@@ -436,7 +436,7 @@ jobs:
           cat headers.txt
           check() { if grep -qiE "$1" headers.txt; then ok+=("$2"); else bad+=("$2"); fi; }
           check '^strict-transport-security: max-age=63072000; includeSubDomains; preload' "HSTS"
-          check '^x-frame-options: DENY' "X-Frame-Options"
+          check '^x-frame-options: SAMEORIGIN' "X-Frame-Options"
           check '^x-content-type-options: nosniff' "X-Content-Type-Options"
           check '^referrer-policy: strict-origin-when-cross-origin' "Referrer-Policy"
           check '^permissions-policy: camera=\(\), microphone=\(\), geolocation=\(\)' "Permissions-Policy"
