@@ -1,5 +1,5 @@
 # Khao sat nguon du lieu tu may chu nuoc ngoai (spec v5 Phase 0.1). Chi doc, 1 request / nguon / lan chay.
-# workflow_dispatch voi commit=true: ghi bao cao + body mau vao docs/data/samples/probe tren CHINH nhanh dang chay
+# workflow_dispatch voi commit=true: ghi mau nguon vao docs/data/samples (+ bao cao o probe/) tren CHINH nhanh dang chay
 # (push bang GITHUB_TOKEN khong kich hoat workflow khac nen khong lap).
 name: data-probe
 on:
@@ -30,14 +30,28 @@ jobs:
       - name: Commit samples
         if: ${{ inputs.commit }}
         run: |
-          D=docs/data/samples/probe
-          rm -rf "$D" && mkdir -p "$D"
-          cp probe-out/report.tsv probe-out/probed-at.txt "$D"/
+          D=docs/data/samples
+          P=$D/probe
+          rm -rf "$P" && mkdir -p "$P"
+          cp probe-out/report.tsv probe-out/probed-at.txt "$P"/
+          # Mau nguon DANG DUNG -> ten co dinh, du body (parser test doc truc tiep); nguon khac chi giu 4 KB dau lam bang chung
+          declare -A NAMED=(
+            [gold-pnj]=gold-pnj.json [gold-xau]=gold-xau.json [gold-sjc-ashx]=gold-sjc-403.html
+            [fx-vcb-xml]=fx-vcb.xml [fx-er-api]=fx-er-api.json
+            [interest-vietinbank-khcn]=interest-vietinbank.html [interest-agribank-fragment]=interest-agribank.html
+            [interest-agribank-tg]=interest-agribank-page.html
+          )
           for f in probe-out/*.body; do
             n=$(basename "$f" .body)
-            sz=$(stat -c %s "$f"); [ "$sz" -eq 0 ] && continue
-            head -c 400000 "$f" > "$D/$n.txt"
-            grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control|location|last-modified)" "probe-out/$n.headers" > "$D/$n.headers.txt" || true
+            grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control|location|last-modified)" "probe-out/$n.headers" > "$P/$n.headers.txt" || true
+            [ -s "$f" ] || continue
+            if [ -n "${NAMED[$n]:-}" ]; then
+              code=$(awk -F'\t' -v n="$n" '$1==n{print $3}' probe-out/report.tsv)
+              # chi ghi de mau khi nguon tra 200 (giu mau tot cu khi nguon tam loi); SJC luu ca 403 lam bang chung
+              if [ "$code" = "200" ] || [ "$n" = "gold-sjc-ashx" ]; then cp "$f" "$D/${NAMED[$n]}"; fi
+            else
+              head -c 4096 "$f" > "$P/$n.txt"
+            fi
           done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

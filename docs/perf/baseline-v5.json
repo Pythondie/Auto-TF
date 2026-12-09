@@ -1,0 +1,201 @@
+{
+  "measuredAt": "2026-12-09T14:17:39.163Z",
+  "commit": "9f45a87 (ma ung dung = f3ee136, chua co lib/data)",
+  "env": {
+    "lighthouse": "local `next start` (production build, sandbox), Lighthouse 12.8.2 mobile preset, simulated throttling (4x CPU, Slow 4G), headless Chromium; INP is not measurable in lab -> TBT reported as the INP proxy",
+    "sources": "MOCK: preload count-fetch.mjs tra DUNG body + ma HTTP da ghi tu may chu nuoc ngoai (docs/data/samples/probe, 2026-12-09T14:11Z), tre 120ms/request; SJC tra 403 nhu that",
+    "note": "TTFB/LCP do tren may cuc bo -> chi dung de so truoc/sau cung moi truong, khong dai dien Vercel sin1"
+  },
+  "routes": {
+    "/gia-vang": {
+      "ttfbMs": 29,
+      "lcpMs": 3133,
+      "cls": 0.016,
+      "fcpMs": 1674,
+      "tbtMs": 299,
+      "perf": 86,
+      "firstLoadJsKBgzip": 193.9,
+      "cssKBgzip": 37.2,
+      "coldSsrTtfbMs": 257,
+      "sourceRequestsPerPageLoad": {
+        "cold": 8,
+        "warm": 0,
+        "detail": "SSR peekMarket 4 (SJC, PNJ, gold-api, open.er-api) + client /api/market 4"
+      },
+      "sourceRequestsPer100Views": {
+        "ssrOnlyCold": 212,
+        "apiMarketOnlyCold": 4,
+        "combinedCold_100ssr_100api": 164,
+        "perHostSsrCold": 53,
+        "cause": "unstable_cache khong dedupe: 100 request lanh cung miss -> moi request goi fetchMarket (4 nguon)"
+      }
+    },
+    "/ty-gia": {
+      "ttfbMs": 26,
+      "lcpMs": 2652,
+      "cls": 0.016,
+      "fcpMs": 1681,
+      "tbtMs": 188,
+      "perf": 93,
+      "firstLoadJsKBgzip": 193.9,
+      "cssKBgzip": 37.2,
+      "sourceRequestsPerPageLoad": {
+        "cold": 8,
+        "warm": 0,
+        "detail": "dung chung peekMarket + /api/market voi /gia-vang"
+      },
+      "sourceRequestsPer100Views": {
+        "ssrOnlyCold": 204,
+        "perHostSsrCold": 51
+      }
+    },
+    "/lai-suat": {
+      "exists": false,
+      "note": "Route chua ton tai (404). Chua co nguon lai suat trong code -> khong co so truoc; Phase 1 chi lam /api/data/interest, trang thuoc Phase 3 (registry)."
+    }
+  },
+  "target": {
+    "phase1": "100 luot xem -> <= 2 request moi nguon",
+    "tool": "node --no-warnings scripts/loadtest-data.ts --path /gia-vang -n 100 --max-source 2"
+  },
+  "lighthouseRuns": {
+    "/gia-vang": {
+      "runs": 3,
+      "median": {
+        "perf": 86,
+        "a11y": 100,
+        "bp": 96,
+        "seo": 100,
+        "lcpMs": 3133,
+        "fcpMs": 1674,
+        "cls": 0.016,
+        "tbtMs": 299,
+        "ttfbMs": 29,
+        "jsKB": 193.9,
+        "cssKB": 37.2,
+        "requests": 28,
+        "images": 2,
+        "totalKB": 347
+      },
+      "all": [
+        {
+          "perf": 80,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 3662,
+          "fcpMs": 1682,
+          "cls": 0,
+          "tbtMs": 314,
+          "ttfbMs": 276,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 29,
+          "images": 2,
+          "totalKB": 348
+        },
+        {
+          "perf": 86,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 3133,
+          "fcpMs": 1674,
+          "cls": 0.016,
+          "tbtMs": 299,
+          "ttfbMs": 29,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 28,
+          "images": 2,
+          "totalKB": 347
+        },
+        {
+          "perf": 93,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 2947,
+          "fcpMs": 1523,
+          "cls": 0.016,
+          "tbtMs": 112,
+          "ttfbMs": 24,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 28,
+          "images": 2,
+          "totalKB": 347
+        }
+      ]
+    },
+    "/ty-gia": {
+      "runs": 3,
+      "median": {
+        "perf": 93,
+        "a11y": 100,
+        "bp": 96,
+        "seo": 100,
+        "lcpMs": 2652,
+        "fcpMs": 1681,
+        "cls": 0.016,
+        "tbtMs": 188,
+        "ttfbMs": 26,
+        "jsKB": 193.9,
+        "cssKB": 37.2,
+        "requests": 28,
+        "images": 2,
+        "totalKB": 346.8
+      },
+      "all": [
+        {
+          "perf": 93,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 2585,
+          "fcpMs": 1685,
+          "cls": 0.016,
+          "tbtMs": 182,
+          "ttfbMs": 27,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 28,
+          "images": 2,
+          "totalKB": 346.8
+        },
+        {
+          "perf": 94,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 2669,
+          "fcpMs": 1062,
+          "cls": 0,
+          "tbtMs": 188,
+          "ttfbMs": 20,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 28,
+          "images": 2,
+          "totalKB": 346.8
+        },
+        {
+          "perf": 86,
+          "a11y": 100,
+          "bp": 96,
+          "seo": 100,
+          "lcpMs": 2652,
+          "fcpMs": 1681,
+          "cls": 0.016,
+          "tbtMs": 391,
+          "ttfbMs": 26,
+          "jsKB": 193.9,
+          "cssKB": 37.2,
+          "requests": 28,
+          "images": 2,
+          "totalKB": 346.8
+        }
+      ]
+    }
+  }
+}
