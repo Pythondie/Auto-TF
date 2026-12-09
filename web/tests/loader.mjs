@@ -7,7 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const LIB = fileURLToPath(new URL("../lib/", import.meta.url));
 const MOCKS = { "db.js": "db.mjs", "fetcher.js": "fetcher.mjs", "server.js": "server.mjs" };
 
+const ROOT = new URL("../", import.meta.url);
+
 export async function resolve(specifier, context, next) {
+  // Alias "@/..." cua tsconfig (paths) -> duong dan tuong doi tu goc web/ (giu nguyen co che mock ben duoi)
+  if (specifier.startsWith("@/")) return resolve(`./${specifier.slice(2)}`, { ...context, parentURL: ROOT.href }, next);
   // "next/server" khong khai bao "exports" -> ESM cua Node can duoi file day du
   if (specifier === "next/server") return next("next/server.js", context);
   if (specifier === "server-only") return { url: new URL("./mocks/empty.mjs", import.meta.url).href, shortCircuit: true };

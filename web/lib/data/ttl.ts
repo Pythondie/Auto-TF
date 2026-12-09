@@ -6,6 +6,7 @@ export const TTL = {
   gold: { cache: 600, revalidate: 600, lastGoodMaxAge: 48 * 3600 },
   fx: { cache: 900, revalidate: 900, lastGoodMaxAge: 7 * 86400 }, // nguon VCB: ~1 request / 5 phut -> BAT BUOC >= 15 phut
   interest: { cache: 21600, revalidate: 21600, lastGoodMaxAge: 30 * 86400 },
+  fxbank: { cache: 900, revalidate: 900, lastGoodMaxAge: 7 * 86400 }, // ty gia theo ngan hang (Phase 3): cung nhip voi fx
   tv: { cache: null, revalidate: null, lastGoodMaxAge: null }, // danh sach kenh tinh (lib/tv/channels.ts), khong cache dong
   tuVi: { cache: 86400, revalidate: 86400, lastGoodMaxAge: null }, // tinh theo ngay, khong co nguon ngoai
 } as const;

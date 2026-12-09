@@ -34,7 +34,7 @@ async function snapshot(request: Request): Promise<Response> {
   const param = new URL(request.url).searchParams.get("resource") ?? "all";
   const list: readonly Resource[] = param === "all" ? RESOURCES : RESOURCES.filter((r) => r === param);
   if (!list.length) {
-    return NextResponse.json({ ok: false, error: "resource phải là gold | fx | interest | all", code: "bad_resource" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "resource phải là gold | fx | interest | fxbank | all", code: "bad_resource" }, { status: 400, headers: NO_STORE });
   }
   const exec = snapshotDb();
   if (!exec) {

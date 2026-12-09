@@ -1,6 +1,6 @@
 // Kieu chung cua tang du lieu v5 (dung duoc ca client: chi co kieu + lop loi, khong import server).
 
-export type Resource = "gold" | "fx" | "interest";
+export type Resource = "gold" | "fx" | "interest" | "fxbank";
 export type DataSource = "live" | "cache" | "last-good";
 
 /** Hop dong API noi bo (spec v5 1.2 / 1.4). */
@@ -32,6 +32,19 @@ export interface FxItem {
   updatedAt: string;
 }
 
+/** Ngan hang co ty gia rieng (ngoai Vietcombank o resource fx) - lib/data/adapters/fxbank.ts. */
+export type FxBankId = "bidv" | "techcombank" | "vietinbank";
+
+export interface FxBankItem {
+  bank: FxBankId;
+  bankName: string; // "BIDV" | "Techcombank" | "VietinBank"
+  code: string; // ISO 4217
+  buyCash: number | null; // mua tien mat (VND / 1 don vi); null = ngan hang khong mua tien mat ma nay
+  buyTransfer: number | null; // mua chuyen khoan
+  sell: number | null; // ban ra
+  updatedAt: string;
+}
+
 export interface InterestItem {
   bank: string; // slug: "vietinbank" | "agribank"
   bankName: string;
@@ -47,6 +60,7 @@ export interface ResourceData {
   gold: GoldItem[];
   fx: FxItem[];
   interest: InterestItem[];
+  fxbank: FxBankItem[];
 }
 
 /** Ket qua 1 lan lay tu nguon / ban luu last-good (file data/last-good/<resource>.json co cung shape). */

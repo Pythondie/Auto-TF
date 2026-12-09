@@ -9,10 +9,11 @@ import { LIVE_WINDOW_MS, SINGLE_FLIGHT_GRACE_MS } from "./ttl";
 import { loadGold } from "./adapters/gold";
 import { loadFx } from "./adapters/fx";
 import { loadInterest } from "./adapters/interest";
+import { loadFxBank } from "./adapters/fxbank";
 import type { DataResult, Resource, ResourceData, Snapshot } from "./types";
 
 type Adapter<K extends Resource> = (fetchImpl?: FetchImpl) => Promise<Snapshot<ResourceData[K]>>;
-const ADAPTERS: { [K in Resource]: Adapter<K> } = { gold: loadGold, fx: loadFx, interest: loadInterest };
+const ADAPTERS: { [K in Resource]: Adapter<K> } = { gold: loadGold, fx: loadFx, interest: loadInterest, fxbank: loadFxBank };
 
 // fetchedAt cua lan lay nguon gan nhat trong instance -> phan biet "live" (vua lay) voi "cache" (Data Cache tra lai)
 const liveStamps = new Map<Resource, string>();

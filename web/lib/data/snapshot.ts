@@ -1,10 +1,10 @@
 // Kho lich su (spec v5 Phase 2.2-2.3): bang data_snapshot tren Turso (libSQL = SQLite).
 // Bien the SQLite dung theo spec: bo cot `generated always`, captured_day (ngay gio Viet Nam, YYYY-MM-DD) tinh o code.
-// 1 dong / item / ngay: upsert ON CONFLICT (resource, item_key, captured_day) -> cron chay 48 lan / ngay van chi giu
+// 1 dong / item / ngay: upsert ON CONFLICT (resource, item_key, captured_day) -> cron chay nhieu lan / ngay van chi giu
 // ban CUOI cung trong ngay, chay lai cung phut khong tao dong moi (idempotent).
 // Module thuan: nhan SqlExecutor tu ngoai (Turso o server, node:sqlite trong kiem thu) -> khong import server.
 import { GOLD_SOURCES } from "./adapters/gold";
-import type { FxItem, GoldItem, InterestItem, Resource, ResourceData, Snapshot } from "./types";
+import type { FxBankItem, FxItem, GoldItem, InterestItem, Resource, ResourceData, Snapshot } from "./types";
 
 export type SqlValue = string | number | null;
 export interface SqlStatement {
@@ -21,7 +21,7 @@ export interface SqlExecutor {
   batch(stmts: SqlStatement[], mode: "write" | "read"): Promise<SqlResult[]>;
 }
 
-export const RESOURCES: readonly Resource[] = ["gold", "fx", "interest"];
+export const RESOURCES: readonly Resource[] = ["gold", "fx", "interest", "fxbank"];
 
 /**
  * Schema (SQLite). Them 1 chi muc (resource, captured_at) ngoai 2 chi muc cua spec: doc "ban moi nhat" lam last-good
@@ -81,17 +81,22 @@ export function slug(s: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Khoa item on dinh, dung trong URL: gold "pnj-sjc" / "world-xau" · fx "USD" · interest "vietinbank-12m" / "agribank-kkh". */
+/**
+ * Khoa item on dinh, dung trong URL: gold "pnj-sjc" / "world-xau" · fx "USD" · interest "vietinbank-12m" / "agribank-kkh"
+ * · fxbank "bidv-USD".
+ */
 export function itemKey<K extends Resource>(resource: K, item: ResourceData[K][number]): string {
   if (resource === "gold") return slug((item as GoldItem).id);
   if (resource === "fx") return (item as FxItem).code;
+  if (resource === "fxbank") return `${(item as FxBankItem).bank}-${(item as FxBankItem).code}`;
   const it = item as InterestItem;
   return `${it.bank}-${it.termMonths === 0 ? "kkh" : `${it.termMonths}m`}`;
 }
 
 /**
  * So chinh de ve chart: gold = gia ban · fx = ty gia chuyen khoan Vietcombank (ma VCB khong co -> ty gia trung binh
- * open.er-api) · interest = lai suat %/nam. Khong co so hop le -> null (KHONG fill 0).
+ * open.er-api) · interest = lai suat %/nam · fxbank = mua chuyen khoan (khong co -> mua tien mat -> ban ra).
+ * Khong co so hop le -> null (KHONG fill 0).
  */
 export function itemValue<K extends Resource>(resource: K, item: ResourceData[K][number]): { value: number | null; unit: string } {
   const pos = (n: unknown): number | null => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null);
@@ -102,6 +107,10 @@ export function itemValue<K extends Resource>(resource: K, item: ResourceData[K]
   if (resource === "fx") {
     const f = item as FxItem;
     return { value: pos(f.transfer) ?? pos(f.mid) ?? pos(f.sell), unit: "VND" };
+  }
+  if (resource === "fxbank") {
+    const b = item as FxBankItem;
+    return { value: pos(b.buyTransfer) ?? pos(b.buyCash) ?? pos(b.sell), unit: "VND" };
   }
   return { value: pos((item as InterestItem).rate), unit: "%/năm" };
 }
@@ -115,6 +124,7 @@ export function sourcesOf<K extends Resource>(resource: K, items: ResourceData[K
       const g = raw as GoldItem;
       s = g.brand === "Thế giới" ? GOLD_SOURCES.xau.label : g.brand;
     } else if (resource === "fx") s = (raw as FxItem).source;
+    else if (resource === "fxbank") s = (raw as FxBankItem).bankName;
     else s = (raw as InterestItem).bankName;
     if (s && !out.includes(s)) out.push(s);
   }

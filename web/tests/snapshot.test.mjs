@@ -51,8 +51,8 @@ test("vnDay: ngay theo gio Viet Nam (UTC+7), addDays", () => {
   assert.equal(S.addDays("2026-12-31", 1), "2027-01-01");
 });
 
-test("itemKey: duy nhat, on dinh, dung trong URL (gold 8 / fx 23 / interest 36 tren last-good that)", () => {
-  const want = { gold: 8, fx: 23, interest: 36 };
+test("itemKey: duy nhat, on dinh, dung trong URL (gold 8 / fx 23 / interest 36 / fxbank 54 tren last-good that)", () => {
+  const want = { gold: 8, fx: 23, interest: 36, fxbank: 54 };
   for (const r of S.RESOURCES) {
     const keys = seed(r).data.map((it) => S.itemKey(r, it));
     assert.equal(new Set(keys).size, keys.length, r);
@@ -62,6 +62,7 @@ test("itemKey: duy nhat, on dinh, dung trong URL (gold 8 / fx 23 / interest 36 t
   assert.deepEqual(seed("gold").data.map((it) => S.itemKey("gold", it)), ["pnj-sjc", "pnj-n24k", "pnj-24k", "pnj-22k", "pnj-75", "pnj-58-5", "pnj-41", "world-xau"]);
   assert.equal(S.itemKey("interest", { bank: "agribank", termMonths: 0 }), "agribank-kkh");
   assert.equal(S.itemKey("interest", { bank: "vietinbank", termMonths: 12 }), "vietinbank-12m");
+  assert.equal(S.itemKey("fxbank", { bank: "bidv", code: "USD" }), "bidv-USD");
 });
 
 test("itemValue: gia ban / ty gia chuyen khoan (fallback mid) / lai suat - khong co so -> null, khong fill 0", () => {

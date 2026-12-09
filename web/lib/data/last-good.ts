@@ -8,10 +8,11 @@
 import goldSeed from "../../data/last-good/gold.json";
 import fxSeed from "../../data/last-good/fx.json";
 import interestSeed from "../../data/last-good/interest.json";
+import fxbankSeed from "../../data/last-good/fxbank.json";
 import { DB_LAST_GOOD, TTL } from "./ttl";
 import type { Resource, ResourceData, Snapshot } from "./types";
 
-const SEEDS: Record<Resource, unknown> = { gold: goldSeed, fx: fxSeed, interest: interestSeed };
+const SEEDS: Record<Resource, unknown> = { gold: goldSeed, fx: fxSeed, interest: interestSeed, fxbank: fxbankSeed };
 const memory = new Map<Resource, Snapshot<unknown[]>>();
 
 /** Doc ban moi nhat cua resource tu DB (null = chua co / chua cau hinh). */
@@ -67,6 +68,7 @@ const ITEM_OK: Record<Resource, (x: Record<string, unknown>) => boolean> = {
   gold: (x) => typeof x.id === "string" && typeof x.name === "string" && pos(x.buy) && pos(x.sell),
   fx: (x) => typeof x.code === "string" && posOrNull(x.buy) && posOrNull(x.transfer) && posOrNull(x.sell) && posOrNull(x.mid) && [x.buy, x.transfer, x.sell, x.mid].some(pos),
   interest: (x) => typeof x.bank === "string" && typeof x.termMonths === "number" && x.termMonths >= 0 && pos(x.rate),
+  fxbank: (x) => typeof x.bank === "string" && typeof x.code === "string" && posOrNull(x.buyCash) && posOrNull(x.buyTransfer) && posOrNull(x.sell) && [x.buyCash, x.buyTransfer, x.sell].some(pos),
 };
 
 /** Kiem shape snapshot (file / bo nho). Sai -> null. */

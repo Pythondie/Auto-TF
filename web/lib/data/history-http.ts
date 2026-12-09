@@ -24,7 +24,7 @@ export const HISTORY_UNAVAILABLE = "Chưa có dữ liệu lịch sử, vui lòng
 
 // Chuoi toi da (365 ngay) cua 1 item - range ngan hon cat tu day. Loi DB -> nem -> unstable_cache khong luu ban loi.
 // `day` (ngay gio VN) nam trong khoa cache: sang ngay moi doc DB lai ngay, khong giu chuoi cua hom qua toi 1 gio.
-const cachedSeries = unstable_cache(
+export const cachedSeries = unstable_cache(
   async (resource: Resource, item: string, day: string): Promise<HistoryPoint[]> => {
     const exec = snapshotDb();
     if (!exec) throw new Error("db_unconfigured");
@@ -41,7 +41,7 @@ export async function historyResponse(request: Request): Promise<Response> {
   const parsed = Query.safeParse({ resource: sp.get("resource") ?? undefined, item: sp.get("item") ?? undefined, range: sp.get("range") ?? undefined });
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Tham số không hợp lệ: resource = gold | fx | interest, item = mã mục, range = 7d | 30d | 90d | 365d", code: "bad_query" },
+      { error: "Tham số không hợp lệ: resource = gold | fx | interest | fxbank, item = mã mục, range = 7d | 30d | 90d | 365d", code: "bad_query" },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }

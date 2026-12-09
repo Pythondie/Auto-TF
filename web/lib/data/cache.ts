@@ -23,6 +23,7 @@ const CACHED: { [K in Resource]: Cached<K> } = {
   gold: unstable_cache(() => loadLive("gold"), ["data", "gold", "v1"], { revalidate: TTL.gold.cache, tags: ["data:gold"] }),
   fx: unstable_cache(() => loadLive("fx"), ["data", "fx", "v1"], { revalidate: TTL.fx.cache, tags: ["data:fx"] }),
   interest: unstable_cache(() => loadLive("interest"), ["data", "interest", "v1"], { revalidate: TTL.interest.cache, tags: ["data:interest"] }),
+  fxbank: unstable_cache(() => loadLive("fxbank"), ["data", "fxbank", "v1"], { revalidate: TTL.fxbank.cache, tags: ["data:fxbank"] }),
 };
 
 /** DataResult cua resource (Data Cache -> nguon -> last-good) hoac null khi khong co gi de hien. Khong nem. */

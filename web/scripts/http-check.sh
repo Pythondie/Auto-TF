@@ -147,7 +147,7 @@ else record 1 "GET /api/data/history" "HTTP $code cc=[$hcc] $(head -c 160 "$TMP/
 
 # v5 tang du lieu: /api/data/* luon 200 (live / cache / last-good), header cache CDN, du lieu hop le (khong rong / 0 / NaN).
 # Chay trong CI (may chu nuoc ngoai, co mang that) -> annotation ::notice ghi nguon thuc te (live hay last-good).
-for r in gold fx interest; do
+for r in gold fx interest fxbank; do
   code=$(fetch -o "$TMP/data" -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/data/$r")
   cc=$(grep -i '^cache-control:' "$TMP/head" | head -1 | cut -d' ' -f2- | tr -d '\r')
   src=$(grep -i '^x-data-source:' "$TMP/head" | head -1 | awk '{print $2}' | tr -d '\r')
@@ -176,6 +176,32 @@ for p in /gia-vang /ty-gia; do
   curl -s -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE$p" -o "$TMP/body"
   grep -q 'Nguồn: ' "$TMP/body" && ! grep -q '>NaN<' "$TMP/body" && record 0 "$p: dòng nguồn" "có «Nguồn: … cập nhật …»" || record 1 "$p: dòng nguồn" "thiếu dòng nguồn hoặc có NaN"
 done
+
+# v5 Phase 3: sitemap index -> 5 file con (moi file <= 5000 URL, lastmod that) + trang programmatic
+code=$(fetch -o "$TMP/smi" -w '%{http_code}' -A "$UA" --max-time 60 "$BASE/sitemap.xml")
+if [ "$code" = 200 ] && grep -q '<sitemapindex' "$TMP/smi"; then
+  record 0 "GET /sitemap.xml" "sitemap index · $(grep -o '<sitemap>' "$TMP/smi" | wc -l) file con"
+  for f in static tools gia-vang ty-gia lai-suat; do
+    code=$(fetch -o "$TMP/smf" -w '%{http_code}' -A "$UA" --max-time 60 "$BASE/sitemap-$f.xml")
+    n=$(grep -o '<url>' "$TMP/smf" | wc -l)
+    if [ "$code" = 200 ] && grep -q '<urlset' "$TMP/smf" && [ "$n" -le 5000 ]; then record 0 "GET /sitemap-$f.xml" "$n URL"
+    else record 1 "GET /sitemap-$f.xml" "HTTP $code · $n URL"; fi
+  done
+else record 1 "GET /sitemap.xml" "HTTP $code – không phải sitemap index"; fi
+# Trang programmatic: 200 + H1 + JSON-LD parse duoc (BreadcrumbList / WebPage / FAQPage / Dataset); khong co du lieu -> 404 that
+for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eur/vietcombank /ty-gia/usd/bidv /lai-suat/vietinbank /lai-suat/agribank/12-thang; do
+  page "$p" 200
+  ld=$(node -e '
+    const html = require("fs").readFileSync(process.argv[1], "utf8");
+    const h1 = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];
+    if (!h1) throw new Error("thieu h1");
+    const types = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => [].concat(JSON.parse(m[1]))).map((j) => j["@type"]);
+    for (const t of ["BreadcrumbList", "WebPage", "FAQPage", "Dataset"]) if (!types.includes(t)) throw new Error("thieu " + t);
+    console.log(types.join(","));
+  ' "$TMP/body" 2>&1 | tail -1)
+  [[ "$ld" == *Dataset* ]] && record 0 "$p: H1 + JSON-LD" "$ld" || record 1 "$p: H1 + JSON-LD" "$ld"
+done
+for p in /gia-vang/vang-khong-co /ty-gia/xyz /ty-gia/usd/ngan-hang-gia /lai-suat/vcb /lai-suat/agribank/7-thang; do page "$p" 404; done
 
 echo "== Kết quả: $pass đạt · $fail lỗi"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

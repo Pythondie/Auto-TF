@@ -14,6 +14,8 @@ export interface FetchOptions {
   retries?: number;
   accept?: string;
   fetchImpl?: FetchImpl;
+  /** POST JSON cho nguon chi tra du lieu qua POST (BIDV ExchangeDetailServlet). Mac dinh GET. */
+  postJson?: string;
 }
 
 interface Counter {
@@ -80,7 +82,9 @@ function hostOf(url: string): string {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function attempt(url: string, opts: Required<Omit<FetchOptions, "retries">>): Promise<Response> {
+type AttemptOptions = Required<Omit<FetchOptions, "retries" | "postJson">> & { postJson?: string };
+
+async function attempt(url: string, opts: AttemptOptions): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
   counter.counts[hostOf(url)] = (counter.counts[hostOf(url)] || 0) + 1;
@@ -88,8 +92,11 @@ async function attempt(url: string, opts: Required<Omit<FetchOptions, "retries">
   touchCounter();
   try {
     return await opts.fetchImpl(url, {
-      method: "GET",
-      headers: { "User-Agent": FETCH.userAgent, Accept: opts.accept },
+      method: opts.postJson === undefined ? "GET" : "POST",
+      headers: opts.postJson === undefined
+        ? { "User-Agent": FETCH.userAgent, Accept: opts.accept }
+        : { "User-Agent": FETCH.userAgent, Accept: opts.accept, "Content-Type": "application/json" },
+      ...(opts.postJson === undefined ? {} : { body: opts.postJson }),
       signal: ctrl.signal,
       cache: "no-store", // tang cache cua ta lo; khong de fetch cache cua Next luu ban loi
       redirect: "follow",
@@ -102,12 +109,13 @@ async function attempt(url: string, opts: Required<Omit<FetchOptions, "retries">
   }
 }
 
-/** GET -> text. Nem SourceError (http co status). Thu lai 1 lan khi loi mang / timeout / 5xx. */
+/** GET (hoac POST JSON) -> text. Nem SourceError (http co status). Thu lai 1 lan khi loi mang / timeout / 5xx. */
 export async function fetchText(url: string, options: FetchOptions = {}): Promise<string> {
-  const opts = {
+  const opts: AttemptOptions = {
     timeoutMs: options.timeoutMs ?? FETCH.timeoutMs,
     accept: options.accept ?? "*/*",
     fetchImpl: options.fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init)),
+    postJson: options.postJson,
   };
   const retries = options.retries ?? FETCH.retries;
   let last: SourceError = new SourceError("network", "chưa gọi");

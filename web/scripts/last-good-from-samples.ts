@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { parsePnj, parseXau } from "../lib/data/adapters/gold";
 import { mergeFx, parseEr, parseVcb } from "../lib/data/adapters/fx";
 import { INTEREST_SOURCES, parseTermTable } from "../lib/data/adapters/interest";
+import { parseBidv, parseTechcombank, parseVietinbank } from "../lib/data/adapters/fxbank";
 import type { Snapshot } from "../lib/data/types";
 
 const SAMPLES = new URL("../../docs/data/samples/", import.meta.url);
@@ -46,4 +47,16 @@ write("interest", () => ({
   ],
   fetchedAt: at,
   sources: [INTEREST_SOURCES.vietinbank.name, INTEREST_SOURCES.agribank.name],
+}));
+
+// Ty gia theo ngan hang (Phase 3): mau do data-probe target=phase3 ghi o docs/data/samples/phase3 (gio do rieng).
+const at3 = new Date(read("phase3/probed-at.txt").trim()).toISOString();
+write("fxbank", () => ({
+  data: [
+    ...parseBidv(JSON.parse(read("phase3/fx-bidv-post.body")), at3),
+    ...parseTechcombank(JSON.parse(read("phase3/fx-tcb.body")), at3),
+    ...parseVietinbank(read("phase3/fx-vietinbank.body"), at3),
+  ],
+  fetchedAt: at3,
+  sources: ["BIDV", "Techcombank", "VietinBank"],
 }));

@@ -1,0 +1,496 @@
+{
+  "data": [
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "USD",
+      "buyCash": 25793,
+      "buyTransfer": 25793,
+      "sell": 26173,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "EUR",
+      "buyCash": 27759,
+      "buyTransfer": 27781,
+      "sell": 28961,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "JPY",
+      "buyCash": 157.24,
+      "buyTransfer": 157.52,
+      "sell": 166.39,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "GBP",
+      "buyCash": 33333,
+      "buyTransfer": 33423,
+      "sell": 34353,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "AUD",
+      "buyCash": 16789,
+      "buyTransfer": 16850,
+      "sell": 17398,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "CAD",
+      "buyCash": 17938,
+      "buyTransfer": 17996,
+      "sell": 18540,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "CHF",
+      "buyCash": 29760,
+      "buyTransfer": 29853,
+      "sell": 30860,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "SGD",
+      "buyCash": 19702,
+      "buyTransfer": 19763,
+      "sell": 20432,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "CNY",
+      "buyCash": null,
+      "buyTransfer": 3817,
+      "sell": 3964,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "HKD",
+      "buyCash": 3248,
+      "buyTransfer": 3258,
+      "sell": 3382,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "KRW",
+      "buyCash": 18.16,
+      "buyTransfer": 18.94,
+      "sell": 21.34,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "THB",
+      "buyCash": 731.39,
+      "buyTransfer": 740.42,
+      "sell": 792.55,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "NZD",
+      "buyCash": 13743,
+      "buyTransfer": 13871,
+      "sell": 14407,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "SEK",
+      "buyCash": null,
+      "buyTransfer": 2467,
+      "sell": 2555,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "DKK",
+      "buyCash": null,
+      "buyTransfer": 3711,
+      "sell": 3843,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "NOK",
+      "buyCash": null,
+      "buyTransfer": 2589,
+      "sell": 2682,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "LAK",
+      "buyCash": null,
+      "buyTransfer": 0.88,
+      "sell": 1.22,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "MYR",
+      "buyCash": 5841.47,
+      "buyTransfer": null,
+      "sell": 6598.08,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "TWD",
+      "buyCash": 710.21,
+      "buyTransfer": null,
+      "sell": 860.42,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "SAR",
+      "buyCash": null,
+      "buyTransfer": 6801.51,
+      "sell": 7165.12,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "KWD",
+      "buyCash": null,
+      "buyTransfer": 81704,
+      "sell": 86940,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "bidv",
+      "bankName": "BIDV",
+      "code": "AED",
+      "buyCash": null,
+      "buyTransfer": 6818,
+      "sell": 7347,
+      "updatedAt": "2026-12-09T04:07:00.000Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "AUD",
+      "buyCash": 16559,
+      "buyTransfer": 16827,
+      "sell": 17412,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "CAD",
+      "buyCash": 17670,
+      "buyTransfer": 17944,
+      "sell": 18568,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "CHF",
+      "buyCash": 29693,
+      "buyTransfer": 30065,
+      "sell": 30721,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "CNY",
+      "buyCash": null,
+      "buyTransfer": 3846,
+      "sell": 3943,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "EUR",
+      "buyCash": 27576,
+      "buyTransfer": 27789,
+      "sell": 28880,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "GBP",
+      "buyCash": 33003,
+      "buyTransfer": 33389,
+      "sell": 34339,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "HKD",
+      "buyCash": null,
+      "buyTransfer": 3184,
+      "sell": 3388,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "JPY",
+      "buyCash": 154.25,
+      "buyTransfer": 157.9,
+      "sell": 165.12,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "KRW",
+      "buyCash": null,
+      "buyTransfer": 18.8,
+      "sell": 20.7,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "NZD",
+      "buyCash": null,
+      "buyTransfer": 13749,
+      "sell": 14341,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "SGD",
+      "buyCash": 19521,
+      "buyTransfer": 19802,
+      "sell": 20379,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "THB",
+      "buyCash": 680,
+      "buyTransfer": 743,
+      "sell": 797,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "techcombank",
+      "bankName": "Techcombank",
+      "code": "USD",
+      "buyCash": 25756,
+      "buyTransfer": 25770,
+      "sell": 26150,
+      "updatedAt": "2026-12-09T11:00:23.928Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "USD",
+      "buyCash": 25605,
+      "buyTransfer": 25605,
+      "sell": 26145,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "EUR",
+      "buyCash": 27385,
+      "buyTransfer": 27525,
+      "sell": 29105,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "JPY",
+      "buyCash": 155.6,
+      "buyTransfer": 156.1,
+      "sell": 167.1,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "GBP",
+      "buyCash": 33313,
+      "buyTransfer": 33268,
+      "sell": 34493,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "AUD",
+      "buyCash": 16690,
+      "buyTransfer": 16740,
+      "sell": 17640,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "CAD",
+      "buyCash": 17708,
+      "buyTransfer": 17828,
+      "sell": 18558,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "CHF",
+      "buyCash": 29879,
+      "buyTransfer": 29849,
+      "sell": 30909,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "CNY",
+      "buyCash": null,
+      "buyTransfer": 3810,
+      "sell": 3960,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "DKK",
+      "buyCash": null,
+      "buyTransfer": 3679,
+      "sell": 3864,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "HKD",
+      "buyCash": 3187,
+      "buyTransfer": 3187,
+      "sell": 3392,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "KRW",
+      "buyCash": 16.68,
+      "buyTransfer": 17.48,
+      "sell": 21.48,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "LAK",
+      "buyCash": null,
+      "buyTransfer": 0.65,
+      "sell": 1.3,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "NOK",
+      "buyCash": null,
+      "buyTransfer": 2551,
+      "sell": 2696,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "NZD",
+      "buyCash": 13843,
+      "buyTransfer": 13828,
+      "sell": 14433,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "SEK",
+      "buyCash": null,
+      "buyTransfer": 2431,
+      "sell": 2574,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "SGD",
+      "buyCash": 19531,
+      "buyTransfer": 19486,
+      "sell": 20441,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "THB",
+      "buyCash": 713.84,
+      "buyTransfer": 752.54,
+      "sell": 781.84,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "SAR",
+      "buyCash": null,
+      "buyTransfer": 6665.33,
+      "sell": 7255.33,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "code": "KWD",
+      "buyCash": null,
+      "buyTransfer": 81121,
+      "sell": 87421,
+      "updatedAt": "2026-12-09T16:59:50.000Z"
+    }
+  ],
+  "fetchedAt": "2026-12-09T16:59:50.000Z",
+  "sources": [
+    "BIDV",
+    "Techcombank",
+    "VietinBank"
+  ]
+}
