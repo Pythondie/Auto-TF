@@ -5,8 +5,17 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { lastGoodResult, loadLive, resolveData } from "./load";
+import { setLastGoodDb } from "./last-good";
+import { readLatestSnapshot } from "./snapshot";
+import { snapshotDb } from "./snapshot-db";
 import { SSR_WAIT_MS, TTL } from "./ttl";
 import type { DataResult, Resource, ResourceData, Snapshot } from "./types";
+
+// Last-good uu tien ban cron chup gan nhat trong DB (Phase 2); khong co DB -> bo nho + file commit san.
+setLastGoodDb(async (resource) => {
+  const exec = snapshotDb();
+  return exec ? readLatestSnapshot(exec, resource) : null;
+});
 
 type Cached<K extends Resource> = () => Promise<Snapshot<ResourceData[K]>>;
 

@@ -27,3 +27,18 @@ export const SINGLE_FLIGHT_GRACE_MS = 3000;
 
 /** Cua so de coi 1 ket qua la "live" (vua lay tu nguon trong chinh request nay) thay vi "cache". */
 export const LIVE_WINDOW_MS = 5000;
+
+/**
+ * Lich su (spec v5 Phase 2.6): API doc lich su cache 1 gio (CDN + Data Cache); chi cho phep cac range nay
+ * (khong keo ca bang). Data Cache giu chuoi 365 ngay / item roi cat theo range -> 1 truy van DB / item / gio.
+ */
+export const HISTORY = { cacheS: 3600, ranges: { "7d": 7, "30d": 30, "90d": 90, "365d": 365 }, maxDays: 365 } as const;
+
+/**
+ * Last-good tu DB (Phase 2): doc lai DB toi da 10 phut / lan / resource / instance. Chua co ban du phong nao -> cho
+ * toi da 2 giay; da co (bo nho / file) -> chi cho 300 ms, phan con lai chay nen.
+ */
+export const DB_LAST_GOOD = { recheckMs: 10 * 60_000, timeoutMs: 2000, quickMs: 300 } as const;
+
+/** Backfill (Phase 2.5): nghi giua 2 request toi CUNG 1 nguon lich su; so ngay toi da 1 lan chay. */
+export const BACKFILL = { delayMs: 1000, maxDays: 730 } as const;

@@ -112,7 +112,7 @@ done
 # Goc Deal: GET cong khai (chi deal dang bat, cache CDN ngan) -> 200 + ETag; gui lai If-None-Match -> 304.
 # Quan ly Affiliate: chi admin -> khach 401, POST / DELETE thieu CSRF -> 403 (khong bao gio ghi duoc deal).
 # NGAN SACH RATE LIMIT: tren Vercel moi request cua runner chung 1 IP (x-real-ip bi ghi de) -> bucket "main"
-# 20 / phut: 10 trang + /api/workflows + 3 webhook + 2 Goc Deal + 3 cron = 19. Them muc "main" moi -> bot muc khac.
+# 20 / phut: 10 trang + /api/workflows + 3 webhook + 2 Goc Deal + 4 cron = 20. Them muc "main" moi -> bot muc khac.
 # (/api/admin/* thuoc bucket admintool 40 / phut.)
 code=$(fetch -o "$TMP/aff" -D "$TMP/aff.h" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" "$BASE/api/affiliate")
 etag=$(tr -d '\r' < "$TMP/aff.h" | awk -F': ' 'tolower($1)=="etag"{print $2}')
@@ -128,12 +128,22 @@ api POST /api/admin/affiliate/autofill 403 -H "x-requested-with: AutoTF-Dashboar
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
+# v5 Phase 2: cron snapshot token sai -> 401 (khong doc nguon, khong ghi DB)
+api GET /api/cron/snapshot 401 -H "Authorization: Bearer sai-token"
 if [ -n "$CRON" ]; then
   # Token dung -> chay bao tri that (khong gui Telegram). Thieu Turso / GitHub van tra 200 kem loi tung phan.
   api POST "/api/cron/maintenance?notify=0" 200 -H "Authorization: Bearer $CRON"
   grep -q '"ok":true' "$TMP/api" && record 0 "cron maintenance: JSON" "$(grep -o '"text":"[^"]*' "$TMP/api" | head -c 200 | iconv -f utf-8 -t utf-8 -c 2>/dev/null | sed 's/"text":"//')" \
     || record 1 "cron maintenance: JSON" "$(head -c 160 "$TMP/api")"
 fi
+
+# v5 Phase 2: /api/data/history - range ngoai 7d|30d|90d|365d -> 400; hop le -> 200 + mang (co Turso) / 503 (chua cau hinh DB)
+api GET "/api/data/history?resource=gold&item=pnj-sjc&range=12d" 400 -H "x-requested-with: AutoTF-Dashboard"
+code=$(fetch -o "$TMP/hist" -D "$TMP/hist.h" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/data/history?resource=fx&item=USD&range=30d")
+hcc=$(tr -d '\r' < "$TMP/hist.h" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
+if [ "$code" = 200 ] && head -c 1 "$TMP/hist" | grep -q '\[' && grep -q 's-maxage=3600' <<< "$hcc"; then record 0 "GET /api/data/history" "HTTP 200 · $(grep -o '"date"' "$TMP/hist" | wc -l) ngày thật · $hcc"
+elif [ "$code" = 503 ] && grep -q history_unavailable "$TMP/hist"; then record 0 "GET /api/data/history" "HTTP 503 – chưa cấu hình DB lịch sử (thông điệp tiếng Việt, không 500)"
+else record 1 "GET /api/data/history" "HTTP $code cc=[$hcc] $(head -c 160 "$TMP/hist")"; fi
 
 # v5 tang du lieu: /api/data/* luon 200 (live / cache / last-good), header cache CDN, du lieu hop le (khong rong / 0 / NaN).
 # Chay trong CI (may chu nuoc ngoai, co mang that) -> annotation ::notice ghi nguon thuc te (live hay last-good).

@@ -33,7 +33,7 @@ export function vnDateTime(s: unknown, fallback: string): string {
 }
 
 // Ma san pham PNJ -> ten hien thi (cac dong khac cua PNJ khong dua vao bang chinh)
-const PNJ_PICK: Record<string, string> = {
+export const PNJ_PICK: Record<string, string> = {
   SJC: "Vàng miếng SJC (PNJ)",
   N24K: "Nhẫn trơn PNJ 999.9",
   "24K": "Vàng nữ trang 999.9",
