@@ -9,6 +9,11 @@ on:
         description: Commit ket qua vao docs/data/samples/probe
         type: boolean
         default: true
+      target:
+        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill)"
+        type: choice
+        options: [sources, history]
+        default: sources
 permissions:
   contents: write
 concurrency:
@@ -20,15 +25,40 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Probe history endpoints
+        if: ${{ inputs.target == 'history' }}
+        run: |
+          bash web/scripts/history-probe.sh history-out
+          tail -n +2 history-out/report.tsv | while IFS=$'\t' read -r n c t b s cf u; do
+            echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf"
+          done
+          if [ "${{ inputs.commit }}" = "true" ]; then
+            D=docs/data/samples/history
+            rm -rf "$D" && mkdir -p "$D"
+            cp history-out/report.tsv history-out/probed-at.txt "$D"/
+            for f in history-out/*.body; do
+              n=$(basename "$f" .body)
+              grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control)" "history-out/$n.headers" > "$D/$n.headers.txt" || true
+              # du body cho JSON nho (mau parser); body lon / HTML chi giu 4 KB dau lam bang chung
+              if [ "$(stat -c %s "$f")" -le 300000 ]; then cp "$f" "$D/$n.body"; else head -c 4096 "$f" > "$D/$n.head.txt"; fi
+            done
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$D"
+            git commit -m "chore(data): khao sat endpoint lich su (history-probe $(cat history-out/probed-at.txt))" || exit 0
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Probe sources
+        if: ${{ inputs.target != 'history' }}
         run: bash web/scripts/data-probe.sh probe-out
       - name: Annotations
+        if: ${{ inputs.target != 'history' }}
         run: |
           tail -n +2 probe-out/report.tsv | while IFS=$'\t' read -r n m c t b s cf u; do
             echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf url=$u"
           done
       - name: Commit samples
-        if: ${{ inputs.commit }}
+        if: ${{ inputs.commit && inputs.target != 'history' }}
         run: |
           D=docs/data/samples
           P=$D/probe
