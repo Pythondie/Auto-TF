@@ -49,5 +49,11 @@ const lines = [
 ];
 console.log(lines.join("\n"));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+// Annotation (doc duoc qua API check-runs, khong can tai log)
+if (process.env.GITHUB_ACTIONS) {
+  for (const r of reports) {
+    console.log(`::notice title=Backfill ${r.resource}::${r.from} → ${r.to} · gọi ${r.requested} · có ${r.ok} · sẵn ${r.skipped} · thiếu ${r.missing.length} · ghi mới ${r.written} · sớm nhất ${r.firstDay ?? "—"}`);
+  }
+}
 // Nguon chet hoan toan (0 ngay co du lieu trong khi da goi) -> exit 1 de workflow bao do
 if (reports.some((r) => r.requested > 0 && r.ok === 0)) process.exitCode = 1;

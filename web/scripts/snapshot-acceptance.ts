@@ -81,6 +81,14 @@ for (const [resource, item] of [["gold", "pnj-sjc"], ["fx", "USD"], ["interest",
   );
 }
 
+// Thong ke DB theo resource (cho thay ca phan backfill)
+const stats = await db.execute({
+  sql: "SELECT resource, COUNT(*) AS n, COUNT(DISTINCT captured_day) AS days, MIN(captured_day) AS first, MAX(captured_day) AS last FROM data_snapshot GROUP BY resource ORDER BY resource",
+  args: [],
+});
+const statLines = Array.from(stats.rows, (r) => `${String(r.resource)}: ${Number(r.n)} dòng · ${Number(r.days)} ngày · ${String(r.first)} → ${String(r.last)}`);
+for (const l of statLines) console.log(`DB ${l}`);
+
 const md = [
   "### Nghiệm thu Phase 2.7 – cron snapshot / history",
   "",
@@ -89,7 +97,14 @@ const md = [
   "| Kiểm tra | Kết quả | Chi tiết |",
   "|---|---|---|",
   ...checks.map((c) => `| ${c.name} | ${c.ok ? "PASS" : "FAIL"} | ${c.detail.replace(/\|/g, "\\|")} |`),
+  "",
+  ...statLines.map((l) => `- DB ${l}`),
 ].join("\n");
 console.log(`\n${md}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
+if (process.env.GITHUB_ACTIONS) {
+  for (const r of runs) console.log(`::notice title=Cron::${r}`);
+  for (const c of checks) console.log(`::${c.ok ? "notice" : "error"} title=${c.ok ? "PASS" : "FAIL"} ${c.name}::${c.detail}`);
+  for (const l of statLines) console.log(`::notice title=DB::${l}`);
+}
 if (checks.some((c) => !c.ok)) process.exitCode = 1;
