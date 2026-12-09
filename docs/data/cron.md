@@ -1,6 +1,6 @@
 # Cron snapshot – kho lịch sử giá (spec v5 Phase 2.4)
 
-`.github/workflows/snapshot.yml` gọi `GET /api/cron/snapshot` **mỗi 30 phút**. Mỗi lần gọi upsert 1 dòng cho mỗi mục mỗi ngày vào bảng `data_snapshot` (Turso). Hiện có 67 mục: vàng 8, ngoại tệ 23, lãi suất 36.
+`.github/workflows/snapshot.yml` gọi `GET /api/cron/snapshot` **mỗi 3 giờ** (phút 17: 07:17, 10:17 … 22:17, 01:17, 04:17 giờ VN). Mỗi lần gọi upsert 1 dòng cho mỗi mục mỗi ngày vào bảng `data_snapshot` (Turso). Hiện có 67 mục: vàng 8, ngoại tệ 23, lãi suất 36.
 
 | | |
 |---|---|
@@ -26,7 +26,9 @@
 >
 > Trong khoảng giữa merge và lúc deploy xong, route trả 404 → job ghi *notice "Snapshot bỏ qua"* và kết thúc xanh.
 >
-> Repo private chỉ có 2.000 phút Actions/tháng, mà `*/30` tốn khoảng 1.440 phút/tháng. Repo cần **public** (phút không giới hạn) trước khi merge, nếu không các workflow khác (CI, deploy) sẽ bị chặn khi hết quota.
+> Repo **giữ private** nên chỉ có 2.000 phút Actions/tháng. Mỗi job tính tròn lên 1 phút: `*/30` sẽ tốn khoảng 1.440 phút/tháng và chặn CI/deploy khi hết quota, nên lịch là **mỗi 3 giờ ≈ 240 phút/tháng**.
+>
+> Lịch sử vẫn đủ: mỗi mục chỉ giữ 1 dòng/ngày (lần chạy cuối trong ngày VN, 22:17, đè lên các lần trước). Lần chạy giữa ngày chỉ giúp bản last-good trong DB mới hơn khi nguồn chết; khi nguồn sống, trang vẫn lấy số mới qua cache 10–15 phút (Phase 1).
 
 ## 2. Chạy tay
 

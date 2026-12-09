@@ -20,7 +20,7 @@ interface ResourceResult {
 }
 
 /**
- * Chup snapshot vao DB lich su (spec v5 Phase 2.4) - goi tu .github/workflows/snapshot.yml moi 30 phut:
+ * Chup snapshot vao DB lich su (spec v5 Phase 2.4) - goi tu .github/workflows/snapshot.yml moi 3 gio (repo private):
  *   curl -H "Authorization: Bearer $CRON_SECRET" https://diejj.vercel.app/api/cron/snapshot[?resource=gold]
  * - Token so sanh hang thoi gian (lib/cron.js). Sai / thieu -> 401, KHONG doc nguon, KHONG ghi DB.
  * - Dung lai Data Cache Phase 1 (getData) -> khong goi them nguon ngoai TTL.

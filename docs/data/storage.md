@@ -27,7 +27,7 @@ Kích thước đo thật trên dữ liệu mẫu: dữ liệu khoảng **215–
 | Dòng backfill (365 ngày) | (7 PNJ + 20 VCB) × 365 | 9.855 |
 | **Tổng dòng năm đầu** | | **≈ 34.310** |
 | **Dung lượng** | 34.310 × 0,5 KB | **≈ 17 MB = 0,34 % của 5 GB** |
-| Dòng ghi / tháng (cron) | 48 lượt/ngày × 67 upsert × 30 ngày × 4 (bảng + 3 chỉ mục) | ≈ 386.000 = **3,9 % của 10 triệu** |
+| Dòng ghi / tháng (cron) | 8 lượt/ngày (mỗi 3 giờ) × 67 upsert × 30 ngày × 4 (bảng + 3 chỉ mục) | ≈ 64.000 = **0,64 % của 10 triệu** (nếu public và chạy `*/30`: 386.000 = 3,9 %) |
 | Dòng ghi backfill (1 lần) | 9.855 × 4 | ≈ 39.000 |
 | Dòng đọc / tháng (history) | ≤ 67 mục × 24 lần/ngày (cache 1 giờ) × 30 × ≤ 365 dòng, trường hợp xấu nhất mọi mục đều được xem mỗi giờ | ≤ 17,6 triệu = **≤ 3,5 % của 500 triệu** |
 | Dòng đọc last-good | Chỉ khi nguồn lỗi; ≤ 1 lần/10 phút/resource/instance × ~40 dòng | không đáng kể |

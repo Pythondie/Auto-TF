@@ -1,7 +1,7 @@
 name: Data snapshot
 
 # Kho lich su gia (spec v5 Phase 2.4) - huong dan: docs/data/cron.md
-#   - Moi 30 phut: GET /api/cron/snapshot (Bearer CRON_SECRET) -> upsert 1 dong / item / ngay vao Turso.
+#   - Moi 3 gio (repo private: 8 lan/ngay ~240 phut Actions/thang, trong quota 2.000): GET /api/cron/snapshot (Bearer CRON_SECRET) -> upsert 1 dong / item / ngay vao Turso.
 #     Chi 1 lenh curl (~5 giay). Route chua co tren production (truoc khi merge) -> 404 -> bo qua, khong bao do.
 #   - Chay tay (workflow_dispatch):
 #       snapshot   = goi production ngay (tuy chon resource)
@@ -11,7 +11,7 @@ name: Data snapshot
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "17 */3 * * *"
   # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Moi job deu bo qua -> 0 phut.
   push:
     paths:

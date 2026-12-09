@@ -89,3 +89,9 @@ Bố cục không đổi: Phase 2 không sửa component client nào.
 - `http-check`: 49/49 (thêm 3 kiểm tra snapshot / history).
 - leak-scan: OK.
 - Dependency mới: **0**. Dùng `@libsql/client` có sẵn, `zod/mini` có sẵn, `node:sqlite` chỉ trong test.
+
+## 6. Đã tự quyết
+
+- **Lịch snapshot mỗi 3 giờ (`17 */3 * * *`), không phải mỗi 30 phút như spec 2.4**, vì chủ repo quyết định giữ repo private. Quota Free là 2.000 phút/tháng; `*/30` tốn khoảng 1.440 phút và sẽ chặn CI/deploy. Mỗi 3 giờ tốn khoảng 240 phút.
+- Lịch sử không mất gì: mỗi mục giữ 1 dòng/ngày (2.3). Lần chạy cuối trong ngày VN (22:17) chốt giá trị ngày đó.
+- Nếu sau này repo chuyển public, đổi lại `*/30` bằng 1 dòng trong `snapshot.yml`.
