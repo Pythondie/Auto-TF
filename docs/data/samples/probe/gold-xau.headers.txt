@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Server: nginx/1.30.8
+Content-Type: application/json
+Cache-Control: public, max-age=27

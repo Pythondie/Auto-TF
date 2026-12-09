@@ -1,0 +1,17 @@
+name	method	http	content_type	bytes	seconds	cloudflare_challenge	final_url
+gold-sjc-ashx	GET	403	text/html; charset=UTF-8	5659	0.382495	yes	https://sjc.com.vn/GoldPrice/Services/PriceService.ashx
+gold-sjc-ashx-post	POST	403	text/html; charset=UTF-8	5659	0.118179	yes	https://sjc.com.vn/GoldPrice/Services/PriceService.ashx
+gold-sjc-xml	GET	403	text/html; charset=UTF-8	5659	0.070217	yes	https://sjc.com.vn/xml/tygiavang.xml
+gold-pnj	GET	200	application/json	1985	0.829843	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00
+gold-doji-xml	GET	404	text/html; charset=iso-8859-1	310	2.040940	no	http://update.giavang.doji.vn/banggia/doji_92411/92411
+gold-btmc-nokey	GET	000	0	15.001352	http://api.btmc.vn/api/BTMCAPI/getpricebtmc	no	
+gold-xau	GET	200	application/json	182	0.485796	no	https://api.gold-api.com/price/XAU
+gold-html-webgia	GET	200	text/html; charset=UTF-8	87220	1.947170	no	https://webgia.com/gia-vang/
+gold-html-giavangorg	GET	200	text/html; charset=UTF-8	58634	1.679279	no	https://giavang.org/
+fx-vcb-xml	GET	200	text/xml; charset=utf-8	2563	0.563068	no	https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx
+fx-er-api	GET	200	application/json	2973	0.291182	no	https://open.er-api.com/v6/latest/USD
+interest-vcb	GET	000	0	15.001602	https://portal.vietcombank.com.vn/UserControls/TVPortal.TyGia/pListLaiSuat.aspx?CusstomType=1&BacrhID=1&InrateType=&isEn=False&numAfter=2	no	
+interest-bidv	GET	301	text/html	0	2.030248	no	http://bidv.com.vn/ServicesBIDV/InterestDetailServlet
+interest-agribank	GET	200	text/html; charset=UTF-8	89206	2.680858	no	https://www.agribank.com.vn/vn/lai-suat
+interest-vietinbank	GET	404	text/html; charset=utf-8	26206	0.628861	no	https://www.vietinbank.vn/web/home/vn/lai-suat
+interest-html-webgia	GET	200	text/html; charset=UTF-8	142321	5.109882	no	https://webgia.com/lai-suat/
