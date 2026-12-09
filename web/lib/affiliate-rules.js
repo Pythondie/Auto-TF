@@ -16,7 +16,7 @@ export const CATEGORIES = Object.freeze([
 export const CATEGORY_IDS = new Set(CATEGORIES.map((c) => c.id));
 export const categoryLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || "Khác";
 
-/** Che do cho VIP khi admin bat "uu tien VIP": normal = nhu moi nguoi · compact = danh sach gon · hidden = an Goc Deal. */
+/** Che do cho thanh vien da duyet khi admin bat "uu tien thanh vien" (ten VIP_MODES giu tu ban cu): normal = nhu moi nguoi · compact = danh sach gon · hidden = an Goc Deal. */
 export const VIP_MODES = Object.freeze(["normal", "compact", "hidden"]);
 export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, vipMode: "normal" });
 

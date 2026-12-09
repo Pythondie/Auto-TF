@@ -7,10 +7,9 @@
 //  - Chi nap script tu CDN EmulatorJS (ban ghim) + 1 script inline co nonce; 'unsafe-eval' / 'wasm-unsafe-eval'
 //    cho loi gia lap - chi trong tai lieu sandbox nay, trang chinh van giu CSP nonce nghiem ngat.
 //  - ROM do nguoi dung chon tren may, gui vao iframe bang postMessage (khong upload len server).
-//  - Chi VIP / admin (doc tu Turso) moi nhan duoc trinh gia lap; con lai 403.
+//  - Mo cho moi nguoi (khong con goi VIP); van chiu rate limit cua middleware.
 import crypto from "node:crypto";
 import { ARCADE_BUTTONS, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, EMULATORJS_CDN } from "@/lib/arcade";
-import { accessOf } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
 
@@ -299,25 +298,8 @@ const html = (nonce, cdn) => `<!doctype html>
 </body>
 </html>`;
 
-const deny = (status, text) => new Response(text, {
-  status,
-  headers: {
-    "Content-Type": "text/plain; charset=utf-8",
-    "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'; sandbox",
-  },
-});
 
-export async function GET(request) {
-  let access;
-  try {
-    access = await accessOf(request);
-  } catch (err) {
-    console.error(`[arcade] ${err?.message || err}`);
-    return deny(503, "Không kiểm tra được quyền (Turso lỗi) – thử lại sau.");
-  }
-  if (access.role !== "vip" && access.role !== "admin") return deny(403, "Trạm Game dành cho VIP – nâng cấp tại /pricing.");
-
+export async function GET() {
   const cdn = cdnBase();
   const nonce = crypto.randomBytes(16).toString("base64");
   return new Response(html(nonce, cdn), {

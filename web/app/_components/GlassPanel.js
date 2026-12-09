@@ -4,7 +4,7 @@
 
 export const GLASS_SURFACE = [
   "relative isolate overflow-hidden",
-  "glass-fill backdrop-blur-2xl backdrop-saturate-[1.8]", // nen theo bien --glass-bg (VIP tu chinh duoc)
+  "glass-fill backdrop-blur-2xl backdrop-saturate-[1.8]", // nen theo bien --glass-bg (tu chinh o /settings/theme)
   "shadow-[var(--lg-inset),var(--lg-drop)]",
 ].join(" ");
 

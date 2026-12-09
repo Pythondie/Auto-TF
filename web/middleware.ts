@@ -153,7 +153,9 @@ const CSP_REPORT = "/api/csp-report";
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
-const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi VIP / admin) - cung bucket admintool
+const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi admin / nguoi co ma rieng) - cung bucket admintool
+const PHONE_ACCESS = "/api/phone/access"; // Nhap ma rieng mo Cloud Android - bucket admintool (chong do ma)
+const PHONE_COOKIE = "atf_phone";
 const AFFILIATE_ADMIN = "/api/admin/affiliate"; // Quan ly Goc Deal + /autofill (chi admin) - cung bucket admintool
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
@@ -237,7 +239,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const bucket: Bucket = !isApi ? "page"
     : pathname === CSP_REPORT ? "report"
     : pathname === WATCH_PARTY ? "party"
-    : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool"
+    : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === PHONE_ACCESS || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool"
     : "main";
   const limit = await rateLimit(clientIp(request), event, bucket);
   const rlHeaders = rateLimitHeaders(limit);
@@ -274,17 +276,17 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Webhook InstaBox: tuong tu - route kiem chu ky webhook-signature (sai / thieu / qua 5 phut -> 401).
     const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname === CSP_REPORT || pathname.startsWith(CRON_PREFIX);
     let denied = machine ? null : checkApiRequest(request);
-    // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
+    // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi thanh vien da duyet / admin.
     // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
-    // Quyen that (VIP con han / admin) duoc route kiem tra lai tu Turso.
+    // Quyen that (da duoc admin duyet / admin) duoc route kiem tra lai tu Turso.
     if (!denied && pathname === SYNC && request.nextUrl.searchParams.get("scope") !== "public" && !request.cookies.get(SESSION_COOKIE)?.value) {
-      denied = denyApi(403, "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.");
+      denied = denyApi(403, "Lưu dữ liệu lên Cloud cần tài khoản được admin duyệt – đăng ký tại /tai-khoan.");
     }
-    // Cloud Android: khach (khong cookie phien) -> 403 ngay tai edge, khong ton function / goi InstaBox.
-    // VIP con han / admin duoc route kiem tra lai (Turso + cookie ky HMAC).
-    if (!denied && pathname === PHONE_CLOUD && !request.cookies.get(SESSION_COOKIE)?.value) {
+    // Cloud Android: khong cookie phien lan cookie ma rieng -> 403 ngay tai edge, khong ton function / goi InstaBox.
+    // Quyen that (admin / ma rieng con hieu luc) duoc route kiem tra lai (cookie ky HMAC).
+    if (!denied && pathname === PHONE_CLOUD && !request.cookies.get(SESSION_COOKIE)?.value && !request.cookies.get(PHONE_COOKIE)?.value) {
       denied = NextResponse.json(
-        { error: "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing.", code: "vip_required" },
+        { error: "Cloud Android chỉ dành cho admin hoặc người có mã truy cập riêng.", code: "phone_locked" },
         { status: 403, headers: { "Cache-Control": "no-store" } },
       );
     }

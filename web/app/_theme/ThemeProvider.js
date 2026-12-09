@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_THEME, THEME_COOKIE, THEME_IDS, THEME_STORE_KEY, THEMES, normalizeTheme, themeMeta } from "@/lib/themes";
 import { readStore, writeStore } from "../_lib/storage";
-// Goi VIP (plan.js + bang han muc) khong nam trong bundle trang dau: tai rieng khi can ap theme tuy bien
+// Quyen tai khoan (plan.js + bang han muc) khong nam trong bundle trang dau: tai rieng khi can ap theme tuy bien
 const applyVipTheme = () => import("../_lib/plan").then((m) => m.applyTheme()).catch(() => {});
 
 const ThemeContext = createContext({ theme: DEFAULT_THEME, themes: THEMES, setTheme: () => {}, cycleTheme: () => {} });
@@ -24,7 +24,7 @@ function paint(id) {
   root.dataset.theme = id;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", themeMeta(id).themeColor);
-  applyVipTheme(); // theme tuy bien VIP chi ap tren theme mac dinh
+  applyVipTheme(); // theme tuy bien chi ap tren theme mac dinh
   window.dispatchEvent(new CustomEvent("atf:theme", { detail: id }));
 }
 

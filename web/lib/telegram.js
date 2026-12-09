@@ -1,4 +1,4 @@
-// Telegram Bot API dung chung cho dang nhap thanh vien, thong bao thanh toan VIP va webhook.
+// Telegram Bot API dung chung cho dang nhap thanh vien, duyet dang ky tai khoan va webhook.
 // CHI chay phia server: token bot / secret webhook khong bao gio ra trinh duyet.
 import "server-only";
 import crypto from "node:crypto";

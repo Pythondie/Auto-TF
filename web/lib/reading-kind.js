@@ -61,6 +61,6 @@ export function readingKind(body) {
     maxBody: k.maxBody || 4 * 1024,
     humor: k.humor !== false,
     busy: k.busy || ((m) => `Bạn hỏi hơi dồn dập – tĩnh tâm ${m} phút rồi ${kind === "tarot" ? "rút" : "hỏi"} tiếp nhé.`),
-    quotaMessage: (limit) => `Hôm nay bạn đã dùng hết ${limit} lượt ${k.label} bằng AI miễn phí. Quay lại sau 0 giờ, hoặc nâng cấp VIP để dùng không giới hạn.`,
+    quotaMessage: (limit) => `Hôm nay bạn đã dùng hết ${limit} lượt ${k.label} bằng AI miễn phí. Quay lại sau 0 giờ, hoặc đăng ký tài khoản (được admin duyệt) để dùng không giới hạn.`,
   };
 }

@@ -22,8 +22,11 @@ const PARTY_TICK_MS = 5000; // phong xem chung: host day / nguoi xem hoi moi 5 g
 const PARTY_DRIFT_S = 2; // lech qua 2 giay so voi host -> tua lai
 const PROGRESS_SAVE_MS = 5000; // luu vi tri xem toi da 1 lan / 5 giay
 
-/** VIP / admin mo khoa do phan giai cao + PiP. */
-export const isPremiumRole = (role) => role === "vip" || role === "admin";
+/**
+ * Do phan giai cao + PiP: mo cho MOI NGUOI (website da bo goi VIP). Giu ham + nhanh "goi mien phi" de admin
+ * co the gioi han lai sau nay ma khong phai viet lai trinh phat.
+ */
+export const isPremiumRole = (_role) => true;
 
 /** Muc HLS goi mien phi duoc xem (<= 720p). Khong co muc nao -> cho muc thap nhat. */
 function allowedLevels(list) {
@@ -461,7 +464,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // ------------------------------------------------------------------ goi VIP <-> mien phi (doi giua chung, khong tai lai video)
+  // ------------------------------------------------------------------ goi day du <-> gioi han (doi giua chung, khong tai lai video)
   useEffect(() => {
     const v = videoRef.current;
     const hls = hlsRef.current;
@@ -746,7 +749,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
     const v = videoRef.current;
     if (!v) return;
     if (!premiumRef.current) {
-      setSubNote({ ok: false, text: "Picture-in-Picture dành cho VIP – nâng cấp tại /pricing" });
+      setSubNote({ ok: false, text: "Picture-in-Picture chưa khả dụng" });
       return;
     }
     try {
@@ -766,7 +769,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
 
   const chooseLevel = useCallback((index) => {
     const hls = hlsRef.current;
-    if (!premiumRef.current && capRef.current >= 0 && index > capRef.current) return; // muc VIP
+    if (!premiumRef.current && capRef.current >= 0 && index > capRef.current) return; // muc vuot gioi han
     setLevel(index);
     setMenu(null);
     if (hls) hls.currentLevel = index; // -1 = tu dong theo mang
@@ -1002,21 +1005,21 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
                         </MenuItem>
                         {[...levels].sort((a, b) => (b.height || b.bitrate) - (a.height || a.bitrate)).map((l) => (
                           capped && l.index > cap ? (
-                            <a key={l.index} href="/pricing" role="menuitem" data-testid="locked-level"
+                            <span key={l.index} role="menuitem" aria-disabled="true" data-testid="locked-level"
                               className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-accent-300/[0.06] hover:text-accent-100"
                             >
                               <span className="truncate">{l.label}</span>
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-200/30 px-1.5 py-0.5 font-mono text-xs tracking-[0.15em] text-accent-200">
-                                <Lock className="size-2.5" /> VIP
+                                <Lock className="size-2.5" />
                               </span>
-                            </a>
+                            </span>
                           ) : (
                             <MenuItem key={l.index} checked={level === l.index} onClick={() => chooseLevel(l.index)}>
                               {l.label}{l.bitrate ? <span className="ml-2 text-xs text-stone-500">{(l.bitrate / 1e6).toFixed(1)} Mbps</span> : null}
                             </MenuItem>
                           )
                         ))}
-                        {capped && <p className="px-3 pb-1 pt-1.5 text-xs leading-snug text-stone-500">Gói miễn phí tối đa 720p · VIP mở khoá 1080p / 4K.</p>}
+                        
                       </Menu>
                     )}
                   </AnimatePresence>
@@ -1024,7 +1027,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
               )}
 
               {pipSupported && (
-                <CtrlButton label={premium ? "Picture-in-Picture (p)" : "Picture-in-Picture – dành cho VIP"} onClick={togglePip} active={pip}
+                <CtrlButton label={premium ? "Picture-in-Picture (p)" : "Picture-in-Picture"} onClick={togglePip} active={pip}
                   aria-disabled={!premium} data-testid="pip-button"
                 >
                   <span className="relative">
@@ -1081,9 +1084,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
  *   .mp4 / .webm / .mkv -> <video> goc · link khac -> "Dinh dang khong ho tro".
  * Trinh duyet tai THANG tu nguon (khong qua Vercel). Doi `url` (chuyen tap) -> khong tai lai trang.
  *
- * Phan quyen (`userRole`: guest | user | vip | admin):
- *   - guest / user: HLS toi da 720p (cac muc cao hon bi khoa), tat Picture-in-Picture.
- *   - vip / admin : mo khoa moi do phan giai (1080p / 4K) + PiP.
+ * Phan quyen (`userRole`: guest | user | admin): moi do phan giai (1080p / 4K) + PiP mo cho tat ca (isPremiumRole).
  * Phong xem chung (`party`: { room, host, linkId }): host day vi tri phat, nguoi xem tu dong bo (chi <video>).
  * Nguon du phong (`fallbacks`): nguon chinh loi (timeout 15 giay / loi mang / loi giai ma) -> tu chuyen sang nguon ke tiep.
  * Xem tiep (`resumeKey`): nho vi tri phat trong localStorage, mo lai tu tua toi cho dang xem.

@@ -1,7 +1,7 @@
 // Han ngach AI theo loai (Tarot, Kinh Dich, Giai mong, Hop tuoi, Xem ngay, AI viet dem RIENG): khach / thanh vien
-// thuong 3 luot moi ngay MOI LOAI (AI viet 10)
+// cho duyet 3 luot moi ngay MOI LOAI (AI viet 10)
 // (reset 00:00 gio Viet Nam),
-// VIP con han + admin khong gioi han. CHI chay phia server.
+// thanh vien DA DUOC ADMIN DUYET + admin khong gioi han (gan voi tai khoan -> thu hoi duoc). CHI chay phia server.
 //
 // Dem theo:
 //   - thanh vien dang nhap: id tai khoan ("u:<id>")
@@ -40,7 +40,7 @@ export function secondsToReset(now = Date.now()) {
   return Math.max(1, Math.ceil((86_400_000 - (vn % 86_400_000)) / 1000));
 }
 
-export const unlimited = (access) => Boolean(access && (access.role === "admin" || access.vip));
+export const unlimited = (access) => Boolean(access && (access.role === "admin" || access.approved));
 
 export const validDeviceId = (v) => typeof v === "string" && DEVICE_RE.test(v);
 export const newDeviceId = () => crypto.randomBytes(16).toString("base64url");
@@ -49,7 +49,7 @@ const ipKey = (ip) => `ip:${crypto.createHash("sha256").update(`atf-tarot-ip|${p
 
 /**
  * Cac bo dem ap cho request: [{ key, limit }]. Phan tu dau la bo dem "chinh" (hien so luot con lai cho nguoi dung).
- * VIP / admin -> [] (khong gioi han).
+ * Thanh vien da duyet / admin -> [] (khong gioi han).
  */
 export function quotaKeys(access, { deviceId, ip }, kind = "tarot") {
   if (unlimited(access)) return [];

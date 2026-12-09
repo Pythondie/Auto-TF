@@ -1,14 +1,14 @@
 "use client";
 
-// Cloud Android (InstaBox) - CHI VIP con han / admin. Chunk nay chi tai khi nguoi dung co quyen mo tab Cloud
+// Cloud Android (InstaBox) - CHI admin / nguoi co ma rieng. Chunk nay chi tai khi nguoi dung co quyen mo tab Cloud
 // (khach khong tai, khong goi API). Moi request di qua /api/phone/cloud: server kiem tra quyen tu Turso, goi InstaBox
 // bang khoa trong env roi tra link trinh xem -> <iframe>. Khong bao gio tu khoi tao; "Ngat" thu hoi link + xoa may.
-//  - Chay SONG SONG nhieu may (admin: toi da so may con trong; VIP: theo server, mac dinh 1) - moi may 1 the rieng:
+//  - Chay SONG SONG nhieu may (admin: toi da so may con trong; nguoi co ma: theo server, mac dinh 1) - moi may 1 the rieng:
 //    tien trinh / dong ho / ket noi lai / ngat / toan man hinh doc lap. "Bat 2 may" mo ca hai cung luc (moi may 1 tai khoan).
 //  - Khoi dong: server cho ngay trong request (desktop thuong ~20 giay) -> it vong hoi; thanh buoc + dong ho dem giay;
 //    iframe tai ngam ngay khi co link, hien khi da ve xong (khong nhay man hinh trang).
 //  - Tai lai / dong tab: bao "detach" -> may giu 45 giay; mo lai trong khoang do -> tu ket noi lai (khong ton luot).
-//    Khong quay lai -> server tu xoa may. Roi tab qua 5 phut / het thoi luong phien VIP -> tu ngat.
+//    Khong quay lai -> server tu xoa may. Roi tab qua 5 phut / het thoi luong phien -> tu ngat.
 //  - Giam do tre: chon "Chat luong hinh" (Muot = it diem anh hon -> it du lieu VNC moi khung), ket noi san (preconnect)
 //    toi InstaBox khi mo tab, "che do stream" (dung nen vu tru WebGL + kinh khuc xa Dock khi dang xem), tu focus
 //    vao man hinh Android de go phim / cuon ngay.
@@ -279,7 +279,7 @@ export default function CloudAndroid({ role, onLocked }) {
   const slotOf = useCallback((key) => slotsRef.current.find((s) => s.key === key), []);
 
   const locked = useCallback((err) => {
-    if (err?.status === 403 && (err.code === "vip_required" || err?.data?.code === "vip_required")) {
+    if (err?.status === 403 && (err.code === "phone_locked" || err?.data?.code === "phone_locked")) {
       onLocked?.(err.message);
       return true;
     }
@@ -516,7 +516,7 @@ export default function CloudAndroid({ role, onLocked }) {
     };
   }, [anyLive, stopAll]);
 
-  // Dong ho: dem giay khi dang khoi dong + dem nguoc phien VIP; het gio -> tu ngat may do
+  // Dong ho: dem giay khi dang khoi dong + dem nguoc phien; het gio -> tu ngat may do
   const ticking = slots.some((s) => s.phase === "launching" || (s.phase === "live" && (!s.shown || s.endsAt)));
   useEffect(() => {
     if (!ticking) return undefined;
@@ -572,7 +572,7 @@ export default function CloudAndroid({ role, onLocked }) {
           <Chip label="Giờ (trượt)" w={q.hour} testid="cloud-quota-hour" />
           <Chip label="Ngày UTC" w={q.day} testid="cloud-quota-day" />
           {q.slot && <Chip label="Máy" w={{ used: q.slot.used, max: q.slot.max, remaining: q.slot.max == null ? null : q.slot.max - q.slot.used }} warnAt={1} testid="cloud-quota-slot" />}
-          {status.daily && <Chip label="Phiên VIP hôm nay" w={{ used: status.daily.used ?? "?", max: status.daily.max, remaining: status.daily.used == null ? null : status.daily.max - status.daily.used }} warnAt={1} testid="cloud-quota-vip" />}
+          {status.daily && <Chip label="Phiên hôm nay" w={{ used: status.daily.used ?? "?", max: status.daily.max, remaining: status.daily.used == null ? null : status.daily.max - status.daily.used }} warnAt={1} testid="cloud-quota-vip" />}
           <span className="text-xs text-stone-500">gói {q.tier}</span>
         </div>
       )}

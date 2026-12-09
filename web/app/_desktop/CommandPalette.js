@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Film, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Film, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles, UserRound } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
@@ -24,8 +24,9 @@ const PAGES = [
   { path: "/cinema", icon: Clapperboard, title: "Thư viện phim TMDB", keywords: "phim movie tv series rap chieu" },
   { path: "/phim", icon: Film, title: "Phim – xem phim online", keywords: "phim xem online movie the loai quoc gia nam tap" },
   { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
-  { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
-  { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
+  { path: "/tai-khoan", icon: UserRound, title: "Tài khoản", keywords: "tai khoan dang nhap dang ky telegram cloud dong bo account login" },
+  { path: "/quyen-gop", icon: BadgeDollarSign, title: "Quyên góp", keywords: "quyen gop ung ho donate vietqr chuyen khoan vip pricing" },
+  { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện", keywords: "theme kinh glass mau settings cai dat" },
   { path: "/gioi-thieu", icon: Info, title: "Giới thiệu website", keywords: "gioi thieu about huong dan phim tat tro giup help loi sam" },
 ];
 

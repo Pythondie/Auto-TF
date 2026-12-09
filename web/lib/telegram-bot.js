@@ -1,17 +1,17 @@
 // Xu ly update Telegram nhan qua webhook (/api/telegram/webhook). CHI chay phia server.
-//   - callback_query "approve_<id>" / "reject_<id>"  : admin duyet / tu choi yeu cau nang cap VIP
-//   - "/start <token>"                               : yeu cau dang nhap tu trang /pricing (deep link) -> hoi KHOP MA SO
+//   - callback_query "reg_<a|r>_<id>"                : admin duyet / tu choi / thu hoi dang ky tai khoan
+//   - "/start <token>"                               : yeu cau dang nhap tu trang /tai-khoan (deep link) -> hoi KHOP MA SO
 //   - callback_query "lg_<ma|x|ok>_<ref>"             : nguoi dung chon ma so dang hien tren trinh duyet / tu choi
-//   - "/start", "/vip"                               : huong dan / xem han VIP
+//   - "/start", "/taikhoan"                          : huong dan / xem trang thai duyet tai khoan
 //   - "/hotro <noi dung>"                            : gui yeu cau ho tro / quyen du lieu ca nhan toi admin
+//   - callback_query "approve_/reject_<id>" (nut nap VIP cu con trong chat admin) -> bao da ngung
 import "server-only";
-import { beginLoginConfirm, finishLoginConfirm, getUserByTelegram, isVipActive } from "./members";
-import { decidePayment, vipUntilText } from "./payments";
-import { siteOrigin } from "./site";
-import { adminTelegramId, fmtVnd, html, tg } from "./telegram";
+import { beginLoginConfirm, decideRegistration, finishLoginConfirm, getUserByTelegram } from "./members";
+import { REG_CALLBACK_RE, accountUrl, memberDecisionText, registrationKeyboard, registrationText } from "./registrations";
+import { adminTelegramId, html, tg } from "./telegram";
 import { throttle } from "./throttle";
 
-const CALLBACK_RE = /^(approve|reject)_([A-Z2-9]{8})$/;
+const LEGACY_PAYMENT_RE = /^(approve|reject)_[A-Z2-9]{8}$/;
 const LOGIN_CB_RE = /^lg_(\d{2}|x|ok)_([a-f0-9]{32})$/;
 
 const send = (chatId, text, extra = {}) =>
@@ -28,15 +28,11 @@ async function trySend(chatId, text, extra) {
   }
 }
 
-const pricingUrl = () => `${siteOrigin()}/pricing`;
-
-const STATUS_TEXT = { completed: "✅ ĐÃ DUYỆT", rejected: "❌ ĐÃ TỪ CHỐI", expired: "⌛ HẾT HẠN", pending: "⏳ ĐANG CHỜ" };
-
 const LOGIN_RESULT = {
   ok: ["✅ <b>Đã xác nhận đăng nhập.</b> Quay lại trình duyệt – trang tự đăng nhập trong vài giây.", "Đã xác nhận đăng nhập"],
-  mismatch: ["⛔ <b>Sai mã số – link đăng nhập đã bị huỷ.</b>\nNếu ai đó gửi link này cho bạn, đó là lừa đảo chiếm tài khoản. Nếu đúng là bạn, tạo link mới trên trang /pricing.", "Sai mã – đã huỷ link"],
+  mismatch: ["⛔ <b>Sai mã số – link đăng nhập đã bị huỷ.</b>\nNếu ai đó gửi link này cho bạn, đó là lừa đảo chiếm tài khoản. Nếu đúng là bạn, tạo link mới trên trang /tai-khoan.", "Sai mã – đã huỷ link"],
   denied: ["🛡️ <b>Đã huỷ yêu cầu đăng nhập.</b> Không ai vào được tài khoản của bạn bằng link này.", "Đã huỷ yêu cầu"],
-  expired: ["⌛ Link đăng nhập đã hết hạn / đã dùng. Mở lại trang /pricing để tạo link mới.", "Link đã hết hạn"],
+  expired: ["⌛ Link đăng nhập đã hết hạn / đã dùng. Mở lại trang /tai-khoan để tạo link mới.", "Link đã hết hạn"],
 };
 
 async function onLoginCallback(cb, pick, ref) {
@@ -68,7 +64,7 @@ export function loginConfirmMessage({ ref, choices, info, legacy }) {
     "",
     legacy ? "Bấm <b>Xác nhận</b> nếu chính bạn vừa bấm “Đăng nhập bằng Telegram” trên trình duyệt." : "Chọn đúng <b>mã số đang hiện trên trình duyệt của bạn</b>:",
     "",
-    "⚠️ Chỉ chọn số bạn <b>tự nhìn thấy trên trình duyệt của mình</b>. Ai đó gửi link này cho bạn / bảo bạn chọn số nào (tặng VIP, nhận quà, nhờ bấm hộ…)? Đó là lừa đảo chiếm tài khoản – bấm “Không phải tôi”.",
+    "⚠️ Chỉ chọn số bạn <b>tự nhìn thấy trên trình duyệt của mình</b>. Ai đó gửi link này cho bạn / bảo bạn chọn số nào (nhận quà, nhờ bấm hộ…)? Đó là lừa đảo chiếm tài khoản – bấm “Không phải tôi”.",
   ].join("\n");
   const first = legacy ? [{ text: "✅ Xác nhận", callback_data: `lg_ok_${ref}` }] : choices.map((c) => ({ text: c, callback_data: `lg_${c}_${ref}` }));
   return { text, reply_markup: { inline_keyboard: [first, [{ text: "❌ Không phải tôi", callback_data: `lg_x_${ref}` }]] } };
@@ -76,69 +72,49 @@ export function loginConfirmMessage({ ref, choices, info, legacy }) {
 
 async function onCallback(cb) {
   const answer = (text, alert = false) => tg("answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert }).catch(() => {});
-  const lg = LOGIN_CB_RE.exec(String(cb.data || ""));
+  const data = String(cb.data || "");
+  const lg = LOGIN_CB_RE.exec(data);
   if (lg) return onLoginCallback(cb, lg[1], lg[2]);
-  const m = CALLBACK_RE.exec(String(cb.data || ""));
+  const isAdmin = Boolean(adminTelegramId()) && String(cb.from?.id) === adminTelegramId();
+  if (LEGACY_PAYMENT_RE.test(data)) {
+    if (cb.message?.chat?.id && cb.message?.message_id) {
+      await tg("editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    }
+    return answer("Nạp VIP đã ngừng – website chuyển sang nhận quyên góp.", true);
+  }
+  const m = REG_CALLBACK_RE.exec(data);
   if (!m) return answer("Nút không hợp lệ.");
   // CHI admin duoc duyet (ke ca khi tin nhan bi chuyen tiep cho nguoi khac)
-  if (!adminTelegramId() || String(cb.from?.id) !== adminTelegramId()) return answer("Bạn không có quyền duyệt thanh toán.", true);
+  if (!isAdmin) return answer("Bạn không có quyền duyệt tài khoản.", true);
 
   const [, action, id] = m;
   let result;
   try {
-    result = await decidePayment(id, action, cb.from.id);
+    result = await decideRegistration(id, action === "a", `tg:${cb.from.id}`);
   } catch (err) {
-    console.error(`[telegram] decide ${id}: ${err?.message || err}`);
+    console.error(`[telegram] registration ${id}: ${err?.message || err}`);
     return answer("Lỗi cơ sở dữ liệu – bấm lại sau ít giây.", true);
   }
-  if (result.notFound) return answer("Không tìm thấy yêu cầu này.", true);
+  if (!result) return answer("Không tìm thấy tài khoản này.", true);
+  const { user, changed } = result;
 
-  const { request, user } = result;
-  const until = vipUntilText(user);
-  const status = STATUS_TEXT[request.status] || request.status;
-  const note = request.status === "completed" && until ? ` · VIP tới ${until}` : "";
-
-  // Cap nhat tin nhan goc: them dong ket qua, bo 2 nut (khong bam lai duoc)
-  const original = cb.message?.text ? html(cb.message.text) : `Yêu cầu ${html(id)}`;
+  // Cap nhat tin nhan goc: dong trang thai moi + nut dao nguoc quyet dinh
   if (cb.message?.chat?.id && cb.message?.message_id) {
     await tg("editMessageText", {
-      chat_id: cb.message.chat.id,
-      message_id: cb.message.message_id,
-      text: `${original}\n\n<b>${html(status)}</b>${html(note)}`,
-      parse_mode: "HTML",
-      disable_web_page_preview: true,
-      reply_markup: { inline_keyboard: [] },
+      chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: registrationText(user),
+      parse_mode: "HTML", disable_web_page_preview: true, reply_markup: registrationKeyboard(user),
     }).catch(() => {});
   }
-
-  if (result.already) return answer(`Yêu cầu đã được xử lý trước đó (${status}).`);
-
-  if (user?.telegram_id) {
-    if (request.status === "completed") {
-      await trySend(user.telegram_id, [
-        "🎉 <b>Chúc mừng! Bạn đã trở thành VIP của Website của Trọng Đại.</b>",
-        "",
-        `Cảm ơn bạn đã ủng hộ (${html(fmtVnd(request.amount))}). VIP có hiệu lực tới <b>${html(until)}</b>.`,
-        "",
-        "Quyền lợi đã mở khoá:",
-        "• Đồng bộ dữ liệu Cloud trên mọi thiết bị",
-        "• Xem phim 1080p / 4K + Picture-in-Picture",
-        "• Phòng xem phim chung (Watch Party)",
-        "• Trạm Game cổ điển /arcade",
-        "• Tự chỉnh màu giao diện /settings/theme",
-        "",
-        `Mở ${html(pricingUrl())} để bắt đầu.`,
-      ].join("\n"));
-    } else if (request.status === "rejected") {
-      await trySend(user.telegram_id, [
-        "⚠️ Yêu cầu nâng cấp VIP chưa được duyệt.",
-        `Mã yêu cầu: <code>${html(request.id)}</code> · nội dung CK <code>${html(request.content)}</code>.`,
-        "Nếu bạn đã chuyển khoản, hãy liên hệ admin kèm ảnh biên lai và mã yêu cầu ở trên để được kiểm tra lại.",
-      ].join("\n"));
-    }
-  }
-  return answer(request.status === "completed" ? `Đã duyệt · VIP tới ${until}` : "Đã từ chối yêu cầu.");
+  if (!changed) return answer("Tài khoản đã ở trạng thái này từ trước.");
+  if (user.telegram_id) await trySend(user.telegram_id, memberDecisionText(user));
+  return answer(user.status === "approved" ? "Đã duyệt tài khoản." : "Đã từ chối / thu hồi.");
 }
+
+const STATUS_REPLY = {
+  approved: "✅ Tài khoản đã được duyệt – dữ liệu được lưu lên Cloud.",
+  pending: "⏳ Tài khoản đang chờ admin duyệt.",
+  rejected: "ℹ️ Tài khoản chưa được duyệt – dữ liệu chỉ lưu trên trình duyệt.",
+};
 
 async function onMessage(msg) {
   if (msg.chat?.type !== "private" || !msg.from || msg.from.is_bot) return;
@@ -150,7 +126,7 @@ async function onMessage(msg) {
     if (payload) {
       const pending = await beginLoginConfirm(payload, msg.from);
       if (!pending) {
-        await trySend(chatId, "⌛ Link đăng nhập đã hết hạn hoặc đã dùng. Mở lại trang /pricing và bấm “Đăng nhập bằng Telegram” để tạo link mới.");
+        await trySend(chatId, "⌛ Link đăng nhập đã hết hạn hoặc đã dùng. Mở lại trang /tai-khoan và bấm “Đăng ký / đăng nhập bằng Telegram” để tạo link mới.");
         return;
       }
       const { text: body, reply_markup: markup } = loginConfirmMessage(pending);
@@ -160,8 +136,8 @@ async function onMessage(msg) {
     await trySend(chatId, [
       "👋 <b>Bot của Trọng Đại</b>",
       "",
-      `Nâng cấp VIP: mở ${html(pricingUrl())} → “Đăng nhập bằng Telegram” → “Tạo mã thanh toán”.`,
-      "Lệnh: /vip – xem hạn VIP của bạn.",
+      `Đăng ký tài khoản để lưu dữ liệu: mở ${html(accountUrl())} → “Đăng ký / đăng nhập bằng Telegram”, rồi chờ admin duyệt.`,
+      "Lệnh: /taikhoan – xem trạng thái tài khoản.",
       "Hỗ trợ / yêu cầu xem, sửa, xoá dữ liệu: /hotro &lt;nội dung&gt;",
     ].join("\n"));
     return;
@@ -169,13 +145,11 @@ async function onMessage(msg) {
 
   if (/^\/(hotro|support)\b/i.test(text)) return onSupport(msg, text.replace(/^\/\S+\s*/, ""));
 
-  if (text.startsWith("/vip")) {
+  if (/^\/(taikhoan|vip)\b/i.test(text)) {
     const user = await getUserByTelegram(msg.from.id);
     await trySend(chatId, !user
-      ? `Bạn chưa có tài khoản. Đăng nhập tại ${html(pricingUrl())}.`
-      : isVipActive(user)
-        ? `💎 Bạn đang là VIP tới <b>${html(vipUntilText(user))}</b> (User ID <code>${html(user.id)}</code>).`
-        : `Tài khoản <code>${html(user.id)}</code> chưa có VIP. Nâng cấp tại ${html(pricingUrl())}.`);
+      ? `Bạn chưa có tài khoản. Đăng ký tại ${html(accountUrl())}.`
+      : `${STATUS_REPLY[user.status] || STATUS_REPLY.pending} (User ID <code>${html(user.id)}</code>)`);
     return;
   }
 }

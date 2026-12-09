@@ -1,12 +1,12 @@
 "use client";
 
 // Phong xem phim chung (Watch Party) tren /cinema/[id]:
-//  - VIP / admin: "Tao phong xem chung" -> link moi ban be (?v=<nguon>&party=<ma phong>).
-//  - Nguoi duoc moi: chi can dang nhap Telegram (khong can VIP) -> trinh phat tu dong bo theo chu phong.
+//  - Thanh vien (dang nhap Telegram) / admin: "Tao phong xem chung" -> link moi ban be (?v=<nguon>&party=<ma phong>).
+//  - Nguoi duoc moi: chi can dang nhap Telegram -> trinh phat tu dong bo theo chu phong.
 // Dong bo vi tri phat nam trong <UniversalPlayer party={...} /> (5 giay / lan qua /api/watch-party).
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Crown, Loader2, Lock, LogOut, Users, X } from "lucide-react";
+import { Check, Copy, Loader2, Lock, LogOut, Users, X } from "lucide-react";
 import { api } from "../../_lib/api";
 import { analyzeUrl } from "../../_lib/universal";
 import { Glass } from "./ui";
@@ -53,7 +53,7 @@ export function usePartyRoom({ mediaId, onJoin }) {
         if (!alive) return;
         setParam("party", null);
         setNote(err.status === 401
-          ? { tone: "info", text: "Đăng nhập bằng Telegram để vào phòng xem chung (miễn phí).", href: "/pricing" }
+          ? { tone: "info", text: "Đăng nhập bằng Telegram để vào phòng xem chung.", href: "/tai-khoan" }
           : { tone: "error", text: err.message || "Không vào được phòng." });
       })
       .finally(() => alive && setBusy(false));
@@ -71,7 +71,7 @@ export function usePartyRoom({ mediaId, onJoin }) {
       setRoom(r);
       setParam("party", r.room);
     } catch (err) {
-      setNote({ tone: "error", text: err.message || "Không tạo được phòng.", href: err.status === 402 ? "/pricing" : undefined });
+      setNote({ tone: "error", text: err.message || "Không tạo được phòng.", href: err.status === 401 ? "/tai-khoan" : undefined });
     } finally {
       setBusy(false);
     }
@@ -118,14 +118,14 @@ function CopyLink({ url }) {
 
 export default function PartyPanel({ party, userRole, mediaId, playing }) {
   const { room, note, busy, create, leave, dismiss } = party;
-  const canHost = userRole === "vip" || userRole === "admin";
+  const canHost = userRole === "user" || userRole === "admin";
   const kind = playing ? analyzeUrl(playing.url).type : "empty";
   const syncable = kind === "hls" || kind === "file";
 
   const noteBox = note && (
     <div role="status" className={`mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${note.tone === "error" ? "border-rose-300/20 bg-rose-950/40 text-rose-100" : "border-accent-200/20 bg-accent-300/[0.06] text-accent-100"}`}>
       <span className="flex-1">
-        {note.text} {note.href && <Link href={note.href} prefetch={false} className="underline decoration-accent-200/50 underline-offset-2">{note.href === "/pricing" ? "Mở trang VIP" : "Mở phòng"}</Link>}
+        {note.text} {note.href && <Link href={note.href} prefetch={false} className="underline decoration-accent-200/50 underline-offset-2">{note.href === "/tai-khoan" ? "Đăng nhập" : "Mở phòng"}</Link>}
       </span>
       <button type="button" onClick={dismiss} aria-label="Ẩn" className="text-stone-400 hover:text-stone-200"><X className="size-3.5" /></button>
     </div>
@@ -154,7 +154,7 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
         {room.isHost && (
           <>
             <CopyLink url={link} />
-            <p className="mt-2 text-xs text-stone-500">Người được mời chỉ cần đăng nhập Telegram (không cần VIP). Phòng tự đóng sau 6 giờ không hoạt động.</p>
+            <p className="mt-2 text-xs text-stone-500">Người được mời chỉ cần đăng nhập Telegram. Phòng tự đóng sau 6 giờ không hoạt động.</p>
           </>
         )}
         {noteBox}
@@ -173,14 +173,13 @@ export default function PartyPanel({ party, userRole, mediaId, playing }) {
                 className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/30 bg-gradient-to-b from-accent-300/15 to-accent-300/[0.04] px-4 py-2 text-sm text-accent-100 shadow-[0_0_22px_-8px_var(--glow-color)] transition hover:shadow-[0_0_30px_-6px_var(--glow-color)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />} Tạo phòng xem chung
-                <span className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-accent-200/30 px-1.5 font-mono text-xs tracking-[0.15em] text-accent-200"><Crown className="size-2.5" />VIP</span>
               </button>
             </Tooltip>
           ) : (
-            <Link href="/pricing" prefetch={false} data-testid="party-locked"
+            <Link href="/tai-khoan" prefetch={false} data-testid="party-locked"
               className="inline-flex items-center gap-1.5 rounded-control border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-stone-400 transition hover:border-accent-200/30 hover:text-accent-100"
             >
-              <Lock className="size-3.5" /> Tạo phòng xem chung <span className="text-xs text-accent-200/80">· dành cho VIP</span>
+              <Lock className="size-3.5" /> Đăng nhập để tạo phòng xem chung
             </Link>
           )}
           {canHost && !syncable && <span className="text-xs text-stone-500">Nguồn YouTube / Drive không hỗ trợ xem chung.</span>}

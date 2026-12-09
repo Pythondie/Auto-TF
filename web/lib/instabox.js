@@ -543,7 +543,7 @@ export function presets() {
     site: {
       label: "Kiểm thử website từ sandbox",
       // Goi trang that tu IP ben ngoai: route chinh 200, /cinema/abc 404 that, header CSP co mat
-      cmd: `ok=0; bad=0; for p in / /cinema /pricing /arcade /cinema/abc; do c=$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' -A 'Mozilla/5.0 TocVinhuni-Sandbox' --max-time 15 "${site}$p"); want=200; [ "$p" = /cinema/abc ] && want=404; if [ "\${c%% *}" = "$want" ]; then ok=$((ok+1)); s=PASS; else bad=$((bad+1)); s=FAIL; fi; echo "$s $p -> $c"; done; csp=$(curl -sI --max-time 15 "${site}/" | grep -ci '^content-security-policy:'); echo "CSP header: $csp"; echo "== $ok đạt · $bad lỗi"; [ $bad -eq 0 ] && [ "$csp" -ge 1 ]`,
+      cmd: `ok=0; bad=0; for p in / /cinema /quyen-gop /arcade /cinema/abc; do c=$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' -A 'Mozilla/5.0 TocVinhuni-Sandbox' --max-time 15 "${site}$p"); want=200; [ "$p" = /cinema/abc ] && want=404; if [ "\${c%% *}" = "$want" ]; then ok=$((ok+1)); s=PASS; else bad=$((bad+1)); s=FAIL; fi; echo "$s $p -> $c"; done; csp=$(curl -sI --max-time 15 "${site}/" | grep -ci '^content-security-policy:'); echo "CSP header: $csp"; echo "== $ok đạt · $bad lỗi"; [ $bad -eq 0 ] && [ "$csp" -ge 1 ]`,
     },
   };
 }

@@ -1,10 +1,11 @@
-// Chan trang dung chung cho cac trang con (Gioi thieu, Bang gia, Rap phim, Tram Game, trang phap ly).
+// Chan trang dung chung cho cac trang con (Gioi thieu, Tai khoan, Quyen gop, Rap phim, Tram Game, trang phap ly).
 // Khong hook / state -> dung duoc o ca server lan client component.
 import Link from "next/link";
 
 const LINKS = [
   { href: "/gioi-thieu", label: "Giới thiệu" },
-  { href: "/pricing", label: "Bảng giá VIP" },
+  { href: "/tai-khoan", label: "Tài khoản" },
+  { href: "/quyen-gop", label: "Quyên góp" },
   { href: "/chinh-sach-bao-mat", label: "Chính sách bảo mật" },
   { href: "/dieu-khoan", label: "Điều khoản sử dụng" },
 ];

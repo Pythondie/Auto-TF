@@ -45,7 +45,7 @@ const GROUPS = [
     id: "tien-ich", title: "Tiện ích hằng ngày", icon: Coins,
     apps: [
       { icon: Coins, name: "Giá vàng · Tỷ giá · Đổi đơn vị", tint: "text-amber-200", href: "/?app=tienich", text: "Giá SJC, PNJ, vàng thế giới; tỷ giá 18 ngoại tệ; đổi độ dài, khối lượng, lượng / chỉ, sào / mẫu, nhiệt độ…" },
-      { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", href: "/?app=vault", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
+      { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", href: "/?app=vault", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ Cloud khi tài khoản được duyệt." },
       { icon: Activity, name: "Hệ thống", tint: "text-sky-300", href: "/?app=system", text: "Bộ nhớ, ngoại tuyến, cài như ứng dụng, đổi giao diện." },
     ],
   },
@@ -54,17 +54,17 @@ const GROUPS = [
     apps: [
       { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", href: "/?app=cinema", text: "Dán link là xem, thư viện phim, phòng xem chung." },
       { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", href: "/arcade", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
-      { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; VIP bật được máy Android 14 thật chạy trên mây." },
+      { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; người được cấp quyền bật được máy Android 14 thật chạy trên mây." },
     ],
   },
 ];
 
 const FAQ = (f) => [
-  { q: "Có mất phí không?", a: "Hầu hết tiện ích miễn phí, không cần tài khoản. Các tính năng AI có lượt miễn phí mỗi ngày; gói VIP mở không giới hạn lượt AI, đồng bộ dữ liệu và máy Android trên mây." },
+  { q: "Có mất phí không?", a: "Không. Mọi tiện ích miễn phí, không cần tài khoản. Tính năng AI có lượt dùng mỗi ngày; tài khoản Telegram được admin duyệt dùng AI không giới hạn và lưu dữ liệu lên Cloud. Nếu muốn, bạn có thể quyên góp tự nguyện." },
   { q: "Có phải cài đặt gì không?", a: "Không. Mở bằng Chrome, Edge, Safari hay Firefox trên máy tính hoặc điện thoại. Muốn nhanh hơn, bấm \"Cài đặt\" để thêm ra màn hình chính như một ứng dụng – dùng được cả khi mất mạng." },
-  { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi bật đồng bộ VIP mới lưu lên máy chủ." },
+  { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi tài khoản được duyệt mới đồng bộ lên máy chủ." },
   { q: "Lượt AI tính thế nào?", a: "Mỗi loại (Tarot, Kinh Dịch, giải mộng, hợp tuổi, xem ngày) có 3 lượt miễn phí mỗi ngày, AI Viết có 10 lượt; đặt lại lúc 0 giờ. AI lỗi thì không trừ lượt." },
-  { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Dành cho VIP.` },
+  { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Chỉ mở cho người được cấp quyền.` },
 ];
 
 const SHORTCUTS = [
@@ -223,8 +223,8 @@ export default function AboutPage() {
             <Link href="/" prefetch={false} className={buttonClass({ variant: "primary" })}>
               Vào sảnh <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-            <Link href="/pricing" prefetch={false} className={buttonClass({ variant: "secondary" })}>
-              <Command className="size-4" aria-hidden="true" /> Gói VIP
+            <Link href="/tai-khoan" prefetch={false} className={buttonClass({ variant: "secondary" })}>
+              <Command className="size-4" aria-hidden="true" /> Tài khoản
             </Link>
           </div>
         </section>

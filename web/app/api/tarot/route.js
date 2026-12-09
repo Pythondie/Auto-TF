@@ -3,7 +3,7 @@
 // POST /api/tarot { kind: "dream" | "match" | "day" | "write", ... } -> Giai mong / Hop tuoi / Xem ngay / AI viet (lib/reading-kind).
 // GET  /api/tarot[?kind=...] -> { quota } so luot AI con lai hom nay cua loai do.
 // Han ngach (lib/tarot-quota): moi loai dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay (AI viet 10)
-// (00:00 gio VN), VIP + admin khong gioi han.
+// (00:00 gio VN), thanh vien da duyet + admin khong gioi han.
 // humor (mac dinh true): AI chen tu long / meme dang hot cua gioi tre (lib/trend-slang, lam moi nen 6 gio / lan).
 // Moi lan goi ton 1 luot AI -> gioi han rieng theo IP (ngoai rate limit 60/phut cua middleware) + tran chung moi instance.
 // Khong luu cau hoi / ket qua tren may chu.
@@ -31,7 +31,7 @@ async function quotaContext(request, kind) {
   try {
     access = await accessOf(request);
   } catch {
-    access = { role: "guest", vip: false, user: null }; // Turso loi khi doc quyen -> tinh nhu khach (an toan: co gioi han)
+    access = { role: "guest", approved: false, user: null }; // Turso loi khi doc quyen -> tinh nhu khach (an toan: co gioi han)
   }
   const current = request.cookies.get(DEVICE_COOKIE)?.value;
   const deviceId = validDeviceId(current) ? current : newDeviceId();
@@ -83,7 +83,7 @@ export async function POST(request) {
   if (!aiConfigured()) return json({ error: reader.offMessage, code: "ai_off" }, 503);
 
   const { access, keys, newDevice } = await quotaContext(request, kind);
-  // Chong spam theo nhip (moi instance): VIP / admin khong gioi han theo ngay nhung van co tran nhip cao hon
+  // Chong spam theo nhip (moi instance): thanh vien da duyet / admin khong gioi han theo ngay nhung van co tran nhip cao hon
   const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : kind === "write" ? 12 : 6, 10 * 60_000);
   if (!byIp.ok) {
     return json({ error: reader.busy(Math.ceil(byIp.retryAfter / 60)), code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });

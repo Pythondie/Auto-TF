@@ -17,7 +17,7 @@ const EMPTY = { title: "", price_label: "", description: "", image_url: "", affi
 const VIP_MODE_VI = {
   normal: "Như mọi người",
   compact: "Gọn hơn (danh sách nhỏ, không ảnh lớn)",
-  hidden: "Ẩn hẳn Góc Deal với VIP",
+  hidden: "Ẩn hẳn Góc Deal với thành viên đã duyệt",
 };
 const send = (method, body) => api(API, { method, body: JSON.stringify(body) });
 // Tu dien bang AI: server doc metadata link + AI (key chi o server) -> goi y; KHONG luu deal
@@ -293,7 +293,7 @@ export default function AffiliatePanel() {
                 Hiện Góc Deal trên web
               </label>
               <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-stone-400">
-                Ưu tiên VIP
+                Ưu tiên thành viên
                 <select value={settings.vipMode} disabled={busyId === "settings"} onChange={(e) => saveSettings({ vipMode: e.target.value })}
                   className="h-9 min-w-0 flex-1 rounded-control border border-white/12 bg-black/30 px-2.5 text-sm text-stone-200 outline-offset-2 hover:border-white/25" data-testid="affiliate-vipmode">
                   {Object.entries(VIP_MODE_VI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

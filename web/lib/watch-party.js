@@ -1,7 +1,7 @@
 // Phong xem phim chung (Watch Party) - CHI chay phia server.
-//  - Host (VIP / admin) tao phong cho 1 nguon phim DUNG CHUNG (media_items kind "episode" do admin them),
+//  - Host (thanh vien dang nhap / admin) tao phong cho 1 nguon phim DUNG CHUNG (media_items kind "episode" do admin them),
 //    roi 5 giay / lan day vi tri phat ("current_time") + is_playing len Turso.
-//  - Nguoi xem (chi can dang nhap: thanh vien / VIP / admin) hoi trang thai 5 giay / lan va tu tua theo host.
+//  - Nguoi xem (chi can dang nhap: thanh vien / admin) hoi trang thai 5 giay / lan va tu tua theo host.
 //  - Video van tai THANG tu nguon ve trinh duyet tung nguoi (khong qua Vercel); Turso chi giu vai so.
 import "server-only";
 import { db, ensureSchema } from "./db";
@@ -55,7 +55,7 @@ export async function getRoom(roomId) {
   return room && room.expiresAt > Date.now() ? room : null;
 }
 
-/** Tao phong (VIP / admin). Nguon phai la tap / phim dung chung cua dung tua TMDB do. */
+/** Tao phong (thanh vien / admin). Nguon phai la tap / phim dung chung cua dung tua TMDB do. */
 export async function createRoom(access, { mediaId, linkId, title, currentTime, isPlaying }) {
   if (!TMDB_ID_RE.test(String(mediaId || ""))) throw new MemberError(400, "Mã phim không hợp lệ");
   if (!LINK_ID_RE.test(String(linkId || ""))) throw new MemberError(400, "Nguồn phát không hợp lệ");

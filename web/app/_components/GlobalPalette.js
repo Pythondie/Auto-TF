@@ -1,6 +1,6 @@
 "use client";
 
-// Ctrl/⌘ + K tren moi trang con (/cinema, /arcade, /pricing, /settings/theme ...). Sanh chinh (/) da co
+// Ctrl/⌘ + K tren moi trang con (/cinema, /arcade, /tai-khoan, /settings/theme ...). Sanh chinh (/) da co
 // bang lenh rieng trong Desktop (them lenh workflow) -> o day bo qua. Giao dien bang lenh chi tai khi bam lan dau.
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";

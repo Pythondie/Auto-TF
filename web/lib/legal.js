@@ -1,7 +1,6 @@
 // Thong tin dung chung cho trang Chinh sach bao mat / Dieu khoan su dung (chi server).
 import "server-only";
 import { peekBotUsername } from "./telegram";
-import { publicPlan } from "./payments";
 import { maxMinutes, vipDaily, vipParallel } from "./cloud-phone";
 
 /** Ngay cap nhat noi dung phap ly - doi khi sua van ban (hien tren ca 2 trang). */
@@ -19,10 +18,9 @@ export function legalContact() {
   return /^[A-Za-z0-9_]{4,64}$/.test(name || "") ? { telegram: name, url: `https://t.me/${name}` } : null;
 }
 
-/** Han muc Cloud Phone cua VIP (theo bien moi truong) + gia VIP -> van ban luon khop cau hinh dang chay. */
+/** Han muc Cloud Phone (theo bien moi truong) -> van ban luon khop cau hinh dang chay. */
 export function serviceFacts() {
-  const plan = publicPlan();
-  return { daily: vipDaily(), minutes: maxMinutes(), parallel: vipParallel(), amount: plan.amount, days: plan.days };
+  return { daily: vipDaily(), minutes: maxMinutes(), parallel: vipParallel() };
 }
 
 export const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;

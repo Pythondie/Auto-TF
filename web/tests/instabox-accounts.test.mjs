@@ -75,9 +75,9 @@ function accounts(state) {
   return { calls, restore: () => { globalThis.fetch = realFetch; } };
 }
 
-const VIP = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-1" } });
-const VIP2 = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-2" } });
-const VIP3 = phone.phoneActor({ role: "vip", vip: true, user: { id: "acct-vip-3" } });
+const VIP = phone.phoneActor(null, "grant-acct-1"); // nguoi co ma rieng (ten bien VIP giu tu ban cu)
+const VIP2 = phone.phoneActor(null, "grant-acct-2"); // nguoi co ma rieng (ten bien VIP giu tu ban cu)
+const VIP3 = phone.phoneActor(null, "grant-acct-3"); // nguoi co ma rieng (ten bien VIP giu tu ban cu)
 const phoneOf = (id, owner) => ({ id, name: "phone-x", state: "running", createdAt: iso(NOW - 60_000), runtime: { ready: true }, metadata: { app: "tocvinhuni", via: "phone", owner } });
 
 let mock;

@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 
 /**
- * Ap theme VIP (neu co) tu ban sao goi trong localStorage ngay sau khi trang hydrate. Khong render gi.
- * plan.js tai rieng (khong nam trong bundle trang dau - chi VIP moi can).
+ * Ap theme tuy bien (neu co) tu ban sao goi trong localStorage ngay sau khi trang hydrate. Khong render gi.
+ * plan.js tai rieng (khong nam trong bundle trang dau).
  * Bat nen dong (<html data-ambient>) khi trang da tai xong + 2,5 giay (globals.css dung yen truoc do).
  */
 export default function ThemeBoot() {

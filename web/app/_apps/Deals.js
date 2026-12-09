@@ -4,7 +4,7 @@
 //  - Ung dung cua so binh thuong (Dock / man hinh chinh), KHONG popup, khong tu mo.
 //  - Zero-Bandwidth: ban sao trong localStorage (10 phut) + ETag/304; anh tai luoi, khong Referer.
 //  - Minh bach: nhan "Liên kết tiếp thị" tren moi the + dong giai thich; link mo tab moi rel="noopener noreferrer sponsored".
-//  - VIP: admin bat "uu tien VIP" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").
+//  - Thanh vien da duyet: admin bat "uu tien thanh vien" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BadgePercent, ExternalLink, Gem, Info, RefreshCw, Sparkles, WifiOff } from "lucide-react";
 import { CATEGORIES, categoryLabel, safeHref } from "@/lib/affiliate-rules";
@@ -100,7 +100,7 @@ export default function Deals() {
   const deals = useMemo(() => state.data?.deals || [], [state.data]);
   const cats = useMemo(() => CATEGORIES.filter((c) => deals.some((d) => d.category === c.id)), [deals]);
   const shown = cat === "all" ? deals : deals.filter((d) => d.category === cat);
-  const vipMode = plan.vip ? state.data?.vipMode || "normal" : "normal";
+  const vipMode = plan.approved ? state.data?.vipMode || "normal" : "normal";
   const compact = vipMode === "compact";
 
   let body;
@@ -122,8 +122,8 @@ export default function Deals() {
     body = <EmptyState icon={Gem} title="Góc Deal đang tạm nghỉ" description="Admin đã tạm ẩn mục gợi ý. Quay lại sau nhé." testId="deals-disabled" />;
   } else if (vipMode === "hidden" && !showAnyway) {
     body = (
-      <EmptyState icon={Sparkles} title="Đã ẩn gợi ý cho VIP" testId="deals-vip-hidden"
-        description="Tài khoản VIP được ưu tiên không thấy mục tiếp thị. Bạn vẫn có thể xem nếu muốn."
+      <EmptyState icon={Sparkles} title="Đã ẩn gợi ý cho thành viên" testId="deals-vip-hidden"
+        description="Thành viên đã duyệt được ưu tiên không thấy mục tiếp thị. Bạn vẫn có thể xem nếu muốn."
         action={<Button size="sm" onClick={() => setShowAnyway(true)}>Vẫn xem</Button>} />
     );
   } else if (deals.length === 0) {
@@ -150,7 +150,7 @@ export default function Deals() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl leading-tight text-stone-100">Góc Deal</h2>
-          <p className="text-xs text-stone-500">Gợi ý chọn lọc · cập nhật bởi admin{compact ? " · chế độ gọn cho VIP" : ""}</p>
+          <p className="text-xs text-stone-500">Gợi ý chọn lọc · cập nhật bởi admin{compact ? " · chế độ gọn cho thành viên" : ""}</p>
         </div>
         <Button size="sm" variant="ghost" icon={RefreshCw} busy={state.loading && Boolean(state.data)} onClick={() => load(true)} aria-label="Làm mới Góc Deal">Làm mới</Button>
       </header>

@@ -117,7 +117,7 @@ export const APPS = [
   },
   {
     // Goc Deal / Shopee Affiliate: an khoi Dock / man hinh chinh / bang lenh khi admin tat, chua co deal
-    // hoac VIP + che do "an" (optional -> loc bang useDealsHidden). Mo bang ?app=deals van hien thong bao ro rang.
+    // hoac thanh vien da duyet + che do "an" (optional -> loc bang useDealsHidden). Mo bang ?app=deals van hien thong bao ro rang.
     id: "deals",
     title: "Góc Deal",
     icon: Gem,

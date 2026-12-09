@@ -63,6 +63,11 @@ const nextConfig = {
     BUILD_TIME: new Date().toISOString(),
   },
 
+  // Goi VIP da bo: /pricing cu -> trang Quyen gop (giu link cu trong bot / bookmark)
+  async redirects() {
+    return [{ source: "/pricing", destination: "/quyen-gop", permanent: true }];
+  },
+
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { CalendarClock, CalendarOff, Command, Gem, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
+import { CalendarClock, CalendarOff, Command, HeartHandshake, History, LogOut, Play, RefreshCw, SearchX, Square } from "lucide-react";
 import { AUTOMATIONS } from "@/lib/automations";
 import { isActive, isFailed, isSuccess } from "@/lib/runs";
 import { api, apiFresh, forgetEtag } from "./_lib/api";
@@ -417,10 +417,10 @@ export default function Dashboard() {
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <a href="/pricing" aria-label="Nâng cấp VIP"
+            <a href="/quyen-gop" aria-label="Quyên góp"
               className="inline-flex min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-accent-400/35 bg-accent-400/[0.08] px-3 py-2 text-sm font-medium text-accent-200 backdrop-blur-md transition hover:border-accent-400/60 hover:shadow-[0_0_24px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)] sm:px-4">
-              <Gem className="size-4" strokeWidth={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">VIP</span>
+              <HeartHandshake className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden sm:inline">Quyên góp</span>
             </a>
             <GlassButton icon={Command} onClick={desktop.openPalette} aria-keyshortcuts="Control+K" className="px-3 sm:px-4">
               <span className="sr-only sm:not-sr-only">Tìm nhanh</span>

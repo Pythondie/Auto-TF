@@ -6,10 +6,10 @@ delete process.env.TURSO_AUTH_TOKEN;
 const q = await import("../lib/tarot-quota.js");
 const { FREE_PER_DAY, IP_PER_DAY, memory, quotaKeys, quotaStatus, reserve, secondsToReset, unlimited, validDeviceId, newDeviceId, vnDay } = q;
 
-const guest = { role: "guest", vip: false, user: null };
-const member = { role: "user", vip: false, user: { id: "abc123" } };
-const vip = { role: "vip", vip: true, user: { id: "v1" } };
-const admin = { role: "admin", vip: true, user: null };
+const guest = { role: "guest", approved: false, user: null };
+const member = { role: "user", approved: false, user: { id: "abc123", status: "pending" } }; // chua duoc admin duyet
+const vip = { role: "user", approved: true, user: { id: "v1", status: "approved" } }; // thanh vien da duyet (ten bien giu tu ban cu)
+const admin = { role: "admin", approved: true, user: null };
 
 test("vnDay: doi ngay luc 00:00 gio Viet Nam (17:00 UTC)", () => {
   assert.equal(vnDay(Date.parse("2026-11-28T16:59:59Z")), "2026-11-28");
@@ -17,8 +17,9 @@ test("vnDay: doi ngay luc 00:00 gio Viet Nam (17:00 UTC)", () => {
   assert.equal(secondsToReset(Date.parse("2026-11-28T16:59:00Z")), 60);
 });
 
-test("quotaKeys: VIP / admin khong gioi han; thanh vien theo tai khoan; khach theo thiet bi + tran IP", () => {
+test("quotaKeys: thanh vien da duyet / admin khong gioi han; chua duyet theo tai khoan; khach theo thiet bi + tran IP", () => {
   assert.ok(unlimited(vip) && unlimited(admin) && !unlimited(member) && !unlimited(guest));
+  assert.ok(!unlimited({ role: "vip", vip: true, user: { id: "old" } }), "VIP cu chua duoc duyet lai -> co han muc");
   assert.deepEqual(quotaKeys(vip, { deviceId: newDeviceId(), ip: "1.2.3.4" }), []);
   assert.deepEqual(quotaKeys(admin, { ip: "1.2.3.4" }), []);
   assert.deepEqual(quotaKeys(member, { deviceId: newDeviceId(), ip: "1.2.3.4" }), [{ key: "u:abc123", limit: FREE_PER_DAY }]);
@@ -73,7 +74,7 @@ test("reserve: doi cookie khong lach duoc tran IP", async () => {
   assert.equal(ok, IP_PER_DAY);
 });
 
-test("reserve: VIP khong gioi han", async () => {
+test("reserve: thanh vien da duyet khong gioi han", async () => {
   const r = await reserve(quotaKeys(vip, { ip: "1.1.1.1" }));
   assert.deepEqual(r.quota, { unlimited: true });
   assert.deepEqual(await quotaStatus([]), { unlimited: true });

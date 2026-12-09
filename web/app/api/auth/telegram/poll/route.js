@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
-import { MemberError, claimLogin, publicUser, setMemberSession } from "@/lib/members";
-import { guardMutation } from "@/lib/server";
+import { MemberError, claimLogin, describeDevice, maskIp, publicUser, setMemberSession } from "@/lib/members";
+import { notifyRegistration } from "@/lib/registrations";
+import { clientIp, guardMutation } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -13,6 +14,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  *  - { status: "pending" }            : chua (chua bam Start / chua chon ma so)
  *  - 410                              : het han / nguoi dung chon sai ma / bam "Khong phai toi" (link da huy)
  *  - { status: "done", user } + cookie: da xac nhan -> dang nhap thanh vien (cookie HttpOnly)
+ * Tai khoan chua duyet ('pending') -> nhan tin admin kem nut Duyet / Tu choi (toi da 1 lan / 24 gio).
  */
 export async function POST(request) {
   const denied = guardMutation(request);
@@ -27,6 +29,9 @@ export async function POST(request) {
   try {
     const result = await claimLogin(body?.challenge);
     if (result.status !== "done") return NextResponse.json({ status: "pending" }, { headers: NO_STORE });
+    if (result.user.status === "pending") {
+      await notifyRegistration(result.user, { device: describeDevice(request.headers.get("user-agent")), ip: maskIp(clientIp(request)) });
+    }
     const res = NextResponse.json({ status: "done", user: publicUser(result.user) }, { headers: NO_STORE });
     setMemberSession(res, result.user, request);
     return res;

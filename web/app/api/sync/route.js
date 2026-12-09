@@ -26,10 +26,10 @@ function fail(err, label) {
  * Phan quyen du lieu Turso:
  *  - GET /api/sync?scope=public : danh muc kenh / phim DUNG CHUNG do admin quan ly (chi doc, cache CDN s-maxage=30).
  *    Khong phai du lieu ca nhan -> ai cung doc duoc. URL rieng (co query) de ban cache khong de len ban rieng tu.
- *  - GET/POST /api/sync         : du lieu CA NHAN tren Cloud - CHI 'vip' va 'admin':
- *      admin -> bang chung media_items / browser_bookmarks / tool_history
- *      vip   -> kho rieng cua tai khoan (user_vault)
- *    'user' (thanh vien thuong) va 'guest' -> 403: du lieu chi luu localStorage cua trinh duyet.
+ *  - GET/POST /api/sync         : du lieu CA NHAN tren Cloud - CHI admin va thanh vien DA DUOC DUYET:
+ *      admin    -> bang chung media_items / browser_bookmarks / tool_history
+ *      thanh vien da duyet -> kho rieng cua tai khoan (user_vault)
+ *    Thanh vien cho duyet / bi tu choi va khach -> 403: du lieu chi luu localStorage cua trinh duyet.
  */
 export async function GET(request) {
   const denied = guardRead(request);
@@ -48,7 +48,7 @@ export async function GET(request) {
     // Khong co Turso: van chan khach / thanh vien thuong (khong lo cau hinh cho ho)
     return request.cookies.get("atf_session")
       ? NextResponse.json({ configured: false }, { headers: NO_STORE })
-      : NextResponse.json({ error: "Đồng bộ Cloud dành cho VIP", role: "guest" }, { status: 403, headers: NO_STORE });
+      : NextResponse.json({ error: "Lưu dữ liệu lên Cloud cần tài khoản được admin duyệt", role: "guest" }, { status: 403, headers: NO_STORE });
   }
   try {
     const { access, denied: notCloud } = await requireCloud(request);
@@ -60,7 +60,7 @@ export async function GET(request) {
     const saved = await readUserVault(access.user.id);
     const { tables } = saved ? parseBackup({ tables: saved.tables }) : { tables: null };
     return NextResponse.json({
-      configured: true, scope: "vip", empty: !saved, tables: tables || { media_items: [], browser_bookmarks: [], tool_history: [] },
+      configured: true, scope: "member", empty: !saved, tables: tables || { media_items: [], browser_bookmarks: [], tool_history: [] },
       size: saved?.size || 0, syncedAt: Date.now(),
     }, { headers: NO_STORE });
   } catch (err) {
@@ -83,7 +83,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "JSON không hợp lệ" }, { status: 400, headers: NO_STORE });
   }
   try {
-    // Quyen doc tu Turso (VIP het han -> 403 ngay ca khi cookie con)
+    // Quyen doc tu Turso (bi thu hoi -> 403 ngay ca khi cookie con)
     const { access, denied: notCloud } = await requireCloud(request);
     if (notCloud) return notCloud;
     if (access.role === "admin") {
@@ -91,7 +91,7 @@ export async function POST(request) {
       return NextResponse.json({ ok: true, scope: "admin", applied, syncedAt: Date.now() }, { headers: NO_STORE });
     }
     const saved = await applyUserVaultOps(access.user.id, body?.ops);
-    return NextResponse.json({ ok: true, scope: "vip", ...saved, syncedAt: Date.now() }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, scope: "member", ...saved, syncedAt: Date.now() }, { headers: NO_STORE });
   } catch (err) {
     return fail(err, "write");
   }

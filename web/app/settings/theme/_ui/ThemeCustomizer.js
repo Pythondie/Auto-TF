@@ -1,10 +1,11 @@
 "use client";
 
-// Trinh tuy bien giao dien cua VIP: chon mau -> ap NGAY len toan trang (bien CSS qua CSSOM, hop CSP nonce),
-// bam Luu -> POST /api/me/theme (server kiem tra VIP + sanitize nghiem) -> luu users.theme_config (Turso).
+// Trinh tuy bien giao dien (mo cho moi nguoi): chon mau -> ap NGAY len toan trang (bien CSS qua CSSOM, hop CSP nonce).
+// Bam Luu: thanh vien da duyet -> POST /api/me/theme (server kiem tra quyen + sanitize nghiem) -> users.theme_config (Turso);
+// con lai -> chi luu tren trinh duyet nay (localStorage).
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Crown, Loader2, Palette, RotateCcw, Save, Sparkles } from "lucide-react";
+import { Check, Loader2, Palette, RotateCcw, Save, Sparkles } from "lucide-react";
 import { GLASS_SURFACE, GlassLayers } from "../../../_components/GlassPanel";
 import { api } from "../../../_lib/api";
 import { applyTheme, setThemeConfig, usePlan } from "../../../_lib/plan";
@@ -13,7 +14,7 @@ import { THEME_DEFAULTS, THEME_PRESETS, THEME_RANGES, sanitizeThemeConfig } from
 const FIELDS = [
   { key: "glassBg", alpha: "glassAlpha", label: "Nền kính", cssVar: "--glass-bg", hint: "Màu & độ đậm của mọi tấm kính, cửa sổ, Dock." },
   { key: "glassBorder", alpha: "borderAlpha", label: "Viền kính", cssVar: "--glass-border", hint: "Đường viền sáng mảnh quanh tấm kính." },
-  { key: "glow", alpha: "glowAlpha", label: "Ánh sáng", cssVar: "--glow-color", hint: "Quầng sáng khi rê chuột, huy hiệu VIP và nền." },
+  { key: "glow", alpha: "glowAlpha", label: "Ánh sáng", cssVar: "--glow-color", hint: "Quầng sáng khi rê chuột, huy hiệu và nền." },
 ];
 
 const same = (a, b) => Object.keys(THEME_DEFAULTS).every((k) => a?.[k] === b?.[k]);
@@ -30,7 +31,7 @@ export function ThemePreview() {
           <p className="mt-2 text-sm leading-relaxed text-stone-400">Kính mờ, viền sáng và quầng sáng đổi theo lựa chọn của bạn – trên mọi trang.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-2 font-mono text-xs font-bold leading-5 text-accent-950 vip-badge">
-              <Crown className="size-3" strokeWidth={2.5} />VIP
+              <Sparkles className="size-3" strokeWidth={2.5} />Huy hiệu
             </span>
             <span className="rounded-full border border-[var(--glass-border)] px-3 py-1 text-xs text-stone-300">Viền kính</span>
             <span className="rounded-full px-3 py-1 text-xs text-stone-100 shadow-[0_0_24px_-4px_var(--glow-color)]">Ánh sáng</span>
@@ -85,7 +86,7 @@ function ColorRow({ field, cfg, onChange }) {
   );
 }
 
-export default function ThemeCustomizer({ initial, canSave }) {
+export default function ThemeCustomizer({ initial, cloud = false }) {
   const plan = usePlan();
   const saved = plan.themeConfig ?? initial ?? null; // ban da luu (null = mac dinh)
   const [cfg, setCfg] = useState(() => ({ ...(saved || THEME_DEFAULTS) }));
@@ -110,12 +111,15 @@ export default function ThemeCustomizer({ initial, canSave }) {
   async function persist(themeConfig) {
     setStatus({ busy: true, error: "", ok: "" });
     try {
-      if (themeConfig) sanitizeThemeConfig(themeConfig); // bao loi som; server van kiem tra lai
-      const res = await api("/api/me/theme", { method: "POST", body: JSON.stringify({ themeConfig }) });
-      setThemeConfig(res.themeConfig);
+      const clean = themeConfig ? sanitizeThemeConfig(themeConfig) : null; // bao loi som; server van kiem tra lai
+      const next = cloud ? (await api("/api/me/theme", { method: "POST", body: JSON.stringify({ themeConfig: clean }) })).themeConfig : clean;
+      setThemeConfig(next);
       touched.current = false;
-      setCfg({ ...(res.themeConfig || THEME_DEFAULTS) });
-      setStatus({ busy: false, error: "", ok: themeConfig ? "Đã lưu – theme áp dụng trên mọi thiết bị của bạn." : "Đã trả về giao diện mặc định." });
+      setCfg({ ...(next || THEME_DEFAULTS) });
+      setStatus({
+        busy: false, error: "",
+        ok: !themeConfig ? "Đã trả về giao diện mặc định." : cloud ? "Đã lưu – theme áp dụng trên mọi thiết bị của bạn." : "Đã lưu trên trình duyệt này.",
+      });
     } catch (err) {
       setStatus({ busy: false, error: err.message || "Không lưu được – thử lại.", ok: "" });
     }
@@ -131,7 +135,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
               <Palette className="size-5" />
             </span>
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-200/80">Đặc quyền VIP</p>
+              <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-200/80">Tuỳ biến</p>
               <p className="text-sm text-stone-300">Đổi màu – thấy ngay trên toàn trang. Bấm Lưu để giữ lại.</p>
             </div>
           </div>
@@ -158,8 +162,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
             {FIELDS.map((f) => <ColorRow key={f.key} field={f} cfg={cfg} onChange={update} />)}
           </div>
 
-          {canSave ? (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
               <button type="button" onClick={() => persist(cfg)} disabled={status.busy || !dirty} data-testid="theme-save"
                 className="inline-flex items-center gap-2 rounded-full border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-5 py-2.5 text-sm font-semibold text-accent-950 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)] transition disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -172,11 +175,6 @@ export default function ThemeCustomizer({ initial, canSave }) {
               </button>
               {dirty && !status.busy && <span className="text-xs text-accent-200/80">Chưa lưu</span>}
             </div>
-          ) : (
-            <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-stone-400">
-              Phiên admin chỉ xem thử được – theme được lưu theo tài khoản VIP (đăng nhập Telegram).
-            </p>
-          )}
           {status.error && <p role="alert" className="text-sm text-rose-300">{status.error}</p>}
           {status.ok && <p role="status" data-testid="theme-ok" className="flex items-center gap-1.5 text-sm text-emerald-300"><Sparkles className="size-4" />{status.ok}</p>}
         </div>
@@ -185,7 +183,7 @@ export default function ThemeCustomizer({ initial, canSave }) {
       <div className="space-y-4">
         <ThemePreview />
         <p className="text-xs leading-relaxed text-stone-500">
-          Theme chỉ gồm mã màu và độ đậm, được kiểm tra trên máy chủ trước khi lưu vào tài khoản. Hết hạn VIP thì giao diện tự trở về mặc định.
+          {cloud ? "Theme chỉ gồm mã màu và độ đậm, được kiểm tra trên máy chủ trước khi lưu vào tài khoản." : "Theme được lưu trên trình duyệt này."}
           {" "}<Link href="/" prefetch={false} className="text-accent-200/80 underline decoration-accent-200/30 underline-offset-2">Về Sảnh</Link> để xem theme trên màn hình chính.
         </p>
       </div>

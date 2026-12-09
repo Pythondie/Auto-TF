@@ -23,8 +23,8 @@ export default function PrivacyPage() {
         <Bullets items={[
           <>Phần lớn những gì bạn tạo ra – ghi chú, việc cần làm, nhật ký, lịch sử xem, ngày sinh bạn nhập – <B>nằm trên thiết bị của bạn</B>, không gửi lên máy chủ.</>,
           "Khi bạn nhờ AI trả lời, nội dung bạn gửi chỉ được dùng để tạo câu trả lời, không gắn với danh tính và không được lưu lại.",
-          "Khi đăng nhập: định danh Telegram công khai và trạng thái gói dịch vụ. Không có mật khẩu, số điện thoại hay danh bạ.",
-          "Khi mua VIP: thông tin cần thiết để đối soát giao dịch. Không bao giờ có số thẻ hay mã OTP ngân hàng.",
+          "Khi đăng ký tài khoản: định danh Telegram công khai và trạng thái duyệt tài khoản. Không có mật khẩu, số điện thoại hay danh bạ.",
+          "Khi quyên góp: giao dịch diễn ra giữa bạn và ngân hàng – website không nhận số thẻ hay mã OTP ngân hàng.",
           "Một số thông tin kỹ thuật tối thiểu để giữ an toàn cho hệ thống.",
         ]} />
       ),
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       id: "muc-dich", title: "Mục đích",
       body: (
         <Bullets items={[
-          "Vận hành các tiện ích, đăng nhập và gói VIP.",
+          "Vận hành các tiện ích, đăng nhập và lưu dữ liệu cho tài khoản đã duyệt.",
           "Bảo vệ hệ thống và người dùng khỏi lạm dụng.",
           "Hỗ trợ khi bạn liên hệ.",
           <>Chúng tôi <B>không</B> bán dữ liệu, <B>không</B> quảng cáo theo dõi.</>,

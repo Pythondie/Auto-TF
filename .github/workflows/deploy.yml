@@ -95,6 +95,7 @@ jobs:
           INSTABOX_API_KEY: ibk_leakcanary_instabox_7f2e
           INSTABOX_API_KEY_2: ibk_leakcanary_instabox2_9c1d
           BANK_ACCOUNT_NO: "90909090leakcanary"
+          PHONE_ACCESS_CODE: leak-canary-phone-code-4b2a
         run: |
           npm run build
           bash scripts/leak-scan.sh
@@ -246,12 +247,12 @@ jobs:
           KEY4: ${{ secrets.KEY4 }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_FALLBACK_MODELS: ${{ vars.GEMINI_FALLBACK_MODELS }}
-          # Nang cap VIP (chuyen khoan VietQR, admin duyet qua Telegram). So tai khoan / ten chu TK: Secret hoac Variable
+          # Quyen gop (VietQR tren /quyen-gop). So tai khoan / ten chu TK: Secret hoac Variable
           BANK_ACCOUNT_NO: ${{ secrets.BANK_ACCOUNT_NO || vars.BANK_ACCOUNT_NO }}
           BANK_ACCOUNT_NAME: ${{ secrets.BANK_ACCOUNT_NAME || vars.BANK_ACCOUNT_NAME }}
           BANK_ID: ${{ vars.BANK_ID }}
-          VIP_PRICE_VND: ${{ vars.VIP_PRICE_VND }}
-          VIP_DAYS: ${{ vars.VIP_DAYS }}
+          # Ma rieng mo Cloud Android cho nguoi khong phai admin (>= 8 ky tu; trong = chi admin)
+          PHONE_ACCESS_CODE: ${{ secrets.PHONE_ACCESS_CODE }}
           # Tuy chon: secret rieng cho webhook Telegram (khong dat -> suy ra tu bot token bang HMAC)
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           # Tuy chon: token Bearer cho /api/cron/* (bao tri Zero-Touch). Khong dat -> suy ra tu GH_PAT (sha256)
@@ -273,7 +274,7 @@ jobs:
           INSTABOX_WEBHOOK_SECRET_3: ${{ secrets.INSTABOX_WEBHOOK_SECRET_3 }}
           INSTABOX_WEBHOOK_SECRET_4: ${{ secrets.INSTABOX_WEBHOOK_SECRET_4 }}
           INSTABOX_WEBHOOK_SECRET_5: ${{ secrets.INSTABOX_WEBHOOK_SECRET_5 }}
-          # Dien thoai ao -> Cloud Android (VIP): snapshot VIP duoc chon, so phien / ngay, phut / phien
+          # Dien thoai ao -> Cloud Android (admin / nguoi co ma): snapshot duoc chon, so phien / ngay, phut / phien
           INSTABOX_PHONE_SNAPSHOTS: ${{ vars.INSTABOX_PHONE_SNAPSHOTS }}
           INSTABOX_PHONE_VIP_DAILY: ${{ vars.INSTABOX_PHONE_VIP_DAILY }}
           INSTABOX_PHONE_MAX_MINUTES: ${{ vars.INSTABOX_PHONE_MAX_MINUTES }}
@@ -288,7 +289,7 @@ jobs:
           vip_missing=(); ai_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
                       KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
-                      OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID VIP_PRICE_VND VIP_DAYS TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
+                      OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID PHONE_ACCESS_CODE TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
                       INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5 \
                       INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
                       INSTABOX_WEBHOOK_SECRET_2 INSTABOX_WEBHOOK_SECRET_3 INSTABOX_WEBHOOK_SECRET_4 INSTABOX_WEBHOOK_SECRET_5 \
@@ -303,8 +304,8 @@ jobs:
               optional_missing+=("$name")
             elif [[ "$name" == BANK_ACCOUNT_* ]]; then
               vip_missing+=("$name")
-            elif [[ "$name" == BANK_ID || "$name" == VIP_* || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET || "$name" == SESSION_SECRET ]]; then
-              :  # tuy chon, co gia tri mac dinh (BIDV, 50.000d, 30 ngay, secret suy ra tu bot token)
+            elif [[ "$name" == BANK_ID || "$name" == PHONE_ACCESS_CODE || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET || "$name" == SESSION_SECRET ]]; then
+              :  # tuy chon, co gia tri mac dinh (BIDV, Cloud Android chi admin, secret suy ra tu bot token)
             elif [[ "$name" == INSTABOX_* ]]; then
               :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
             elif [[ "$name" == KEY[234] || "$name" == GEMINI_* || "$name" == AFFILIATE_AI_MODEL || "$name" == OPENROUTER_MODEL || "$name" == OPENROUTER_FALLBACK_MODELS || "$name" == OPENROUTER_API_URL ]]; then
@@ -340,7 +341,7 @@ jobs:
             annotate warning "Thieu secret cho nut Chay Ngay" "Chua co: ${missing[*]} (dat trong GitHub Secrets hoac Vercel Environment Variables)"
           fi
           if [ ${#vip_missing[@]} -gt 0 ]; then
-            annotate notice "VIP chua nhan thanh toan" "Chua co ${vip_missing[*]} (GitHub Secrets hoac Variables) -> /pricing hien 'Tam ngung nhan thanh toan'. Dat so tai khoan BIDV + ten chu tai khoan roi chay lai workflow."
+            annotate notice "Quyen gop chua co tai khoan" "Chua co ${vip_missing[*]} (GitHub Secrets hoac Variables) -> /quyen-gop chi hien loi cam on, khong co ma QR."
           fi
           if [ ${#ai_missing[@]} -gt 0 ]; then
             annotate notice "AI chua du key" "Chua co secret: ${ai_missing[*]}. Thu tu goi AI: KEY1 -> KEY2 -> KEY3 -> KEY4 (Gemini, aistudio.google.com/apikey) -> OPENROUTER_API_KEY (openrouter.ai/keys) -> goi y co ban. Thieu het -> Daily Quote dung quote mac dinh, Tu dien bang AI chi doc link / van ban dan."
@@ -369,7 +370,7 @@ jobs:
             echo "- Aliases: ${aliases:-?}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Dang ky webhook bot Telegram (nut Duyet / Tu choi thanh toan VIP + dang nhap thanh vien) kem secret_token.
+      # Dang ky webhook bot Telegram (nut Duyet / Tu choi dang ky tai khoan + dang nhap thanh vien) kem secret_token.
       # Telegram gui lai secret trong header X-Telegram-Bot-Api-Secret-Token -> route tu choi request gia mao.
       # KHONG chan deploy, KHONG in token / secret.
       - name: Telegram webhook
@@ -464,10 +465,10 @@ jobs:
                      -H "Sec-Fetch-Site: same-origin" "$site$path")
             [ "$code" = 401 ] && ok+=("$path chi admin ($code)") || bad+=("$path chi admin ($code)")
           done
-          # Dong bo Cloud (Turso) chi VIP / admin: khach / thanh vien thuong -> 403 (du lieu chi o localStorage)
+          # Dong bo Cloud (Turso) chi thanh vien da duyet / admin: khach / chua duyet -> 403 (du lieu chi o localStorage)
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                    -H "Sec-Fetch-Site: same-origin" "$site/api/sync")
-          [ "$code" = 403 ] && ok+=("/api/sync chi VIP / admin ($code)") || bad+=("/api/sync chi VIP / admin ($code)")
+          [ "$code" = 403 ] && ok+=("/api/sync chi thanh vien da duyet / admin ($code)") || bad+=("/api/sync chi thanh vien da duyet / admin ($code)")
           # PWA: manifest + service worker phai tai duoc (cai dat ung dung / offline)
           m=$(curl -s -o manifest.json -w '%{http_code}' -A "$BROWSER_UA" "$site/manifest.webmanifest")
           if [ "$m" = 200 ] && grep -q '"display":"standalone"' manifest.json; then ok+=("PWA manifest"); else bad+=("PWA manifest ($m)"); fi
@@ -530,33 +531,35 @@ jobs:
             annotate warning "TMDB API" "$(head -n 12 movies.txt) $(head -c 200 movies.json)"
           fi
 
-          # 4b) Nang cap VIP: trang /pricing, /api/me (khach), tao QR bat buoc CSRF, webhook Telegram bat buoc secret
-          curl -sS -D pricing.txt -o pricing.html -A "$BROWSER_UA" "$site/pricing"
-          if grep -qE '^HTTP/[0-9.]+ 200' pricing.txt && grep -qiE "^content-security-policy: .*'nonce-" pricing.txt && grep -q 'Nâng cấp VIP' pricing.html; then ok+=("/pricing (200 + CSP nonce)"); else bad+=("/pricing"); fi
+          # 4b) Tai khoan + quyen gop: /quyen-gop, /pricing cu -> 308, /api/me (khach), ma Cloud Android bat buoc CSRF, webhook Telegram bat buoc secret
+          curl -sS -D donate.txt -o donate.html -A "$BROWSER_UA" "$site/quyen-gop"
+          if grep -qE '^HTTP/[0-9.]+ 200' donate.txt && grep -qiE "^content-security-policy: .*'nonce-" donate.txt && grep -q 'Ủng hộ website' donate.html; then ok+=("/quyen-gop (200 + CSP nonce)"); else bad+=("/quyen-gop"); fi
+          code=$(curl -s -o /dev/null -D legacy.txt -w '%{http_code}' -A "$BROWSER_UA" "$site/pricing")
+          if [ "$code" = 308 ] && grep -qi '^location: .*/quyen-gop' legacy.txt; then ok+=("/pricing -> /quyen-gop ($code)"); else bad+=("/pricing chuyen huong ($code)"); fi
           curl -s -o me.json -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" -H "Sec-Fetch-Site: same-origin" "$site/api/me"
           if [ "$(jq -r '.role' me.json 2>/dev/null)" = guest ]; then
-            ok+=("/api/me khach (gia $(jq -r '.plan.amount' me.json)d, nhan thanh toan: $(jq -r '.plan.configured' me.json))")
+            ok+=("/api/me khach (dang nhap Telegram: $(jq -r '.loginAvailable' me.json))")
           else
             bad+=("/api/me"); annotate warning "/api/me" "$(head -c 300 me.json)"
           fi
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
-                   -H "Origin: $site" -X POST "$site/api/payment/create-vietqr")
-          [ "$code" = 403 ] && ok+=("Tao QR thieu CSRF bi chan ($code)") || bad+=("Tao QR thieu CSRF bi chan ($code)")
+                   -H "Origin: $site" -X POST "$site/api/phone/access")
+          [ "$code" = 403 ] && ok+=("Nhap ma Cloud Android thieu CSRF bi chan ($code)") || bad+=("Nhap ma Cloud Android thieu CSRF bi chan ($code)")
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
                    -H 'X-Telegram-Bot-Api-Secret-Token: fake-secret' -d '{"update_id":1}' "$site/api/telegram/webhook")
           [ "$code" = 401 ] && ok+=("Webhook Telegram gia mao bi chan ($code)") || bad+=("Webhook Telegram gia mao bi chan ($code)")
 
-          # 4c) Tinh nang VIP: Tram Game (iframe sandbox), theme tuy bien, phong xem chung
+          # 4c) Tram Game (iframe sandbox, mo cho moi nguoi), theme Cloud (chi thanh vien da duyet), phong xem chung
           #     (429 = bo dem rate limit cua runner da day -> bo qua, khong tinh la loi)
           soft() { # soft <ten> <ma mong doi> <ma that>
             if [ "$3" = "$2" ]; then ok+=("$1 ($3)"); elif [ "$3" = 429 ]; then ok+=("$1 (bo qua: 429)"); else bad+=("$1 ($3)"); fi
           }
           code=$(curl -s -o /dev/null -D arcade.txt -w '%{http_code}' -A "$BROWSER_UA" "$site/arcade/play")
-          if [ "$code" = 403 ] && ! grep -qi '^content-security-policy:.*sandbox' arcade.txt; then code="403-khong-sandbox"; fi
-          soft "/arcade/play khach bi chan + CSP sandbox" 403 "$code"
+          if [ "$code" = 200 ] && ! grep -qi '^content-security-policy:.*sandbox' arcade.txt; then code="200-khong-sandbox"; fi
+          soft "/arcade/play + CSP sandbox" 200 "$code"
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                    -H "Sec-Fetch-Site: same-origin" "$site/api/me/theme")
-          soft "/api/me/theme chi VIP" 401 "$code"
+          soft "/api/me/theme chi thanh vien da duyet" 401 "$code"
           code=$(curl -s -o /dev/null -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
                    -H "Sec-Fetch-Site: same-origin" "$site/api/watch-party?room=ABCDEFGH")
           soft "/api/watch-party can dang nhap" 401 "$code"

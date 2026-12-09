@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
-import { MemberError, requireVip, saveThemeConfig } from "@/lib/members";
+import { MemberError, requireApproved, saveThemeConfig } from "@/lib/members";
 import { guardMutation, guardRead } from "@/lib/server";
 import { ThemeError, THEME_DEFAULTS } from "@/lib/theme";
 
@@ -17,21 +17,21 @@ function fail(err, label) {
   return json({ error: "Không kết nối được Turso – thử lại sau." }, 503);
 }
 
-/** VIP: theme dang luu (users.theme_config) - null = mac dinh. */
+/** Thanh vien da duyet: theme dang luu (users.theme_config) - null = mac dinh. */
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
   if (!dbConfigured()) return json({ error: "Chưa cấu hình Turso" }, 503);
   try {
-    const { access, denied: notVip } = await requireVip(request);
-    if (notVip) return notVip;
+    const { access, denied: notApproved } = await requireApproved(request);
+    if (notApproved) return notApproved;
     return json({ themeConfig: access.user.theme_config, defaults: THEME_DEFAULTS });
   } catch (err) {
     return fail(err, "read");
   }
 }
 
-/** VIP: luu theme { themeConfig: {...} } (kiem tra nghiem phia server) hoac { themeConfig: null } de ve mac dinh. */
+/** Thanh vien da duyet: luu theme { themeConfig: {...} } (kiem tra nghiem phia server) hoac { themeConfig: null } de ve mac dinh. */
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
@@ -45,8 +45,8 @@ export async function POST(request) {
     return json({ error: "JSON không hợp lệ" }, 400);
   }
   try {
-    const { access, denied: notVip } = await requireVip(request);
-    if (notVip) return notVip;
+    const { access, denied: notApproved } = await requireApproved(request);
+    if (notApproved) return notApproved;
     const themeConfig = await saveThemeConfig(access.user.id, body?.themeConfig ?? null);
     return json({ ok: true, themeConfig });
   } catch (err) {

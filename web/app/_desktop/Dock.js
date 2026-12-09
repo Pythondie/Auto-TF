@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Command, Crown, Gamepad2, Lock } from "lucide-react";
+import { Command, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import { useDealsHidden } from "../_lib/deals";
@@ -143,15 +143,16 @@ function DockItem({ label, icon: Icon, tint, state, onClick, onPrefetch, reduce,
   );
 }
 
-/** Ten / avatar + huy hieu VIP phat sang (VIP / admin) o cuoi Dock. Bam -> trang goi (/pricing). */
+/** Ten / avatar + trang thai tai khoan o cuoi Dock. Bam -> trang Tai khoan (/tai-khoan). */
 function ProfileChip({ plan, compact, floating = false }) {
-  const premium = plan.vip;
+  const premium = plan.approved;
+  const memberLabel = plan.status === "approved" ? "Thành viên" : plan.status === "rejected" ? "Chưa duyệt" : "Chờ duyệt";
   const name = plan.name || (plan.role === "guest" ? "Khách" : "Thành viên");
   const initial = (name.trim()[0] || "K").toUpperCase();
   return (
-    <Tooltip label={premium ? `${name} · VIP` : `${name} · nâng cấp VIP`}
+    <Tooltip label={plan.role === "admin" ? `${name} · Admin` : plan.role === "user" ? `${name} · ${memberLabel.toLowerCase()}` : `${name} · đăng ký tài khoản`}
       className={floating ? "absolute -top-12 right-1 flex" : "mb-1.5 flex shrink-0 self-center"}>
-      <a href={premium && plan.role === "vip" ? "/settings/theme" : "/pricing"} data-testid="dock-profile"
+      <a href="/tai-khoan" data-testid="dock-profile"
         className={floating
           // Man hinh hep: noi phia tren mep phai Dock de icon van du lon de cham
           ? "group/profile glass-fill flex items-center rounded-full border border-white/10 p-1 shadow-[0_10px_30px_-10px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
@@ -162,19 +163,12 @@ function ProfileChip({ plan, compact, floating = false }) {
           : "border-white/15 bg-white/[0.06] text-stone-300"}`}
         >
           {initial}
-          {premium && (
-            <span data-testid="vip-badge"
-              className="vip-badge absolute -bottom-1.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-accent-100/60 bg-gradient-to-b from-accent-100 to-accent-500 px-1 font-mono text-xs font-bold leading-[12px] tracking-[0.08em] text-accent-950"
-            >
-              <Crown className="size-2" strokeWidth={2.5} />VIP
-            </span>
-          )}
         </span>
         {!compact && (
           <span className="hidden min-w-0 max-w-[7rem] flex-col leading-tight sm:flex">
             <span className="truncate text-xs text-stone-200">{name}</span>
             <span className={`truncate font-mono text-xs uppercase tracking-[0.2em] ${premium ? "text-gold" : "text-stone-500"}`}>
-              {plan.role === "admin" ? "Admin" : premium ? "VIP" : plan.role === "user" ? "Free" : "Khách"}
+              {plan.role === "admin" ? "Admin" : plan.role === "user" ? memberLabel : "Khách"}
             </span>
           </span>
         )}
@@ -262,11 +256,10 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
         <DockItem
           reduce={reduce}
           base={base}
-          label={plan.vip ? "Trạm Game cổ điển" : "Trạm Game cổ điển · VIP"}
+          label="Trạm Game cổ điển"
           icon={Gamepad2}
           tint="text-accent-300"
           state="closed"
-          locked={!plan.vip}
           testId="dock-arcade"
           onClick={() => router.push("/arcade")}
         />
