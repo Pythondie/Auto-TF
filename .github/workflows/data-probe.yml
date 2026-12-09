@@ -1,14 +1,19 @@
 # Khao sat nguon du lieu tu may chu nuoc ngoai (spec v5 Phase 0.1). Chi doc, 1 request / nguon / lan chay.
-# Chay tay (workflow_dispatch) hoac tu dong khi sua chinh script khao sat. Ket qua: artifact "data-probe".
+# workflow_dispatch voi commit=true: ghi bao cao + body mau vao docs/data/samples/probe tren CHINH nhanh dang chay
+# (push bang GITHUB_TOKEN khong kich hoat workflow khac nen khong lap).
 name: data-probe
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - web/scripts/data-probe.sh
-      - .github/workflows/data-probe.yml
+    inputs:
+      commit:
+        description: Commit ket qua vao docs/data/samples/probe
+        type: boolean
+        default: true
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: data-probe-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -17,8 +22,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Probe sources
         run: bash web/scripts/data-probe.sh probe-out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: data-probe
-          path: probe-out
-          retention-days: 7
+      - name: Annotations
+        run: |
+          tail -n +2 probe-out/report.tsv | while IFS=$'\t' read -r n m c t b s cf u; do
+            echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf url=$u"
+          done
+      - name: Commit samples
+        if: ${{ inputs.commit }}
+        run: |
+          D=docs/data/samples/probe
+          rm -rf "$D" && mkdir -p "$D"
+          cp probe-out/report.tsv probe-out/probed-at.txt "$D"/
+          for f in probe-out/*.body; do
+            n=$(basename "$f" .body)
+            sz=$(stat -c %s "$f"); [ "$sz" -eq 0 ] && continue
+            head -c 400000 "$f" > "$D/$n.txt"
+            grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control|location|last-modified)" "probe-out/$n.headers" > "$D/$n.headers.txt" || true
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$D"
+          git commit -m "chore(data): mau nguon du lieu (data-probe $(cat probe-out/probed-at.txt))" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"
