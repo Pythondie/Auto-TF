@@ -1,0 +1,4 @@
+HTTP/2 200 
+content-type: text/html;charset=utf-8
+server: Apache
+cache-control: public,max-age=3600,s-maxage=600,stale-while-revalidate=1800,stale-if-error=1800
