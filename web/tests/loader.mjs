@@ -1,7 +1,7 @@
 // Bo nap module cho `node --test`: cho phep import lib/*.js (ESM, khong duoi file) ngoai Next.js
 // va thay db / fetcher / server bang ban gia (tests/mocks) -> kiem thu khong can Turso / mang / GitHub.
 // Can ban that cua module bi mock: import(new URL("../lib/server.js?real", import.meta.url).href).
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const LIB = fileURLToPath(new URL("../lib/", import.meta.url));
@@ -25,6 +25,10 @@ export async function resolve(specifier, context, next) {
 }
 
 export async function load(url, context, next) {
+  // import JSON khong kem `with { type: "json" }` (cach Next/webpack cho phep, vd lib/data/last-good.ts) -> module ESM
+  if (url.startsWith("file:") && url.split("?")[0].endsWith(".json")) {
+    return { format: "module", source: `export default ${readFileSync(fileURLToPath(url.split("?")[0]), "utf8")};`, shortCircuit: true };
+  }
   // lib/*.js viet bang ESM nhung package.json khong khai bao "type": "module"
   // (bo query: test co the nap ban THAT cua module bi mock bang URL tuyet doi "...lib/x.js?real")
   if (url.startsWith(pathToFileURL(LIB).href) && url.split("?")[0].endsWith(".js")) return next(url, { ...context, format: "module" });

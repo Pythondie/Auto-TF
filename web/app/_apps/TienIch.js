@@ -9,6 +9,7 @@ import { api } from "../_lib/api";
 import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { EmptyState } from "../_ui/States";
+import { Maintenance, SourceLine, StaleBanner } from "../_components/data/DataStatus";
 import { INPUT, Panel, Segmented } from "./huyen-ui";
 
 const TABS = [
@@ -32,6 +33,28 @@ const ago = (iso) => {
 /** Ban moi hon theo moc `at` (du lieu may chu render san vs ban luu tren may). */
 const newer = (a, b) => (!a ? b : !b ? a : (Date.parse(b.at) || 0) > (Date.parse(a.at) || 0) ? b : a);
 
+const FX_SOURCES = new Set(["Vietcombank", "open.er-api"]);
+
+/**
+ * Chan khoi so lieu (spec v5 0.4 + 1.5): banner "Du lieu luc ..." khi may chu dang dung ban du phong (stale) hoac khi
+ * lan tai moi nhat loi va dang hien ban luu tren may; + dong "Nguon: ..., cap nhat ...".
+ */
+function DataFoot({ m, kind }) {
+  const d = m.data;
+  const isGold = kind === "gold";
+  const sources = isGold
+    ? [...new Set([...(d.gold || []).map((g) => g.source), ...(d.world ? ["gold-api.com"] : [])])]
+    : (d.sources || []).filter((s) => FX_SOURCES.has(s)).concat(d.sources ? [] : ["open.er-api"]);
+  const at = isGold ? d.goldAt || d.at : d.fx?.at || d.at;
+  const staleAt = d.stale ? d.staleAt || at : m.error ? at : "";
+  return (
+    <div className="flex flex-col gap-1.5">
+      {staleAt && <StaleBanner at={staleAt} />}
+      <SourceLine sources={sources} at={at} />
+    </div>
+  );
+}
+
 /** initial: du lieu may chu da render san (trang /gia-vang, /ty-gia) -> HTML co bang gia ngay ca khi chua chay JS. */
 function useMarket(initial = null) {
   const [saved, setSaved] = useStoredState("tienich.market", null);
@@ -50,11 +73,12 @@ function useMarket(initial = null) {
   return { data: newer(saved, initial), ...state, reload: load };
 }
 
-function Gold({ m }) {
+function Gold({ m, homeLink = false }) {
   const d = m.data;
   const gold = d?.gold || [];
   if (!gold.length && !d?.world) {
-    return <Panel><EmptyState compact icon={Coins} title={m.loading ? "Đang lấy giá vàng…" : "Chưa có giá vàng"} description={m.error || ""} action={!m.loading && <Button size="sm" variant="secondary" icon={RefreshCw} onClick={m.reload}>Thử lại</Button>} /></Panel>;
+    // Khong co ca ban du phong: KHONG render bang rong / so 0 (spec v5 1.5)
+    return <Panel>{m.loading ? <EmptyState compact icon={Coins} title="Đang lấy giá vàng…" /> : <Maintenance onRetry={m.reload} homeLink={homeLink} />}</Panel>;
   }
   const sjc = gold.find((g) => /miếng|1L|1 lượng/i.test(g.name)) || gold[0];
   return (
@@ -97,6 +121,7 @@ function Gold({ m }) {
           </div>
         </Panel>
       )}
+      <DataFoot m={m} kind="gold" />
       <GoldCalc gold={gold} />
     </div>
   );
@@ -126,13 +151,13 @@ function GoldCalc({ gold }) {
   );
 }
 
-function Fx({ m }) {
+function Fx({ m, homeLink = false }) {
   const rates = m.data?.fx?.vnd;
   const [amount, setAmount] = useState("100");
   const [code, setCode] = useStoredState("tienich.fxCode", "USD");
   const [toVnd, setToVnd] = useState(true);
   if (!rates) {
-    return <Panel><EmptyState compact icon={Landmark} title={m.loading ? "Đang lấy tỷ giá…" : "Chưa có tỷ giá"} description={m.error || ""} action={!m.loading && <Button size="sm" variant="secondary" icon={RefreshCw} onClick={m.reload}>Thử lại</Button>} /></Panel>;
+    return <Panel>{m.loading ? <EmptyState compact icon={Landmark} title="Đang lấy tỷ giá…" /> : <Maintenance onRetry={m.reload} homeLink={homeLink} />}</Panel>;
   }
   const rate = rates[code] || 0;
   const n = Number(amount) || 0;
@@ -162,6 +187,7 @@ function Fx({ m }) {
           ))}
         </div>
       </Panel>
+      <DataFoot m={m} kind="fx" />
     </div>
   );
 }
@@ -232,7 +258,7 @@ export function GoldTool({ initial = null }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex justify-end"><Refresh m={m} /></div>
-      <Gold m={m} />
+      <Gold m={m} homeLink />
     </div>
   );
 }
@@ -243,7 +269,7 @@ export function FxTool({ initial = null }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex justify-end"><Refresh m={m} /></div>
-      <Fx m={m} />
+      <Fx m={m} homeLink />
     </div>
   );
 }

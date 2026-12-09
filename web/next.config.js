@@ -98,10 +98,10 @@ const nextConfig = {
       { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Anh Tarot (78 la RWS, mat sau, ban tay) - tinh, doi ten khi thay
       { source: "/tarot/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
-      // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote va /api/sync?scope=public
-      // tu dat Cache-Control (CDN cache noi dung cong khai)
+      // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote, /api/sync?scope=public va du lieu
+      // cong khai v5 (/api/data/*, /api/market: s-maxage theo lib/data/ttl.ts) tu dat Cache-Control (CDN cache)
       {
-        source: "/api/:path((?!sync$|movies$|movies/|daily-quote$).*)",
+        source: "/api/:path((?!sync$|movies$|movies/|daily-quote$|data/|market$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {

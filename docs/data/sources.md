@@ -56,3 +56,16 @@ Nguồn khác ngoài 3 trụ dữ liệu (không đổi trong v5): Telegram Bot 
 | interest | VietinBank (HTML) · Agribank (mảnh HTML) | 2 | 6 giờ | `DATA_INTEREST_VIETINBANK_URL`, `DATA_INTEREST_AGRIBANK_URL` |
 
 Đặt giá trị `off` để tắt hẳn một nguồn. Đặt URL sai (ví dụ `https://invalid.example`) để kiểm thử trường hợp nguồn chết.
+
+### 3.1 Lớp bảo vệ khi nguồn lỗi (Phase 1)
+
+| lớp | hành vi | file |
+|---|---|---|
+| CDN | `/api/data/*`: `public, s-maxage=TTL, stale-while-revalidate=TTL×4`; khi stale: `s-maxage=60` | `web/lib/data/http.ts` |
+| Data Cache | `unstable_cache` theo resource, tag `data:<resource>`, revalidate = TTL | `web/lib/data/cache.ts` |
+| single-flight | 1 lượt gọi nguồn / resource / instance; giữ kết quả thành công thêm 3s | `web/lib/data/single-flight.ts` |
+| circuit breaker | theo resource và theo nguồn (`gold:pnj`…): 3 lỗi liên tiếp → mở 10 phút → 1 lần half-open | `web/lib/data/circuit.ts` |
+| fetcher | timeout 5s, retry 1 lần chỉ khi lỗi mạng/5xx, UA `diejj-bot/1.0` | `web/lib/data/fetcher.ts` |
+| last-good | file commit `web/data/last-good/<resource>.json` (Phase 2: DB trước) | `web/lib/data/last-good.ts` |
+
+Số đo trước/sau: `docs/v5/phase1/metrics.md`.

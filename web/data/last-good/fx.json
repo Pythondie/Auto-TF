@@ -1,0 +1,239 @@
+{
+  "data": [
+    {
+      "code": "AUD",
+      "name": "Đô Úc",
+      "buy": 16648.07,
+      "transfer": 16816.23,
+      "sell": 17355.13,
+      "mid": 17097.147565050116,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "CAD",
+      "name": "Đô Canada",
+      "buy": 17750.79,
+      "transfer": 17930.09,
+      "sell": 18504.69,
+      "mid": 18248.754854849234,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "CHF",
+      "name": "Franc Thụy Sĩ",
+      "buy": 29559.76,
+      "transfer": 29858.34,
+      "sell": 30815.2,
+      "mid": 30396.92297019773,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "CNY",
+      "name": "Nhân dân tệ",
+      "buy": 3788.62,
+      "transfer": 3826.89,
+      "sell": 3949.53,
+      "mid": 3890.201669963382,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "DKK",
+      "name": "Krone Đan Mạch",
+      "buy": null,
+      "transfer": 3702.36,
+      "sell": 3844.01,
+      "mid": 3775.730715365915,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "EUR",
+      "name": "Euro",
+      "buy": 27465.26,
+      "transfer": 27742.69,
+      "sell": 28913.83,
+      "mid": 28246.091856606767,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "GBP",
+      "name": "Bảng Anh",
+      "buy": 32939.6,
+      "transfer": 33272.33,
+      "sell": 34338.59,
+      "mid": 33821.89051284752,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "HKD",
+      "name": "Đô Hồng Kông",
+      "buy": 3220.87,
+      "transfer": 3253.4,
+      "sell": 3377.87,
+      "mid": 3320.6372273450165,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "INR",
+      "name": "Rupee Ấn",
+      "buy": null,
+      "transfer": 278.98,
+      "sell": 290.99,
+      "mid": 280.61546767661855,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "JPY",
+      "name": "Yên Nhật",
+      "buy": 155.06,
+      "transfer": 156.63,
+      "sell": 165.74,
+      "mid": 161.8663893550284,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "KRW",
+      "name": "Won Hàn",
+      "buy": 17,
+      "transfer": 18.89,
+      "sell": 20.49,
+      "mid": 19.717749227413208,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "KWD",
+      "name": "Dinar Kuwait",
+      "buy": null,
+      "transfer": 83390.42,
+      "sell": 87434.01,
+      "mid": 84237.89050525075,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "MYR",
+      "name": "Ringgit",
+      "buy": null,
+      "transfer": 6191.55,
+      "sell": 6326.38,
+      "mid": 6276.647969048489,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "NOK",
+      "name": "Krone Na Uy",
+      "buy": null,
+      "transfer": 2576.21,
+      "sell": 2685.5,
+      "mid": 2636.239676564401,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "RUB",
+      "name": "Rúp Nga",
+      "buy": null,
+      "transfer": 298.69,
+      "sell": 330.64,
+      "mid": 311.2810427087487,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "SAR",
+      "name": "Riyal Ả Rập Xê Út",
+      "buy": null,
+      "transfer": 6872.02,
+      "sell": 7167.91,
+      "mid": 6934.867488266666,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "SEK",
+      "name": "Krona Thụy Điển",
+      "buy": null,
+      "transfer": 2455,
+      "sell": 2559.15,
+      "mid": 2512.833446240884,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "SGD",
+      "name": "Đô Singapore",
+      "buy": 19530.37,
+      "transfer": 19727.64,
+      "sell": 20400.62,
+      "mid": 20110.780536297727,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "THB",
+      "name": "Baht Thái",
+      "buy": 674.11,
+      "transfer": 749.01,
+      "sell": 780.79,
+      "mid": 768.2257751204621,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "USD",
+      "name": "Đô la Mỹ",
+      "buy": 25730,
+      "transfer": 25760,
+      "sell": 26140,
+      "mid": 26005.753081,
+      "source": "Vietcombank",
+      "updatedAt": "2026-12-09T14:09:18.000Z"
+    },
+    {
+      "code": "TWD",
+      "name": "Đài tệ",
+      "buy": null,
+      "transfer": null,
+      "sell": null,
+      "mid": 788.8528291984243,
+      "source": "open.er-api",
+      "updatedAt": "2026-12-09T00:02:32.000Z"
+    },
+    {
+      "code": "LAK",
+      "name": "Kíp Lào",
+      "buy": null,
+      "transfer": null,
+      "sell": null,
+      "mid": 1.1590881573801128,
+      "source": "open.er-api",
+      "updatedAt": "2026-12-09T00:02:32.000Z"
+    },
+    {
+      "code": "KHR",
+      "name": "Riel",
+      "buy": null,
+      "transfer": null,
+      "sell": null,
+      "mid": 6.387401399774851,
+      "source": "open.er-api",
+      "updatedAt": "2026-12-09T00:02:32.000Z"
+    }
+  ],
+  "fetchedAt": "2026-12-09T14:11:54.000Z",
+  "sources": [
+    "Vietcombank",
+    "open.er-api"
+  ]
+}

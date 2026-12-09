@@ -1,0 +1,81 @@
+{
+  "data": [
+    {
+      "id": "pnj:SJC",
+      "brand": "PNJ",
+      "name": "Vàng miếng SJC (PNJ)",
+      "buy": 132500000,
+      "sell": 136500000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:N24K",
+      "brand": "PNJ",
+      "name": "Nhẫn trơn PNJ 999.9",
+      "buy": 128000000,
+      "sell": 133000000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:24K",
+      "brand": "PNJ",
+      "name": "Vàng nữ trang 999.9",
+      "buy": 127500000,
+      "sell": 132500000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:22K",
+      "brand": "PNJ",
+      "name": "Vàng 916 (22K)",
+      "buy": 115170000,
+      "sell": 121370000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:75",
+      "brand": "PNJ",
+      "name": "Vàng 750 (18K)",
+      "buy": 93180000,
+      "sell": 99380000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:58.5",
+      "brand": "PNJ",
+      "name": "Vàng 585 (14K)",
+      "buy": 71310000,
+      "sell": 77510000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "pnj:41",
+      "brand": "PNJ",
+      "name": "Vàng 416 (10K)",
+      "buy": 48920000,
+      "sell": 55120000,
+      "unit": "VND/lượng",
+      "updatedAt": "2026-12-09T07:58:45.000Z"
+    },
+    {
+      "id": "world:XAU",
+      "brand": "Thế giới",
+      "name": "Vàng thế giới (XAU)",
+      "buy": 3781.159912,
+      "sell": 3781.159912,
+      "unit": "USD/oz",
+      "updatedAt": "2026-12-09T14:10:36.000Z"
+    }
+  ],
+  "fetchedAt": "2026-12-09T14:11:54.000Z",
+  "sources": [
+    "PNJ",
+    "gold-api.com"
+  ]
+}
