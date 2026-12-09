@@ -49,7 +49,13 @@ Số mục khi nguồn khỏe: gold 8, fx 23, interest 36.
 - `/api/data/{gold,fx,interest}` trả **200** với `x-data-source: last-good` và `stale: true`, `fetchedAt` = 2026-12-09T14:11:54Z. Không có 500 và không lộ stack trace.
 - HTML SSR của `/gia-vang` và `/ty-gia` có dòng «Dữ liệu lúc 21:11 09/12 (nguồn đang cập nhật lại)» và «Nguồn: PNJ, gold-api.com · cập nhật 21:11 09/12/2026».
 - Log có `[data] gold:pnj lỗi – fetch failed; thử SJC` và `gold: dùng last-good lúc …`.
-- Trường hợp không có last-good, `/api/data/*` trả 503 `source_unavailable` kèm `Retry-After: 120`; trường hợp này mới được kiểm bằng unit test (`tests/data-layer.test.mjs`). `/api/market` trả 503 `market_unavailable`. UI hiện «Nguồn đang bảo trì, vui lòng thử lại sau» (ảnh `tienich-window-1440-maintenance.png`).
+- Trường hợp không có last-good: kiểm end-to-end bằng một bản build riêng có file last-good rỗng, chạy với mọi nguồn chết.
+  - `/api/data/{gold,fx,interest}` trả 503 `source_unavailable` kèm `Retry-After: 120` và `Cache-Control: no-store`.
+  - `/api/market` trả 503 `market_unavailable`.
+  - Không có 500 và không lộ stack trace.
+  - `/gia-vang` và `/ty-gia` vẫn trả 200, hiện «Nguồn đang bảo trì, vui lòng thử lại sau» cùng nút «Thử lại» và «Về trang chủ», không có bảng.
+  - Log: `[data] gold: KHÔNG có last-good – circuit gold đang mở`.
+- Lưu ý: last-good đi kèm repo có hạn dùng theo bảng TTL (gold 48h, fx 7 ngày, interest 30 ngày, tính từ 09/12 14:11Z). Quá hạn đó, một instance vừa khởi động mà gặp nguồn chết sẽ hiện «bảo trì» đúng theo spec. Mỗi lần lấy nguồn thành công, bản mới nhất được ghi vào bộ nhớ; Phase 2 sẽ lưu vào DB để không còn phụ thuộc vào file đi kèm repo.
 
 ## 4. Tiêu chí 3: lỗi 403 mở circuit
 
@@ -65,16 +71,18 @@ Mọi nguồn được giả lập trả 403 (`MOCK=403`):
   gold: dùng last-good … – circuit gold đang mở
   ```
 
-## 5. Lighthouse mobile (local, median 3 lần; chỉ dùng để so sánh trước/sau)
+## 5. Lighthouse mobile (local; chỉ dùng để so sánh trước/sau)
 
-| route | Perf | LCP | TBT | CLS | TTFB | JS gzip |
-|---|---|---|---|---|---|---|
-| `/gia-vang` trước | 86 | 3133ms | 299ms | 0.016 | 29ms | 193.9KB |
-| `/gia-vang` sau | 84 | 3123ms | 347ms | 0.016 | 53ms | 194.6KB (+0.7KB) |
-| `/ty-gia` trước | 93 | 2652ms | 188ms | 0.016 | 26ms | 193.9KB |
-| `/ty-gia` sau | 89 | 2710ms | 349ms | 0.016 | 29ms | 194.6KB |
+Đo công bằng: build `a5ce551` (trước Phase 1) và `81e2273` (sau) chạy song song trên cùng máy, xen kẽ 2 vòng × 3 lần cho mỗi route (n = 6), lấy median:
 
-LCP và CLS gần như không đổi; JS tăng 0.7KB (component `DataStatus`). TBT dao động khá nhiều giữa các lần chạy trên sandbox dùng CPU chung. Phase 3 sẽ đo LCP < 2.0s trên preview.
+| route | Perf | LCP (median · khoảng) | TBT (median · khoảng) | CLS | JS gzip |
+|---|---|---|---|---|---|
+| `/gia-vang` trước | 90 | 3078 · 2589–3756 | 243 · 179–372 | 0.016 | 193.9KB |
+| `/gia-vang` sau | 85 | 3131 · 2571–3650 | 292 · 128–442 | 0.016 | 194.6KB |
+| `/ty-gia` trước | 92 | 2652 · 2566–3374 | 247 · 172–394 | 0.016 | 193.9KB |
+| `/ty-gia` sau | 89 | 3094 · 2583–3264 | 308 · 205–444 | 0.016 | 194.6KB |
+
+Khoảng giá trị trước và sau chồng lên nhau gần hết. LCP chia thành 2 cụm (khoảng 2.6s và khoảng 3.1s) ở cả hai build, đây là nhiễu của throttling giả lập trên sandbox dùng CPU chung, không phải khác biệt thật. Phase 1 chỉ thêm code phía server và component `DataStatus` (+0.7KB JS), không thêm script hay ảnh. Không thấy suy giảm có ý nghĩa. Phase 3 sẽ đo LCP < 2.0s trên preview.
 
 ## 6. Kiểm tra
 
@@ -92,5 +100,18 @@ LCP và CLS gần như không đổi; JS tăng 0.7KB (component `DataStatus`). T
 | `ty-gia-390-full.png`, `ty-gia-1440.png` | nguồn khỏe |
 | `gia-vang-390-stale.png`, `gia-vang-390-full-stale.png`, `gia-vang-1440-stale.png`, `ty-gia-1440-stale.png` | nguồn chết → last-good + banner giờ cũ |
 | `tienich-window-1440-maintenance.png` | không có dữ liệu → «Nguồn đang bảo trì» (cửa sổ Tiện ích, `/api/market` bị chặn thành 503) |
+| `gia-vang-390-maintenance-page.png`, `gia-vang-1440-maintenance-page.png`, `ty-gia-390-maintenance-page.png` | trang độc lập, bản build **không có last-good** và mọi nguồn chết → «Nguồn đang bảo trì» + «Thử lại» + «Về trang chủ» |
 
 Trên các ảnh: không có lỗi trang hay lỗi hydration, không có NaN/undefined/0 giả, không bị tràn ngang.
+
+## 8. CI và các mục tồn đọng đã xử lý
+
+- CI (`.github/workflows/ci.yml`, bước HTTP checks) đã đỏ từ `6a6c9e5` (Task 80, trước v5). Nguyên nhân là 2 kiểm tra cũ chưa cập nhật theo Task 80: `/pricing` nay chuyển hướng 308 sang `/quyen-gop`, và mã lỗi Cloud Android nay là `phone_locked`. Đã sửa `web/scripts/http-check.sh` theo hành vi hiện tại.
+- Đã thêm vào `http-check.sh`:
+  - `/gia-vang`, `/ty-gia`, `/quyen-gop` trả 200 kèm CSP;
+  - `/api/data/{gold,fx,interest}` trả 200, header `public, s-maxage=…`, có `X-Data-Source`, dữ liệu không rỗng / NaN;
+  - `/api/market` có gold + fx;
+  - trang dữ liệu có dòng «Nguồn: …».
+- CI chạy trên máy chủ nước ngoài có mạng thật, nên mỗi lần push đều kiểm nguồn live (annotation `data <resource>`).
+- Chạy `http-check.sh` ở local: 46 đạt, 0 lỗi.
+- «18 ngoại tệ» (`/gioi-thieu`, registry): đã xác minh. `/api/market` trả đúng 18 mã (USD EUR JPY CNY KRW GBP AUD SGD THB TWD HKD CAD CHF MYR LAK KHR RUB INR) khi open.er-api hoạt động. Nếu chỉ còn VCB thì còn 15 mã, vì VCB không có LAK, KHR, TWD.
