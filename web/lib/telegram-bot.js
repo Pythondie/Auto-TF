@@ -5,8 +5,12 @@
 //   - "/start", "/taikhoan"                          : huong dan / xem trang thai duyet tai khoan
 //   - "/hotro <noi dung>"                            : gui yeu cau ho tro / quyen du lieu ca nhan toi admin
 //   - callback_query "approve_/reject_<id>" (nut nap VIP cu con trong chat admin) -> bao da ngung
+//   - "/start nhantin", "/nhantin" + callback_query "sb_<token>" : dang ky ban tin sang (double opt-in, lib/newsletter)
+//   - "/huy", "/homnay"                              : ngung nhan ban tin / xem ban tin hom nay
+//   - my_chat_member "kicked" (nguoi dung chan bot)  : ngung gui ban tin
 import "server-only";
 import { beginLoginConfirm, decideRegistration, finishLoginConfirm, getUserByTelegram } from "./members";
+import { SUB_CALLBACK_RE, confirmCallback, markBlocked, subscribeReply, todayReply, unsubscribeReply } from "./newsletter/bot";
 import { REG_CALLBACK_RE, accountUrl, memberDecisionText, registrationKeyboard, registrationText } from "./registrations";
 import { adminTelegramId, html, tg } from "./telegram";
 import { throttle } from "./throttle";
@@ -75,6 +79,8 @@ async function onCallback(cb) {
   const data = String(cb.data || "");
   const lg = LOGIN_CB_RE.exec(data);
   if (lg) return onLoginCallback(cb, lg[1], lg[2]);
+  const sb = SUB_CALLBACK_RE.exec(data);
+  if (sb) return onSubscribeCallback(cb, sb[1], answer);
   const isAdmin = Boolean(adminTelegramId()) && String(cb.from?.id) === adminTelegramId();
   if (LEGACY_PAYMENT_RE.test(data)) {
     if (cb.message?.chat?.id && cb.message?.message_id) {
@@ -110,6 +116,43 @@ async function onCallback(cb) {
   return answer(user.status === "approved" ? "Đã duyệt tài khoản." : "Đã từ chối / thu hồi.");
 }
 
+const SUB_RESULT = {
+  ok: ["✅ <b>Đã xác nhận.</b> Bạn sẽ nhận bản tin lúc 07:30 mỗi sáng (tối đa 1 tin/ngày). Xem ngay: /homnay · Ngừng nhận: /huy", "Đã đăng ký bản tin"],
+  invalid: ["⌛ Nút xác nhận đã hết hạn hoặc đã huỷ. Gõ /nhantin để đăng ký lại.", "Nút đã hết hạn"],
+};
+
+/** Nut "Xac nhan nhan tin" (buoc 2 double opt-in). Chi chinh chu chat bam moi co hieu luc. */
+async function onSubscribeCallback(cb, token, answer) {
+  let result;
+  try {
+    result = await confirmCallback(token, cb.from?.id);
+  } catch (err) {
+    console.error(`[telegram] newsletter confirm: ${err?.message || err}`);
+    result = "unavailable";
+  }
+  if (result === "unavailable") return answer("Lỗi cơ sở dữ liệu – bấm lại sau ít giây.", true);
+  if (result === "not-yours") return answer("Nút này dành cho người đã yêu cầu đăng ký. Gõ /nhantin để tự đăng ký.", true);
+  const [text, short] = SUB_RESULT[result];
+  if (cb.message?.chat?.id && cb.message?.message_id) {
+    await tg("editMessageText", {
+      chat_id: cb.message.chat.id, message_id: cb.message.message_id, text, parse_mode: "HTML",
+      disable_web_page_preview: true, reply_markup: { inline_keyboard: [] },
+    }).catch(() => {});
+  }
+  return answer(short);
+}
+
+/** Lenh ban tin: loi DB / nguon -> bao ngan gon, khong lo loi tho. */
+async function replyNewsletter(chatId, make) {
+  try {
+    const r = await make();
+    await trySend(chatId, r.text, r.reply_markup ? { reply_markup: r.reply_markup } : undefined);
+  } catch (err) {
+    console.error(`[telegram] newsletter: ${err?.message || err}`);
+    await trySend(chatId, "⚠️ Bản tin tạm thời chưa sẵn sàng, vui lòng thử lại sau.");
+  }
+}
+
 const STATUS_REPLY = {
   approved: "✅ Tài khoản đã được duyệt – dữ liệu được lưu lên Cloud.",
   pending: "⏳ Tài khoản đang chờ admin duyệt.",
@@ -123,6 +166,7 @@ async function onMessage(msg) {
 
   if (text.startsWith("/start")) {
     const payload = text.split(/\s+/)[1] || "";
+    if (payload === "nhantin") return replyNewsletter(chatId, () => subscribeReply(chatId));
     if (payload) {
       const pending = await beginLoginConfirm(payload, msg.from);
       if (!pending) {
@@ -138,9 +182,18 @@ async function onMessage(msg) {
       "",
       `Đăng ký tài khoản để lưu dữ liệu: mở ${html(accountUrl())} → “Đăng ký / đăng nhập bằng Telegram”, rồi chờ admin duyệt.`,
       "Lệnh: /taikhoan – xem trạng thái tài khoản.",
+      "Bản tin sáng (giá vàng, USD, lãi suất – tối đa 1 tin/ngày): /nhantin · xem ngay: /homnay · ngừng: /huy",
       "Hỗ trợ / yêu cầu xem, sửa, xoá dữ liệu: /hotro &lt;nội dung&gt;",
     ].join("\n"));
     return;
+  }
+
+  if (/^\/nhantin\b/i.test(text)) return replyNewsletter(chatId, () => subscribeReply(chatId));
+  if (/^\/(huy|stop)\b/i.test(text)) return replyNewsletter(chatId, () => unsubscribeReply(chatId));
+  if (/^\/homnay\b/i.test(text)) {
+    // Tin theo yeu cau (khong tinh vao luot gui tu dong): 5 lan / 10 phut / nguoi de khong bi lam dung
+    if (!throttle(`homnay:${chatId}`, 5, 600_000).ok) return trySend(chatId, "Bạn vừa xem bản tin – thử lại sau ít phút.");
+    return replyNewsletter(chatId, () => todayReply(chatId));
   }
 
   if (/^\/(hotro|support)\b/i.test(text)) return onSupport(msg, text.replace(/^\/\S+\s*/, ""));
@@ -196,5 +249,10 @@ async function onSupport(msg, body) {
 export async function handleUpdate(update) {
   if (update?.callback_query) return onCallback(update.callback_query);
   if (update?.message) return onMessage(update.message);
+  // Nguoi dung chan bot (chat rieng) -> ngung gui ban tin
+  const mcm = update?.my_chat_member;
+  if (mcm?.chat?.type === "private" && mcm.new_chat_member?.status === "kicked") {
+    return markBlocked(mcm.chat.id).catch((err) => console.error(`[telegram] newsletter block: ${err?.message || err}`));
+  }
   return undefined;
 }

@@ -1,0 +1,59 @@
+name: Morning push
+
+# Ban tin sang (spec v5 Phase 4.1) - huong dan: docs/data/push.md
+#   - 07:30 gio VN (00:30 UTC) moi ngay: GET /api/cron/push (Bearer CRON_SECRET) -> gui toi da 1 tin / nguoi / ngay
+#     cho nguoi da xac nhan (Telegram; email neu co RESEND_API_KEY). Chi 1 lenh curl (~10 giay, ~5 phut Actions/thang).
+#     Chay lai trong ngay -> route tra "skip: already sent" (khong gui trung).
+#   - Route chua co tren production (truoc khi merge) -> 404 -> bo qua, khong bao do.
+# Token: secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT) - cung cong thuc voi lib/cron.js.
+
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Job bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/push.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morning-push
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+
+jobs:
+  push:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Gọi /api/cron/push
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+            [ -n "$pat" ] || { echo "::error title=Thiếu token cron::Cần secret CRON_SECRET hoặc GH_PAT"; exit 1; }
+            token="$(printf 'atf-cron:%s' "$pat" | sha256sum | cut -d' ' -f1)"
+          fi
+          echo "::add-mask::$token"
+          # Khong --retry: lan goi dau co the da gui mot phan (route tu chong trung, nhung tranh goi thua)
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 90 \
+            -H "Authorization: Bearer ${token}" "${SITE_URL%/}/api/cron/push" || echo 000)
+          echo "HTTP $code"
+          jq -r '"active=\(.active) due=\(.due) sent=\(.sent) failed=\(.failed) gone=\(.gone) skipped=\(.skipped) · " + ((.log // []) | join(" | ")) + (.error // "" | if . == "" then "" else " – " + . end)' body.json 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "$code" = 404 ]; then
+            echo "::notice title=Push bỏ qua::/api/cron/push chưa có trên ${SITE_URL} (chưa deploy bản Phase 4)"
+            exit 0
+          fi
+          if [ "$code" != 200 ]; then
+            echo "::error title=Push lỗi::HTTP $code – $(jq -r '.error // empty' body.json 2>/dev/null | head -c 300)"
+            exit 1
+          fi

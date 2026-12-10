@@ -128,6 +128,7 @@ const HEAVY_ROUTES = [
   "/api/phone/access",
   "/api/tv/health",
   "/api/push",
+  "/api/subscribe", // dang ky ban tin (gui thu xac nhan) + link xac nhan / huy (chong do token)
   "/api/admin/affiliate/autofill",
   "/api/admin/sandbox/launch",
   "/api/workflows/batch",
@@ -257,6 +258,9 @@ const INSTABOX_WEBHOOK = "/api/webhooks/instabox";
 const CRON_PREFIX = "/api/cron/";
 // Bao cao vi pham CSP: trinh duyet tu gui (khong co header tuy bien / CSRF) -> route chi ghi log, gioi han kich thuoc
 const CSP_REPORT = "/api/csp-report";
+// Link xac nhan / huy ban tin (GET ?token=): nguoi dung bam tu Telegram / ung dung email -> dieu huong cheo trang,
+// khong co header tuy bien -> bo qua kiem tra trinh duyet; route tu kiem token 32 byte (sai -> 404, khong ghi gi).
+const SUBSCRIBE_LINKS = new Set(["/api/subscribe/confirm", "/api/subscribe/huy"]);
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
@@ -431,7 +435,12 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     // Cron (/api/cron/*): goi tu GitHub Actions bang curl -> cung bo qua kiem tra trinh duyet; thieu / sai
     // token Bearer -> route tra 401 (so sanh hang thoi gian). Van chiu rate limit theo IP o buoc 1.
     // Webhook InstaBox: tuong tu - route kiem chu ky webhook-signature (sai / thieu / qua 5 phut -> 401).
-    const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname === CSP_REPORT || pathname.startsWith(CRON_PREFIX);
+    const machine =
+      pathname === TELEGRAM_WEBHOOK ||
+      pathname === INSTABOX_WEBHOOK ||
+      pathname === CSP_REPORT ||
+      pathname.startsWith(CRON_PREFIX) ||
+      (SUBSCRIBE_LINKS.has(pathname) && (request.method === "GET" || request.method === "HEAD"));
     let denied = machine ? null : checkApiRequest(request);
     // Chu ky client: chi kiem request thay doi du lieu tu trinh duyet (GET khong ky de cache / ETag hoat dong binh thuong)
     if (!denied && !machine && request.method !== "GET" && request.method !== "HEAD" && request.cookies.get(CSRF_COOKIE)?.value) {
