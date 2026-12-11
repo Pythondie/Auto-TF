@@ -149,7 +149,10 @@ fi
 api GET "/api/data/history?resource=gold&item=pnj-sjc&range=12d" 400 -H "x-requested-with: AutoTF-Dashboard"
 code=$(fetch -o "$TMP/hist" -D "$TMP/hist.h" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/data/history?resource=fx&item=USD&range=30d")
 hcc=$(tr -d '\r' < "$TMP/hist.h" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
-if [ "$code" = 200 ] && head -c 1 "$TMP/hist" | grep -q '\[' && grep -q 's-maxage=3600' <<< "$hcc"; then record 0 "GET /api/data/history" "HTTP 200 · $(grep -o '"date"' "$TMP/hist" | wc -l) ngày thật · $hcc"
+# CDN Vercel "an" s-maxage / stale-while-revalidate khoi phan hoi gui ra ngoai -> production chi con "public";
+# chay local (next start) van thay day du -> chap nhan ca hai, mien la public va khong private / no-store.
+cdn_ok() { [[ "$1" == public* ]] && [[ "$1" != *private* ]] && [[ "$1" != *no-store* ]]; }
+if [ "$code" = 200 ] && head -c 1 "$TMP/hist" | grep -q '\[' && cdn_ok "$hcc" && { [[ "$hcc" == "public" ]] || grep -q 's-maxage=3600' <<< "$hcc"; }; then record 0 "GET /api/data/history" "HTTP 200 · $(grep -o '"date"' "$TMP/hist" | wc -l) ngày thật · $hcc"
 elif [ "$code" = 503 ] && grep -q history_unavailable "$TMP/hist"; then record 0 "GET /api/data/history" "HTTP 503 – chưa cấu hình DB lịch sử (thông điệp tiếng Việt, không 500)"
 else record 1 "GET /api/data/history" "HTTP $code cc=[$hcc] $(head -c 160 "$TMP/hist")"; fi
 
@@ -167,7 +170,7 @@ for r in gold fx interest fxbank; do
     if (!Number.isFinite(Date.parse(j.fetchedAt))) throw new Error("fetchedAt sai");
     console.log(`${d.length} mục · fetchedAt ${j.fetchedAt} · stale=${j.stale}`);
   ' "$TMP/data" 2>&1 | tail -1)
-  if [ "$code" = 200 ] && [[ "$cc" == public,\ s-maxage=* ]] && [[ "$src" =~ ^(live|cache|last-good)$ ]] && [[ "$info" == *mục* ]]; then
+  if [ "$code" = 200 ] && cdn_ok "$cc" && { [[ "$cc" == "public" ]] || [[ "$cc" == public,\ s-maxage=* ]]; } && [[ "$src" =~ ^(live|cache|last-good)$ ]] && [[ "$info" == *mục* ]]; then
     record 0 "GET /api/data/$r" "HTTP 200 · $src · $info · $cc"
     [ -n "${GITHUB_ACTIONS:-}" ] && echo "::notice title=data $r::source=$src · $info"
   else
