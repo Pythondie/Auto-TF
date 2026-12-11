@@ -1,6 +1,5 @@
 // /que-sang - trang huong dan + que sang HOM NAY render san tu may chu (gio Viet Nam). Cung ham morningReading voi
 // tab Nhat ky va thong bao 07:00 -> noi dung trang khop dung que nguoi dung thay trong ung dung (ban chung, chua theo tuoi).
-import Image from "next/image";
 import { BookHeart } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
@@ -72,9 +71,12 @@ export default function QueSangPage() {
         <h2 id="homnay-h" className={H2}>Quẻ sáng hôm nay · {day.solar.weekday}, {pad(day.solar.d)}/{pad(day.solar.m)}/{day.solar.y}</h2>
         <div className="mt-4 flex max-w-3xl flex-col gap-4 sm:flex-row">
           <span className="aspect-[7/12] w-28 shrink-0 overflow-hidden rounded-xl bg-black ring-1 ring-white/30">
-            {/* webp tinh da toi uu san -> unoptimized (khong qua may chu toi uu anh), tai lazy */}
-            <Image src={card.img} alt={`Lá ${card.name}${card.reversed ? " (ngược)" : ""}`} width={112} height={192} loading="lazy" unoptimized
-              className={`h-full w-full object-cover ${card.reversed ? "rotate-180" : ""}`} />
+            {/* webp tinh da toi uu san, tai lazy. <picture><img> thay next/image: next/image chen style="color:transparent"
+                -> vi pham CSP style-src (khong 'unsafe-inline') tren production, Best Practices 93 */}
+            <picture>
+              <img src={card.img} alt={`Lá ${card.name}${card.reversed ? " (ngược)" : ""}`} width={112} height={192} loading="lazy" decoding="async"
+                className={`h-full w-full object-cover ${card.reversed ? "rotate-180" : ""}`} />
+            </picture>
           </span>
           <div className="min-w-0">
             <h3 className="text-xl text-stone-100">{card.name}{card.reversed && <span className="ml-1 text-sm text-red-300">(ngược)</span>}</h3>

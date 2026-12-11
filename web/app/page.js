@@ -8,16 +8,26 @@ import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { cookies } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, themeMeta } from "@/lib/themes";
+import { appMeta } from "@/lib/app-meta";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
 // Tieu de trang chu theo brief: "Website của Trọng Đại - Mọi tiện ích trong một trang" (absolute: bo template layout)
 const HOME_TITLE = `${SITE_NAME} - Mọi tiện ích trong một trang`;
-export const metadata = {
-  title: { absolute: HOME_TITLE },
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE] },
-  twitter: { card: "summary_large_image", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
-};
+// Deep link /?app=<id>[&tab=] -> tieu de + mo ta rieng cua ung dung (het trung tieu de, xem truoc chia se dung);
+// canonical van "/" (cung mot trang Sanh). App la / khong co -> meta trang chu.
+export async function generateMetadata({ searchParams }) {
+  const app = appMeta(await searchParams);
+  // "Mở <Tên>": khac trang huong dan cung ten (/que-sang "Quẻ sáng - ...") -> khong trung tieu de
+  const title = app ? `Mở ${app.name} - ${SITE_NAME}` : HOME_TITLE;
+  const description = app ? app.desc : SITE_DESCRIPTION;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
+  };
+}
 
 // schema.org: WebSite (ten site) + WebApplication (ung dung web mien phi, tieng Viet)
 const LD = [
