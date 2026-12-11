@@ -127,7 +127,7 @@ function CloudTools() {
       const data = exportVault();
       if (data.scope !== "guest") throw new Error("Đang ở phiên admin – dữ liệu admin đã tự đồng bộ.");
       const res = await api("/api/me/vault", { method: "POST", body: JSON.stringify({ tables: data.tables }) });
-      setMsg({ tone: "ok", text: `Đã sao lưu ${res.count} mục lên Cloud (${(res.size / 1024).toFixed(1)} KB) lúc ${fmtDate(res.updatedAt)}.` });
+      setMsg({ tone: "ok", text: `Đã sao lưu ${res.count} mục lên Cloud (${(res.size / 1024).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} KB) lúc ${fmtDate(res.updatedAt)}.` });
     } catch (err) {
       setMsg({ tone: "error", text: err.message });
     } finally {

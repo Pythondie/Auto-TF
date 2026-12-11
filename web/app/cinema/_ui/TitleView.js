@@ -209,7 +209,7 @@ export default function TitleView({ id }) {
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
               {detail?.year && <Meta icon={CalendarDays}>{detail.year}</Meta>}
               {detail?.runtime && <Meta icon={Clock}>{detail.runtime} phút</Meta>}
-              {detail?.rating ? <Meta icon={Star}>{detail.rating.toFixed(1)} / 10 <span className="text-stone-500">({detail.votes})</span></Meta> : null}
+              {detail?.rating ? <Meta icon={Star}>{detail.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 10 <span className="text-stone-500">({Number(detail.votes || 0).toLocaleString("vi-VN")})</span></Meta> : null}
               {type === "tv" && detail?.seasons?.length ? <Meta icon={ListVideo}>{detail.seasons.filter((s) => s.number > 0).length} mùa</Meta> : null}
             </div>
             {detail?.genres?.length ? (

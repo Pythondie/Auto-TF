@@ -39,7 +39,7 @@ export default async function LaiSuatPage() {
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-stone-500">
+                  <tr className="text-left text-xs uppercase tracking-wider text-stone-500">
                     <th scope="col" className="py-1.5 pr-2 font-normal">Ngân hàng</th>
                     {TERMS.map((t) => <th key={t.slug} scope="col" className="py-1.5 pl-3 text-right font-normal">{t.label}</th>)}
                   </tr>

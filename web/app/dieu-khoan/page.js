@@ -71,7 +71,7 @@ export default function TermsPage() {
       ),
     },
     {
-      id: "noi-dung", title: "Nội dung video và bản quyền",
+      id: "noi-dung-video", title: "Nội dung video và bản quyền",
       body: (
         <Bullets items={[
           "Website của Trọng Đại không lưu trữ hay phát tán phim. Thông tin phim lấy từ nguồn công khai; video chỉ được phát từ đường link do người dùng tự dán hoặc từ nguồn công khai.",

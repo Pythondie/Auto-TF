@@ -92,8 +92,8 @@ function Gold({ m, homeLink = false }) {
         {sjc && (
           <Panel title={sjc.name}>
             <div className="flex items-end justify-between gap-2">
-              <div><div className="text-[11px] text-stone-500">Mua vào</div><div className="font-display text-2xl tabular-nums text-white">{million(sjc.buy)}</div></div>
-              <div className="text-right"><div className="text-[11px] text-stone-500">Bán ra</div><div className="font-display text-2xl tabular-nums text-white">{million(sjc.sell)}</div></div>
+              <div><div className="text-xs text-stone-500">Mua vào</div><div className="font-display text-2xl tabular-nums text-white">{million(sjc.buy)}</div></div>
+              <div className="text-right"><div className="text-xs text-stone-500">Bán ra</div><div className="font-display text-2xl tabular-nums text-white">{million(sjc.sell)}</div></div>
             </div>
             <div className="mt-1 text-xs text-stone-500">đồng/lượng · chênh {million(sjc.sell - sjc.buy)}</div>
           </Panel>
@@ -101,8 +101,8 @@ function Gold({ m, homeLink = false }) {
         {d?.world && (
           <Panel title="Vàng thế giới">
             <div className="flex items-end justify-between gap-2">
-              <div><div className="text-[11px] text-stone-500">USD/oz</div><div className="font-display text-2xl tabular-nums text-white">{d.world.usdPerOz.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}</div></div>
-              {d.world.vndPerLuong && <div className="text-right"><div className="text-[11px] text-stone-500">Quy đổi/lượng</div><div className="font-display text-2xl tabular-nums text-white">{million(d.world.vndPerLuong)}</div></div>}
+              <div><div className="text-xs text-stone-500">USD/oz</div><div className="font-display text-2xl tabular-nums text-white">{d.world.usdPerOz.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}</div></div>
+              {d.world.vndPerLuong && <div className="text-right"><div className="text-xs text-stone-500">Quy đổi/lượng</div><div className="font-display text-2xl tabular-nums text-white">{million(d.world.vndPerLuong)}</div></div>}
             </div>
             {d.world.vndPerLuong && sjc && <div className="mt-1 text-xs text-stone-500">SJC cao hơn thế giới {million(sjc.sell - d.world.vndPerLuong)}</div>}
           </Panel>
@@ -112,7 +112,7 @@ function Gold({ m, homeLink = false }) {
         <Panel title="Bảng giá (đồng/lượng)">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-stone-500"><th className="py-1 font-normal">Loại</th><th className="py-1 pl-3 text-right font-normal">Mua</th><th className="py-1 pl-3 text-right font-normal">Bán</th></tr></thead>
+              <thead><tr className="text-left text-xs uppercase tracking-wider text-stone-500"><th className="py-1 font-normal">Loại</th><th className="py-1 pl-3 text-right font-normal">Mua</th><th className="py-1 pl-3 text-right font-normal">Bán</th></tr></thead>
               <tbody className="divide-y divide-white/[0.05]">
                 {gold.map((g) => (
                   <tr key={g.id}>
@@ -150,8 +150,8 @@ function GoldCalc({ gold }) {
         </select>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-        <div className="rounded-xl bg-white/[0.03] p-2"><div className="text-[11px] text-stone-500">Bán cho tiệm được</div><div className="font-display text-xl tabular-nums text-white">{vnd(luong * g.buy)} đ</div></div>
-        <div className="rounded-xl bg-white/[0.03] p-2"><div className="text-[11px] text-stone-500">Mua cần trả</div><div className="font-display text-xl tabular-nums text-white">{vnd(luong * g.sell)} đ</div></div>
+        <div className="rounded-xl bg-white/[0.03] p-2"><div className="text-xs text-stone-500">Bán cho tiệm được</div><div className="font-display text-xl tabular-nums text-white">{vnd(luong * g.buy)} đ</div></div>
+        <div className="rounded-xl bg-white/[0.03] p-2"><div className="text-xs text-stone-500">Mua cần trả</div><div className="font-display text-xl tabular-nums text-white">{vnd(luong * g.sell)} đ</div></div>
       </div>
     </Panel>
   );

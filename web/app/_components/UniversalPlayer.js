@@ -568,7 +568,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
           setPartyInfo({
             tone: needTap ? "warn" : "guest",
             needTap,
-            text: needTap ? "Bấm để bắt đầu xem cùng phòng" : room.isPlaying ? `Đồng bộ với chủ phòng · lệch ${Math.abs(drift).toFixed(1)}s` : "Chủ phòng đang tạm dừng",
+            text: needTap ? "Bấm để bắt đầu xem cùng phòng" : room.isPlaying ? `Đồng bộ với chủ phòng · lệch ${Math.abs(drift).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s` : "Chủ phòng đang tạm dừng",
           });
         }
       } catch (err) {

@@ -589,7 +589,7 @@ export function formatRunSummary(machine, run) {
   const tail = (run.stdout || run.stderr || "").trim().split("\n").slice(-6).join("\n").slice(0, 600);
   return [
     `${ok ? "✅" : "❌"} InstaBox · ${run.label} trên ${machine}`,
-    `Mã thoát: ${run.exitCode ?? "—"}${run.timedOut ? " (quá thời gian)" : ""} · ${(run.ms / 1000).toFixed(1)}s`,
+    `Mã thoát: ${run.exitCode ?? "—"}${run.timedOut ? " (quá thời gian)" : ""} · ${(run.ms / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s`,
     tail ? `\n${tail}` : "",
   ].filter(Boolean).join("\n");
 }

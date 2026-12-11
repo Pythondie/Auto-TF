@@ -104,7 +104,7 @@ export function PosterCard({ item, badge, priority = false }) {
         </div>
         {item.rating ? (
           <span className="lg-chip absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs text-accent-100">
-            <Star className="size-3 fill-accent-300 text-accent-300" /> {item.rating.toFixed(1)}
+            <Star className="size-3 fill-accent-300 text-accent-300" /> {item.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
           </span>
         ) : null}
       </div>

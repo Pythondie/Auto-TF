@@ -30,7 +30,7 @@ export default function ProgPage({ model: m }) {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-stone-500">
+                <tr className="text-left text-xs uppercase tracking-wider text-stone-500">
                   {m.table.head.map((h, i) => (
                     <th key={h} scope="col" className={`py-1.5 font-normal ${i ? "pl-3 text-right" : "pr-2"}`}>{h}</th>
                   ))}
@@ -100,7 +100,7 @@ export default function ProgPage({ model: m }) {
       {/* 9. Nguon + thoi diem + mien tru */}
       <footer className="mt-10 max-w-3xl space-y-1" data-testid="prog-source">
         <SourceLine sources={m.source.names} at={m.source.fetchedAt} />
-        <p className="text-[11px] leading-relaxed text-stone-500">{DISCLAIMER} Số liệu lấy tự động từ trang công khai của nguồn, không phải lời khuyên đầu tư.</p>
+        <p className="text-xs leading-relaxed text-stone-500">{DISCLAIMER} Số liệu lấy tự động từ trang công khai của nguồn, không phải lời khuyên đầu tư.</p>
       </footer>
     </ToolShell>
   );

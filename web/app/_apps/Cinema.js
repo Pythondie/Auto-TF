@@ -39,7 +39,7 @@ const TABS = [
 
 const tokens = (q) => fold(q.trim()).split(/\s+/).filter(Boolean);
 const matches = (hay, toks) => toks.every((t) => hay.includes(t));
-const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 
 function countBy(list, pick) {
   const m = new Map();

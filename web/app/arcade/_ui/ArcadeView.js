@@ -16,7 +16,7 @@ const INTERACTIVE = "input, select, textarea, button, a[href], [contenteditable=
 // Phim game (mui ten, Space, Enter...) - chan cuon trang khi da chuyen vao game
 const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab"]);
 
-const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Thiet bi cam ung / man hinh hep -> bat tay cam ao (UA di dong, iPadOS, con tro tho hoac < 768px). */
 function detectTouch() {
