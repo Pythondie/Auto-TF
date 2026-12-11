@@ -28,7 +28,9 @@ fetch() { # $@ = tham so curl; in ra ma HTTP
 
 record() { # $1=ok(0/1) $2=ten $3=chi tiet
   if [ "$1" = 0 ]; then pass=$((pass + 1)); rows+=("| ✅ | $2 | $3 |"); echo "PASS  $2 — $3"
-  else fail=$((fail + 1)); rows+=("| ❌ | $2 | $3 |"); echo "FAIL  $2 — $3"; fi
+  else fail=$((fail + 1)); rows+=("| ❌ | $2 | $3 |"); echo "FAIL  $2 — $3"
+    # CI: annotation hien tren trang run / API check-runs (log job khong doc duoc qua API)
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=http-check::$2 — $3"; fi
 }
 
 # GET trang -> kiem ma trang thai (+ voi HTML 200: CSP day du, moi <script> co nonce khop CSP)
