@@ -261,6 +261,9 @@ const CSP_REPORT = "/api/csp-report";
 // Link xac nhan / huy ban tin (GET ?token=): nguoi dung bam tu Telegram / ung dung email -> dieu huong cheo trang,
 // khong co header tuy bien -> bo qua kiem tra trinh duyet; route tu kiem token 32 byte (sai -> 404, khong ghi gi).
 const SUBSCRIBE_LINKS = new Set(["/api/subscribe/confirm", "/api/subscribe/huy"]);
+// Webhook thanh toan (khung, TAT mac dinh qua PAYMENT_WEBHOOK_ENABLED): may-goi-may -> route tu xac thuc token / HMAC,
+// chua bat -> 404. Van chiu rate limit theo IP + route.
+const PAYMENT_WEBHOOK = "/api/payment/webhook";
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
@@ -439,6 +442,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       pathname === TELEGRAM_WEBHOOK ||
       pathname === INSTABOX_WEBHOOK ||
       pathname === CSP_REPORT ||
+      pathname === PAYMENT_WEBHOOK ||
       pathname.startsWith(CRON_PREFIX) ||
       (SUBSCRIBE_LINKS.has(pathname) && (request.method === "GET" || request.method === "HEAD"));
     let denied = machine ? null : checkApiRequest(request);

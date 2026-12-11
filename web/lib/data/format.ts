@@ -31,6 +31,12 @@ export function hhmmDate(iso: string): string {
   return p ? `${p.hour}:${p.minute} ${p.day}/${p.month}/${p.year}` : "";
 }
 
+/** "HH:mm, dd/MM/yyyy" (dong "Cập nhật lần cuối: ..." - brief Gia vang). Chuoi rong neu ISO sai. */
+export function updatedAt(iso: string): string {
+  const p = parts(iso);
+  return p ? `${p.hour}:${p.minute}, ${p.day}/${p.month}/${p.year}` : "";
+}
+
 /** Noi dung banner bat buoc khi stale. */
 export function staleText(iso: string): string {
   const at = hhmmDdMm(iso);

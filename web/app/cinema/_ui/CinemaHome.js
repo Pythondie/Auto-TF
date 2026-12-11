@@ -256,6 +256,9 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
         <p className="mt-8 text-center text-xs text-stone-500">
           Dữ liệu phim từ TMDB. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác nhận hay chứng nhận.
         </p>
+        <p className="mx-auto mt-2 max-w-2xl text-center text-xs leading-relaxed text-stone-400" data-testid="cinema-external-note">
+          Video phát từ liên kết bên ngoài (do bạn dán hoặc quản trị viên thêm). Website không lưu trữ phim và không kiểm soát nội dung, chất lượng hay độ phân giải của nguồn ngoài. “Thịnh hành” chỉ hiện các tựa được chấm từ 6/10 trên TMDB.
+        </p>
       </section>
     </>
   );

@@ -217,7 +217,19 @@ export default function TitleView({ id }) {
                 {detail.genres.map((g) => <span key={g} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-stone-400">{g}</span>)}
               </div>
             ) : null}
-            {detail?.overview && <p className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-300 sm:text-base">{detail.overview}</p>}
+            {detail && (detail.overview && detail.overviewLang !== "en" ? (
+              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-300 sm:text-base">{detail.overview}</p>
+            ) : (
+              <div className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-400 sm:text-base">
+                <p>Chưa có mô tả tiếng Việt.</p>
+                {detail.overview && (
+                  <details className="mt-1">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs text-stone-400 hover:text-stone-200">Xem mô tả tiếng Anh (TMDB)</summary>
+                    <p lang="en" className="text-sm text-stone-300">{detail.overview}</p>
+                  </details>
+                )}
+              </div>
+            ))}
             <div className="mt-5 flex flex-wrap gap-2">
               {links.length > 0 && (
                 <button type="button" onClick={() => play(playing || links[0])}
@@ -241,6 +253,11 @@ export default function TitleView({ id }) {
                 </a>
               )}
             </div>
+            {links.length > 0 && (
+              <p className="mt-3 max-w-3xl text-xs leading-relaxed text-stone-400" data-testid="title-external-note">
+                Nguồn phát là liên kết bên ngoài; website không lưu trữ phim. Chất lượng và độ phân giải tùy nguồn, có thể thay đổi hoặc ngừng hoạt động.
+              </p>
+            )}
           </div>
         </div>
       </section>

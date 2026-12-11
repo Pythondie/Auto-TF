@@ -1,5 +1,6 @@
 import { CinemaShell } from "../cinema/_ui/ui";
 import DonateView from "./_ui/DonateView";
+import SupportBlock from "../_components/support/SupportBlock";
 import { publicDonation } from "@/lib/donation";
 import { pageMeta } from "@/lib/seo";
 
@@ -14,6 +15,7 @@ export default function DonatePage() {
   return (
     <CinemaShell kicker="Website của Trọng Đại" title="Quyên góp">
       <DonateView bank={publicDonation()} />
+      <SupportBlock className="mt-10 max-w-3xl" />
     </CinemaShell>
   );
 }

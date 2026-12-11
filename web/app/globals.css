@@ -161,6 +161,11 @@
   .font-display {
     letter-spacing: var(--display-tracking);
   }
+  /* Tieu de trang huong dan / sanh: Cormorant Garamond co dinh (noi dung dai van la Inter qua --font-sans) */
+  .font-heading {
+    font-family: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
+    letter-spacing: -0.01em;
+  }
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "zero" 0, "calt" 1;

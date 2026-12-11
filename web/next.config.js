@@ -71,7 +71,11 @@ const nextConfig = {
 
   // Goi VIP da bo: /pricing cu -> trang Quyen gop (giu link cu trong bot / bookmark)
   async redirects() {
-    return [{ source: "/pricing", destination: "/quyen-gop", permanent: true }];
+    return [
+      { source: "/pricing", destination: "/quyen-gop", permanent: true },
+      // Ten tieng Viet cu / de nho cua Rap phim -> trang that /cinema (308, giu query)
+      { source: "/rap-phim", destination: "/cinema", permanent: true },
+    ];
   },
 
   async headers() {

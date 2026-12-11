@@ -210,7 +210,7 @@ export default function AboutPage() {
             <li>Đăng nhập chỉ lưu Telegram ID và username. Không quảng cáo theo dõi, không bán dữ liệu.</li>
             <li>
               Chi tiết trong{" "}
-              <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Chính sách bảo mật</Link> và{" "}
+              <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Chính sách quyền riêng tư</Link> và{" "}
               <Link href="/dieu-khoan" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Điều khoản sử dụng</Link>.
             </li>
           </ul>

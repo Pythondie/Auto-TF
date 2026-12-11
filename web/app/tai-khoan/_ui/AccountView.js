@@ -310,7 +310,7 @@ export default function AccountView() {
         <p className="mt-4 text-sm leading-relaxed text-stone-400" data-testid="account-consent">
           Khi đăng ký, bạn đồng ý với{" "}
           <Link href="/dieu-khoan" prefetch={false} className="text-stone-200 underline underline-offset-2 hover:text-white">Điều khoản sử dụng</Link> và{" "}
-          <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-stone-200 underline underline-offset-2 hover:text-white">Chính sách bảo mật</Link>.
+          <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-stone-200 underline underline-offset-2 hover:text-white">Chính sách quyền riêng tư</Link>.
         </p>
       </Panel>
     );

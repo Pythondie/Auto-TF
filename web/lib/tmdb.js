@@ -107,15 +107,38 @@ function card(r, typeHint) {
   };
 }
 
-/** Mo ta tieng Viet thuong trong tren TMDB -> bu bang ban tieng Anh (cung truy van, cache rieng). */
+/**
+ * Mo ta tieng Viet thuong trong tren TMDB -> bu bang ban tieng Anh (cung truy van, cache rieng), danh dau
+ * overviewLang = "en" de giao dien ghi "Chưa có mô tả tiếng Việt." (khong trinh bay ban tieng Anh nhu mo ta chinh).
+ */
 async function withEnglishOverview(viResults, fetchEn) {
-  if (!viResults.some((r) => !r.overview)) return viResults;
+  const marked = viResults.map((r) => ({ ...r, overviewLang: r.overview ? "vi" : null }));
+  if (!marked.some((r) => !r.overview)) return marked;
   try {
     const en = new Map((await fetchEn()).map((r) => [r.id, r.overview]));
-    return viResults.map((r) => (r.overview ? r : { ...r, overview: clip(en.get(r.id), 320) }));
+    return marked.map((r) => {
+      if (r.overview) return r;
+      const text = clip(en.get(r.id), 320);
+      return text ? { ...r, overview: text, overviewLang: "en" } : r;
+    });
   } catch {
-    return viResults;
+    return marked;
   }
+}
+
+// Thinh hanh: TMDB xep theo luot quan tam, ke ca tua bi cham thap -> loc truoc khi hien.
+export const TRENDING_MIN_RATING = 6;
+export const TRENDING_MIN_VOTES = 20;
+const TRENDING_MIN_KEEP = 6;
+/**
+ * Bo tua diem thap khoi "Thịnh hành tuần này": giu tua co >= 20 luot cham va diem >= 6/10.
+ * Tua moi chua du luot cham bi bo (khong biet chat luong). Neu loc xong con qua it (< 6) -> noi long con >= 5/10
+ * (van bo tua duoi 5 va tua khong co diem), khong bao gio tra ve tua < 5.
+ */
+export function filterTrending(results) {
+  const strict = results.filter((r) => Number.isFinite(r.rating) && r.rating >= TRENDING_MIN_RATING && r.votes >= TRENDING_MIN_VOTES);
+  if (strict.length >= TRENDING_MIN_KEEP) return strict;
+  return results.filter((r) => Number.isFinite(r.rating) && r.rating >= 5 && r.votes >= TRENDING_MIN_VOTES);
 }
 
 export const parseTitleId = (id) => {
@@ -143,7 +166,8 @@ export async function trendingTitles({ type = "all" } = {}) {
   const t = type === "movie" || type === "tv" ? type : "all";
   const vi = await tmdb(`/trending/${t}/week`, { language: "vi-VN" }, { revalidate: 3600 });
   const results = (vi.results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean);
-  const merged = await withEnglishOverview(results, async () => ((await tmdb(`/trending/${t}/week`, { language: "en-US" }, { revalidate: 3600 })).results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean));
+  const kept = filterTrending(results);
+  const merged = await withEnglishOverview(kept, async () => ((await tmdb(`/trending/${t}/week`, { language: "en-US" }, { revalidate: 3600 })).results || []).map((r) => card(r, t === "all" ? null : t)).filter(Boolean));
   return { query: "", page: 1, totalPages: 1, total: merged.length, results: merged };
 }
 
@@ -165,6 +189,7 @@ export async function titleDetail(id) {
   const detail = {
     ...base,
     overview: clip(vi.overview || en?.overview, 1200),
+    overviewLang: vi.overview ? "vi" : en?.overview ? "en" : null,
     tagline: clip(vi.tagline || en?.tagline, 160),
     genres: (vi.genres || []).map((g) => g.name).slice(0, 6),
     runtime: vi.runtime || (vi.episode_run_time || [])[0] || null,

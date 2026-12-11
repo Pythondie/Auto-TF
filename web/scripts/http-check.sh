@@ -66,7 +66,11 @@ api() {
 
 echo "== Kiểm tra HTTP: $BASE"
 # Trang chinh -> 200 (kem CSP / nonce)
-for p in / /cinema /quyen-gop /arcade /gioi-thieu /settings/theme "/?app=automation" /gia-vang /ty-gia; do page "$p" 200; done
+for p in / /cinema /quyen-gop /arcade /gioi-thieu /settings/theme "/?app=automation" /gia-vang /ty-gia /que-sang /ngay-tot /ai-viet /ghi-chu /ho-tro; do page "$p" 200; done
+# Ten cu cua Rap phim: /rap-phim -> 308 /cinema
+code=$(fetch -o /dev/null -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE/rap-phim")
+loc=$(grep -i '^location:' "$TMP/head" | head -1 | tr -d '\r' | awk '{print $2}')
+[ "$code" = 308 ] && [[ "$loc" == */cinema ]] && record 0 "GET /rap-phim" "HTTP 308 → $loc" || record 1 "GET /rap-phim" "HTTP $code → ${loc:-?} (mong đợi 308 → /cinema)"
 # Goi VIP da bo (Task 80): /pricing cu -> 308 sang /quyen-gop (giu link cu)
 code=$(fetch -o /dev/null -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE/pricing")
 loc=$(grep -i '^location:' "$TMP/head" | head -1 | tr -d '\r' | awk '{print $2}')
@@ -97,6 +101,8 @@ grep -q '"phone_locked"' "$TMP/api" && record 0 "Cloud Android: mã lỗi khách
 api POST /api/phone/cloud 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"action":"launch"}'
 # Webhook InstaBox: chi nhan POST da ky. Khong chu ky / chu ky gia -> 401 (secret da dat) hoac 503 (chua dat secret)
 api GET /api/webhooks/instabox 405
+# Khung webhook thanh toan TAT mac dinh (PAYMENT_WEBHOOK_ENABLED != 1) -> 404, khong doc body
+api POST /api/payment/webhook 404 -H "Content-Type: application/json" --data '{"transactionId":"x","amount":1}'
 wh_body='{"id":"evt_check","type":"webhook.test","data":{}}'
 for sig in "" "v1,$(printf 'gia-mao' | base64)"; do
   code=$(fetch -o "$TMP/wh" -w '%{http_code}' -X POST -A "$UA" -H "x-real-ip: $(ip)" -H "Content-Type: application/json" \

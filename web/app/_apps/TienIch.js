@@ -77,8 +77,13 @@ function Gold({ m, homeLink = false }) {
   const d = m.data;
   const gold = d?.gold || [];
   if (!gold.length && !d?.world) {
-    // Khong co ca ban du phong: KHONG render bang rong / so 0 (spec v5 1.5)
-    return <Panel>{m.loading ? <EmptyState compact icon={Coins} title="Đang lấy giá vàng…" /> : <Maintenance onRetry={m.reload} homeLink={homeLink} />}</Panel>;
+    // Khong co ca ban du phong: KHONG render bang rong / so 0 (spec v5 1.5). 3 trang thai rieng:
+    //   dang tai (chua co gi) · loi (nguon / mang loi, khong co ban du phong) · rong (nguon tra ve nhung khong co dong gia)
+    let body;
+    if (m.loading || (!d && !m.error)) body = <EmptyState compact icon={Coins} title="Đang lấy giá vàng…" description="Vui lòng chờ trong giây lát." />;
+    else if (m.error || !d) body = <Maintenance onRetry={m.reload} busy={m.loading} homeLink={homeLink} />;
+    else body = <EmptyState compact icon={Coins} title="Chưa có dữ liệu giá vàng" description="Nguồn chưa trả về bảng giá. Bạn thử tải lại sau ít phút." action={<Button size="sm" variant="secondary" icon={RefreshCw} onClick={m.reload}>Tải lại</Button>} />;
+    return <Panel>{body}</Panel>;
   }
   const sjc = gold.find((g) => /miếng|1L|1 lượng/i.test(g.name)) || gold[0];
   return (
@@ -96,7 +101,7 @@ function Gold({ m, homeLink = false }) {
         {d?.world && (
           <Panel title="Vàng thế giới">
             <div className="flex items-end justify-between gap-2">
-              <div><div className="text-[11px] text-stone-500">USD/oz</div><div className="font-display text-2xl tabular-nums text-white">{d.world.usdPerOz.toLocaleString("en-US", { maximumFractionDigits: 1 })}</div></div>
+              <div><div className="text-[11px] text-stone-500">USD/oz</div><div className="font-display text-2xl tabular-nums text-white">{d.world.usdPerOz.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}</div></div>
               {d.world.vndPerLuong && <div className="text-right"><div className="text-[11px] text-stone-500">Quy đổi/lượng</div><div className="font-display text-2xl tabular-nums text-white">{million(d.world.vndPerLuong)}</div></div>}
             </div>
             {d.world.vndPerLuong && sjc && <div className="mt-1 text-xs text-stone-500">SJC cao hơn thế giới {million(sjc.sell - d.world.vndPerLuong)}</div>}
@@ -122,6 +127,7 @@ function Gold({ m, homeLink = false }) {
         </Panel>
       )}
       <DataFoot m={m} kind="gold" />
+      <p className="text-xs leading-relaxed text-stone-400">Giá mang tính tham khảo, có thể khác giá mua – bán thực tế tại cửa hàng.</p>
       <GoldCalc gold={gold} />
     </div>
   );

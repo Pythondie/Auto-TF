@@ -14,7 +14,7 @@ export default function TermsPage() {
   const sections = [
     {
       id: "chap-nhan", title: "Chấp nhận điều khoản",
-      body: <p>Khi truy cập hoặc dùng Website của Trọng Đại (website và bot Telegram), bạn đồng ý với các điều khoản này và <a href="/chinh-sach-bao-mat" className="text-accent-200 underline underline-offset-4">Chính sách bảo mật</a>. Nếu không đồng ý, vui lòng ngừng sử dụng.</p>,
+      body: <p>Khi truy cập hoặc dùng Website của Trọng Đại (website và bot Telegram), bạn đồng ý với các điều khoản này và <a href="/chinh-sach-bao-mat" className="text-accent-200 underline underline-offset-4">Chính sách quyền riêng tư</a>. Nếu không đồng ý, vui lòng ngừng sử dụng.</p>,
     },
     {
       id: "dich-vu", title: "Dịch vụ",
@@ -22,6 +22,7 @@ export default function TermsPage() {
         <>
           <p>Website của Trọng Đại là một trang web đa tiện ích chạy trong trình duyệt: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết, ghi chú, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, Rạp phim, Trạm Game, Kho dữ liệu, Góc Deal… và <B>Cloud Phone</B> (máy Android chạy trên đám mây, chỉ mở cho người được cấp quyền).</p>
           <p>Mọi tiện ích đều miễn phí và không cần tài khoản. Lưu dữ liệu lên Cloud cần tài khoản đã được admin duyệt.</p>
+          <p>Website đang trong <B>giai đoạn thử nghiệm</B>: tính năng, giao diện và hạn mức có thể thay đổi hoặc tạm gián đoạn mà không báo trước.</p>
         </>
       ),
     },
@@ -89,12 +90,14 @@ export default function TermsPage() {
         <Bullets items={[
           "Dịch vụ được cung cấp theo hiện trạng. Chúng tôi cố gắng duy trì hoạt động ổn định nhưng không cam kết không gián đoạn – nhà cung cấp hạ tầng có thể bảo trì hoặc gặp sự cố.",
           "Chúng tôi không chịu trách nhiệm cho dữ liệu mất trên máy Cloud Phone sau khi phiên kết thúc, hay thiệt hại từ việc bạn đăng nhập tài khoản cá nhân trên Cloud Phone.",
+          "Nội dung do AI tạo, tử vi, Tarot, quẻ và ngày tốt chỉ mang tính tham khảo; không phải lời khuyên tài chính, pháp lý, y tế hay tâm lý. Bạn tự cân nhắc trước khi dựa vào đó để quyết định.",
+          "Giá vàng, tỷ giá, lãi suất lấy từ nguồn công khai và ghi rõ nguồn, giờ cập nhật; số liệu có thể chậm hoặc khác giá giao dịch thực tế tại cửa hàng, ngân hàng.",
         ]} />
       ),
     },
     {
       id: "cham-dut", title: "Tạm ngưng và chấm dứt",
-      body: <p>Chúng tôi có thể tạm ngưng hoặc khoá tài khoản vi phạm các điều khoản này. Bạn có thể ngừng sử dụng bất cứ lúc nào và yêu cầu xoá tài khoản theo Chính sách bảo mật.</p>,
+      body: <p>Chúng tôi có thể tạm ngưng hoặc khoá tài khoản vi phạm các điều khoản này. Bạn có thể ngừng sử dụng bất cứ lúc nào và yêu cầu xoá tài khoản theo Chính sách quyền riêng tư.</p>,
     },
     {
       id: "luat", title: "Luật áp dụng và liên hệ",
@@ -114,7 +117,7 @@ export default function TermsPage() {
       updated={LEGAL_UPDATED}
       intro={<p>Tóm tắt: mọi tiện ích miễn phí; lưu dữ liệu lên Cloud cần tài khoản Telegram được admin duyệt; quyên góp là tự nguyện. Cloud Phone là máy dùng xong xoá – không dùng cho tài khoản quan trọng và không dùng vào việc phạm pháp hay spam.</p>}
       sections={sections}
-      related={{ href: "/chinh-sach-bao-mat", label: "Chính sách bảo mật" }}
+      related={{ href: "/chinh-sach-bao-mat", label: "Chính sách quyền riêng tư" }}
     />
   );
 }

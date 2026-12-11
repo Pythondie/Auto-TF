@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/seo";
 import { B, Bullets, ContactLine, LegalDoc } from "../_components/LegalDoc";
 
 export const metadata = pageMeta({
-  title: "Chính sách bảo mật",
+  title: "Chính sách quyền riêng tư",
   description: "Cách Website của Trọng Đại bảo vệ dữ liệu của bạn và quyền của bạn với dữ liệu cá nhân.",
   path: "/chinh-sach-bao-mat",
 });
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
   return (
     <LegalDoc
       kicker="Website của Trọng Đại · Pháp lý"
-      title="Chính sách bảo mật"
+      title="Chính sách quyền riêng tư"
       updated={LEGAL_UPDATED}
       intro={<p>Dữ liệu của bạn phần lớn ở lại trên thiết bị của bạn. Chúng tôi giữ ít nhất có thể, không bán và không theo dõi.</p>}
       sections={sections}

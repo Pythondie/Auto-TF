@@ -15,13 +15,15 @@ export const SITE_KEYWORDS = [
 export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Website của Trọng Đại – mọi tiện ích trong một trang web" };
 
 /** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Website của Trọng Đại"), canonical, OG/Twitter. */
-export function pageMeta({ title, description, path, index = true }) {
+export function pageMeta({ title, description, path, index = true, dash = false }) {
+  // dash: tieu de day du "<Tên> - Website của Trọng Đại" (trang huong dan tien ich) thay cho template " · "
+  const full = dash ? `${title} - ${SITE_NAME}` : `${title} · ${SITE_NAME}`;
   return {
-    title,
+    title: dash ? { absolute: full } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { title: `${title} · ${SITE_NAME}`, description, url: path, siteName: SITE_NAME, locale: "vi_VN", type: "website", images: [OG_IMAGE] },
-    twitter: { card: "summary_large_image", title: `${title} · ${SITE_NAME}`, description, images: [OG_IMAGE.url] },
+    openGraph: { title: full, description, url: path, siteName: SITE_NAME, locale: "vi_VN", type: "website", images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title: full, description, images: [OG_IMAGE.url] },
     ...(index ? {} : { robots: { index: false, follow: true } }),
   };
 }

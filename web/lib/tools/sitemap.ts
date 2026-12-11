@@ -19,6 +19,11 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/", changeFrequency: "daily", priority: 1, updatedAt: "2026-12-06T11:25:15Z" }, // Loi sam doi moi ngay
   { path: "/gioi-thieu", changeFrequency: "monthly", priority: 0.9, updatedAt: "2026-12-09T13:15:27Z" }, // gioi thieu Cloud Phone
   { path: "/tu-vi", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-07T06:59:34Z" }, // lich am + ngay tot hom nay
+  // Trang huong dan tien ich (noi dung that render tu may chu; nut mo /?app=...) - que / ngay tot doi moi ngay
+  { path: "/que-sang", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-11T06:45:00Z" },
+  { path: "/ngay-tot", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-11T06:45:00Z" },
+  { path: "/ai-viet", changeFrequency: "monthly", priority: 0.7, updatedAt: "2026-12-11T06:45:00Z" },
+  { path: "/ghi-chu", changeFrequency: "monthly", priority: 0.7, updatedAt: "2026-12-11T06:45:00Z" },
   { path: "/cinema", changeFrequency: "weekly", priority: 0.7, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/arcade", changeFrequency: "monthly", priority: 0.6, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/nhan-tin", changeFrequency: "monthly", priority: 0.5, updatedAt: "2026-12-10T16:50:00Z" }, // ban tin sang (v5 Phase 4)
