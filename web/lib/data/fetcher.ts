@@ -84,14 +84,23 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type AttemptOptions = Required<Omit<FetchOptions, "retries" | "postJson">> & { postJson?: string };
 
-async function attempt(url: string, opts: AttemptOptions): Promise<Response> {
+/**
+ * 1 lan goi: timeout bao TRON ca nhan header lan doc body (truoc day chi bao toi luc co header -> nguon gui header
+ * roi treo body lam request treo toi khi function bi giet). Het gio -> huy ket noi, nem SourceError "timeout".
+ */
+async function attempt(url: string, opts: AttemptOptions): Promise<{ ok: boolean; status: number; text: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
   counter.counts[hostOf(url)] = (counter.counts[hostOf(url)] || 0) + 1;
   counter.total += 1;
   touchCounter();
+  // Body cung bi huy khi abort (fetch that); fetchImpl gia lap co the bo qua signal -> dua them vao race
+  const aborted = new Promise<never>((_, reject) => {
+    ctrl.signal.addEventListener("abort", () => reject(new SourceError("timeout", `timeout ${opts.timeoutMs}ms`)), { once: true });
+  });
+  aborted.catch(() => undefined);
   try {
-    return await opts.fetchImpl(url, {
+    const res = await Promise.race([opts.fetchImpl(url, {
       method: opts.postJson === undefined ? "GET" : "POST",
       headers: opts.postJson === undefined
         ? { "User-Agent": FETCH.userAgent, Accept: opts.accept }
@@ -100,8 +109,15 @@ async function attempt(url: string, opts: AttemptOptions): Promise<Response> {
       signal: ctrl.signal,
       cache: "no-store", // tang cache cua ta lo; khong de fetch cache cua Next luu ban loi
       redirect: "follow",
-    });
+    }), aborted]);
+    if (!res.ok) {
+      // bo body de giai phong ket noi
+      await res.body?.cancel().catch(() => undefined);
+      return { ok: false, status: res.status, text: "" };
+    }
+    return { ok: true, status: res.status, text: await Promise.race([res.text(), aborted]) };
   } catch (err) {
+    if (err instanceof SourceError) throw err;
     if (ctrl.signal.aborted) throw new SourceError("timeout", `timeout ${opts.timeoutMs}ms`);
     throw new SourceError("network", err instanceof Error ? err.message.slice(0, 120) : "network error");
   } finally {
@@ -123,9 +139,7 @@ export async function fetchText(url: string, options: FetchOptions = {}): Promis
     if (i > 0) await sleep(300);
     try {
       const res = await attempt(url, opts);
-      if (res.ok) return await res.text();
-      // bo body de giai phong ket noi
-      await res.body?.cancel().catch(() => undefined);
+      if (res.ok) return res.text;
       last = new SourceError("http", `HTTP ${res.status}`, res.status);
       if (res.status < 500) throw last; // 4xx (vd 403 Cloudflare): KHONG thu lai
     } catch (err) {

@@ -4,10 +4,10 @@
 // chi 503 khi khong con ban du phong nao.
 import { NextResponse } from "next/server";
 import { guardRead } from "@/lib/server";
-import { getData } from "@/lib/data/cache";
+import { peekData } from "@/lib/data/cache";
 import { MAINTENANCE } from "@/lib/data/http";
 import { toLegacyMarket } from "@/lib/data/legacy-market";
-import { STALE_S_MAXAGE, TTL } from "@/lib/data/ttl";
+import { API_WAIT_MS, STALE_S_MAXAGE, TTL } from "@/lib/data/ttl";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -15,7 +15,8 @@ export const maxDuration = 15;
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
-  const [gold, fx] = await Promise.all([getData("gold"), getData("fx")]);
+  // Cho toi da API_WAIT_MS (nguon cham -> last-good ngay, lay tiep o nen) -> khong treo toi khi function bi giet
+  const [gold, fx] = await Promise.all([peekData("gold", API_WAIT_MS), peekData("fx", API_WAIT_MS)]);
   const market = toLegacyMarket(gold, fx);
   if (!market) {
     return NextResponse.json({ error: MAINTENANCE, code: "market_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
