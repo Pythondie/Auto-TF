@@ -14,9 +14,9 @@ on:
         type: boolean
         default: true
       target:
-        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3)"
+        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production"
         type: choice
-        options: [sources, history, phase3]
+        options: [sources, history, phase3, http]
         default: sources
 permissions:
   contents: write
@@ -30,6 +30,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: HTTP check production (chi doc, khong deploy)
+        if: ${{ inputs.target == 'http' }}
+        run: bash web/scripts/http-check.sh "${{ vars.SITE_URL || 'https://diejj.vercel.app' }}"
       - name: Probe history endpoints
         if: ${{ inputs.target == 'history' }}
         run: |
