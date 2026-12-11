@@ -356,7 +356,7 @@ const CONNECT_HOSTS = [
 ];
 const MEDIA_HOSTS = ["https://archive.org", "https://*.archive.org", "https://test-streams.mux.dev", "https://bitdash-a.akamaihd.net", "https://demo.unified-streaming.com", "https://commondatastorage.googleapis.com"];
 
-function buildTargetCsp(nonce: string, plainLocal = false): string {
+function buildTargetCsp(nonce: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
@@ -372,7 +372,8 @@ function buildTargetCsp(nonce: string, plainLocal = false): string {
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(plainLocal ? [] : ["upgrade-insecure-requests"]),
+    // KHONG co upgrade-insecure-requests: trinh duyet bo qua chi thi nay trong Report-Only va in canh bao console
+    // (smoke test deploy coi la vi pham CSP). Chinh sach dang thi hanh van giu upgrade-insecure-requests.
     `report-uri ${CSP_REPORT}`,
     "report-to csp-endpoint",
   ].join("; ");
@@ -493,7 +494,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   res.headers.set("Content-Security-Policy", csp);
   const plainLocal = request.nextUrl.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(request.nextUrl.hostname);
   // Nhieu chinh sach Report-Only trong 1 header: phan tach bang dau phay (CSP3 §3.1)
-  res.headers.set("Content-Security-Policy-Report-Only", `${buildTargetCsp(nonce, plainLocal)}, ${TRUSTED_TYPES_REPORT_ONLY}`);
+  res.headers.set("Content-Security-Policy-Report-Only", `${buildTargetCsp(nonce)}, ${TRUSTED_TYPES_REPORT_ONLY}`);
   res.headers.set("Reporting-Endpoints", `csp-endpoint="${request.nextUrl.origin}${CSP_REPORT}"`);
   for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
   return res;
