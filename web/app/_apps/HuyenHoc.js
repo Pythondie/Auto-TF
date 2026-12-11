@@ -6,7 +6,7 @@
 // gui cau hoi + cac la (khong kem ngay sinh) toi /api/tarot (lop AI phia server).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookHeart, CalendarDays, Check, CloudMoon, Coins, Compass, Crown, HeartHandshake, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
+import { BookHeart, CalendarDays, Check, CloudMoon, Coins, Compass, UserCheck, HeartHandshake, History, Loader2, MoonStar, RotateCcw, Shuffle, Sparkles, Star, Trash2, WandSparkles } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune } from "@/lib/tuvi";
 import { SPREADS, draw, explain, summarize } from "@/lib/tarot";
@@ -366,7 +366,7 @@ function Tarot() {
   const [showHistory, setShowHistory] = useState(false);
   const [ai, setAi] = useState({ status: "idle", data: null, error: "" });
   const [humor, setHumor] = useStoredState("huyenhoc.humor", true);
-  // Luot AI hom nay: { unlimited } (VIP / admin) | { limit, remaining } (khach / thanh vien: 3 luot / ngay)
+  // Luot AI hom nay: { unlimited } (thanh vien da duyet / admin) | { limit, remaining } (khach / thanh vien: 3 luot / ngay)
   const [quota, setQuota] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -467,8 +467,8 @@ function Tarot() {
           <>
           <div className="flex flex-wrap justify-center gap-2">
             {exhausted ? (
-              <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })} data-testid="tarot-ai-vip">
-                <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Hỏi tiếp với VIP
+              <a href="/tai-khoan" className={buttonClass({ variant: "primary", size: "sm" })} data-testid="tarot-ai-account">
+                <UserCheck className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Đăng ký tài khoản
               </a>
             ) : (
               <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
@@ -494,8 +494,8 @@ function Tarot() {
             <div role="alert" className="rounded-2xl border border-blood-500/30 bg-blood-500/[0.06] px-4 py-3 text-sm text-red-200">
               {ai.error}
               {ai.code === "quota_exceeded" ? (
-                <a href="/pricing" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}>
-                  <Crown className="size-4" aria-hidden="true" /> Xem gói VIP
+                <a href="/tai-khoan" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}>
+                  <UserCheck className="size-4" aria-hidden="true" /> Tài khoản
                 </a>
               ) : (
                 <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleAlert, KeyRound, RotateCcw, Send, ShieldCheck } from "lucide-react";
-import { GLASS_SURFACE, GlassLayers } from "./GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "./glass";
 import { GlassButton, LiquidButton } from "./LiquidButton";
 import { fadeVariants, panelVariants } from "./motion";
 
@@ -73,9 +73,9 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
       initial="hidden"
       animate="show"
       exit="exit"
-      className={`${GLASS_SURFACE} mb-8 rounded-panel border border-white/[0.08]`}
+      className={`${GLASS_PANEL} mb-8 rounded-[var(--glass-radius-lg)]`}
     >
-      <GlassLayers />
+      <GlassShellLayers />
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-blood-800/40 blur-3xl" />
 
       <div className="relative z-10 flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
@@ -137,8 +137,8 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
                 spellCheck={false}
                 maxLength={6}
                 className={[
-                  "w-44 rounded-full border border-white/10 bg-black/40 px-5 py-2.5 text-center font-mono text-sm uppercase",
-                  "tracking-[0.3em] text-stone-100 placeholder:text-stone-500 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] backdrop-blur-md",
+                  "lg-field w-44 rounded-full px-5 py-2.5 text-center font-mono text-sm uppercase",
+                  "tracking-[0.3em] text-stone-100 placeholder:text-stone-500 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
                   "shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
                   "transition-[border-color,box-shadow] duration-300 focus:border-accent-400/50",
                   "focus:shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),0_0_0_4px_color-mix(in_srgb,var(--color-accent-400)_12%,transparent)]",

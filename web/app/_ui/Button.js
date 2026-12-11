@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 
 const BASE = [
   "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold",
-  "rounded-control outline-offset-2 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-standard)]",
+  "rounded-control outline-offset-2 transition-[transform,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-standard)]",
   "motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0",
   "disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:pointer-events-none aria-disabled:opacity-55",
 ].join(" ");
@@ -15,8 +15,8 @@ const BASE = [
 export const BUTTON_VARIANTS = {
   primary: "border border-accent-300/40 bg-accent-400 bg-[linear-gradient(180deg,rgb(255_255_255/0.28),transparent_55%)] text-black shadow-[inset_0_1px_0_rgb(255_255_255/0.45),var(--shadow-soft)] hover:bg-accent-300 hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_0_24px_-6px_var(--glow-color)]",
   danger: "border border-blood-500/50 bg-blood-500/15 text-red-200 shadow-soft hover:border-blood-500/80 hover:bg-blood-500/25 hover:text-red-100",
-  // Vien ngoai (white = muc theo theme) + bong trong Liquid Glass (--lg-inset): nut kinh long kieu macOS
-  secondary: "border border-white/12 bg-white/[0.05] text-stone-200 shadow-[var(--lg-inset),var(--shadow-soft)] backdrop-blur-md backdrop-saturate-[1.8] hover:border-white/25 hover:bg-white/[0.09] hover:text-stone-50",
+  // Kinh level 1 (glass.css): nhan .985, specular theo con tro; nam trong panel kinh -> chi tint + hairline (khong blur lan 2)
+  secondary: "lg lg-i text-stone-100 hover:text-stone-50",
   ghost: "border border-transparent text-stone-300 hover:bg-white/[0.06] hover:text-stone-50",
 };
 

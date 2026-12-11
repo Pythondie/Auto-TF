@@ -11,7 +11,8 @@
  */
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
-  { key: "X-Frame-Options", value: "DENY" },
+  // SAMEORIGIN (thay DENY): iframe cung goc (Tram Game) hop le; trinh duyet hien dai uu tien CSP frame-ancestors (trang: 'none')
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
@@ -39,6 +40,11 @@ const WALLPAPER_PATHS = [...require("node:fs").readFileSync(require("node:path")
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false, // an header "X-Powered-By: Next.js"
+  compress: true, // gzip cho next start (tren Vercel: edge tu nen brotli / gzip)
+  experimental: {
+    // Chi bundle icon / ham thuc su dung (lucide-react co ~1.500 icon) - giam JS tai lan dau
+    optimizePackageImports: ["lucide-react", "framer-motion"],
+  },
   productionBrowserSourceMaps: false, // khong public source map
   // Thu vien chi chay phia server (proxy che do doc): de Node nap truc tiep, khong bundle
   serverExternalPackages: ["undici", "linkedom", "@mozilla/readability"],
@@ -63,10 +69,20 @@ const nextConfig = {
     BUILD_TIME: new Date().toISOString(),
   },
 
+  // Goi VIP da bo: /pricing cu -> trang Quyen gop (giu link cu trong bot / bookmark)
+  async redirects() {
+    return [
+      { source: "/pricing", destination: "/quyen-gop", permanent: true },
+      // Ten tieng Viet cu / de nho cua Rap phim -> trang that /cinema (308, giu query)
+      { source: "/rap-phim", destination: "/cinema", permanent: true },
+    ];
+  },
+
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
+      // API: khong lap chi muc (thay cho dong Disallow: /api/ trong robots.txt - khong liet ke duong dan noi bo cong khai)
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiCsp }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // Service worker: trinh duyet luon kiem tra ban moi (khong cache), pham vi toan trang
       {
         source: "/sw.js",
@@ -86,10 +102,10 @@ const nextConfig = {
       { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Anh Tarot (78 la RWS, mat sau, ban tay) - tinh, doi ten khi thay
       { source: "/tarot/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
-      // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote va /api/sync?scope=public
-      // tu dat Cache-Control (CDN cache noi dung cong khai)
+      // Moi API mac dinh no-store; RIENG metadata phim (movies/*), daily-quote, /api/sync?scope=public va du lieu
+      // cong khai v5 (/api/data/*, /api/market: s-maxage theo lib/data/ttl.ts) tu dat Cache-Control (CDN cache)
       {
-        source: "/api/:path((?!sync$|movies$|movies/|daily-quote$).*)",
+        source: "/api/:path((?!sync$|movies$|movies/|daily-quote$|data/|market$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {

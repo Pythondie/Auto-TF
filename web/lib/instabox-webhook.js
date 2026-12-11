@@ -119,7 +119,7 @@ export function formatTelegram(s, { released } = {}) {
   const lines = [`InstaBox · ${TYPE_VI[s.type] || s.type}${target ? `: ${target}` : ""}`];
   if (s.machine) lines.push(s.ours ? `Nguồn: ${VIA_VI[s.via] || s.via}` : "⚠️ Máy KHÔNG do web tạo – nếu không phải bạn, thu hồi INSTABOX_API_KEY ngay");
   if (s.state) lines.push(`Trạng thái: ${s.previousState ? `${s.previousState} → ` : ""}${s.state}${s.reason ? ` · lý do: ${REASON_VI[s.reason] || s.reason}` : ""}`);
-  if (released) lines.push("🧹 Phiên VIP đã được thu hồi tự động để giải phóng máy");
+  if (released) lines.push("🧹 Phiên Cloud Android đã được thu hồi tự động để giải phóng máy");
   if (s.type === "webhook.test") lines.push("✅ Chữ ký hợp lệ – webhook /api/webhooks/instabox hoạt động");
   return lines.join("\n");
 }
@@ -194,12 +194,12 @@ function tell(text) {
   ]).finally(() => clearTimeout(timer));
 }
 
-/** Viec sau khi da tra 200: don dep phien VIP, cap nhat so dem, bao Telegram, xoa nhat ky cu. Khong nem loi. */
+/** Viec sau khi da tra 200: don dep phien nguoi co ma, cap nhat so dem, bao Telegram, xoa nhat ky cu. Khong nem loi. */
 export async function afterEvent(webhookId, s, now = Date.now()) {
   let released = false;
   const m = s.machine;
   if (m && s.ours) {
-    // Phien VIP bi tam dung vi ranh -> xoa luon (goi Free chi 1 may dung chung, khong de VIP giu slot)
+    // Phien nguoi co ma bi tam dung vi ranh -> xoa luon (goi Free chi 1 may dung chung, khong de giu slot)
     if (s.type === "sandbox.suspended" && isPhone(m)) released = await releaseFromWebhook(m, `webhook:${s.reason || "suspended"}`, now);
     if (["sandbox.deleted", "sandbox.error"].includes(s.type) && (isPhone(m) || isEmulator(m))) {
       await Promise.all([recordStop(m.id, now), isPhone(m) ? recordSessionStop(m.id, s.type === "sandbox.error" ? "error" : "deleted", now) : null]);

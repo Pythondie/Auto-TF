@@ -209,7 +209,7 @@ export default function TitleView({ id }) {
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
               {detail?.year && <Meta icon={CalendarDays}>{detail.year}</Meta>}
               {detail?.runtime && <Meta icon={Clock}>{detail.runtime} phút</Meta>}
-              {detail?.rating ? <Meta icon={Star}>{detail.rating.toFixed(1)} / 10 <span className="text-stone-500">({detail.votes})</span></Meta> : null}
+              {detail?.rating ? <Meta icon={Star}>{detail.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 10 <span className="text-stone-500">({Number(detail.votes || 0).toLocaleString("vi-VN")})</span></Meta> : null}
               {type === "tv" && detail?.seasons?.length ? <Meta icon={ListVideo}>{detail.seasons.filter((s) => s.number > 0).length} mùa</Meta> : null}
             </div>
             {detail?.genres?.length ? (
@@ -217,7 +217,19 @@ export default function TitleView({ id }) {
                 {detail.genres.map((g) => <span key={g} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-stone-400">{g}</span>)}
               </div>
             ) : null}
-            {detail?.overview && <p className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-300 sm:text-base">{detail.overview}</p>}
+            {detail && (detail.overview && detail.overviewLang !== "en" ? (
+              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-300 sm:text-base">{detail.overview}</p>
+            ) : (
+              <div className="mt-4 max-w-3xl text-sm leading-relaxed text-stone-400 sm:text-base">
+                <p>Chưa có mô tả tiếng Việt.</p>
+                {detail.overview && (
+                  <details className="mt-1">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs text-stone-400 hover:text-stone-200">Xem mô tả tiếng Anh (TMDB)</summary>
+                    <p lang="en" className="text-sm text-stone-300">{detail.overview}</p>
+                  </details>
+                )}
+              </div>
+            ))}
             <div className="mt-5 flex flex-wrap gap-2">
               {links.length > 0 && (
                 <button type="button" onClick={() => play(playing || links[0])}
@@ -228,7 +240,7 @@ export default function TitleView({ id }) {
               )}
               {detail?.trailer && (
                 <button type="button" onClick={() => { setTrailer(true); setUserPicked(true); playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-5 py-2.5 text-sm text-stone-200 backdrop-blur-md hover:bg-white/[0.1]"
+                  className="inline-flex items-center gap-1.5 lg lg-i rounded-full px-5 py-2.5 text-sm text-stone-100"
                 >
                   <MonitorPlay className="size-4" /> Trailer
                 </button>
@@ -241,6 +253,11 @@ export default function TitleView({ id }) {
                 </a>
               )}
             </div>
+            {links.length > 0 && (
+              <p className="mt-3 max-w-3xl text-xs leading-relaxed text-stone-400" data-testid="title-external-note">
+                Nguồn phát là liên kết bên ngoài; website không lưu trữ phim. Chất lượng và độ phân giải tùy nguồn, có thể thay đổi hoặc ngừng hoạt động.
+              </p>
+            )}
           </div>
         </div>
       </section>

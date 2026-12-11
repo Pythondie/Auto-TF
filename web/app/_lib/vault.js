@@ -6,11 +6,11 @@
 //    (Edge Cache s-maxage=30) - chi doc, khong sua / xoa duoc.
 //  - ADMIN (cookie phien sau OTP Telegram): ban sao Turso. Thao tac ghi ap dung ngay + xep hang doi,
 //    day len POST /api/sync (gom lo <= 200, debounce); dang nhap -> doc gop 1 lan GET /api/sync.
-//  - VIP (thanh vien Telegram con han): van lam viec tren ban localStorage (nhanh, chay offline) NHUNG moi thao tac
-//    duoc xep hang doi rieng va day len kho Cloud rieng cua tai khoan (POST /api/sync, server ghi user_vault).
-//    Mo trang / vua len VIP -> doc ban Cloud (GET /api/sync) va gop: dung lai du lieu tren moi thiet bi.
-//    Het VIP -> server tra 403, du lieu van con tren may (che do khach).
-//  - THANH VIEN THUONG / KHACH: chi localStorage (/api/sync tra 403).
+//  - THANH VIEN DA DUOC ADMIN DUYET (Telegram): van lam viec tren ban localStorage (nhanh, chay offline) NHUNG moi
+//    thao tac duoc xep hang doi rieng va day len kho Cloud rieng cua tai khoan (POST /api/sync, server ghi user_vault).
+//    Mo trang / vua duoc duyet -> doc ban Cloud (GET /api/sync) va gop: dung lai du lieu tren moi thiet bi.
+//    Bi thu hoi -> server tra 403, du lieu van con tren may (che do khach).
+//  - THANH VIEN CHO DUYET / KHACH: chi localStorage (/api/sync tra 403).
 import { useSyncExternalStore } from "react";
 import { MAX_OPS, TABLES, TABLE_NAMES, VaultError, cleanItem, parseBackup } from "@/lib/vault-schema";
 import { api } from "./api";
@@ -186,10 +186,11 @@ export function loadVault() {
   applyPlan();
 }
 
-// ---------------------------------------------------------------------------- dong bo Cloud rieng (VIP)
-const vipActive = () => !status.authed && currentPlan().role === "vip" && currentPlan().vip;
+// ---------------------------------------------------------------------------- dong bo Cloud rieng (thanh vien da duyet)
+// (ten bien / khoa localStorage "vip*" giu nguyen tu thoi goi VIP de khong mat hang doi cu)
+const vipActive = () => !status.authed && currentPlan().role === "user" && currentPlan().approved;
 
-/** Goi thay doi (vua len VIP / het han / dang xuat) -> bat / tat dong bo Cloud rieng. */
+/** Quyen thay doi (vua duoc duyet / bi thu hoi / dang xuat) -> bat / tat dong bo Cloud rieng. */
 function applyPlan() {
   const on = vipActive();
   if (on === status.vipSync) return;
@@ -197,7 +198,7 @@ function applyPlan() {
   if (on) syncVip();
   else {
     clearTimeout(vipFlushTimer);
-    writeStore(VIP_SEEDED_KEY, false); // lan len VIP sau: gop lai du lieu cuc bo
+    writeStore(VIP_SEEDED_KEY, false); // lan duoc duyet sau: gop lai du lieu cuc bo
   }
 }
 
@@ -214,7 +215,7 @@ async function flushVipQueue() {
         update({ vipError: `Bỏ ${batch.length} thao tác không hợp lệ: ${err.message}` });
         continue;
       }
-      if (err.status === 401 || err.status === 403) update({ vipSync: false }); // het VIP / het phien -> giu tren may
+      if (err.status === 401 || err.status === 403) update({ vipSync: false }); // bi thu hoi / het phien -> giu tren may
       update({ vipError: err.message || "Mất kết nối – sẽ thử lại" });
       return false;
     }
@@ -235,8 +236,8 @@ function scheduleVipFlush() {
 const putOps = (tables) => TABLE_NAMES.flatMap((table) => tables[table].map((item) => ({ op: "put", table, item })));
 
 /**
- * VIP: day hang doi, doc kho Cloud rieng roi gop vao ban tren may.
- * Lan dau tren may nay: ban ghi chi co tren may (tao luc chua VIP) duoc day len Cloud.
+ * Thanh vien da duyet: day hang doi, doc kho Cloud rieng roi gop vao ban tren may.
+ * Lan dau tren may nay: ban ghi chi co tren may (tao luc chua duyet) duoc day len Cloud.
  * Cac lan sau: Cloud la ban chuan (xoa o thiet bi khac -> cung bien mat o day).
  */
 export function syncVip() {
@@ -246,7 +247,7 @@ export function syncVip() {
     try {
       if (!(await (vipFlushing ?? flushVipQueue()))) return;
       const res = await api("/api/sync");
-      if (res.scope !== "vip" || !status.vipSync) return;
+      if (res.scope !== "member" || !status.vipSync) return;
       const cloudTables = { ...EMPTY_TABLES, ...res.tables };
       if (!readStore(VIP_SEEDED_KEY, false)) {
         const known = new Set(TABLE_NAMES.flatMap((t) => cloudTables[t].map((x) => `${t}:${x.id}`)));
@@ -365,7 +366,7 @@ export function setVaultAuth(authed) {
   update({ authed, role: authed ? "admin" : "guest", error: "" });
   if (authed) syncVault();
   else refreshShared();
-  applyPlan(); // admin <-> VIP: chi 1 che do dong bo Cloud tai 1 thoi diem
+  applyPlan(); // admin <-> thanh vien: chi 1 che do dong bo Cloud tai 1 thoi diem
 }
 
 /** Dang xuat: xoa ban sao Turso tren may (rieng tu), giu thao tac chua gui cho lan dang nhap sau. */
@@ -381,7 +382,7 @@ export function forgetCloud() {
 // ---------------------------------------------------------------------------- ghi
 const LIMIT_LABELS = { media_items: "phim / kênh", browser_bookmarks: "bookmark" };
 
-/** Khach / thanh vien chua VIP: chan THEM MOI khi da cham gioi han goi mien phi (sua / xoa van duoc). */
+/** Chan THEM MOI khi da cham gioi han cua kho (sua / xoa van duoc). */
 function overLocalLimit(op) {
   if (op.op !== "put" || !LIMIT_LABELS[op.table]) return false;
   const cap = localLimit(op.table);
@@ -391,7 +392,7 @@ function overLocalLimit(op) {
 
 function limitError(table) {
   return new VaultError(
-    `Đã đạt giới hạn ${localLimit(table)} ${LIMIT_LABELS[table]} của gói hiện tại – nâng cấp VIP tại /pricing để lưu nhiều hơn.`,
+    `Đã đạt giới hạn ${localLimit(table)} ${LIMIT_LABELS[table]} – xoá bớt mục cũ để lưu thêm.`,
   );
 }
 
@@ -406,7 +407,7 @@ function writeOp(op) {
     if (overLocalLimit(op)) throw limitError(op.table);
     local = applyOp(local, op); // khach / thanh vien: chi tren trinh duyet nay
     if (status.vipSync) {
-      vipQueue.push(op); // VIP: kem day len kho Cloud rieng
+      vipQueue.push(op); // thanh vien da duyet: kem day len kho Cloud rieng
       scheduleVipFlush();
     }
     update();

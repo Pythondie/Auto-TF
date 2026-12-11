@@ -1,0 +1,369 @@
+{
+  "data": [
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Không kỳ hạn",
+      "termMonths": 0,
+      "rate": 0.1,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 1 tháng đến dưới 2 tháng",
+      "termMonths": 1,
+      "rate": 2.1,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 2 tháng đến dưới 3 tháng",
+      "termMonths": 2,
+      "rate": 2.1,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 3 tháng đến dưới 4 tháng",
+      "termMonths": 3,
+      "rate": 2.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 4 tháng đến dưới 5 tháng",
+      "termMonths": 4,
+      "rate": 2.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 5 tháng đến dưới 6 tháng",
+      "termMonths": 5,
+      "rate": 2.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 6 tháng đến dưới 7 tháng",
+      "termMonths": 6,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 7 tháng đến dưới 8 tháng",
+      "termMonths": 7,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 8 tháng đến dưới 9 tháng",
+      "termMonths": 8,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 9 tháng đến dưới 10 tháng",
+      "termMonths": 9,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 10 tháng đến dưới 11 tháng",
+      "termMonths": 10,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 11 tháng đến dưới 12 tháng",
+      "termMonths": 11,
+      "rate": 3,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "12 tháng",
+      "termMonths": 12,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Trên 12 tháng đến 13 tháng",
+      "termMonths": 13,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Trên 13 tháng đến dưới 18 tháng",
+      "termMonths": 14,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 18 tháng đến dưới 24 tháng",
+      "termMonths": 18,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Từ 24 tháng đến dưới 36 tháng",
+      "termMonths": 24,
+      "rate": 5.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "36 tháng",
+      "termMonths": 36,
+      "rate": 5.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "vietinbank",
+      "bankName": "VietinBank",
+      "term": "Trên 36 tháng",
+      "termMonths": 37,
+      "rate": 5.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "Không kỳ hạn",
+      "termMonths": 0,
+      "rate": 0.2,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "1 Tháng",
+      "termMonths": 1,
+      "rate": 2.6,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "2 Tháng",
+      "termMonths": 2,
+      "rate": 2.6,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "3 Tháng",
+      "termMonths": 3,
+      "rate": 2.9,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "4 Tháng",
+      "termMonths": 4,
+      "rate": 2.9,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "5 Tháng",
+      "termMonths": 5,
+      "rate": 2.9,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "6 Tháng",
+      "termMonths": 6,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "7 Tháng",
+      "termMonths": 7,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "8 Tháng",
+      "termMonths": 8,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "9 Tháng",
+      "termMonths": 9,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "10 Tháng",
+      "termMonths": 10,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "11 Tháng",
+      "termMonths": 11,
+      "rate": 3.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "12 Tháng",
+      "termMonths": 12,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "13 Tháng",
+      "termMonths": 13,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "15 Tháng",
+      "termMonths": 15,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "18 Tháng",
+      "termMonths": 18,
+      "rate": 5.4,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    },
+    {
+      "bank": "agribank",
+      "bankName": "Agribank",
+      "term": "24 Tháng",
+      "termMonths": 24,
+      "rate": 5.5,
+      "currency": "VND",
+      "channel": "Tại quầy",
+      "updatedAt": "2026-12-09T14:11:54.000Z"
+    }
+  ],
+  "fetchedAt": "2026-12-09T14:11:54.000Z",
+  "sources": [
+    "VietinBank",
+    "Agribank"
+  ]
+}

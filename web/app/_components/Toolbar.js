@@ -15,7 +15,7 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
       <div
         role="radiogroup"
         aria-label="Lọc theo trạng thái"
-        className="inline-flex w-full rounded-full border border-white/[0.07] bg-black/30 p-1 shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6)] backdrop-blur-xl sm:w-auto"
+        className="lg-field inline-flex w-full rounded-full p-1 sm:w-auto"
       >
         {FILTERS.map((f) => {
           const on = filter === f.id;
@@ -64,9 +64,8 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
           spellCheck={false}
           autoComplete="off"
           className={[
-            "w-full rounded-full border border-white/[0.07] bg-black/30 py-2 pl-10 pr-10 text-sm text-stone-100 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] backdrop-blur-xl",
-            "placeholder:text-stone-500 shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6)]",
-            "transition-[border-color,box-shadow] duration-300 focus:border-white/20 focus:shadow-[inset_0_2px_6px_rgb(var(--shade)/0.6),0_0_0_4px_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
+            "lg-field w-full rounded-full py-2 pl-10 pr-10 text-sm text-stone-100 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+            "placeholder:text-stone-500",
             "[&::-webkit-search-cancel-button]:hidden",
           ].join(" ")}
         />

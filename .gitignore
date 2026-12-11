@@ -1,5 +1,12 @@
 __pycache__/
 *.png
+# Anh nghiem thu ban nang cap (bao cao tung phase) - DUOC commit
+!docs/upgrade/
+!docs/upgrade/**/
+!docs/upgrade/**/*.png
+!docs/v5/
+!docs/v5/**/
+!docs/v5/**/*.png
 # Phien dang nhap Shopee - KHONG BAO GIO commit
 shopee_state*.json
 shopee_state*.b64

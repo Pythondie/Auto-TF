@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, Library, Link2, Loader2, Play, Search, Sparkles, X } from "lucide-react";
 import UniversalPlayer, { prefetchPlayer } from "../../_components/LazyPlayer";
-import VipPromo from "../../_components/VipPromo";
 import { usePlan } from "../../_lib/plan";
 import { analyzeUrl } from "../../_lib/universal";
 import { fetchTmdb, useCinemaSession, useEpisodes } from "./hooks";
@@ -188,7 +187,6 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
   const searching = Boolean(debounced);
   return (
     <>
-      <VipPromo />
       {/* Thanh tim kiem kinh */}
       <Glass className="p-2 sm:p-2.5">
         <form onSubmit={(e) => { e.preventDefault(); setDebounced(query.trim().length >= 2 ? query.trim() : ""); }} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -238,7 +236,7 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
             {searching && state.page < state.totalPages && (
               <div className="mt-8 text-center">
                 <button type="button" onClick={loadMore} disabled={moreLoading}
-                  className="inline-flex items-center gap-2 rounded-control border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm text-stone-300 backdrop-blur-md transition hover:border-accent-200/30 hover:text-accent-100"
+                  className="inline-flex items-center gap-2 lg lg-i rounded-full px-5 py-2.5 text-sm text-stone-200 transition-colors hover:text-accent-100"
                 >
                   {moreLoading && <Loader2 className="size-4 animate-spin" />} Xem thêm
                 </button>
@@ -257,6 +255,9 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
         )}
         <p className="mt-8 text-center text-xs text-stone-500">
           Dữ liệu phim từ TMDB. Sản phẩm này sử dụng API TMDB nhưng không được TMDB xác nhận hay chứng nhận.
+        </p>
+        <p className="mx-auto mt-2 max-w-2xl text-center text-xs leading-relaxed text-stone-400" data-testid="cinema-external-note">
+          Video phát từ liên kết bên ngoài (do bạn dán hoặc quản trị viên thêm). Website không lưu trữ phim và không kiểm soát nội dung, chất lượng hay độ phân giải của nguồn ngoài. “Thịnh hành” chỉ hiện các tựa được chấm từ 6/10 trên TMDB.
         </p>
       </section>
     </>

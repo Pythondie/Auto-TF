@@ -124,7 +124,7 @@ test("cleanText / cleanSettings / safeHref", () => {
   assert.equal(safeHref(GOOD_LINK), GOOD_LINK);
 });
 
-test("dealsVisible: tat / 0 deal / VIP + hidden -> an khoi Dock", () => {
+test("dealsVisible: tat / 0 deal / thanh vien da duyet + hidden -> an khoi Dock", () => {
   assert.equal(dealsVisible(null, false), false);
   assert.equal(dealsVisible({ enabled: true, vipMode: "normal", count: 0 }, false), false);
   assert.equal(dealsVisible({ enabled: false, vipMode: "normal", count: 3 }, false), false);

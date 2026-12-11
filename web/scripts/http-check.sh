@@ -66,7 +66,15 @@ api() {
 
 echo "== Kiểm tra HTTP: $BASE"
 # Trang chinh -> 200 (kem CSP / nonce)
-for p in / /cinema /pricing /arcade /gioi-thieu /settings/theme "/?app=automation"; do page "$p" 200; done
+for p in / /cinema /quyen-gop /arcade /gioi-thieu /settings/theme "/?app=automation" /gia-vang /ty-gia /que-sang /ngay-tot /ai-viet /ghi-chu /ho-tro; do page "$p" 200; done
+# Ten cu cua Rap phim: /rap-phim -> 308 /cinema
+code=$(fetch -o /dev/null -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE/rap-phim")
+loc=$(grep -i '^location:' "$TMP/head" | head -1 | tr -d '\r' | awk '{print $2}')
+[ "$code" = 308 ] && [[ "$loc" == */cinema ]] && record 0 "GET /rap-phim" "HTTP 308 → $loc" || record 1 "GET /rap-phim" "HTTP $code → ${loc:-?} (mong đợi 308 → /cinema)"
+# Goi VIP da bo (Task 80): /pricing cu -> 308 sang /quyen-gop (giu link cu)
+code=$(fetch -o /dev/null -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE/pricing")
+loc=$(grep -i '^location:' "$TMP/head" | head -1 | tr -d '\r' | awk '{print $2}')
+[ "$code" = 308 ] && [[ "$loc" == */quyen-gop ]] && record 0 "GET /pricing" "HTTP 308 → $loc" || record 1 "GET /pricing" "HTTP $code → ${loc:-?} (mong đợi 308 → /quyen-gop)"
 # Soft-404 da sua: id sai dinh dang / khong ton tai -> 404 THAT (khong phai 200 + "khong tim thay")
 page /cinema/abc 404
 page /cinema/movie-abc 404
@@ -87,12 +95,14 @@ code=$(fetch -o /dev/null -w '%{http_code}' -H "x-real-ip: $(ip)" "$BASE/api/ins
 api GET /api/admin/sandbox/launch 401 -H "x-requested-with: AutoTF-Dashboard"
 api POST /api/admin/sandbox/launch 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{}'
 api POST /api/admin/sandbox/stop 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"sandboxId":"m_aaaaaaaaaaaaaaaaaaaaaaaaaa"}'
-# Dien thoai ao -> Cloud Android: khach (khong cookie) bi chan ngay o middleware (403 vip_required), khong goi InstaBox
+# Dien thoai ao -> Cloud Android: khach (khong cookie, khong ma rieng) bi chan (403 phone_locked), khong goi InstaBox
 api GET /api/phone/cloud 403 -H "x-requested-with: AutoTF-Dashboard"
-grep -q '"vip_required"' "$TMP/api" && record 0 "Cloud Android: mã lỗi khách" "vip_required" || record 1 "Cloud Android: mã lỗi khách" "$(head -c 160 "$TMP/api")"
+grep -q '"phone_locked"' "$TMP/api" && record 0 "Cloud Android: mã lỗi khách" "phone_locked" || record 1 "Cloud Android: mã lỗi khách" "$(head -c 160 "$TMP/api")"
 api POST /api/phone/cloud 403 -H "x-requested-with: AutoTF-Dashboard" -H "Content-Type: application/json" -H "Origin: $BASE" --data '{"action":"launch"}'
 # Webhook InstaBox: chi nhan POST da ky. Khong chu ky / chu ky gia -> 401 (secret da dat) hoac 503 (chua dat secret)
 api GET /api/webhooks/instabox 405
+# Khung webhook thanh toan TAT mac dinh (PAYMENT_WEBHOOK_ENABLED != 1) -> 404, khong doc body
+api POST /api/payment/webhook 404 -H "Content-Type: application/json" --data '{"transactionId":"x","amount":1}'
 wh_body='{"id":"evt_check","type":"webhook.test","data":{}}'
 for sig in "" "v1,$(printf 'gia-mao' | base64)"; do
   code=$(fetch -o "$TMP/wh" -w '%{http_code}' -X POST -A "$UA" -H "x-real-ip: $(ip)" -H "Content-Type: application/json" \
@@ -108,7 +118,7 @@ done
 # Goc Deal: GET cong khai (chi deal dang bat, cache CDN ngan) -> 200 + ETag; gui lai If-None-Match -> 304.
 # Quan ly Affiliate: chi admin -> khach 401, POST / DELETE thieu CSRF -> 403 (khong bao gio ghi duoc deal).
 # NGAN SACH RATE LIMIT: tren Vercel moi request cua runner chung 1 IP (x-real-ip bi ghi de) -> bucket "main"
-# 20 / phut: 10 trang + /api/workflows + 3 webhook + 2 Goc Deal + 3 cron = 19. Them muc "main" moi -> bot muc khac.
+# 20 / phut: 10 trang + /api/workflows + 3 webhook + 2 Goc Deal + 4 cron = 20. Them muc "main" moi -> bot muc khac.
 # (/api/admin/* thuoc bucket admintool 40 / phut.)
 code=$(fetch -o "$TMP/aff" -D "$TMP/aff.h" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" "$BASE/api/affiliate")
 etag=$(tr -d '\r' < "$TMP/aff.h" | awk -F': ' 'tolower($1)=="etag"{print $2}')
@@ -124,12 +134,80 @@ api POST /api/admin/affiliate/autofill 403 -H "x-requested-with: AutoTF-Dashboar
 api POST /api/cron/maintenance 401
 api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
+# v5 Phase 2: cron snapshot token sai -> 401 (khong doc nguon, khong ghi DB)
+api GET /api/cron/snapshot 401 -H "Authorization: Bearer sai-token"
 if [ -n "$CRON" ]; then
   # Token dung -> chay bao tri that (khong gui Telegram). Thieu Turso / GitHub van tra 200 kem loi tung phan.
   api POST "/api/cron/maintenance?notify=0" 200 -H "Authorization: Bearer $CRON"
   grep -q '"ok":true' "$TMP/api" && record 0 "cron maintenance: JSON" "$(grep -o '"text":"[^"]*' "$TMP/api" | head -c 200 | iconv -f utf-8 -t utf-8 -c 2>/dev/null | sed 's/"text":"//')" \
     || record 1 "cron maintenance: JSON" "$(head -c 160 "$TMP/api")"
 fi
+
+# v5 Phase 2: /api/data/history - range ngoai 7d|30d|90d|365d -> 400; hop le -> 200 + mang (co Turso) / 503 (chua cau hinh DB)
+api GET "/api/data/history?resource=gold&item=pnj-sjc&range=12d" 400 -H "x-requested-with: AutoTF-Dashboard"
+code=$(fetch -o "$TMP/hist" -D "$TMP/hist.h" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/data/history?resource=fx&item=USD&range=30d")
+hcc=$(tr -d '\r' < "$TMP/hist.h" | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
+if [ "$code" = 200 ] && head -c 1 "$TMP/hist" | grep -q '\[' && grep -q 's-maxage=3600' <<< "$hcc"; then record 0 "GET /api/data/history" "HTTP 200 · $(grep -o '"date"' "$TMP/hist" | wc -l) ngày thật · $hcc"
+elif [ "$code" = 503 ] && grep -q history_unavailable "$TMP/hist"; then record 0 "GET /api/data/history" "HTTP 503 – chưa cấu hình DB lịch sử (thông điệp tiếng Việt, không 500)"
+else record 1 "GET /api/data/history" "HTTP $code cc=[$hcc] $(head -c 160 "$TMP/hist")"; fi
+
+# v5 tang du lieu: /api/data/* luon 200 (live / cache / last-good), header cache CDN, du lieu hop le (khong rong / 0 / NaN).
+# Chay trong CI (may chu nuoc ngoai, co mang that) -> annotation ::notice ghi nguon thuc te (live hay last-good).
+for r in gold fx interest fxbank; do
+  code=$(fetch -o "$TMP/data" -D "$TMP/head" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/data/$r")
+  cc=$(grep -i '^cache-control:' "$TMP/head" | head -1 | cut -d' ' -f2- | tr -d '\r')
+  src=$(grep -i '^x-data-source:' "$TMP/head" | head -1 | awk '{print $2}' | tr -d '\r')
+  info=$(node -e '
+    const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const d = j.data;
+    if (!Array.isArray(d) || !d.length) throw new Error("data rong");
+    if (/NaN|undefined/.test(JSON.stringify(d))) throw new Error("co NaN/undefined");
+    if (!Number.isFinite(Date.parse(j.fetchedAt))) throw new Error("fetchedAt sai");
+    console.log(`${d.length} mục · fetchedAt ${j.fetchedAt} · stale=${j.stale}`);
+  ' "$TMP/data" 2>&1 | tail -1)
+  if [ "$code" = 200 ] && [[ "$cc" == public,\ s-maxage=* ]] && [[ "$src" =~ ^(live|cache|last-good)$ ]] && [[ "$info" == *mục* ]]; then
+    record 0 "GET /api/data/$r" "HTTP 200 · $src · $info · $cc"
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::notice title=data $r::source=$src · $info"
+  else
+    record 1 "GET /api/data/$r" "HTTP $code · source=${src:-?} · cc=${cc:-?} · $(head -c 160 <<< "$info")"
+  fi
+done
+# /api/market (TienIch) giu shape cu
+code=$(fetch -o "$TMP/api" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" -H "x-requested-with: AutoTF-Dashboard" --max-time 60 "$BASE/api/market")
+if [ "$code" = 200 ] && node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!j.gold||!j.fx) process.exit(1)' "$TMP/api"; then
+  record 0 "GET /api/market" "HTTP 200 · có gold + fx"
+else record 1 "GET /api/market" "HTTP $code $(head -c 160 "$TMP/api")"; fi
+# Trang du lieu phai ghi nguon + gio cap nhat (khong phu thuoc JS)
+for p in /gia-vang /ty-gia; do
+  curl -s -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE$p" -o "$TMP/body"
+  grep -q 'Nguồn: ' "$TMP/body" && ! grep -q '>NaN<' "$TMP/body" && record 0 "$p: dòng nguồn" "có «Nguồn: … cập nhật …»" || record 1 "$p: dòng nguồn" "thiếu dòng nguồn hoặc có NaN"
+done
+
+# v5 Phase 3: sitemap index -> 5 file con (moi file <= 5000 URL, lastmod that) + trang programmatic
+code=$(fetch -o "$TMP/smi" -w '%{http_code}' -A "$UA" --max-time 60 "$BASE/sitemap.xml")
+if [ "$code" = 200 ] && grep -q '<sitemapindex' "$TMP/smi"; then
+  record 0 "GET /sitemap.xml" "sitemap index · $(grep -o '<sitemap>' "$TMP/smi" | wc -l) file con"
+  for f in static tools gia-vang ty-gia lai-suat; do
+    code=$(fetch -o "$TMP/smf" -w '%{http_code}' -A "$UA" --max-time 60 "$BASE/sitemap-$f.xml")
+    n=$(grep -o '<url>' "$TMP/smf" | wc -l)
+    if [ "$code" = 200 ] && grep -q '<urlset' "$TMP/smf" && [ "$n" -le 5000 ]; then record 0 "GET /sitemap-$f.xml" "$n URL"
+    else record 1 "GET /sitemap-$f.xml" "HTTP $code · $n URL"; fi
+  done
+else record 1 "GET /sitemap.xml" "HTTP $code – không phải sitemap index"; fi
+# Trang programmatic: 200 + H1 + JSON-LD parse duoc (BreadcrumbList / WebPage / FAQPage / Dataset); khong co du lieu -> 404 that
+for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eur/vietcombank /ty-gia/usd/bidv /lai-suat/vietinbank /lai-suat/agribank/12-thang; do
+  page "$p" 200
+  ld=$(node -e '
+    const html = require("fs").readFileSync(process.argv[1], "utf8");
+    const h1 = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];
+    if (!h1) throw new Error("thieu h1");
+    const types = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap((m) => [].concat(JSON.parse(m[1]))).map((j) => j["@type"]);
+    for (const t of ["BreadcrumbList", "WebPage", "FAQPage", "Dataset"]) if (!types.includes(t)) throw new Error("thieu " + t);
+    console.log(types.join(","));
+  ' "$TMP/body" 2>&1 | tail -1)
+  [[ "$ld" == *Dataset* ]] && record 0 "$p: H1 + JSON-LD" "$ld" || record 1 "$p: H1 + JSON-LD" "$ld"
+done
+for p in /gia-vang/vang-khong-co /ty-gia/xyz /ty-gia/usd/ngan-hang-gia /lai-suat/vcb /lai-suat/agribank/7-thang; do page "$p" 404; done
 
 echo "== Kết quả: $pass đạt · $fail lỗi"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

@@ -1,5 +1,5 @@
 // Kiem thu lib/instabox-webhook.js: chu ky Standard Webhooks (whsec_), lech gio 5 phut, xoay secret, chong trung,
-// tra loi nhanh (viec cham chay sau), bao Telegram co chon loc, tu thu hoi phien VIP Cloud Android khi bi tam dung.
+// tra loi nhanh (viec cham chay sau), bao Telegram co chon loc, tu thu hoi phien Cloud Android cua nguoi co ma khi bi tam dung.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -136,12 +136,12 @@ test("webhook Telegram co chon loc: loi / may la / tam dung vi ranh -> bao; may 
   assert.ok(!msg.includes("ibk_"), "khong bao gio chua khoa");
 });
 
-test("webhook: phien VIP Cloud Android bi tam dung vi ranh -> tu xoa may (giai phong slot) + bao Telegram; phien admin giu nguyen", async () => {
+test("webhook: phien Cloud Android cua nguoi co ma bi tam dung vi ranh -> tu xoa may (giai phong slot) + bao Telegram; phien admin giu nguyen", async () => {
   mockFetch({
     [`DELETE /v1/machines/${MID}/desktop/stream`]: () => [204, null],
     [`DELETE /v1/machines/${MID}`]: () => [202, { id: "op_del" }],
   });
-  const vipBox = { id: MID, name: "phone-v", metadata: { app: "tocvinhuni", via: "phone", owner: "u_0123456789abcdef" } };
+  const vipBox = { id: MID, name: "phone-v", metadata: { app: "tocvinhuni", via: "phone", owner: "c_0123456789abcdef" } };
   await wh.processWebhook({ ...request(event("sandbox.suspended", { sandbox: vipBox, state: "suspended", previousState: "suspending", reason: "idle" }), { id: "msg_s" }), defer });
   await flush();
   assert.ok(calls.some((c) => c.key === `DELETE /v1/machines/${MID}` && c.headers["X-Confirm-Delete"] === MID));

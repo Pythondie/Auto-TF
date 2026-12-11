@@ -1,0 +1,73 @@
+
+
+
+<!DOCTYPE html>
+<!--[if lt IE 7]>      <html class="no-js lt-ie9 lt-ie8 lt-ie7"> <![endif]-->
+<!--[if IE 7]>         <html class="no-js lt-ie9 lt-ie8"> <![endif]-->
+<!--[if IE 8]>         <html class="no-js lt-ie9"> <![endif]-->
+<!--[if gt IE 8]><!-->
+<html class="no-js" lang="vi-VN">
+<!--<![endif]-->
+<head>
+<link href="/-/media/Feature/Experience-Accelerator/Bootstrap-5/Bootstrap-5/Styles/optimized-min.css?ts=20230326110019&t=20230326T110019Z" rel="stylesheet"><link href="/-/media/Base-Themes/Core-Libraries/styles/optimized-min.css?ts=20230326110024&t=20230326T110024Z" rel="stylesheet"><link href="/-/media/Base-Themes/Main-Theme/styles/optimized-min.css?ts=20230326110026&t=20230326T110026Z" rel="stylesheet"><link href="/-/media/Themes/VCB-Sites/Extensions/Styles/air-datepickermin.css?ts=00010101000000" rel="stylesheet"><link href="/-/media/Themes/VCB-Sites/VCB/styles/pre-optimized-min.css?ts=20261105110103&t=20261105T110103Z" rel="stylesheet">
+
+    
+    
+
+
+
+    <title>L&#227;i suất</title>
+
+    <link href="/-/media/Default-Website/Default-Images/Icons/favicon.ico?ts=00010101000000" rel="shortcut icon" />
+
+<meta charset="utf-8" />
+<meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+
+<meta property="og:title"  content="Lãi suất" /><meta property="og:url"  content="https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/KHCN---Lai-suat" /><meta property="og:itemName"  content="KHCN - Lai suat" /><meta property="og:templateName"  content="Interest Rate Page" /><meta property="og:ISOLanguage"  content="vi" /><meta property="og:image"  content="https://www.vietcombank.com.vn/-/media/Project/VCB-Sites/VCB/Images/Defaul/DefaulImageDesktop.png?ts=20240626125815" />
+
+
+<meta  name="description" content="Vietcombank"><meta  name="keywords" content="Vietcombank">
+
+
+<meta property="twitter:title"  content="L&#227;i suất"><meta property="twitter:card"  content="summary_large_image">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="canonical" href="https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/KHCN---Lai-suat">
+
+	<link rel="alternate" hreflang="en" href="https://www.vietcombank.com.vn/en/Personal/Cong-cu-Tien-ich/KHCN---Lai-suat" />
+	<link rel="alternate" hreflang="vi-VN" href="https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/KHCN---Lai-suat" />
+
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WDGHTKSK55"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-VHCGJJH9VF');
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.location.href.includes("/Trang-thong-tin-dien-tu")) {
+    const logoImg = document.querySelector('.header-logo img');
+    if (logoImg) {
+      logoImg.src = '/-/media/Project/VCB-Sites/VCB/Home-page/VCB-Logo/Logo-VCB-no-60.png';
+    }
+  }
+});
+</script>
+
+<input type="hidden" name="KHUT" id="customerType_khut" value="/vi-VN/KHUT,/en/Priority" />
+<input type="hidden" name="KHCN" id="customerType_khcn" value="/vi-VN/KHCN,/en/Personal" />
+<input type="hidden" name="SME" id="customerType_sme" value="/vi-VN/To-chuc/SMEs,/en/To-Chuc/SMEs" />
+<input type="hidden" name="KHDN" id="customerType_khdn" value="/vi-VN/To-chuc/Doanh-Nghiệp,/en/To-Chuc/Doanh-Nghiệp" />
+<input type="hidden" name="DCTC" id="customerType_khdn" value="/vi-VN/To-chuc/Trang-chu-DCTC,/en/To-Chuc/Trang-chu-DCTC" />
+
+<div id="personalization-popup" content="{7A5A8A27-3C19-4376-8AC5-C5B6A960E34F}"></div>
+<div id="personalization-quick-access" content="{7774F598-1CF3-4D9C-8AC7-3BAA7F4868AD}"></div>
+<div id="personalization-promotional-program" content="{1777A082-4794-4BEA-B88A-5800B5087E4C}"></div>
+<div id="personalization-notification-bar" content="{F64

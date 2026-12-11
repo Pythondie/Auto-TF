@@ -17,11 +17,11 @@ function fail(err, label) {
 }
 
 const loggedIn = (access) => access.role === "admin" || Boolean(access.user);
-const canHost = (access) => access.role === "admin" || access.role === "vip";
+const canHost = loggedIn; // moi tai khoan Telegram (khong con goi VIP)
 
 /**
  * GET /api/watch-party?room=XXXXXXXX -> trang thai phong (nguoi xem hoi 5 giay / lan).
- * Chi can dang nhap (thanh vien thuong cung xem chung duoc), khong can VIP.
+ * Chi can dang nhap Telegram.
  */
 export async function GET(request) {
   const denied = guardRead(request);
@@ -29,7 +29,7 @@ export async function GET(request) {
   if (!dbConfigured()) return json({ error: "Chưa cấu hình Turso" }, 503);
   try {
     const access = await accessOf(request);
-    if (!loggedIn(access)) return json({ error: "Đăng nhập bằng Telegram (trang /pricing) để vào phòng xem chung.", role: access.role }, 401);
+    if (!loggedIn(access)) return json({ error: "Đăng nhập bằng Telegram (trang /tai-khoan) để vào phòng xem chung.", role: access.role }, 401);
     const room = await getRoom(new URL(request.url).searchParams.get("room"));
     if (!room) return json({ error: "Phòng đã đóng hoặc hết hạn." }, 404);
     return json({ room: publicRoom(room, access) });
@@ -39,7 +39,7 @@ export async function GET(request) {
 }
 
 /**
- * POST { action: "create", mediaId, linkId, title?, currentTime, isPlaying }  -> VIP / admin tao phong
+ * POST { action: "create", mediaId, linkId, title?, currentTime, isPlaying }  -> thanh vien / admin tao phong
  * POST { action: "update", room, currentTime, isPlaying, linkId? }           -> chu phong day trang thai
  * POST { action: "close",  room }                                            -> chu phong dong phong
  */
@@ -60,7 +60,7 @@ export async function POST(request) {
     if (!loggedIn(access)) return json({ error: "Cần đăng nhập.", role: access.role }, 401);
     const action = String(body?.action || "");
     if (action === "create") {
-      if (!canHost(access)) return json({ error: "Tạo phòng xem chung dành cho VIP – nâng cấp tại /pricing.", role: access.role }, 402);
+      if (!canHost(access)) return json({ error: "Cần đăng nhập để tạo phòng xem chung.", role: access.role }, 401);
       const room = await createRoom(access, body);
       return json({ ok: true, room: publicRoom(room, access) }, 201);
     }

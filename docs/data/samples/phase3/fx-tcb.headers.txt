@@ -1,0 +1,4 @@
+HTTP/2 200 
+content-type: application/json;charset=utf-8
+cache-control: public,max-age=0,s-maxage=600,stale-while-revalidate=1800,stale-if-error=1800
+server: Apache

@@ -1,0 +1,119 @@
+# Khao sat nguon du lieu tu may chu nuoc ngoai (spec v5 Phase 0.1). Chi doc, 1 request / nguon / lan chay.
+# workflow_dispatch voi commit=true: ghi mau nguon vao docs/data/samples (+ bao cao o probe/) tren CHINH nhanh dang chay
+# (push bang GITHUB_TOKEN khong kich hoat workflow khac nen khong lap).
+name: data-probe
+on:
+  # Chi de GitHub dang ky lai workflow khi file doi tren nhanh chua merge (de chay tay duoc). Job bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/data-probe.yml"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit ket qua vao docs/data/samples/probe
+        type: boolean
+        default: true
+      target:
+        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3)"
+        type: choice
+        options: [sources, history, phase3]
+        default: sources
+permissions:
+  contents: write
+concurrency:
+  group: data-probe-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe history endpoints
+        if: ${{ inputs.target == 'history' }}
+        run: |
+          bash web/scripts/history-probe.sh history-out
+          tail -n +2 history-out/report.tsv | while IFS=$'\t' read -r n c t b s cf u; do
+            echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf"
+          done
+          if [ "${{ inputs.commit }}" = "true" ]; then
+            D=docs/data/samples/history
+            rm -rf "$D" && mkdir -p "$D"
+            cp history-out/report.tsv history-out/probed-at.txt "$D"/
+            for f in history-out/*.body; do
+              n=$(basename "$f" .body)
+              grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control)" "history-out/$n.headers" > "$D/$n.headers.txt" || true
+              # du body cho JSON nho (mau parser); body lon / HTML chi giu 4 KB dau lam bang chung
+              if [ "$(stat -c %s "$f")" -le 300000 ]; then cp "$f" "$D/$n.body"; else head -c 4096 "$f" > "$D/$n.head.txt"; fi
+            done
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$D"
+            git commit -m "chore(data): khao sat endpoint lich su (history-probe $(cat history-out/probed-at.txt))" || exit 0
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Probe Phase 3 (vung PNJ, ty gia / lai suat ngan hang)
+        if: ${{ inputs.target == 'phase3' }}
+        run: |
+          bash web/scripts/phase3-probe.sh p3-out
+          tail -n +2 p3-out/report.tsv | while IFS=$'\t' read -r n c t b s cf u; do
+            echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf"
+          done
+          if [ "${{ inputs.commit }}" = "true" ]; then
+            D=docs/data/samples/phase3
+            rm -rf "$D" && mkdir -p "$D"
+            cp p3-out/report.tsv p3-out/probed-at.txt "$D"/
+            for f in p3-out/*.body; do
+              n=$(basename "$f" .body)
+              grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control|location)" "p3-out/$n.headers" > "$D/$n.headers.txt" || true
+              [ -s "$f" ] || continue
+              # du body <= 1 MB (mau parser); lon hon chi giu 8 KB dau lam bang chung
+              if [ "$(stat -c %s "$f")" -le 1000000 ]; then cp "$f" "$D/$n.body"; else head -c 8192 "$f" > "$D/$n.head.txt"; fi
+            done
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$D"
+            git commit -m "chore(data): khao sat nguon Phase 3 (phase3-probe $(cat p3-out/probed-at.txt))" || exit 0
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Probe sources
+        if: ${{ inputs.target == 'sources' }}
+        run: bash web/scripts/data-probe.sh probe-out
+      - name: Annotations
+        if: ${{ inputs.target == 'sources' }}
+        run: |
+          tail -n +2 probe-out/report.tsv | while IFS=$'\t' read -r n m c t b s cf u; do
+            echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf url=$u"
+          done
+      - name: Commit samples
+        if: ${{ inputs.commit && inputs.target == 'sources' }}
+        run: |
+          D=docs/data/samples
+          P=$D/probe
+          rm -rf "$P" && mkdir -p "$P"
+          cp probe-out/report.tsv probe-out/probed-at.txt "$P"/
+          # Mau nguon DANG DUNG -> ten co dinh, du body (parser test doc truc tiep); nguon khac chi giu 4 KB dau lam bang chung
+          declare -A NAMED=(
+            [gold-pnj]=gold-pnj.json [gold-xau]=gold-xau.json [gold-sjc-ashx]=gold-sjc-403.html
+            [fx-vcb-xml]=fx-vcb.xml [fx-er-api]=fx-er-api.json
+            [interest-vietinbank-khcn]=interest-vietinbank.html [interest-agribank-fragment]=interest-agribank.html
+            [interest-agribank-tg]=interest-agribank-page.html
+          )
+          for f in probe-out/*.body; do
+            n=$(basename "$f" .body)
+            grep -iE "^(HTTP/|content-type|server|cf-ray|cache-control|location|last-modified)" "probe-out/$n.headers" > "$P/$n.headers.txt" || true
+            [ -s "$f" ] || continue
+            if [ -n "${NAMED[$n]:-}" ]; then
+              code=$(awk -F'\t' -v n="$n" '$1==n{print $3}' probe-out/report.tsv)
+              # chi ghi de mau khi nguon tra 200 (giu mau tot cu khi nguon tam loi); SJC luu ca 403 lam bang chung
+              if [ "$code" = "200" ] || [ "$n" = "gold-sjc-ashx" ]; then cp "$f" "$D/${NAMED[$n]}"; fi
+            else
+              head -c 4096 "$f" > "$P/$n.txt"
+            fi
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$D"
+          git commit -m "chore(data): mau nguon du lieu (data-probe $(cat probe-out/probed-at.txt))" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"

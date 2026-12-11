@@ -3,16 +3,17 @@
 // Dien thoai ao.
 //  - "May cuc bo": dien thoai chay HOAN TOAN tren trinh duyet (localStorage) - ghi chu, danh ba + goi gia lap,
 //    dong ho / bam gio, cai dat hinh nen. Zero-Bandwidth: khong goi server, ai cung dung duoc.
-//  - "Cloud Android": may Android 14 that tren InstaBox - CHI VIP / admin. Khach / thanh vien thuong thay man hinh
-//    nang cap va KHONG tai chunk Cloud, KHONG goi /api/phone/cloud (server + middleware cung chan 403).
+//  - "Cloud Android": may Android 14 that tren InstaBox - CHI admin hoac nguoi nhap dung MA RIENG (cookie HttpOnly do
+//    /api/phone/access cap). Chua co quyen -> o nhap ma, KHONG tai chunk Cloud, KHONG goi /api/phone/cloud.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Circle, Clock3, Cloud, Crown, Lock, Phone as PhoneIcon, PhoneOff, Plus, Settings, Smartphone, StickyNote, Trash2, Users,
+  ArrowLeft, Circle, Clock3, Cloud, KeyRound, Lock, Phone as PhoneIcon, PhoneOff, Plus, Settings, Smartphone, StickyNote, Trash2, Users,
 } from "lucide-react";
-import Link from "next/link";
-import { usePlan, refreshPlan } from "../_lib/plan";
+import { api } from "../_lib/api";
+import { usePlan } from "../_lib/plan";
 import { readStore, writeStore } from "../_lib/storage";
 import Button from "../_ui/Button";
+import { useFormGuard } from "../_lib/form-guard";
 
 const KEY = "phone.v1";
 const LIMITS = { notes: 50, contacts: 100, calls: 30, note: 2000 };
@@ -90,7 +91,7 @@ function AppHeader({ title, onBack, right }) {
   );
 }
 
-function Home({ open, vip, now, h24 }) {
+function Home({ open, cloudOpen, now, h24 }) {
   return (
     <div className="flex h-full flex-col px-4 pb-4 pt-8">
       <div className="text-center">
@@ -103,7 +104,7 @@ function Home({ open, vip, now, h24 }) {
             className="group flex flex-col items-center gap-1.5 rounded-2xl p-1 outline-offset-2">
             <span className={`relative grid size-12 place-items-center rounded-2xl border border-white/15 bg-gradient-to-b ${a.tint} shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_25%,transparent)] transition-transform duration-200 group-hover:-translate-y-0.5`}>
               <a.icon className="size-5" aria-hidden="true" />
-              {a.id === "cloud" && !vip && (
+              {a.id === "cloud" && !cloudOpen && (
                 <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-accent-400 text-black"><Lock className="size-2.5" aria-hidden="true" /></span>
               )}
             </span>
@@ -333,7 +334,7 @@ function SettingsApp({ data, update, back }) {
   );
 }
 
-function LocalPhone({ vip, openCloud }) {
+function LocalPhone({ cloudOpen, openCloud }) {
   const [data, update] = usePhoneData();
   const [screen, setScreen] = useState("home");
   const [calling, setCalling] = useState(null);
@@ -347,7 +348,7 @@ function LocalPhone({ vip, openCloud }) {
 
   return (
     <div className="mx-auto w-full max-w-[340px]" data-testid="phone-local">
-      <div className="relative rounded-[2.6rem] border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] p-2.5 shadow-[0_30px_80px_-30px_var(--glow-color),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_20%,transparent)] backdrop-blur-xl">
+      <div className="lg lg-2 rounded-[2.6rem] p-2.5">
         <div className={`relative flex aspect-[9/18.5] flex-col overflow-hidden rounded-[2.1rem] border border-black/60 ${WALLPAPERS[data.wallpaper].cls}`}>
           {/* thanh trang thai */}
           <div className="relative z-10 flex items-center justify-between px-6 pt-2.5 text-[11px] font-medium text-stone-200">
@@ -355,13 +356,13 @@ function LocalPhone({ vip, openCloud }) {
             <span className="absolute left-1/2 top-2 h-5 w-20 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
             <span className="flex items-center gap-1 text-stone-300">Tộc 5G <span className="inline-block h-2.5 w-5 rounded-[3px] border border-stone-300/70 p-px"><span className="block h-full w-4/5 rounded-[1px] bg-emerald-300" /></span></span>
           </div>
-          <div className="relative min-h-0 flex-1 bg-black/20 backdrop-blur-[2px]">
+          <div className="lg-scrim relative min-h-0 flex-1 bg-black/20">
             {calling ? <Calling contact={calling} end={endCall} />
               : screen === "notes" ? <Notes data={data} update={update} back={back} />
               : screen === "contacts" ? <Contacts data={data} update={update} back={back} call={setCalling} />
               : screen === "clock" ? <ClockApp back={back} h24={data.h24} />
               : screen === "settings" ? <SettingsApp data={data} update={update} back={back} />
-              : <Home open={open} vip={vip} now={now} h24={data.h24} />}
+              : <Home open={open} cloudOpen={cloudOpen} now={now} h24={data.h24} />}
           </div>
           {/* thanh dieu huong */}
           <div className="flex items-center justify-center gap-10 py-2 text-stone-400">
@@ -376,39 +377,69 @@ function LocalPhone({ vip, openCloud }) {
 }
 
 // ---------------------------------------------------------------------------- Cloud (khoa / mo)
-function CloudLocked({ role, message }) {
+function CloudLocked({ available, message, onUnlocked }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { guard, honeypot } = useFormGuard();
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!code.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/phone/access", { method: "POST", body: JSON.stringify({ code: code.trim(), ...guard() }) });
+      setCode("");
+      onUnlocked();
+    } catch (err) {
+      setError(err.message || "Không mở được – thử lại.");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <div className="mx-auto max-w-md rounded-3xl border border-accent-200/20 bg-white/[0.03] p-6 text-center backdrop-blur-xl" data-testid="cloud-locked">
-      <span className="mx-auto grid size-14 place-items-center rounded-full border border-accent-200/40 bg-gradient-to-b from-accent-200/20 to-accent-700/25 text-accent-100 shadow-[0_0_40px_-8px_var(--glow-color)]">
+    <div className="lg lg-2 mx-auto w-full max-w-md rounded-[var(--glass-radius-lg)] p-6 text-center" data-testid="cloud-locked">
+      <span className="mx-auto grid size-14 place-items-center rounded-full border border-white/25 bg-white/[0.06] text-stone-100 shadow-[0_0_40px_-8px_var(--glow-color)]">
         <Lock className="size-6" aria-hidden="true" />
       </span>
-      <p className="mt-4 font-mono text-xs uppercase tracking-[0.4em] text-accent-200/80">Độc quyền VIP</p>
-      <h3 className="mt-2 font-display text-2xl text-stone-50">Cloud Android</h3>
+      <h3 className="mt-4 font-display text-2xl text-stone-50">Cloud Android</h3>
       <p className="mt-3 text-sm leading-relaxed text-stone-400">
-        {message || "Mở máy Android 14 thật trên cloud (InstaBox): cài APK, thử ứng dụng, điều khiển trực tiếp ngay trong trình duyệt."}
+        {message || "Chỉ dành cho admin hoặc người có mã truy cập riêng."}
       </p>
-      <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm text-stone-300">
-        <li>• Android 14 chạy trên máy ảo riêng, không cần cài gì</li>
-        <li>• Bàn phím, chuột, clipboard, toàn màn hình</li>
-        <li>• Điện thoại cục bộ vẫn miễn phí cho mọi người</li>
-      </ul>
-      <Link href="/pricing" prefetch={false} data-testid="cloud-upgrade"
-        className="mt-6 inline-flex items-center gap-2 rounded-control border border-accent-100/40 bg-gradient-to-b from-accent-200 to-accent-600 px-6 py-3 text-sm font-semibold text-accent-950 shadow-[0_0_30px_-6px_color-mix(in_srgb,var(--color-accent-400)_90%,transparent)]">
-        <Crown className="size-4" aria-hidden="true" /> Nâng cấp VIP
-      </Link>
-      <p className="mt-3 text-xs text-stone-500">
-        {role === "guest" ? "Đăng nhập bằng Telegram rồi nâng cấp – admin duyệt trong ít phút." : "Tài khoản của bạn đang ở gói Free."}
-      </p>
+      {available && (
+        <form onSubmit={submit} className="mx-auto mt-5 flex max-w-xs flex-col gap-2" data-testid="cloud-code-form">
+          {honeypot}
+          <label htmlFor="cloud-code" className="sr-only">Mã truy cập</label>
+          <input id="cloud-code" type="password" autoComplete="off" spellCheck={false} maxLength={128} value={code}
+            onChange={(e) => setCode(e.target.value)} placeholder="Nhập mã truy cập" data-testid="cloud-code-input"
+            className="min-h-11 rounded-control border border-white/15 bg-black/30 px-4 text-center text-sm tracking-widest text-stone-100 placeholder:tracking-normal placeholder:text-stone-500 focus:border-white/40 focus:outline-none" />
+          <Button type="submit" variant="primary" icon={KeyRound} busy={busy} disabled={!code.trim()} data-testid="cloud-code-submit">Mở khoá</Button>
+          {error && <p role="alert" className="text-sm text-red-200">{error}</p>}
+        </form>
+      )}
     </div>
   );
 }
 
-let cloudModule = null; // chunk Cloud chi tai cho VIP / admin
-function CloudTab({ role, vip }) {
+let cloudModule = null; // chunk Cloud chi tai khi co quyen (admin / ma rieng)
+function CloudTab({ role, onAccess }) {
   const [Comp, setComp] = useState(() => cloudModule);
   const [failed, setFailed] = useState(false);
   const [lockedMsg, setLockedMsg] = useState("");
-  const allowed = (vip || role === "admin") && !lockedMsg;
+  // null = dang hoi server; { available, granted }
+  const [access, setAccess] = useState(role === "admin" ? { available: false, granted: true } : null);
+  const check = useCallback(() => {
+    api("/api/phone/access").then((r) => {
+      const next = { available: Boolean(r.available), granted: Boolean(r.granted || r.admin) };
+      setAccess(next);
+      onAccess(next.granted);
+    }).catch(() => setAccess({ available: true, granted: false }));
+  }, [onAccess]);
+  useEffect(() => {
+    if (role === "admin") return;
+    check();
+  }, [role, check]);
+  const allowed = (role === "admin" || Boolean(access?.granted)) && !lockedMsg;
   useEffect(() => {
     if (!allowed || Comp) return;
     let alive = true;
@@ -419,10 +450,17 @@ function CloudTab({ role, vip }) {
     return () => { alive = false; };
   }, [allowed, Comp]);
   const onLocked = useCallback((msg) => {
-    setLockedMsg(msg || "Cloud Android dành cho VIP – quyền VIP của bạn đã hết hạn hoặc chưa được duyệt.");
-    refreshPlan().catch(() => {});
-  }, []);
-  if (!allowed) return <CloudLocked role={role} message={lockedMsg} />;
+    setLockedMsg(msg || "Mã truy cập đã hết hiệu lực – nhập lại mã.");
+    setAccess((a) => ({ available: a?.available ?? true, granted: false }));
+    onAccess(false);
+  }, [onAccess]);
+  const onUnlocked = useCallback(() => {
+    setLockedMsg("");
+    setAccess((a) => ({ available: a?.available ?? true, granted: true }));
+    onAccess(true);
+  }, [onAccess]);
+  if (access === null) return <div className="skeleton motion-safe:animate-shimmer h-40 rounded-xl" aria-label="Đang tải" />;
+  if (!allowed) return <CloudLocked available={access.available} message={lockedMsg} onUnlocked={onUnlocked} />;
   if (failed) return <p role="alert" className="text-sm text-red-200">Không tải được Cloud Android – kiểm tra mạng rồi mở lại.</p>;
   if (!Comp) return <div className="skeleton motion-safe:animate-shimmer h-40 rounded-xl" aria-label="Đang tải" />;
   return <Comp role={role} onLocked={onLocked} />;
@@ -432,23 +470,23 @@ function CloudTab({ role, vip }) {
 export default function Phone() {
   const plan = usePlan();
   const [tab, setTab] = useState("local");
-  const vip = plan.vip || plan.role === "admin";
+  const [granted, setGranted] = useState(false);
+  const cloudOpen = plan.role === "admin" || granted;
   const TABS = [
     { id: "local", label: "Máy cục bộ", icon: Smartphone },
-    { id: "cloud", label: "Cloud Android", icon: vip ? Cloud : Lock },
+    { id: "cloud", label: "Cloud Android", icon: cloudOpen ? Cloud : Lock },
   ];
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-4" data-testid="phone-app">
       <div role="tablist" aria-label="Điện thoại ảo" className="mx-auto flex rounded-full border border-white/10 bg-black/30 p-1">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`phone-tab-${t.id}`}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors ${tab === t.id ? "bg-white/10 text-stone-50" : "text-stone-400 hover:text-stone-200"}`}>
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors ${tab === t.id ? "bg-white/10 text-stone-50" : "text-stone-400 hover:text-stone-200"}`}>
             <t.icon className="size-3.5" aria-hidden="true" />{t.label}
-            {t.id === "cloud" && <span className="rounded-full bg-accent-400/20 px-1.5 text-[10px] font-semibold text-accent-100">VIP</span>}
           </button>
         ))}
       </div>
-      {tab === "local" ? <LocalPhone vip={vip} openCloud={() => setTab("cloud")} /> : <CloudTab role={plan.role} vip={vip} />}
+      {tab === "local" ? <LocalPhone cloudOpen={cloudOpen} openCloud={() => setTab("cloud")} /> : <CloudTab role={plan.role} onAccess={setGranted} />}
     </div>
   );
 }

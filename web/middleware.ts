@@ -4,10 +4,13 @@
  *      -> 429 Too Many Requests (trang: man hinh tieng Viet tu tai lai khi het han).
  *      Rieng /api/watch-party (dong bo phong xem chung 5 giay / lan) dung bo dem rieng 60 / phut / IP.
  *      Rieng /api/instabox (chi admin: theo doi tien do tao / dung sandbox) dung bo dem rieng 40 / phut / IP.
+ *      Them gioi han THEO IP + ROUTE: doc 30 / phut / route (bo nho), route nang (AI, doc trang, OTP, kiem tra luong,
+ *      nhap ma...) 5 / phut / route (Upstash) -> 429 + Retry-After. Than request > 32 KB -> 413 (tru route dong bo).
  *   2. Ep ten mien chinh thuc (chi trong production).
  *   3. Bao ve /api/*: chan User-Agent bot, Origin / Sec-Fetch-Site la, thieu custom header.
+ *      + Chu ky HMAC phia client (Web Crypto, nonce + timestamp 5 phut) - che do CHI GHI NHAN (API_SIG_ENFORCE=1 de bat chan).
  *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline') + bao cao vi pham
- *      (/api/csp-report) + Trusted Types o che do CHI BAO CAO (do truoc khi bat that).
+ *      (/api/csp-report) + Report-Only: chinh sach DICH (host chinh xac) + Trusted Types (do truoc khi bat that).
  *
  * Kho luu tru rate limit:
  *   - Upstash Redis (dung chung moi instance) neu co UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
@@ -17,13 +20,14 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import { CLIENT_HEADER, CLIENT_HEADER_VALUE, isAllowedOrigin, isTrustedSource, officialRedirectUrl, siteOrigin } from "./lib/site";
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, isAllowedOrigin, isTrustedSource, officialRedirectUrl, siteOrigin } from "./lib/site";
+import { SIG_HEADER, SIG_NONCE_HEADER, SIG_TS_HEADER, SIG_WINDOW_MS, signatureBase } from "./lib/api-sig";
 
 export const config = {
   runtime: "nodejs",
   // Bo qua file tinh da hash (_next/static), anh toi uu va file PWA (service worker, manifest, icon):
   // khong can rate limit / CSP, khong ton luot rate limit cua nguoi dung
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|icons/|fonts/|space/|icon.svg|apple-icon.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap|sw.js|manifest.webmanifest|icons/|fonts/|space/|icon.svg|apple-icon.png).*)"],
 };
 
 // ---------------------------------------------------------------------------
@@ -36,6 +40,9 @@ const PAGE_LIMIT = 60; // trang HTML + prefetch RSC: bo dem rieng, khong an luot
 const PARTY_LIMIT = 60; // host day + nguoi xem hoi 5s / lan (12 / phut moi tab) -> du cho ca nha xem chung 1 IP
 const ADMIN_TOOL_LIMIT = 40; // /api/instabox: route tu kiem tra phien admin; bo dem rieng de khong an luot API chung
 const REPORT_LIMIT = 30; // /api/csp-report: trinh duyet tu gui bao cao vi pham CSP -> bo dem rieng (bo nho), khong an luot API chung
+const READ_ROUTE_LIMIT = 30; // moi route doc / ghi thuong: 30 / phut / IP (bo nho, 0 lenh Redis)
+const HEAVY_ROUTE_LIMIT = 5; // route nang: 5 / phut / IP / route (Upstash - luu luong thap nen ton it lenh)
+const MAX_BODY_BYTES = 32 * 1024;
 const WINDOW_MS = 60_000;
 const MAX_TRACKED_IPS = 10_000;
 
@@ -63,7 +70,8 @@ const upstash = makeLimiter(LIMIT, "atf:ratelimit");
 const upstashParty = makeLimiter(PARTY_LIMIT, "atf:ratelimit:party");
 const upstashAdminTool = makeLimiter(ADMIN_TOOL_LIMIT, "atf:ratelimit:admintool");
 const upstashPage = makeLimiter(PAGE_LIMIT, "atf:ratelimit:page");
-type Bucket = "main" | "page" | "party" | "admintool" | "report";
+const upstashHeavy = makeLimiter(HEAVY_ROUTE_LIMIT, "atf:ratelimit:heavy");
+type Bucket = "main" | "page" | "party" | "admintool" | "report" | "heavy";
 
 // Fallback: sliding window log trong bo nho (LRU, gioi han so IP de khong tran RAM)
 const memoryHits = new Map<string, number[]>();
@@ -89,7 +97,7 @@ let upstashDownUntil = 0;
 
 async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "main"): Promise<LimitResult> {
   if (bucket === "report") return memoryLimit(`report:${ip}`, REPORT_LIMIT); // khong ton lenh Redis cho bao cao
-  const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : bucket === "page" ? upstashPage : upstash;
+  const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : bucket === "page" ? upstashPage : bucket === "heavy" ? upstashHeavy : upstash;
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
       const r = await limiter.limit(ip);
@@ -106,7 +114,107 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
   if (bucket === "party") return memoryLimit(`party:${ip}`, PARTY_LIMIT);
   if (bucket === "admintool") return memoryLimit(`admintool:${ip}`, ADMIN_TOOL_LIMIT);
   if (bucket === "page") return memoryLimit(`page:${ip}`, PAGE_LIMIT);
+  if (bucket === "heavy") return memoryLimit(`heavy:${ip}`, HEAVY_ROUTE_LIMIT);
   return memoryLimit(ip);
+}
+
+// Route nang (ton AI / goi mang ngoai / chong do ma): moi phuong thuc deu tinh vao bucket 5 / phut.
+const HEAVY_ROUTES = [
+  "/api/tarot", // POST = goi AI (GET = xem luot con lai -> bucket doc)
+  "/api/browse",
+  "/api/auth/request",
+  "/api/auth/verify",
+  "/api/auth/telegram/start",
+  "/api/phone/access",
+  "/api/tv/health",
+  "/api/push",
+  "/api/subscribe", // dang ky ban tin (gui thu xac nhan) + link xac nhan / huy (chong do token)
+  "/api/admin/affiliate/autofill",
+  "/api/admin/sandbox/launch",
+  "/api/workflows/batch",
+];
+// Hoi lien tuc hop le (dang nhap Telegram hoi 2-3 giay / lan; dong bo Cloud) -> khong ap gioi han doc theo route
+const ROUTE_LIMIT_EXEMPT = new Set(["/api/auth/telegram/poll", "/api/sync"]);
+// Route nhan du lieu lon hop le (dong bo du lieu ca nhan) -> route tu gioi han; con lai > 32 KB = 413
+const BIG_BODY_ROUTES = new Set(["/api/sync", "/api/me/vault", "/api/telegram/webhook", "/api/webhooks/instabox", "/api/csp-report"]);
+
+/** Khoa route on dinh: bo phan dong (id) -> /api/workflows/123/run = /api/workflows/:id/run. */
+function routeKey(pathname: string): string {
+  return pathname.split("/").slice(0, 5).map((seg) => (/^\d+$|^[\w-]{16,}$/.test(seg) ? ":id" : seg)).join("/");
+}
+
+function isHeavy(pathname: string, method: string): boolean {
+  if (pathname === "/api/tarot") return method !== "GET" && method !== "HEAD";
+  return HEAVY_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
+async function routeLimit(ip: string, pathname: string, method: string, event: NextFetchEvent): Promise<LimitResult | null> {
+  if (ROUTE_LIMIT_EXEMPT.has(pathname)) return null;
+  const key = `${ip}|${routeKey(pathname)}`;
+  if (isHeavy(pathname, method)) return rateLimit(key, event, "heavy");
+  return memoryLimit(`route:${key}`, READ_ROUTE_LIMIT);
+}
+
+// ---------------------------------------------------------------------------
+// Chu ky HMAC phia client (chong script goi API truc tiep / phat lai request)
+// ---------------------------------------------------------------------------
+// Khoa = token CSRF (cookie httpOnly atf_csrf + ban sao trong bo nho trang). Client ky "METHOD\nPATH\nTS\nNONCE"
+// bang Web Crypto; server kiem: dung chu ky, |now - ts| <= 5 phut, nonce chua dung (bo nho instance).
+// Mac dinh CHI GHI NHAN (log dem, khong PII); API_SIG_ENFORCE=1 -> chan 403.
+const seenNonces = new Map<string, number>();
+const sigKeys = new Map<string, CryptoKey>();
+const sigStats = { ok: 0, missing: 0, bad: 0, stale: 0, replay: 0 };
+let sigLoggedAt = 0;
+
+async function hmacKey(secret: string): Promise<CryptoKey> {
+  let key = sigKeys.get(secret);
+  if (!key) {
+    key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    if (sigKeys.size > 2000) sigKeys.clear();
+    sigKeys.set(secret, key);
+  }
+  return key;
+}
+
+function b64urlToBytes(s: string): Uint8Array<ArrayBuffer> | null {
+  if (!/^[\w-]{20,100}$/.test(s)) return null;
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+type SigResult = "ok" | "missing" | "bad" | "stale" | "replay";
+
+async function checkSignature(request: NextRequest): Promise<SigResult> {
+  const secret = request.cookies.get(CSRF_COOKIE)?.value;
+  const sig = request.headers.get(SIG_HEADER);
+  const ts = Number(request.headers.get(SIG_TS_HEADER));
+  const nonce = request.headers.get(SIG_NONCE_HEADER) || "";
+  if (!secret || !sig || !ts || !nonce) return "missing";
+  const now = Date.now();
+  if (!Number.isFinite(ts) || Math.abs(now - ts) > SIG_WINDOW_MS) return "stale";
+  if (!/^[\w-]{8,64}$/.test(nonce)) return "bad";
+  const bytes = b64urlToBytes(sig);
+  if (!bytes) return "bad";
+  const { pathname, search } = request.nextUrl;
+  const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), bytes, new TextEncoder().encode(signatureBase(request.method, `${pathname}${search}`, ts, nonce)));
+  if (!valid) return "bad";
+  if (seenNonces.has(nonce)) return "replay";
+  seenNonces.set(nonce, now);
+  if (seenNonces.size > 20_000) {
+    for (const [n, at] of seenNonces) { if (now - at > SIG_WINDOW_MS) seenNonces.delete(n); }
+  }
+  return "ok";
+}
+
+function noteSignature(result: SigResult) {
+  sigStats[result] += 1;
+  const now = Date.now();
+  if (result !== "ok" && now - sigLoggedAt > 60_000) {
+    sigLoggedAt = now;
+    console.warn(`[api-sig] ${JSON.stringify(sigStats)}`); // chi so dem - khong IP / URL / noi dung
+  }
 }
 
 /** Man hinh 429 cho trang: tieng Viet, tu tai lai khi het han (meta refresh - khong can script). */
@@ -150,10 +258,18 @@ const INSTABOX_WEBHOOK = "/api/webhooks/instabox";
 const CRON_PREFIX = "/api/cron/";
 // Bao cao vi pham CSP: trinh duyet tu gui (khong co header tuy bien / CSRF) -> route chi ghi log, gioi han kich thuoc
 const CSP_REPORT = "/api/csp-report";
+// Link xac nhan / huy ban tin (GET ?token=): nguoi dung bam tu Telegram / ung dung email -> dieu huong cheo trang,
+// khong co header tuy bien -> bo qua kiem tra trinh duyet; route tu kiem token 32 byte (sai -> 404, khong ghi gi).
+const SUBSCRIBE_LINKS = new Set(["/api/subscribe/confirm", "/api/subscribe/huy"]);
+// Webhook thanh toan (khung, TAT mac dinh qua PAYMENT_WEBHOOK_ENABLED): may-goi-may -> route tu xac thuc token / HMAC,
+// chua bat -> 404. Van chiu rate limit theo IP + route.
+const PAYMENT_WEBHOOK = "/api/payment/webhook";
 const WATCH_PARTY = "/api/watch-party";
 const INSTABOX = "/api/instabox";
 const SANDBOX = "/api/admin/sandbox/"; // Trinh gia lap (chi admin) - chung bucket admintool voi /api/instabox
-const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi VIP / admin) - cung bucket admintool
+const PHONE_CLOUD = "/api/phone/cloud"; // Dien thoai ao -> Cloud Android (chi admin / nguoi co ma rieng) - cung bucket admintool
+const PHONE_ACCESS = "/api/phone/access"; // Nhap ma rieng mo Cloud Android - bucket admintool (chong do ma)
+const PHONE_COOKIE = "atf_phone";
 const AFFILIATE_ADMIN = "/api/admin/affiliate"; // Quan ly Goc Deal + /autofill (chi admin) - cung bucket admintool
 const SYNC = "/api/sync";
 // Trang chay EmulatorJS trong iframe sandbox (origin rieng) - route tu dat CSP rieng cua no
@@ -224,6 +340,44 @@ function buildCsp(nonce: string, plainLocal = false): string {
   ].join("; ");
 }
 
+// Chinh sach DICH (Report-Only): host CHINH XAC thay cho wildcard https:. Trinh duyet chi BAO CAO vi pham ve /api/csp-report
+// (khong chan) -> do du lieu that truoc khi siet chinh sach dang thi hanh. Luu y: luong IPTV / file video cua nguoi dung
+// den tu hang nghin CDN khong liet ke duoc -> media-src / connect-src cua chinh sach dich se bao cao cac host do (du kien).
+const FRAME_HOSTS = [
+  "https://www.youtube-nocookie.com", // trinh nhung YouTube chinh thuc (Rap phim, trinh phat da nang)
+  "https://www.tiktok.com", // trinh nhung TikTok chinh thuc
+  "https://drive.google.com", // xem truoc Google Drive (trinh phat da nang)
+  "https://dashboard.instabox.sh", // Cloud Android / trinh gia lap (chi admin / ma rieng)
+];
+const CONNECT_HOSTS = [
+  "https://iptv-org.github.io", "https://cdn.jsdelivr.net", "https://raw.githubusercontent.com", // playlist kenh TV
+  "https://archive.org", "https://*.archive.org", // Kho phim mo (Internet Archive)
+  "https://test-streams.mux.dev", "https://bitdash-a.akamaihd.net", "https://demo.unified-streaming.com", "https://commondatastorage.googleapis.com", // phim mo chon loc
+];
+const MEDIA_HOSTS = ["https://archive.org", "https://*.archive.org", "https://test-streams.mux.dev", "https://bitdash-a.akamaihd.net", "https://demo.unified-streaming.com", "https://commondatastorage.googleapis.com"];
+
+function buildTargetCsp(nonce: string, plainLocal = false): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${CONNECT_HOSTS.join(" ")}`,
+    `media-src 'self' blob: ${MEDIA_HOSTS.join(" ")}`,
+    `frame-src 'self' ${FRAME_HOSTS.join(" ")}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(plainLocal ? [] : ["upgrade-insecure-requests"]),
+    `report-uri ${CSP_REPORT}`,
+    "report-to csp-endpoint",
+  ].join("; ");
+}
+
 // Trusted Types o che do CHI BAO CAO: ghi nhan moi cho gan chuoi vao "sink" DOM nguy hiem (innerHTML, script.src...)
 // ma khong chan gi -> du lieu de bat require-trusted-types-for that su sau nay ma khong lam vo trang.
 const TRUSTED_TYPES_REPORT_ONLY = `require-trusted-types-for 'script'; report-uri ${CSP_REPORT}; report-to csp-endpoint`;
@@ -237,7 +391,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const bucket: Bucket = !isApi ? "page"
     : pathname === CSP_REPORT ? "report"
     : pathname === WATCH_PARTY ? "party"
-    : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool"
+    : pathname === INSTABOX || pathname.startsWith(SANDBOX) || pathname === PHONE_CLOUD || pathname === PHONE_ACCESS || pathname === AFFILIATE_ADMIN || pathname.startsWith(`${AFFILIATE_ADMIN}/`) ? "admintool"
     : "main";
   const limit = await rateLimit(clientIp(request), event, bucket);
   const rlHeaders = rateLimitHeaders(limit);
@@ -266,25 +420,49 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // 3. API: chan bot / request chéo trang
   if (isApi) {
+    // 1b. Gioi han theo IP + route (sau bucket chung) - bo qua may-goi-may (webhook / cron / bao cao CSP: co bucket rieng)
+    if (bucket === "main" && !pathname.startsWith(CRON_PREFIX) && pathname !== TELEGRAM_WEBHOOK && pathname !== INSTABOX_WEBHOOK) {
+      const per = await routeLimit(clientIp(request), pathname, request.method, event);
+      if (per && !per.success) {
+        const retryAfter = String(Math.max(1, Math.ceil((per.reset - Date.now()) / 1000)));
+        return denyApi(429, "Too Many Requests – thử lại sau ít phút.", { ...rateLimitHeaders(per), "Retry-After": retryAfter, "Cache-Control": "no-store" });
+      }
+    }
+    // Than request qua lon -> 413 truoc khi ton function (route van tu doc gioi han thuc te - chunked)
+    if (!BIG_BODY_ROUTES.has(pathname) && Number(request.headers.get("content-length") || 0) > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "Dữ liệu gửi lên quá lớn.", code: "payload_too_large" }, { status: 413, headers: { "Cache-Control": "no-store" } });
+    }
     // Quyen admin (GitHub Actions, ghi Turso) kiem tra trong tung route (requireAdmin) - tang server.
     // Webhook Telegram: request tu server Telegram (khong UA trinh duyet / Origin / custom header) ->
     // bo qua kiem tra trinh duyet; route tu xac thuc header X-Telegram-Bot-Api-Secret-Token.
     // Cron (/api/cron/*): goi tu GitHub Actions bang curl -> cung bo qua kiem tra trinh duyet; thieu / sai
     // token Bearer -> route tra 401 (so sanh hang thoi gian). Van chiu rate limit theo IP o buoc 1.
     // Webhook InstaBox: tuong tu - route kiem chu ky webhook-signature (sai / thieu / qua 5 phut -> 401).
-    const machine = pathname === TELEGRAM_WEBHOOK || pathname === INSTABOX_WEBHOOK || pathname === CSP_REPORT || pathname.startsWith(CRON_PREFIX);
+    const machine =
+      pathname === TELEGRAM_WEBHOOK ||
+      pathname === INSTABOX_WEBHOOK ||
+      pathname === CSP_REPORT ||
+      pathname === PAYMENT_WEBHOOK ||
+      pathname.startsWith(CRON_PREFIX) ||
+      (SUBSCRIBE_LINKS.has(pathname) && (request.method === "GET" || request.method === "HEAD"));
     let denied = machine ? null : checkApiRequest(request);
-    // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi VIP / admin.
-    // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
-    // Quyen that (VIP con han / admin) duoc route kiem tra lai tu Turso.
-    if (!denied && pathname === SYNC && request.nextUrl.searchParams.get("scope") !== "public" && !request.cookies.get(SESSION_COOKIE)?.value) {
-      denied = denyApi(403, "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.");
+    // Chu ky client: chi kiem request thay doi du lieu tu trinh duyet (GET khong ky de cache / ETag hoat dong binh thuong)
+    if (!denied && !machine && request.method !== "GET" && request.method !== "HEAD" && request.cookies.get(CSRF_COOKIE)?.value) {
+      const sig = await checkSignature(request);
+      noteSignature(sig);
+      if (sig !== "ok" && process.env.API_SIG_ENFORCE === "1") denied = denyApi(403, "Phiên làm việc đã cũ – hãy tải lại trang.");
     }
-    // Cloud Android: khach (khong cookie phien) -> 403 ngay tai edge, khong ton function / goi InstaBox.
-    // VIP con han / admin duoc route kiem tra lai (Turso + cookie ky HMAC).
-    if (!denied && pathname === PHONE_CLOUD && !request.cookies.get(SESSION_COOKIE)?.value) {
+    // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi thanh vien da duyet / admin.
+    // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.
+    // Quyen that (da duoc admin duyet / admin) duoc route kiem tra lai tu Turso.
+    if (!denied && pathname === SYNC && request.nextUrl.searchParams.get("scope") !== "public" && !request.cookies.get(SESSION_COOKIE)?.value) {
+      denied = denyApi(403, "Lưu dữ liệu lên Cloud cần tài khoản được admin duyệt – đăng ký tại /tai-khoan.");
+    }
+    // Cloud Android: khong cookie phien lan cookie ma rieng -> 403 ngay tai edge, khong ton function / goi InstaBox.
+    // Quyen that (admin / ma rieng con hieu luc) duoc route kiem tra lai (cookie ky HMAC).
+    if (!denied && pathname === PHONE_CLOUD && !request.cookies.get(SESSION_COOKIE)?.value && !request.cookies.get(PHONE_COOKIE)?.value) {
       denied = NextResponse.json(
-        { error: "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing.", code: "vip_required" },
+        { error: "Cloud Android chỉ dành cho admin hoặc người có mã truy cập riêng.", code: "phone_locked" },
         { status: 403, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -313,7 +491,9 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("Content-Security-Policy", csp);
-  res.headers.set("Content-Security-Policy-Report-Only", TRUSTED_TYPES_REPORT_ONLY);
+  const plainLocal = request.nextUrl.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(request.nextUrl.hostname);
+  // Nhieu chinh sach Report-Only trong 1 header: phan tach bang dau phay (CSP3 §3.1)
+  res.headers.set("Content-Security-Policy-Report-Only", `${buildTargetCsp(nonce, plainLocal)}, ${TRUSTED_TYPES_REPORT_ONLY}`);
   res.headers.set("Reporting-Endpoints", `csp-endpoint="${request.nextUrl.origin}${CSP_REPORT}"`);
   for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
   return res;

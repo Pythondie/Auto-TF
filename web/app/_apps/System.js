@@ -19,7 +19,7 @@ const fmtBytes = (n) => {
   if (!n) return "0 B";
   const u = ["B", "KB", "MB", "GB"];
   const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
+  return `${(n / 1024 ** i).toLocaleString("vi-VN", { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
 };
 
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—");
@@ -282,11 +282,10 @@ export default function System({ active, payload }) {
               )}
 
               {health.payments && (
-                <Card icon={Gem} title="VIP · Chuyển khoản VietQR" badge={!health.payments.configured ? <Badge warn>Chưa cấu hình</Badge> : health.payments.ok ? <Badge ok>Sẵn sàng</Badge> : <Badge warn>Webhook lỗi</Badge>}>
-                  {health.payments.configured && <Row label="Nhận tiền">{health.payments.bank} {health.payments.account} · {health.payments.accountName}</Row>}
-                  <Row label="Giá">{Number(health.payments.amount).toLocaleString("vi-VN")}đ / {health.payments.days} ngày</Row>
+                <Card icon={Gem} title="Thành viên · Quyên góp" badge={health.payments.ok ? <Badge ok>Sẵn sàng</Badge> : <Badge warn>Webhook lỗi</Badge>}>
+                  <Row label="Nhận ủng hộ">{health.payments.configured ? `${health.payments.bank} ${health.payments.account} · ${health.payments.accountName}` : "Chưa cấu hình"}</Row>
                   <Row label="Webhook Telegram">{health.payments.webhook.ok ? "OK" : "Chưa hoạt động"}{health.payments.webhook.pending ? ` · ${health.payments.webhook.pending} update tồn` : ""}</Row>
-                  {health.payments.stats && <Row label="Thành viên / VIP">{health.payments.stats.users} / {health.payments.stats.vip} · chờ duyệt {health.payments.stats.pending}</Row>}
+                  {health.payments.stats && <Row label="Tài khoản / đã duyệt">{health.payments.stats.users} / {health.payments.stats.approved} · chờ duyệt {health.payments.stats.pending}</Row>}
                   <Problem error={health.payments.error || health.payments.webhook.error} />
                 </Card>
               )}

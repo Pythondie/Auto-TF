@@ -3,7 +3,7 @@
 // Khoi giao dien dung chung cho cac muc Huyen hoc (Tu vi, Ngay tot, Hop tuoi, Giai mong, Nhat ky...)
 // + hook goi AI theo loai (luot rieng tung loai qua /api/tarot { kind }).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Crown, Loader2, RotateCcw, WandSparkles } from "lucide-react";
+import { UserCheck, Loader2, RotateCcw, WandSparkles } from "lucide-react";
 import { profile as buildProfile } from "@/lib/tuvi";
 import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
@@ -125,8 +125,8 @@ export function AiActions({ k, onRun, label, againLabel, disabled = false, humor
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {k.exhausted ? (
-        <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })}>
-          <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Dùng tiếp với VIP
+        <a href="/tai-khoan" className={buttonClass({ variant: "primary", size: "sm" })}>
+          <UserCheck className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Đăng ký tài khoản
         </a>
       ) : (
         <Button size="sm" variant="primary" icon={WandSparkles} busy={k.ai.status === "loading"} disabled={disabled} onClick={onRun} data-testid={testId}>
@@ -167,7 +167,7 @@ export function AiStatus({ k, onRetry, loadingText = "AI đang luận giải…"
     <div role="alert" className="rounded-2xl border border-blood-500/30 bg-blood-500/[0.06] px-4 py-3 text-sm text-red-200">
       {k.ai.error}
       {k.ai.code === "quota_exceeded" ? (
-        <a href="/pricing" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}><Crown className="size-4" aria-hidden="true" /> Xem gói VIP</a>
+        <a href="/tai-khoan" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}><UserCheck className="size-4" aria-hidden="true" /> Tài khoản</a>
       ) : (
         <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={onRetry}>Thử lại</Button>
       )}

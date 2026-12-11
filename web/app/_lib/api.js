@@ -1,5 +1,6 @@
 // API client phia trinh duyet: custom header chong bot + CSRF token (chi giu trong bo nho).
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
+import { signRequest } from "@/lib/api-sig";
 
 let csrfToken = null;
 
@@ -17,6 +18,12 @@ async function send(path, init) {
 }
 
 async function request(path, options) {
+  const method = (options.method || "GET").toUpperCase();
+  // Ky request thay doi du lieu (HMAC bang token CSRF, nonce + timestamp) - server dang o che do chi ghi nhan
+  let sig = {};
+  if (csrfToken && method !== "GET" && method !== "HEAD") {
+    try { sig = await signRequest(csrfToken, method, path); } catch { /* Web Crypto loi -> gui khong chu ky */ }
+  }
   const res = await send(path, {
     ...options,
     credentials: "same-origin",
@@ -25,6 +32,7 @@ async function request(path, options) {
       "Content-Type": "application/json",
       [CLIENT_HEADER]: CLIENT_HEADER_VALUE,
       ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
+      ...sig,
       ...(options.headers || {}),
     },
   });

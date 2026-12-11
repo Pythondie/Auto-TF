@@ -1,0 +1,86 @@
+{
+  "at": "2026-12-10T16:58:55.305Z",
+  "checks": [
+    {
+      "name": "1. Token cron sai → 401, không gửi",
+      "ok": true,
+      "detail": "HTTP 401, tin gửi thêm 0"
+    },
+    {
+      "name": "2a. /start nhantin → 'pending' + nút xác nhận",
+      "ok": true,
+      "detail": "status=pending, callback=sb_…(46 byte)"
+    },
+    {
+      "name": "3a. Người khác bấm nút (tin chuyển tiếp) → từ chối, vẫn 'pending'",
+      "ok": true,
+      "detail": "status=pending"
+    },
+    {
+      "name": "3b. Chủ chat bấm “Xác nhận nhận tin” → 'active'",
+      "ok": true,
+      "detail": "status=active, confirmed_at=1796921934934"
+    },
+    {
+      "name": "4a. POST /api/subscribe email → 'pending' + thư xác nhận",
+      "ok": true,
+      "detail": "HTTP 200, status=pending, link=có"
+    },
+    {
+      "name": "4b. POST /api/subscribe thiếu header trình duyệt → 403",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "4c. Bấm link xác nhận từ ứng dụng email → 303 /nhan-tin, 'active'",
+      "ok": true,
+      "detail": "HTTP 303 → /nhan-tin?trang-thai=da-xac-nhan, status=active"
+    },
+    {
+      "name": "5. Token sai (xác nhận / huỷ / webhook) → 404/404/404/401, không gửi gì",
+      "ok": true,
+      "detail": "404/404/404/401"
+    },
+    {
+      "name": "6. Cron lần 1 → gửi người active, bỏ qua 'pending'; tin 5–8 dòng có link huỷ",
+      "ok": true,
+      "detail": "HTTP 200, sent=2 gone=1 skipped=0, tin 6 dòng, email có link huỷ=true"
+    },
+    {
+      "name": "9. Người nhận chặn bot (Telegram 403) → 'unsubscribed'",
+      "ok": true,
+      "detail": "status=unsubscribed"
+    },
+    {
+      "name": "7. Cron lần 2 cùng ngày → “skip: already sent”, 0 tin trùng",
+      "ok": true,
+      "detail": "HTTP 200, log=\"skip: already sent (2/2 người đã nhận ngày 2026-12-10)\""
+    },
+    {
+      "name": "10. /homnay → gửi lại bản hôm nay theo yêu cầu",
+      "ok": true,
+      "detail": "6 dòng"
+    },
+    {
+      "name": "8a. /huy (Telegram) + link huỷ (email) → 'unsubscribed'",
+      "ok": true,
+      "detail": "tg=unsubscribed, email=unsubscribed, link HTTP 303"
+    },
+    {
+      "name": "8b. Cron “hôm sau” → không gửi cho người đã huỷ",
+      "ok": true,
+      "detail": "HTTP 200, tin thêm=0, thư thêm=0"
+    },
+    {
+      "name": "9b. Chặn bot (my_chat_member kicked) → 'unsubscribed'",
+      "ok": true,
+      "detail": "status=unsubscribed"
+    }
+  ],
+  "summary": {
+    "sentFirstRun": 2,
+    "skipDuplicate": true,
+    "digestLines": 6,
+    "digestSample": "☀️ <b>Bản tin sáng 10/12/2026</b>\n• Vàng miếng SJC (PNJ): mua 132,5 triệu · bán 136,5 triệu đ/lượng\n• USD/VND (Vietcombank): mua chuyển khoản 25.760 · bán 26.140 đ\n• Lãi suất tiết kiệm cao nhất: 5,5%/năm – VietinBank, kỳ hạn 24 tháng (tại quầy)\nChi tiết: http://localhost:3100/gia-vang/vang-mieng-sjc\n<i>Huỷ nhận tin: gõ /huy hoặc mở http://localhost:3100/api/subscribe/huy?token=V949fctc5hWadLq6kocaUMP-e4I2iZ7kW4mBbfHB9uI</i>"
+  }
+}

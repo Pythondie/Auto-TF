@@ -28,7 +28,7 @@ export default function Tooltip({ label, side = "top", className = "", children 
       onBlur={() => setHidden(false)}
     >
       {child}
-      <span role="tooltip" id={id} data-side={side} className="ui-tip">{label}</span>
+      <span role="tooltip" id={id} data-side={side} className="ui-tip lg lg-solid">{label}</span>
     </span>
   );
 }

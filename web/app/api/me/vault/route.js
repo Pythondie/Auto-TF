@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbConfigured } from "@/lib/db";
-import { MemberError, VAULT_MAX_BYTES, readUserVault, requireVip, writeUserVault } from "@/lib/members";
+import { MemberError, VAULT_MAX_BYTES, readUserVault, requireApproved, writeUserVault } from "@/lib/members";
 import { guardMutation, guardRead } from "@/lib/server";
 import { VaultError, parseBackup } from "@/lib/vault-schema";
 
@@ -16,14 +16,14 @@ function dbFail(err, label) {
   return fail(503, "Không kết nối được Turso – thử lại sau.");
 }
 
-/** VIP: tai ban sao luu Cloud (phim / bookmark / lich su da luu tren trinh duyet). */
+/** Thanh vien da duyet: tai ban sao luu Cloud (phim / bookmark / lich su da luu tren trinh duyet). */
 export async function GET(request) {
   const denied = guardRead(request);
   if (denied) return denied;
   if (!dbConfigured()) return fail(503, "Chưa cấu hình Turso");
   try {
-    const { access, denied: notVip } = await requireVip(request);
-    if (notVip) return notVip;
+    const { access, denied: notApproved } = await requireApproved(request);
+    if (notApproved) return notApproved;
     const saved = await readUserVault(access.user.id);
     if (!saved) return NextResponse.json({ empty: true }, { headers: NO_STORE });
     const { tables, skipped } = parseBackup({ tables: saved.tables }); // kiem tra lai truoc khi tra ve
@@ -33,7 +33,7 @@ export async function GET(request) {
   }
 }
 
-/** VIP: ghi de ban sao luu Cloud bang du lieu hien co tren trinh duyet (chi khi bam nut). */
+/** Thanh vien da duyet: ghi de ban sao luu Cloud bang du lieu hien co tren trinh duyet (chi khi bam nut). */
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
@@ -41,8 +41,8 @@ export async function POST(request) {
   const raw = await request.text();
   if (raw.length > VAULT_MAX_BYTES * 2) return fail(413, `Dữ liệu quá lớn (tối đa ${VAULT_MAX_BYTES / 1024} KB)`);
   try {
-    const { access, denied: notVip } = await requireVip(request);
-    if (notVip) return notVip;
+    const { access, denied: notApproved } = await requireApproved(request);
+    if (notApproved) return notApproved;
     let parsed;
     try {
       parsed = parseBackup(raw);

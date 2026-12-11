@@ -1,11 +1,11 @@
 "use client";
 
-// Tram Game (VIP): nguoi choi chon ROM tren may -> iframe sandbox /arcade/play (origin rieng "null")
+// Tram Game (mo cho moi nguoi): nguoi choi chon ROM tren may -> iframe sandbox /arcade/play (origin rieng "null")
 // moi duoc gan vao trang (lazy) -> iframe tu nap EmulatorJS tu CDN -> nhan ROM qua postMessage.
 // Truoc khi bam "Choi", trang KHONG tai bat ky byte EmulatorJS nao.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, FileUp, Gamepad2, Keyboard, Loader2, Maximize2, MousePointerClick, Play, RotateCcw, ShieldCheck } from "lucide-react";
-import { GLASS_SURFACE, GlassLayers } from "../../_components/GlassPanel";
+import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
 import { ARCADE_ACCEPT, ARCADE_MAX_BYTES, ARCADE_MSG, ARCADE_SYSTEMS, ROM_HEADER_BYTES, guessCore, systemOf, validateRom } from "@/lib/arcade";
 import VirtualPad from "./VirtualPad";
 import Button from "../../_ui/Button";
@@ -16,7 +16,7 @@ const INTERACTIVE = "input, select, textarea, button, a[href], [contenteditable=
 // Phim game (mui ten, Space, Enter...) - chan cuon trang khi da chuyen vao game
 const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab"]);
 
-const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Thiet bi cam ung / man hinh hep -> bat tay cam ao (UA di dong, iPadOS, con tro tho hoac < 768px). */
 function detectTouch() {
@@ -29,30 +29,9 @@ function detectTouch() {
 
 function Panel({ className = "", children }) {
   return (
-    <div className={`${GLASS_SURFACE} rounded-3xl ${className}`}>
-      <GlassLayers />
+    <div className={`${GLASS_PANEL} rounded-[var(--glass-radius-lg)] ${className}`}>
+      <GlassShellLayers />
       <div className="relative z-10">{children}</div>
-    </div>
-  );
-}
-
-/** Ban xem truoc (bi lam mo) tren man hinh khoa. Thuan - khong state. */
-export function ArcadeTeaser() {
-  return (
-    <div className="grid gap-4 p-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(ellipse_at_center,var(--color-ink-700),var(--color-ink-950)_70%)]">
-        <div className="grid grid-cols-8 gap-1 opacity-70">
-          {Array.from({ length: 48 }, (_, i) => (
-            <span key={i} className={`size-5 rounded-sm ${i % 7 === 0 ? "bg-accent-300/70" : i % 5 === 0 ? "bg-rose-400/60" : i % 3 === 0 ? "bg-violet-400/50" : "bg-white/10"}`} />
-          ))}
-        </div>
-        <Gamepad2 className="absolute bottom-6 right-6 size-10 text-accent-200/60" />
-      </div>
-      <div className="space-y-2">
-        {ARCADE_SYSTEMS.slice(0, 7).map((s) => (
-          <div key={s.core} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-stone-300">{s.label}</div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -229,7 +208,7 @@ export default function ArcadeView() {
 
           {session && phase === "loading" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-xs text-stone-300 backdrop-blur">
+              <span className="inline-flex items-center gap-2 lg-chip rounded-full px-3 py-1.5 text-xs text-stone-200">
                 <Loader2 className="size-3.5 animate-spin" /> Đang tải trình giả lập {system?.label}…
               </span>
             </div>
@@ -239,9 +218,9 @@ export default function ArcadeView() {
 
           {/* Loi: thay man hinh den bang thong bao ro rang */}
           {session && phase === "error" && (
-            <div data-testid="arcade-stage-error" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-6 backdrop-blur-md">
-              <div className={`${GLASS_SURFACE} max-w-sm rounded-3xl p-6 text-center`}>
-                <GlassLayers />
+            <div data-testid="arcade-stage-error" className="absolute inset-0 z-30 grid place-items-center lg-scrim bg-black/70 p-6">
+              <div className={`${GLASS_PANEL} max-w-sm rounded-[var(--glass-radius-lg)] p-6 text-center`}>
+                <GlassShellLayers />
                 <div className="relative z-10">
                   <ErrorState
                     compact

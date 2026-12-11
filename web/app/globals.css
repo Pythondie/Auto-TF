@@ -2,6 +2,7 @@
 @import "./fonts.css";
 @import "./theme-tokens.css";
 @import "./themes.css";
+@import "./glass.css";
 
 /* ==========================================================================
    DESIGN SYSTEM — moi gia tri lay tu bien CSS (theme ghi de tren <html data-theme>)
@@ -160,6 +161,11 @@
   .font-display {
     letter-spacing: var(--display-tracking);
   }
+  /* Tieu de trang huong dan / sanh: Cormorant Garamond co dinh (noi dung dai van la Inter qua --font-sans) */
+  .font-heading {
+    font-family: "Cormorant Garamond Variable", "Cormorant Garamond", Garamond, "Times New Roman", serif;
+    letter-spacing: -0.01em;
+  }
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "zero" 0, "calt" 1;
@@ -185,8 +191,9 @@
   --shadow-float: 0 30px 80px -24px rgb(var(--shade) / 0.9), 0 0 0 1px var(--hairline);
 }
 
+/* Signature "modal morph": giot kinh phong ra tu bo goc tron hon (+12px) ve ban kinh token (border-radius chi repaint) */
 @keyframes ui-modal-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.92); }
+  from { opacity: 0; transform: translateY(10px) scale(0.92); border-radius: calc(var(--glass-radius-lg) + 12px); }
   40% { opacity: 1; }
 }
 @keyframes ui-modal-out {
@@ -208,20 +215,16 @@
 /* ---- Primitives (_ui/*): Modal, Tooltip, Skeleton, Toast ---- */
 @layer components {
   /* Modal = <dialog> goc (top layer, inert nen, Esc) + bay focus trong Modal.js */
+  /* Vat lieu kinh level 3 (.lg .lg-3 - glass.css) gan trong Modal.js; o day chi bo cuc + vi tri top layer */
   .ui-dialog {
+    position: fixed;
     margin: auto;
     max-height: min(85dvh, 44rem);
     width: min(calc(100vw - 2rem), var(--ui-dialog-w, 28rem));
     padding: 0;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-panel);
-    /* Kinh long: lop sang mep tren + nen mo (giu du dac de chu doc ro tren moi nen) */
-    background:
-      linear-gradient(180deg, rgb(var(--lg-spec) / var(--lg-sheen)), transparent 120px),
-      color-mix(in srgb, var(--color-ink-900) 84%, transparent);
+    border: 0;
+    border-radius: var(--glass-radius-lg);
     color: var(--color-stone-200);
-    box-shadow: var(--lg-inset), var(--shadow-float);
-    backdrop-filter: blur(var(--blur-2xl)) saturate(1.8);
     overflow: hidden;
     transform-origin: 50% 60%;
   }
@@ -230,8 +233,7 @@
   .ui-dialog[open] { animation: ui-modal-in 460ms var(--ease-spring); }
   .ui-dialog[data-closing] { animation: ui-modal-out 160ms var(--ease-standard) forwards; }
   .ui-dialog::backdrop {
-    background: rgb(var(--shade) / 0.45);
-    backdrop-filter: blur(4px) saturate(1.2);
+    background: rgb(var(--shade) / 0.55);
     animation: fade-in 200ms var(--ease-standard);
   }
   .ui-dialog[data-closing]::backdrop { animation: ui-fade-out 160ms var(--ease-standard) forwards; }
@@ -244,16 +246,12 @@
     width: max-content;
     max-width: 16rem;
     padding: 0.25rem 0.5rem;
-    border: 1px solid var(--glass-border);
-    border-radius: calc(var(--radius-lg) + 4px);
-    background: color-mix(in srgb, var(--color-ink-950) 86%, transparent);
-    backdrop-filter: blur(12px) saturate(1.8);
+    border-radius: calc(var(--radius-lg) + 4px); /* vat lieu: .lg .lg-solid (Tooltip.js) */
     color: var(--color-stone-100);
     font-size: var(--text-xs);
     line-height: 1.5;
     white-space: pre-line; /* noi dung nhieu dong (\n) - vd. danh sach mirror da thu */
     overflow-wrap: anywhere; /* URL dai khong tran khung */
-    box-shadow: var(--lg-inset), var(--shadow-soft);
     opacity: 0;
     visibility: hidden;
     transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard), visibility 0s linear 150ms;
@@ -334,42 +332,15 @@
   animation-timing-function: var(--ease-standard);
 }
 
-/* ==========================================================================
-   Liquid Glass (cam hung macOS 26 / iOS 26): kinh trong, bat sang mep tren (specular), vien khuc xa sang o
-   2 goc doi dien, bong trong mem -> cam giac "giot kinh" day. Mau sac van theo theme (--lg-spec = mau anh
-   sang phan chieu cua theme; --lg-sheen = do bong lop phu tren). Khai bao tren MOI phan tu co data-theme ->
-   the xem truoc theme (ThemeSwitcher, /gioi-thieu) tinh dung mau cua chinh no.
-   ========================================================================== */
-:root, [data-theme] {
-  --lg-inset:
-    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.32),
-    inset 0 -1px 0 0 rgb(var(--lg-spec) / 0.09),
-    inset 0 0 0 1px rgb(var(--lg-spec) / 0.04),
-    inset 0 14px 24px -18px rgb(var(--lg-spec) / 0.2),
-    /* hoi tu anh sang o day (caustic) - nhu giot nuoc gom sang xuong duoi */
-    inset 0 -14px 22px -18px rgb(var(--lg-spec) / 0.12);
-  --lg-drop: 0 18px 50px -22px rgb(var(--shade) / 0.85), 0 2px 6px -2px rgb(var(--shade) / 0.35);
-}
+/* Vat lieu Liquid Glass (token, 7 lop, fallback): app/glass.css. */
 
 /* Vien phat sang mong + kinh long - theo theme. @utility -> dung duoc hover: / group-hover: */
 @utility neon-frame {
-  box-shadow: var(--lg-inset), var(--frame-shadow);
+  box-shadow: var(--glass-bevel), var(--frame-shadow);
 }
 @utility neon-frame-active {
-  box-shadow: var(--lg-inset), var(--frame-shadow-active);
+  box-shadow: var(--glass-bevel), var(--frame-shadow-active);
 }
-/* Hover icon: phong 1.05 + glow, nay nhe kieu lo xo (macOS) */
-@utility lift-glow {
-  transition: scale 420ms var(--ease-spring), box-shadow 220ms var(--ease-standard), border-color 220ms var(--ease-standard);
-  &:hover, &:focus-visible {
-    scale: 1.05;
-    box-shadow: var(--frame-shadow-active);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &:hover, &:focus-visible { scale: none; }
-  }
-}
-
 /* ==========================================================================
    Components
    ========================================================================== */
@@ -409,33 +380,6 @@
     text-shadow: var(--clock-glow);
   }
 
-  .glass-specular {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: radial-gradient(
-      320px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
-      color-mix(in srgb, var(--color-white) 7%, transparent),
-      transparent 65%
-    );
-    pointer-events: none;
-  }
-
-  /* Kinh: nen theo --glass-bg (theme / VIP), lop duoi theo "den" cua theme (giay sang o Co Tu) */
-  /* Kinh long: lop bong tren (sheen) mo dan + sac theme rat nhe + lop toi phia duoi giu tuong phan chu */
-  .glass-fill {
-    background:
-      linear-gradient(180deg, rgb(var(--lg-spec) / var(--lg-sheen)), transparent 46%),
-      linear-gradient(var(--lg-tint), var(--lg-tint)),
-      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 40%, transparent));
-  }
-  .glass-fill-strong {
-    background:
-      linear-gradient(180deg, rgb(var(--lg-spec) / calc(var(--lg-sheen) * 0.8)), transparent 140px),
-      linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--color-black) 76%, transparent)),
-      linear-gradient(color-mix(in srgb, var(--color-ink-950) 50%, transparent), color-mix(in srgb, var(--color-ink-950) 50%, transparent));
-  }
-
   .gold-hairline {
     position: absolute;
     inset: 0 0 auto 0;
@@ -467,8 +411,7 @@
       inset 0 1px 0 color-mix(in srgb, var(--color-white) 32%, transparent),
       inset 0 -8px 16px -10px rgb(var(--shade) / 0.55),
       0 12px 26px -14px rgb(var(--shade) / 0.9);
-    -webkit-backdrop-filter: blur(14px) saturate(1.6);
-    backdrop-filter: blur(14px) saturate(1.6);
+    /* KHONG backdrop-filter: nut nam tren canvas game ve lai 60 khung/giay -> moi nut blur = raster lai lien tuc */
     text-shadow: 0 1px 2px rgb(var(--shade) / 0.6);
     transition: transform 90ms ease, box-shadow 120ms ease, background-color 120ms ease, border-color 120ms ease;
     -webkit-tap-highlight-color: transparent;
@@ -489,51 +432,6 @@
   .pad-arrow-down { border-top-color: var(--color-stone-100); margin-top: 6px; }
   .pad-arrow-left { border-right-color: var(--color-stone-100); margin-right: 6px; }
   .pad-arrow-right { border-left-color: var(--color-stone-100); margin-left: 6px; }
-
-  /* Specular: vet sang manh sac net o mep tren + vom sang cong (anh sang di qua mat kinh cong) */
-  .glass-edge {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 72px;
-    border-radius: inherit;
-    background:
-      linear-gradient(90deg, transparent 4%, rgb(var(--lg-spec) / 0.5) 28%, rgb(var(--lg-spec) / 0.75) 50%, rgb(var(--lg-spec) / 0.5) 72%, transparent 96%) top / 100% 1px no-repeat,
-      radial-gradient(130% 100% at 50% -38%, rgb(var(--lg-spec) / 0.11), transparent 62%);
-    pointer-events: none;
-  }
-
-  .glass-rim {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    /* Vien khuc xa: sang o goc tren-trai + duoi-phai (nhu kinh day bat anh sang), mo o giua */
-    background:
-      linear-gradient(135deg, rgb(var(--lg-spec) / 0.55), rgb(var(--lg-spec) / 0.1) 24%, transparent 46%, transparent 62%, rgb(var(--lg-spec) / 0.08) 80%, rgb(var(--lg-spec) / 0.34)),
-      linear-gradient(180deg, var(--glass-border), color-mix(in srgb, var(--glass-border) 45%, transparent));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
-
-  .glass-rim-glow {
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    border-radius: inherit;
-    padding: 1px;
-    background: radial-gradient(
-      260px circle at calc((var(--px, 0) + 0.5) * 100%) calc((var(--py, 0) + 0.5) * 100%),
-      var(--glow-color),
-      color-mix(in srgb, var(--glow-color) 30%, transparent) 38%,
-      transparent 70%
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
 
   .hairline {
     height: 1px;
@@ -557,10 +455,6 @@
 
 /* Giam chuyen dong: tat hieu ung trang tri + rut ngan moi transition / animation */
 @media (prefers-reduced-motion: reduce) {
-  .glass-specular,
-  .glass-rim-glow {
-    display: none;
-  }
   .vip-badge,
   :root[data-theme="huyet-nguyet"] :is(h1, h2).font-display {
     animation: none;
@@ -576,26 +470,10 @@
   }
 }
 
-/* Kinh khuc xa "giot nuoc" (useLiquidRefraction - chi Chromium): nen gan trong suot de thay ro anh be cong
-   o vien, bong trong day hon (mep tren sang, day toi nhe) nhu mot giot nuoc lon. */
+/* SVG <defs> dung chung (#glass-refract - GlassDefs) */
 .lg-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
-.lg-clear {
-  --lg-inset:
-    inset 0 1px 0 0 rgb(var(--lg-spec) / 0.5),
-    inset 0 -1px 1px 0 rgb(var(--lg-spec) / 0.16),
-    inset 0 0 0 1px rgb(var(--lg-spec) / 0.07),
-    inset 0 12px 20px -14px rgb(var(--lg-spec) / 0.38),
-    inset 0 -12px 22px -16px rgb(var(--lg-spec) / 0.22);
-}
-.lg-clear.glass-fill {
-  background:
-    linear-gradient(180deg, rgb(var(--lg-spec) / calc(var(--lg-sheen) * 1.1)), transparent 48%),
-    linear-gradient(var(--lg-tint), var(--lg-tint)),
-    rgb(var(--shade) / 0.28); /* du toi de icon van ro khi Trai Dat sang nam ngay sau */
-}
-
 /* Nen dong (quang sang troi 70-95 giay) DUNG YEN toi khi trang tai xong + 2,5 giay (ThemeBoot dat data-ambient):
-   luc tai trang trinh duyet khong phai ve lai cac lop kinh backdrop-blur phia tren moi khung -> LCP / TBT tot hon. */
+   luc tai trang trinh duyet khong phai ve lai cac lop kinh (backdrop-filter) phia tren moi khung -> LCP / TBT tot hon. */
 :root:not([data-ambient]) .app-bg > * { animation-play-state: paused; }
 
 /* Hinh nen vu tru (SpaceBackground, WebGL) dang chay: tat cac lop nen CSS ben duoi (bi che het) cho do ton GPU */

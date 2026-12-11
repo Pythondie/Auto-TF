@@ -22,8 +22,11 @@ const PARTY_TICK_MS = 5000; // phong xem chung: host day / nguoi xem hoi moi 5 g
 const PARTY_DRIFT_S = 2; // lech qua 2 giay so voi host -> tua lai
 const PROGRESS_SAVE_MS = 5000; // luu vi tri xem toi da 1 lan / 5 giay
 
-/** VIP / admin mo khoa do phan giai cao + PiP. */
-export const isPremiumRole = (role) => role === "vip" || role === "admin";
+/**
+ * Do phan giai cao + PiP: mo cho MOI NGUOI (website da bo goi VIP). Giu ham + nhanh "goi mien phi" de admin
+ * co the gioi han lai sau nay ma khong phai viet lai trinh phat.
+ */
+export const isPremiumRole = (_role) => true;
 
 /** Muc HLS goi mien phi duoc xem (<= 720p). Khong co muc nao -> cho muc thap nhat. */
 function allowedLevels(list) {
@@ -59,13 +62,12 @@ function GlassNotice({ tone = "error", title, message, src, onRetry, children })
   const Icon = error ? AlertTriangle : FileWarning;
   return (
     <motion.div variants={fadeVariants} initial="hidden" animate="show" exit="exit" role={error ? "alert" : "status"}
-      className={`absolute inset-0 z-40 grid place-items-center overflow-y-auto p-4 backdrop-blur-xl ${error ? "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-blood-900)_55%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]" : "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-ink-800)_50%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]"}`}
+      className={`lg-scrim absolute inset-0 z-40 grid place-items-center overflow-y-auto p-4 ${error ? "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-blood-900)_55%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]" : "bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-ink-800)_50%,transparent),color-mix(in_srgb,var(--color-ink-950)_94%,transparent)_70%)]"}`}
     >
       <div className={`relative w-full max-w-md overflow-hidden rounded-2xl border bg-gradient-to-b p-5 text-center sm:p-6 ${error
         ? "border-rose-200/10 from-blood-950/80 to-ink-900/85 shadow-[0_0_60px_-18px_color-mix(in_srgb,var(--color-blood-500)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]"
         : "border-violet-200/10 from-ink-800/80 to-ink-950/85 shadow-[0_0_60px_-18px_color-mix(in_srgb,var(--color-violet-400)_45%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]"}`}
       >
-        <div aria-hidden="true" className="glass-edge" />
         <div className={`relative mx-auto grid size-11 place-items-center rounded-full border ${error ? "border-rose-300/25 bg-rose-500/10 text-rose-300 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-rose-500)_70%,transparent)]" : "border-violet-300/25 bg-violet-500/10 text-violet-200 shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--color-violet-400)_70%,transparent)]"}`}>
           <Icon className="size-5" />
         </div>
@@ -143,7 +145,7 @@ function CtrlButton({ label, onClick, active = false, children, ...props }) {
 function Menu({ id, title, children }) {
   return (
     <motion.div id={id} role="menu" aria-label={title} variants={popVariants} initial="hidden" animate="show" exit="exit"
-      className="absolute bottom-full right-0 z-50 mb-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-white/10 bg-ink-900/95 p-1.5 text-sm shadow-[0_20px_50px_-15px_rgb(var(--shade)/0.9)] backdrop-blur-xl"
+      className="lg lg-3 lg-solid absolute bottom-full right-0 z-50 mb-2 max-h-72 w-60 overflow-y-auto rounded-[var(--glass-radius)] p-1.5 text-sm"
     >
       <p className="px-3 pb-1 pt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-stone-500">{title}</p>
       {children}
@@ -186,7 +188,7 @@ function EmbedPlayer({ info, title, className, premium }) {
         referrerPolicy="strict-origin-when-cross-origin"
         className="absolute inset-0 size-full"
       />
-      <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 font-mono text-xs uppercase tracking-[0.2em] text-stone-300 backdrop-blur-md">
+      <span className="pointer-events-none absolute bottom-3 right-3 z-10 lg-chip rounded-full px-2.5 py-1 font-mono text-xs uppercase tracking-[0.2em] text-stone-200">
         {info.label}
       </span>
     </div>
@@ -461,7 +463,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // ------------------------------------------------------------------ goi VIP <-> mien phi (doi giua chung, khong tai lai video)
+  // ------------------------------------------------------------------ goi day du <-> gioi han (doi giua chung, khong tai lai video)
   useEffect(() => {
     const v = videoRef.current;
     const hls = hlsRef.current;
@@ -566,7 +568,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
           setPartyInfo({
             tone: needTap ? "warn" : "guest",
             needTap,
-            text: needTap ? "Bấm để bắt đầu xem cùng phòng" : room.isPlaying ? `Đồng bộ với chủ phòng · lệch ${Math.abs(drift).toFixed(1)}s` : "Chủ phòng đang tạm dừng",
+            text: needTap ? "Bấm để bắt đầu xem cùng phòng" : room.isPlaying ? `Đồng bộ với chủ phòng · lệch ${Math.abs(drift).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s` : "Chủ phòng đang tạm dừng",
           });
         }
       } catch (err) {
@@ -746,7 +748,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
     const v = videoRef.current;
     if (!v) return;
     if (!premiumRef.current) {
-      setSubNote({ ok: false, text: "Picture-in-Picture dành cho VIP – nâng cấp tại /pricing" });
+      setSubNote({ ok: false, text: "Picture-in-Picture chưa khả dụng" });
       return;
     }
     try {
@@ -766,7 +768,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
 
   const chooseLevel = useCallback((index) => {
     const hls = hlsRef.current;
-    if (!premiumRef.current && capRef.current >= 0 && index > capRef.current) return; // muc VIP
+    if (!premiumRef.current && capRef.current >= 0 && index > capRef.current) return; // muc vuot gioi han
     setLevel(index);
     setMenu(null);
     if (hls) hls.currentLevel = index; // -1 = tu dong theo mang
@@ -838,7 +840,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       <AnimatePresence>
         {(status === "loading" || (waiting && playing)) && status !== "error" && (
           <motion.div key="spin" variants={fadeVariants} initial="hidden" animate="show" exit="exit"
-            className={`pointer-events-none absolute inset-0 z-10 grid place-items-center ${status === "loading" ? "bg-black/50 backdrop-blur-[2px]" : ""}`}
+            className={`pointer-events-none absolute inset-0 z-10 grid place-items-center ${status === "loading" ? "lg-scrim bg-black/50" : ""}`}
           >
             <div className="flex flex-col items-center gap-3">
               <Loader2 className="size-9 animate-spin text-accent-200/85 drop-shadow-[0_0_12px_color-mix(in_srgb,var(--color-accent-400)_70%,transparent)]" />
@@ -854,7 +856,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       <AnimatePresence>
         {status === "ready" && !playing && !waiting && (
           <motion.button key="big" type="button" aria-label="Phát" onClick={togglePlay} variants={popVariants} initial="hidden" animate="show" exit="exit"
-            className="absolute left-1/2 top-1/2 z-20 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-accent-100/30 bg-gradient-to-b from-accent-200/25 to-accent-700/30 text-accent-50 shadow-[0_0_40px_-6px_color-mix(in_srgb,var(--color-accent-400)_75%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_35%,transparent)] backdrop-blur-md transition hover:scale-105"
+            className="absolute left-1/2 top-1/2 z-20 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-accent-100/30 bg-gradient-to-b from-accent-200/25 to-accent-700/30 text-accent-50 shadow-[0_0_40px_-6px_color-mix(in_srgb,var(--color-accent-400)_75%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_35%,transparent)] transition-transform hover:scale-105"
           >
             <Play className="ml-1 size-7 fill-current" />
           </motion.button>
@@ -865,7 +867,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       {partyInfo && status !== "error" && (
         partyInfo.needTap ? (
           <button type="button" onClick={partyTap} data-testid="party-tap"
-            className="absolute inset-0 z-30 grid place-items-center bg-black/55 backdrop-blur-sm"
+            className="lg-scrim absolute inset-0 z-30 grid place-items-center bg-black/55"
           >
             <span className="inline-flex items-center gap-2 rounded-full border border-accent-200/40 bg-accent-300/15 px-5 py-2.5 text-sm text-accent-50 shadow-[0_0_30px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]">
               <Users className="size-4" /> {partyInfo.text}
@@ -873,7 +875,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
           </button>
         ) : (
           <span data-testid="party-status"
-            className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate rounded-full border px-3 py-1 text-xs backdrop-blur-md ${partyInfo.tone === "warn"
+            className={`pointer-events-none absolute left-3 top-3 z-30 inline-flex max-w-[70%] items-center gap-1.5 truncate lg-chip rounded-full border px-3 py-1 text-xs ${partyInfo.tone === "warn"
               ? "border-rose-300/30 bg-rose-950/60 text-rose-100"
               : "border-accent-200/30 bg-black/60 text-accent-100 shadow-[0_0_16px_-6px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"}`}
           >
@@ -885,7 +887,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
 
       {blockedSound && status === "ready" && !partyInfo && (
         <button type="button" onClick={toggleMute}
-          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-control border border-accent-200/30 bg-black/60 px-3 py-1.5 text-xs text-accent-100 backdrop-blur-md hover:bg-black/80"
+          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 lg-chip rounded-full px-3 py-1.5 text-xs text-accent-100 hover:bg-black/80"
         >
           <Volume2 className="size-3.5" /> Bật tiếng
         </button>
@@ -895,7 +897,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       {badge && status !== "error" && (
         <span
           data-testid="resolution-badge"
-          className={`pointer-events-none absolute right-3 z-30 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.12em] backdrop-blur-md transition-all duration-300 ${controlsShown ? "bottom-[4.75rem]" : "bottom-3"} ${hd
+          className={`pointer-events-none absolute right-3 z-30 lg-chip rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.12em] transition-all duration-300 ${controlsShown ? "bottom-[4.75rem]" : "bottom-3"} ${hd
             ? "border-accent-200/40 bg-accent-300/15 text-accent-100 shadow-[0_0_14px_-3px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]"
             : "border-white/15 bg-black/55 text-stone-300"}`}
         >
@@ -1002,21 +1004,21 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
                         </MenuItem>
                         {[...levels].sort((a, b) => (b.height || b.bitrate) - (a.height || a.bitrate)).map((l) => (
                           capped && l.index > cap ? (
-                            <a key={l.index} href="/pricing" role="menuitem" data-testid="locked-level"
+                            <span key={l.index} role="menuitem" aria-disabled="true" data-testid="locked-level"
                               className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-stone-500 hover:bg-accent-300/[0.06] hover:text-accent-100"
                             >
                               <span className="truncate">{l.label}</span>
                               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-200/30 px-1.5 py-0.5 font-mono text-xs tracking-[0.15em] text-accent-200">
-                                <Lock className="size-2.5" /> VIP
+                                <Lock className="size-2.5" />
                               </span>
-                            </a>
+                            </span>
                           ) : (
                             <MenuItem key={l.index} checked={level === l.index} onClick={() => chooseLevel(l.index)}>
                               {l.label}{l.bitrate ? <span className="ml-2 text-xs text-stone-500">{(l.bitrate / 1e6).toFixed(1)} Mbps</span> : null}
                             </MenuItem>
                           )
                         ))}
-                        {capped && <p className="px-3 pb-1 pt-1.5 text-xs leading-snug text-stone-500">Gói miễn phí tối đa 720p · VIP mở khoá 1080p / 4K.</p>}
+                        
                       </Menu>
                     )}
                   </AnimatePresence>
@@ -1024,7 +1026,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
               )}
 
               {pipSupported && (
-                <CtrlButton label={premium ? "Picture-in-Picture (p)" : "Picture-in-Picture – dành cho VIP"} onClick={togglePip} active={pip}
+                <CtrlButton label={premium ? "Picture-in-Picture (p)" : "Picture-in-Picture"} onClick={togglePip} active={pip}
                   aria-disabled={!premium} data-testid="pip-button"
                 >
                   <span className="relative">
@@ -1045,7 +1047,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       <AnimatePresence>
         {subNote && status !== "error" && (
           <motion.button key={subNote.text} type="button" variants={fadeVariants} initial="hidden" animate="show" exit="exit" onClick={() => setSubNote(null)}
-            className={`absolute left-1/2 top-3 z-40 max-w-[90%] -translate-x-1/2 truncate rounded-full border px-3 py-1.5 text-xs backdrop-blur-md ${subNote.ok ? "border-emerald-300/25 bg-emerald-950/70 text-emerald-100" : "border-rose-300/25 bg-rose-950/70 text-rose-100"}`}
+            className={`absolute left-1/2 top-3 z-40 max-w-[90%] -translate-x-1/2 truncate lg-chip rounded-full border px-3 py-1.5 text-xs ${subNote.ok ? "border-emerald-300/25 bg-emerald-950/70 text-emerald-100" : "border-rose-300/25 bg-rose-950/70 text-rose-100"}`}
           >
             {subNote.text}<span className="sr-only"> (bấm để ẩn)</span>
           </motion.button>
@@ -1055,7 +1057,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
       <AnimatePresence>
         {resumed && status === "ready" && (
           <motion.div key="resume" variants={fadeVariants} initial="hidden" animate="show" exit="exit" role="status"
-            className="absolute bottom-20 left-3 z-40 flex max-w-[90%] items-center gap-2 rounded-full border border-white/15 bg-black/70 py-1 pl-3 pr-1 text-xs text-stone-200 backdrop-blur-md"
+            className="absolute bottom-20 left-3 z-40 flex max-w-[90%] items-center gap-2 lg-chip rounded-full py-1 pl-3 pr-1 text-xs text-stone-200"
           >
             <span className="truncate">Xem tiếp từ {formatTime(resumed.t)}</span>
             <button type="button" onClick={() => { const v = videoRef.current; if (v) v.currentTime = 0; clearProgress(resumeKey); setResumed(null); }}
@@ -1081,9 +1083,7 @@ function NativePlayer({ info, title, poster, subtitles, autoPlay, onEnded, onFat
  *   .mp4 / .webm / .mkv -> <video> goc · link khac -> "Dinh dang khong ho tro".
  * Trinh duyet tai THANG tu nguon (khong qua Vercel). Doi `url` (chuyen tap) -> khong tai lai trang.
  *
- * Phan quyen (`userRole`: guest | user | vip | admin):
- *   - guest / user: HLS toi da 720p (cac muc cao hon bi khoa), tat Picture-in-Picture.
- *   - vip / admin : mo khoa moi do phan giai (1080p / 4K) + PiP.
+ * Phan quyen (`userRole`: guest | user | admin): moi do phan giai (1080p / 4K) + PiP mo cho tat ca (isPremiumRole).
  * Phong xem chung (`party`: { room, host, linkId }): host day vi tri phat, nguoi xem tu dong bo (chi <video>).
  * Nguon du phong (`fallbacks`): nguon chinh loi (timeout 15 giay / loi mang / loi giai ma) -> tu chuyen sang nguon ke tiep.
  * Xem tiep (`resumeKey`): nho vi tri phat trong localStorage, mo lai tu tua toi cho dang xem.

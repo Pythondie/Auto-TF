@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, normalizeTheme, themeMeta } from "@/lib/themes";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
@@ -13,6 +13,9 @@ import GlobalPalette from "./_components/GlobalPalette";
 import PwaBoot from "./_components/PwaBoot";
 import TouchBoot from "./_components/TouchBoot";
 import SpaceWallpaper from "./_components/SpaceWallpaper";
+import GlassDefs from "./_components/glass/GlassDefs";
+import GlassProvider from "./_components/glass/GlassProvider";
+import { GLASS_TIER_SCRIPT } from "./_components/glass/tier";
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -44,15 +47,21 @@ export default async function RootLayout({ children }) {
   // Render dong moi request: bat buoc de Next.js gan nonce CSP (tu middleware) vao <script>
   await connection();
   const theme = await currentTheme();
+  const nonce = (await headers()).get("x-nonce") || undefined;
   // Tai truoc font chu cua theme dang dung (display + noi dung, subset latin) -> chu hien dung font som
   for (const href of themeMeta(theme).preload || []) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return (
-    <html lang="vi" data-theme={theme}>
+    <html lang="vi" data-theme={theme} data-glass-tier="1" suppressHydrationWarning>
+      {/* Tang kinh (Liquid Glass) chon TRUOC khi ve -> khong co khung hinh "kinh nang roi nhe" */}
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: GLASS_TIER_SCRIPT }} />
+      </head>
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
         {/* Ban phim / trinh doc man hinh: bo qua nen + Dock, nhay thang toi noi dung chinh */}
         <a href="#noi-dung" className="skip-link">Bỏ qua, tới nội dung chính</a>
         <GothicBackground />
+        <GlassDefs />
         <ThemeBoot />
         <ThemeProvider initialTheme={theme}>
           <SpaceWallpaper />
@@ -61,6 +70,7 @@ export default async function RootLayout({ children }) {
           <GlobalPalette />
           <PwaBoot />
           <TouchBoot />
+          <GlassProvider />
         </ThemeProvider>
       </body>
     </html>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BadgeDollarSign, Calculator, Clapperboard, CornerDownLeft, Gamepad2, House, Info, Palette, Search, SlidersHorizontal, Sparkles, UserRound } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { evaluate, formatDec } from "../_lib/calc";
 import { fuzzyMatch } from "../_lib/fuzzy";
@@ -23,8 +23,9 @@ const PAGES = [
   { path: "/", icon: House, title: "Về sảnh chính", keywords: "trang chu home desktop man hinh chinh" },
   { path: "/cinema", icon: Clapperboard, title: "Thư viện phim TMDB", keywords: "phim movie tv series rap chieu" },
   { path: "/arcade", icon: Gamepad2, title: "Trạm Game", keywords: "game arcade nes snes gba rom choi" },
-  { path: "/pricing", icon: BadgeDollarSign, title: "Bảng giá VIP", keywords: "gia vip nang cap goi pricing thanh toan" },
-  { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện VIP", keywords: "theme kinh glass mau settings cai dat" },
+  { path: "/tai-khoan", icon: UserRound, title: "Tài khoản", keywords: "tai khoan dang nhap dang ky telegram cloud dong bo account login" },
+  { path: "/quyen-gop", icon: BadgeDollarSign, title: "Quyên góp", keywords: "quyen gop ung ho donate vietqr chuyen khoan vip pricing" },
+  { path: "/settings/theme", icon: SlidersHorizontal, title: "Tùy chỉnh giao diện", keywords: "theme kinh glass mau settings cai dat" },
   { path: "/gioi-thieu", icon: Info, title: "Giới thiệu website", keywords: "gioi thieu about huong dan phim tat tro giup help loi sam" },
 ];
 
@@ -210,7 +211,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             exit="exit"
             onClick={onClose}
             aria-hidden="true"
-            className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+            className="lg-scrim absolute inset-0 bg-black/55"
           />
           <motion.div
             role="dialog" data-touch-scope=""
@@ -220,14 +221,10 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
             animate={{ opacity: 1, y: 0, scale: 1, transition: { default: snappySpring, opacity: { duration: 0.16 } } }}
             exit={{ opacity: 0, y: -8, scale: 0.98, transition: { type: "tween", duration: 0.15, ease: [0.4, 0, 0.2, 1] } }}
             className={[
-              // Spotlight kieu macOS Liquid Glass: kinh day, sang mep tren, vien khuc xa
-              "relative w-full max-w-[640px] overflow-hidden rounded-window border border-[rgb(var(--lg-fill)/0.14)]",
-              "bg-gradient-to-b from-ink-700/80 to-ink-900/90 backdrop-blur-2xl backdrop-saturate-[1.8]",
-              "shadow-[var(--lg-inset),0_40px_100px_-20px_rgb(var(--shade)/0.95)]",
+              // Spotlight kieu macOS: kinh level 3 tong toi (glass.css)
+              "lg lg-3 lg-dark w-full max-w-[640px] overflow-hidden rounded-window",
             ].join(" ")}
           >
-            <div aria-hidden="true" className="glass-rim" />
-            <div aria-hidden="true" className="glass-edge" />
             <div className="relative flex items-center gap-3 border-b border-white/[0.07] px-4 transition-colors focus-within:border-[var(--ring)]">
               <Search className={`size-4 shrink-0 transition-colors ${pending ? "text-accent-300" : "text-stone-500"}`} strokeWidth={1.75} aria-hidden="true" />
               <input

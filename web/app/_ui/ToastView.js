@@ -41,7 +41,7 @@ function ToastItem({ t }) {
       onMouseLeave={start}
       onFocus={pause}
       onBlur={start}
-      className="ui-toast pointer-events-auto flex w-full items-start gap-3 rounded-panel border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-ink-900)_92%,transparent)] p-3 pr-1.5 shadow-float backdrop-blur-xl"
+      className="ui-toast lg lg-3 lg-solid pointer-events-auto flex w-full items-start gap-3 rounded-[var(--glass-radius)] p-3 pr-1.5"
     >
       <Icon className={`mt-0.5 size-5 shrink-0 ${cls}`} aria-hidden="true" />
       <div className="min-w-0 flex-1 py-0.5">

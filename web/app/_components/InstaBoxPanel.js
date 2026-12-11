@@ -40,7 +40,7 @@ const OP_VI = { start: "khởi động", resume: "đánh thức", suspend: "tạ
 const BUSY_STATES = new Set(["creating", "starting", "stopping", "suspending", "resuming", "deleting"]);
 
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "—");
-const fmtBytes = (b) => (b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GiB` : `${Math.max(0, Math.round(b / (1 << 20)))} MiB`);
+const fmtBytes = (b) => (b >= 1 << 30 ? `${(b / (1 << 30)).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} GiB` : `${Math.max(0, Math.round(b / (1 << 20)))} MiB`);
 function countdown(ms) {
   if (ms <= 0) return "ngay bây giờ";
   const m = Math.ceil(ms / 60_000);
@@ -293,7 +293,7 @@ export default function InstaBoxPanel() {
       });
       setLastRun(res.run);
       const r = res.run;
-      const text = `${r.label} trên ${res.machine}: mã thoát ${r.exitCode ?? "—"}${r.timedOut ? " (quá giờ)" : ""} · ${(r.ms / 1000).toFixed(1)}s${res.telegram ? " · đã gửi Telegram" : res.telegram === false ? " · gửi Telegram lỗi" : ""}`;
+      const text = `${r.label} trên ${res.machine}: mã thoát ${r.exitCode ?? "—"}${r.timedOut ? " (quá giờ)" : ""} · ${(r.ms / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}s${res.telegram ? " · đã gửi Telegram" : res.telegram === false ? " · gửi Telegram lỗi" : ""}`;
       addLog(res.ok, text);
       say(res.ok, text);
     } catch (err) {
@@ -325,7 +325,7 @@ export default function InstaBoxPanel() {
 
   return (
     <details
-      className="group rounded-panel border border-white/[0.08] bg-white/[0.02] backdrop-blur-md open:bg-white/[0.03]"
+      className="lg group rounded-[var(--glass-radius-lg)]"
       data-testid="instabox-panel"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >

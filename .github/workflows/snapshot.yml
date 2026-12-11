@@ -1,0 +1,137 @@
+name: Data snapshot
+
+# Kho lich su gia (spec v5 Phase 2.4) - huong dan: docs/data/cron.md
+#   - Moi 3 gio (repo private: 8 lan/ngay ~240 phut Actions/thang, trong quota 2.000): GET /api/cron/snapshot (Bearer CRON_SECRET) -> upsert 1 dong / item / ngay vao Turso.
+#     Chi 1 lenh curl (~5 giay). Route chua co tren production (truoc khi merge) -> 404 -> bo qua, khong bao do.
+#   - Chay tay (workflow_dispatch):
+#       snapshot   = goi production ngay (tuy chon resource)
+#       backfill   = nap lich su that tu Vietcombank / PNJ (scripts/backfill.ts), ghi thang Turso, khong de ngay da co
+#       acceptance = build + `next start` tren runner voi Turso that, chay nghiem thu 2.7 (scripts/snapshot-acceptance.ts)
+# Token: secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT) - cung cong thuc voi lib/cron.js.
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Moi job deu bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/snapshot.yml"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Tác vụ"
+        type: choice
+        options: [snapshot, backfill, acceptance]
+        default: snapshot
+      resource:
+        description: "snapshot: all | gold | fx | interest · backfill: all | gold | fx"
+        type: string
+        default: all
+      days:
+        description: "backfill: số ngày lùi lại (1-730)"
+        type: string
+        default: "365"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-snapshot-${{ inputs.task || 'schedule' }}
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  snapshot:
+    if: github.event_name == 'schedule' || inputs.task == 'snapshot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Gọi /api/cron/snapshot
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          RESOURCE: ${{ inputs.resource || 'all' }}
+        run: |
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+            [ -n "$pat" ] || { echo "::error title=Thiếu token cron::Cần secret CRON_SECRET hoặc GH_PAT"; exit 1; }
+            token="$(printf 'atf-cron:%s' "$pat" | sha256sum | cut -d' ' -f1)"
+          fi
+          echo "::add-mask::$token"
+          case "$RESOURCE" in all|gold|fx|interest) ;; *) echo "::error::resource sai: $RESOURCE"; exit 1;; esac
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 --retry 2 --retry-delay 10 --retry-all-errors \
+            -H "Authorization: Bearer ${token}" "${SITE_URL%/}/api/cron/snapshot?resource=${RESOURCE}" || echo 000)
+          echo "HTTP $code"
+          jq -r '"items=\(.items) ms=\(.ms) " + ((.results // []) | map("\(.resource):\(.status)/\(.written)") | join(" ")) + (.error // "" | if . == "" then "" else " – " + . end)' body.json 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "$code" = 404 ]; then
+            echo "::notice title=Snapshot bỏ qua::/api/cron/snapshot chưa có trên ${SITE_URL} (chưa deploy bản Phase 2)"
+            exit 0
+          fi
+          if [ "$code" != 200 ]; then
+            echo "::error title=Snapshot lỗi::HTTP $code – $(jq -r '.error // empty' body.json 2>/dev/null | head -c 300)"
+            exit 1
+          fi
+
+  backfill:
+    if: inputs.task == 'backfill'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Backfill (Vietcombank / PNJ, 1 request / giây / nguồn)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          RESOURCE: ${{ inputs.resource || 'all' }}
+          DAYS: ${{ inputs.days || '365' }}
+        run: node --no-warnings --import ./tests/register.mjs scripts/backfill.ts --days "$DAYS" --resource "$RESOURCE"
+
+  acceptance:
+    if: inputs.task == 'acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Start production server (Turso thật, nguồn thật)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          CRON_SECRET: ci-only-cron-token
+        run: |
+          nohup npx next start -H 0.0.0.0 -p 3000 > ../next-start.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/robots.txt && { echo "Server sẵn sàng sau ${i}s"; exit 0; }
+            sleep 1
+          done
+          echo "::error::Server không lên sau 60 giây"; tail -50 ../next-start.log; exit 1
+      - name: Nghiệm thu 2.7
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node --no-warnings --import ./tests/register.mjs scripts/snapshot-acceptance.ts http://localhost:3000 ci-only-cron-token
+      - name: Server log
+        if: always()
+        run: grep -E "\[data\]|Error" ../next-start.log | tail -40 || true

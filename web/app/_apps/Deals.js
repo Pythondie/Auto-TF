@@ -4,7 +4,7 @@
 //  - Ung dung cua so binh thuong (Dock / man hinh chinh), KHONG popup, khong tu mo.
 //  - Zero-Bandwidth: ban sao trong localStorage (10 phut) + ETag/304; anh tai luoi, khong Referer.
 //  - Minh bach: nhan "Liên kết tiếp thị" tren moi the + dong giai thich; link mo tab moi rel="noopener noreferrer sponsored".
-//  - VIP: admin bat "uu tien VIP" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").
+//  - Thanh vien da duyet: admin bat "uu tien thanh vien" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BadgePercent, ExternalLink, Gem, Info, RefreshCw, Sparkles, WifiOff } from "lucide-react";
 import { CATEGORIES, categoryLabel, safeHref } from "@/lib/affiliate-rules";
@@ -18,7 +18,7 @@ import { Skeleton } from "../_ui/Skeleton";
 
 function SponsoredTag({ className = "" }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-stone-300 backdrop-blur-md ${className}`}>
+    <span className={`inline-flex items-center gap-1 lg-chip rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-stone-200 ${className}`}>
       <BadgePercent className="size-3" aria-hidden="true" />
       Liên kết tiếp thị
     </span>
@@ -28,13 +28,13 @@ function SponsoredTag({ className = "" }) {
 function DealCard({ deal }) {
   const href = safeHref(deal.affiliate_url);
   return (
-    <li className="group/deal glass-fill neon-frame relative flex min-w-0 flex-col overflow-hidden rounded-panel backdrop-blur-2xl transition-transform duration-200 motion-safe:hover:-translate-y-0.5" data-testid="deal-card">
+    <li className="group/deal lg lg-flat lg-i flex min-w-0 flex-col overflow-hidden rounded-[var(--glass-radius-lg)]" data-testid="deal-card">
       <span aria-hidden="true" className="gold-hairline" />
       <div className="relative aspect-[4/3] overflow-hidden bg-black/30">
         <DealImage src={deal.image_url} alt={deal.title} className="size-full transition-transform duration-500 motion-safe:group-hover/deal:scale-[1.03]" iconClass="size-10" testId="deal-image" />
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
         <SponsoredTag className="absolute left-2 top-2" />
-        <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px] text-stone-300 backdrop-blur-md">{categoryLabel(deal.category)}</span>
+        <span className="absolute bottom-2 left-2 lg-chip rounded-full px-2 py-0.5 text-[11px] text-stone-200">{categoryLabel(deal.category)}</span>
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
         <h3 className="line-clamp-2 font-display text-[17px] leading-snug text-stone-100" data-testid="deal-title">{deal.title}</h3>
@@ -100,7 +100,7 @@ export default function Deals() {
   const deals = useMemo(() => state.data?.deals || [], [state.data]);
   const cats = useMemo(() => CATEGORIES.filter((c) => deals.some((d) => d.category === c.id)), [deals]);
   const shown = cat === "all" ? deals : deals.filter((d) => d.category === cat);
-  const vipMode = plan.vip ? state.data?.vipMode || "normal" : "normal";
+  const vipMode = plan.approved ? state.data?.vipMode || "normal" : "normal";
   const compact = vipMode === "compact";
 
   let body;
@@ -122,8 +122,8 @@ export default function Deals() {
     body = <EmptyState icon={Gem} title="Góc Deal đang tạm nghỉ" description="Admin đã tạm ẩn mục gợi ý. Quay lại sau nhé." testId="deals-disabled" />;
   } else if (vipMode === "hidden" && !showAnyway) {
     body = (
-      <EmptyState icon={Sparkles} title="Đã ẩn gợi ý cho VIP" testId="deals-vip-hidden"
-        description="Tài khoản VIP được ưu tiên không thấy mục tiếp thị. Bạn vẫn có thể xem nếu muốn."
+      <EmptyState icon={Sparkles} title="Đã ẩn gợi ý cho thành viên" testId="deals-vip-hidden"
+        description="Thành viên đã duyệt được ưu tiên không thấy mục tiếp thị. Bạn vẫn có thể xem nếu muốn."
         action={<Button size="sm" onClick={() => setShowAnyway(true)}>Vẫn xem</Button>} />
     );
   } else if (deals.length === 0) {
@@ -145,12 +145,12 @@ export default function Deals() {
   return (
     <div className="@container flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain p-4 sm:p-5" data-testid="deals-app">
       <header className="mb-3 flex flex-wrap items-center gap-3">
-        <span className="glass-fill neon-frame grid size-10 shrink-0 place-items-center rounded-2xl">
+        <span className="lg grid size-10 shrink-0 place-items-center rounded-2xl">
           <Gem className="size-5 text-amber-300 drop-shadow-[0_0_10px_currentColor]" strokeWidth={1.5} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl leading-tight text-stone-100">Góc Deal</h2>
-          <p className="text-xs text-stone-500">Gợi ý chọn lọc · cập nhật bởi admin{compact ? " · chế độ gọn cho VIP" : ""}</p>
+          <p className="text-xs text-stone-500">Gợi ý chọn lọc · cập nhật bởi admin{compact ? " · chế độ gọn cho thành viên" : ""}</p>
         </div>
         <Button size="sm" variant="ghost" icon={RefreshCw} busy={state.loading && Boolean(state.data)} onClick={() => load(true)} aria-label="Làm mới Góc Deal">Làm mới</Button>
       </header>

@@ -1,0 +1,4 @@
+HTTP/2 200 
+server: nginx
+content-type: application/json
+cache-control: public, max-age=3600

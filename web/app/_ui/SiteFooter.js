@@ -1,12 +1,18 @@
-// Chan trang dung chung cho cac trang con (Gioi thieu, Bang gia, Rap phim, Tram Game, trang phap ly).
+// Chan trang dung chung cho cac trang con (Gioi thieu, Tai khoan, Quyen gop, Rap phim, Tram Game, trang phap ly).
 // Khong hook / state -> dung duoc o ca server lan client component.
 import Link from "next/link";
+import { BETA_NOTE, REFERENCE_NOTE } from "./site-notes";
 
 const LINKS = [
+  { href: "/", label: "Trang chủ" },
   { href: "/gioi-thieu", label: "Giới thiệu" },
-  { href: "/pricing", label: "Bảng giá VIP" },
-  { href: "/chinh-sach-bao-mat", label: "Chính sách bảo mật" },
+  { href: "/tai-chinh", label: "Công cụ tài chính" },
+  { href: "/tai-khoan", label: "Tài khoản" },
+  { href: "/nhan-tin", label: "Bản tin sáng" },
+  { href: "/quyen-gop", label: "Quyên góp" },
   { href: "/dieu-khoan", label: "Điều khoản sử dụng" },
+  { href: "/chinh-sach-bao-mat", label: "Chính sách quyền riêng tư" },
+  { href: "/ho-tro", label: "Hỗ trợ" },
 ];
 
 export default function SiteFooter({ className = "" }) {
@@ -20,7 +26,8 @@ export default function SiteFooter({ className = "" }) {
           </Link>
         ))}
       </nav>
-      <p className="mt-2 px-2">© Website của Trọng Đại · Mọi tiện ích trong một trang web</p>
+      <p className="mt-2 px-2 leading-relaxed text-stone-400">{BETA_NOTE} {REFERENCE_NOTE}</p>
+      <p className="mt-1 px-2">© Website của Trọng Đại · Mọi tiện ích trong một trang web</p>
     </footer>
   );
 }

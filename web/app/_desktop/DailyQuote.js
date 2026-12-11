@@ -4,6 +4,7 @@
 //  - Luu ban sao theo ngay trong localStorage -> mo lai trang trong ngay hien ngay, khong goi API.
 //  - Server render san quote (initialQuote) neu co ngay -> hien o lan ve dau tien (LCP), khong fade.
 //  - Quote tai phia client: fade 200ms bang CSS (khong framer-motion).
+import { GlassShellLayers } from "../_components/glass";
 import { useEffect, useState } from "react";
 import { Feather } from "lucide-react";
 import { api } from "../_lib/api";
@@ -44,10 +45,14 @@ export default function DailyQuote({ initialQuote = null }) {
   return (
     <figure
       data-testid="daily-quote"
-      className="glass-fill neon-frame relative isolate w-full max-w-md overflow-hidden rounded-panel px-6 pb-6 pt-5 backdrop-blur-3xl backdrop-saturate-150 sm:px-7"
+      // Signature hero: kinh level 3 co khuc xa vien + 2 giot sang troi rat cham ben trong (90-120s, dung khi
+      // ra khoi man hinh / tab an; T3 dung yen)
+      className="lg-shell lg-3 w-full max-w-md overflow-hidden rounded-[var(--glass-radius-lg)] px-6 pb-6 pt-5 sm:px-7"
     >
+      <GlassShellLayers />
+      <span aria-hidden="true" className="lg-blob -right-10 -top-16 size-44" />
+      <span aria-hidden="true" className="lg-blob -bottom-20 -left-12 size-52" />
       <span aria-hidden="true" className="gold-hairline" />
-      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 size-44 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--glow-color)_22%,transparent),transparent_70%)]" />
       <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.34em] text-accent-300/80">
         <Feather className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
         Lời sấm hôm nay

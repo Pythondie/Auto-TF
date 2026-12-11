@@ -33,7 +33,7 @@ export default function StatusBadge({ run, now }) {
         exit="exit"
         title={run?.error || undefined}
         className={[
-          "inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium backdrop-blur-md",
+          "inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium",
           "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]",
           t.ring,
           t.text,

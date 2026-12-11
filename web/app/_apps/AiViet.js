@@ -158,7 +158,7 @@ export default function AiViet({ payload }) {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {quota && limited && quota.remaining <= 0 ? (
-                <a href="/pricing" className="text-sm text-stone-200 underline underline-offset-4">Hết lượt hôm nay · Dùng tiếp với VIP</a>
+                <a href="/tai-khoan" className="text-sm text-stone-200 underline underline-offset-4">Hết lượt hôm nay · Đăng ký tài khoản</a>
               ) : (
                 <Button size="sm" variant="primary" icon={WandSparkles} busy={state.status === "loading"} disabled={text.trim().length < 3} onClick={run} data-testid="aiwrite-run">
                   {mode === "caption" ? "Viết caption" : mode === "summary" ? "Tóm tắt" : mode === "translate" ? "Dịch" : "Viết lại"}

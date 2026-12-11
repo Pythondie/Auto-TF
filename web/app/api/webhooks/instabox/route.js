@@ -1,6 +1,6 @@
 // Webhook InstaBox: POST tu server InstaBox khi may / snapshot doi trang thai (Standard Webhooks, ky bang INSTABOX_WEBHOOK_SECRET).
 // Middleware bo qua kiem tra trinh duyet cho duong dan nay; xac thuc that su la chu ky HMAC (lib/instabox-webhook.js).
-// Tra 2xx trong vai tram ms; Telegram / don dep phien VIP chay sau khi tra loi (after) -> khong vuot 10 giay cua InstaBox.
+// Tra 2xx trong vai tram ms; Telegram / don dep phien Cloud Android chay sau khi tra loi (after) -> khong vuot 10 giay cua InstaBox.
 import { NextResponse, after } from "next/server";
 import { MAX_BODY_BYTES, processWebhook } from "@/lib/instabox-webhook";
 

@@ -125,7 +125,7 @@ export default function AutopilotPanel({ automations, runs, states, autopilot, c
   const pickedCount = [...picked].filter((id) => runnable.some((a) => a.id === id)).length;
 
   return (
-    <details className="group rounded-panel border border-white/[0.08] bg-white/[0.02] backdrop-blur-md open:bg-white/[0.03]" data-testid="autopilot-panel">
+    <details className="lg group rounded-[var(--glass-radius-lg)]" data-testid="autopilot-panel">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-panel px-4 py-3 outline-offset-2 [&::-webkit-details-marker]:hidden">
         <Bot className="size-5 shrink-0 text-violet-300/80" strokeWidth={1.75} aria-hidden="true" />
         <span className="min-w-0 flex-1">

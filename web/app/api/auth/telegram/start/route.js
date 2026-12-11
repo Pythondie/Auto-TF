@@ -4,6 +4,10 @@ import { LOGIN_TTL_SECONDS, MemberError, createLoginToken } from "@/lib/members"
 import { clientIp, guardMutation } from "@/lib/server";
 import { botToken, botUsername } from "@/lib/telegram";
 import { throttle } from "@/lib/throttle";
+import * as z from "zod/mini";
+import { formFields, formGuard, readJson } from "@/lib/api-guard";
+
+const Body = z.object({ ...formFields });
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -15,6 +19,10 @@ const fail = (status, error, extra = {}) => NextResponse.json({ error, ...extra 
 export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
+  const parsed = await readJson(request, Body);
+  if (!parsed.ok) return parsed.response;
+  const botDenied = formGuard(parsed.data);
+  if (botDenied) return botDenied;
   if (!dbConfigured() || !botToken()) return fail(503, "Đăng nhập thành viên chưa sẵn sàng (thiếu Turso / bot Telegram).");
 
   const slot = throttle(`tglogin:${clientIp(request)}`, 6, 10 * 60_000);

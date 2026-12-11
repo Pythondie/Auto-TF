@@ -1,21 +1,21 @@
-// Dien thoai Cloud (Cloud Android) - CHI chay phia server, CHI cho VIP con han + admin.
+// Dien thoai Cloud (Cloud Android) - CHI chay phia server, CHI cho admin + nguoi co MA RIENG (lib/phone-access).
 // Tao may InstaBox tu template `android` (Android 14 chay trong container tren chinh kernel cua may, hien tren desktop)
 // hoac tu snapshot duoc phep, bat desktop va tra link trinh xem de nhung <iframe>. Khoa INSTABOX_API_KEY chi doc o server.
 //
-// Goi Free cua InstaBox chi co 1 may (ke ca may dang dung) -> dung chung giua admin / moi VIP:
-//  - Moi may gan metadata { app, via: "phone", owner } (owner = "admin" hoac bam cua id thanh vien, khong lo id that).
-//  - Chi chu may (hoac admin) ket noi lai / ngat. VIP khac thay "may dang ban", khong thay ID.
-//  - VIP: toi da PHONE_VIP_DAILY phien / ngay UTC va PHONE_MAX_MINUTES phut / phien (het gio -> server tu xoa may).
+// Goi Free cua InstaBox chi co 1 may (ke ca may dang dung) -> dung chung giua admin / nguoi co ma:
+//  - Moi may gan metadata { app, via: "phone", owner } (owner = "admin" hoac bam cua ma quyen ngau nhien tren cookie).
+//  - Chi chu may (hoac admin) ket noi lai / ngat. Nguoi khac thay "may dang ban", khong thay ID.
+//  - Nguoi co ma (role "code"; ten bien moi truong *_VIP_* giu tu ban cu): toi da INSTABOX_PHONE_VIP_DAILY phien / ngay UTC va PHONE_MAX_MINUTES phut / phien (het gio -> server tu xoa may).
 //  - Luat bao ve han ngach cua Trinh gia lap van ap dung: con < 10 luot (gio / ngay) -> tu choi; het luot trong phut -> 429.
-//  - Nhieu tai khoan InstaBox (INSTABOX_API_KEY_2...): moi tai khoan them 1 may -> nhieu VIP dung cung luc. May moi tao o
+//  - Nhieu tai khoan InstaBox (INSTABOX_API_KEY_2...): moi tai khoan them 1 may -> nhieu nguoi dung cung luc. May moi tao o
 //    tai khoan dau tien con cho + du luot; ket noi lai / ngat tu tim dung tai khoan theo ID may.
-//  - Chay SONG SONG: admin mo duoc nhieu may cung luc (toi da so may con trong); VIP mac dinh 1 (INSTABOX_PHONE_VIP_PARALLEL).
+//  - Chay SONG SONG: admin mo duoc nhieu may cung luc (toi da so may con trong); nguoi co ma mac dinh 1 (INSTABOX_PHONE_VIP_PARALLEL).
 //  - Nhip tim (ping) moi ~45 giay khi dang xem; dong tab / tai lai -> "detach" (KHONG xoa ngay): mo lai trong 45 giay ->
 //    ket noi lai dung may cu (khong ton luot, vai giay). Route detach cho het 45 giay roi tu xoa neu khong ai quay lai
 //    (reapDetached); du phong: 4 phut mat nhip tim / detach qua han -> thu hoi o lan doc trang thai / khoi dong ke tiep.
 //  - GIU MAY CUA ADMIN (mac dinh bat, INSTABOX_PHONE_ADMIN_KEEP=0 de tat): may admin KHONG BAO GIO tu xoa. "Tat may",
 //    dong tab, mat nhip tim -> chi DUNG may (o dia giu nguyen: app, tai khoan, file Android con het); lan sau "Bat may"
-//    khoi dong lai dung may do. Chi xoa khi admin bam "Xoa may" (wipe). Phien VIP van xoa nhu cu (slot dung chung).
+//    khoi dong lai dung may do. Chi xoa khi admin bam "Xoa may" (wipe). Phien nguoi co ma van xoa nhu cu (slot dung chung).
 import crypto from "node:crypto";
 import { InstaBoxError, WRITE_TIMEOUT_MS, currentAccount, ib, onMachine, slimMachine, withAccount } from "./instabox";
 import {
@@ -32,11 +32,11 @@ const intEnv = (name, def, min, max) => {
   const n = Math.round(Number(process.env[name]));
   return Number.isFinite(n) && n >= min && n <= max ? n : def;
 };
-/** So phien Cloud toi da / VIP / ngay UTC (mac dinh 3). */
+/** So phien Cloud toi da / nguoi co ma / ngay UTC (mac dinh 3). */
 export const vipDaily = () => intEnv("INSTABOX_PHONE_VIP_DAILY", 3, 1, 20);
-/** Thoi luong toi da 1 phien cua VIP, phut (mac dinh 30; goi Free cat moi lan chay o 120 phut). */
+/** Thoi luong toi da 1 phien cua nguoi co ma, phut (mac dinh 30; goi Free cat moi lan chay o 120 phut). */
 export const maxMinutes = () => intEnv("INSTABOX_PHONE_MAX_MINUTES", 30, 5, 120);
-/** So may 1 VIP duoc giu CUNG LUC (mac dinh 1 - cong bang khi may it). Admin: khong gioi han (chi theo so may con trong). */
+/** So may 1 nguoi co ma duoc giu CUNG LUC (mac dinh 1 - cong bang khi may it). Admin: khong gioi han (chi theo so may con trong). */
 export const vipParallel = () => intEnv("INSTABOX_PHONE_VIP_PARALLEL", 1, 1, 5);
 export const parallelLimit = (actor) => (actor.role === "admin" ? Infinity : vipParallel());
 /** Mo lai trang trong khoang nay sau khi dong / tai lai -> giu may cu. */
@@ -46,16 +46,16 @@ export const HEARTBEAT_STALE_MS = 4 * 60_000;
 
 // ---------------------------------------------------------------------------- quyen
 /**
- * Ai dang goi: { role: "admin" | "vip", owner }. Khach / thanh vien thuong -> nem 403 vip_required.
- * `access` lay tu accessOf() (lib/members) - VIP luon doc lai tu Turso, khong tin trinh duyet.
+ * Ai dang goi: { role: "admin" | "code", owner }. Con lai -> nem 403 phone_locked.
+ * `access` lay tu accessOf() (lib/members); `grant` = gid cua cookie ma rieng da ky HMAC (lib/phone-access) hoac null.
  */
-export function phoneActor(access) {
+export function phoneActor(access, grant = null) {
   if (access?.role === "admin") return { role: "admin", owner: "admin" };
-  if (access?.role === "vip" && access.vip && access.user?.id) {
-    const owner = `u_${crypto.createHash("sha256").update(`phone|${access.user.id}`).digest("hex").slice(0, 16)}`;
-    return { role: "vip", owner };
+  if (typeof grant === "string" && grant) {
+    const owner = `c_${crypto.createHash("sha256").update(`phone|${grant}`).digest("hex").slice(0, 16)}`;
+    return { role: "code", owner };
   }
-  throw Object.assign(new InstaBoxError("", { code: "vip_required", status: 403 }), { role: access?.role || "guest" });
+  throw Object.assign(new InstaBoxError("", { code: "phone_locked", status: 403 }), { role: access?.role || "guest" });
 }
 
 const ownerOf = (m) => String(m?.metadata?.owner || "");
@@ -68,7 +68,7 @@ export const SLEEPING = new Set(["stopped", "stopping", "suspended", "suspending
 const canControl = (actor, m) => isPhone(m) && (actor.role === "admin" || ownerOf(m) === actor.owner);
 
 // ---------------------------------------------------------------------------- nguon (template / snapshot)
-/** Snapshot VIP duoc dung: INSTABOX_PHONE_SNAPSHOTS="sn_...,sn_..." (admin dat). Admin dung duoc moi snapshot san sang. */
+/** Snapshot cho nguoi co ma duoc dung: INSTABOX_PHONE_SNAPSHOTS="sn_...,sn_..." (admin dat). Admin dung duoc moi snapshot san sang. */
 export function vipSnapshotIds() {
   return String(process.env.INSTABOX_PHONE_SNAPSHOTS || "").split(/[\s,]+/).filter(validSnapshotId).slice(0, 10);
 }
@@ -127,7 +127,7 @@ const sessions = (fn) => ledger(async (c) => {
 
 const utcDayStart = (now) => Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
 
-/** So phien VIP da mo trong ngay UTC. null = khong doc duoc Turso -> VIP bi tu choi (an toan), admin khong anh huong. */
+/** So phien nguoi co ma da mo trong ngay UTC. null = khong doc duoc Turso -> nguoi co ma bi tu choi (an toan), admin khong anh huong. */
 async function usedToday(owner, now) {
   return sessions(async (c) => {
     const r = await c.execute({ sql: "SELECT COUNT(*) AS n FROM cloud_phone_sessions WHERE owner = ? AND created_at >= ?", args: [owner, utcDayStart(now)] });
@@ -167,7 +167,7 @@ export async function reapDetached(ids, now = Date.now()) {
   const list = [...new Set((ids || []).filter(validMachineId))].slice(0, 5);
   const gone = await abandonedIds(list, now).catch(() => []);
   // May admin duoc giu -> chi tat (giu du lieu); con lai -> xoa. Xet theo metadata CUA MAY (khong tin chu phien:
-  // admin ket noi lai may cua VIP thi phien co the ghi "admin" nhung may van phai xoa de tra slot)
+  // admin ket noi lai may cua nguoi co ma thi phien co the ghi "admin" nhung may van phai xoa de tra slot)
   const done = await Promise.all(gone.map(({ id, owner }) => onMachine(id, async () => {
     if (!keepsOwner(owner)) return destroy(id, "abandoned", now);
     const m = await getMachine(id); // loi mang -> bo qua lan nay (KHONG xoa nham may admin)
@@ -262,7 +262,7 @@ async function park(id, now, { waitMs = 0 } = {}) {
 }
 
 /**
- * Thu hoi may Cloud: phien VIP qua thoi luong toi da ("expired") + phien bi bo roi (tab dong qua 45 giay / mat nhip tim,
+ * Thu hoi may Cloud: phien nguoi co ma qua thoi luong toi da ("expired") + phien bi bo roi (tab dong qua 45 giay / mat nhip tim,
  * "abandoned" - ca admin). Tra ID may da xoa. Khong nem loi.
  */
 export async function reapExpired(machines, now = Date.now()) {
@@ -279,27 +279,27 @@ export async function reapExpired(machines, now = Date.now()) {
   return done.filter(Boolean);
 }
 
-/** Han dung phien (ISO) cua VIP: tao luc + thoi luong toi da. Admin: null (khong gioi han, chi theo goi InstaBox). */
+/** Han dung phien (ISO) cua nguoi co ma: tao luc + thoi luong toi da. Admin: null (khong gioi han, chi theo goi InstaBox). */
 const sessionEnds = (m, owner) => (owner === "admin" || !Number.isFinite(Date.parse(m?.createdAt || ""))
   ? null : new Date(Date.parse(m.createdAt) + maxMinutes() * 60_000).toISOString());
 
 // ---------------------------------------------------------------------------- trang thai
 const slimWin = (w) => (w ? { used: w.used, max: w.max, remaining: w.remaining } : null);
 
-const holderOf = (m) => (m ? { ...slimMachine(m), phone: isPhone(m), owner: isPhone(m) ? (ownerOf(m) === "admin" ? "admin" : "vip") : null } : null);
+const holderOf = (m) => (m ? { ...slimMachine(m), phone: isPhone(m), owner: isPhone(m) ? (ownerOf(m) === "admin" ? "admin" : "code") : null } : null);
 
-/** GET: han ngach (phut / gio / ngay UTC / may), phien cua toi, may co dang ban, nguon duoc chon, gioi han VIP. */
+/** GET: han ngach (phut / gio / ngay UTC / may), phien cua toi, may co dang ban, nguon duoc chon, gioi han nguoi co ma. */
 export async function phoneStatus(actor, now = Date.now()) {
   let quota = await poolQuota(now, isPhone);
   const reaped = await reapExpired(quota.machines, now);
   if (reaped.length) quota = await poolQuota(now, isPhone);
-  const [sources, used] = await Promise.all([phoneSources(actor), actor.role === "vip" ? usedToday(actor.owner, now) : null]);
+  const [sources, used] = await Promise.all([phoneSources(actor), actor.role === "code" ? usedToday(actor.owner, now) : null]);
   const mineAll = quota.machines.filter((m) => isPhone(m) && ownerOf(m) === actor.owner);
   const mineRaw = mineAll[0] || null;
   const slotFull = quota.slot?.max != null && quota.slot.used >= quota.slot.max;
   const busy = slotFull && !mineRaw;
   const limit = parallelLimit(actor);
-  const daily = actor.role === "vip" ? { used: used ?? null, max: vipDaily() } : null;
+  const daily = actor.role === "code" ? { used: used ?? null, max: vipDaily() } : null;
   return {
     configured: true,
     role: actor.role,
@@ -321,10 +321,10 @@ export async function phoneStatus(actor, now = Date.now()) {
     parallel: Number.isFinite(limit) ? limit : null,
     canAddMore: !slotFull && mineAll.length < limit,
     busy,
-    // Admin thay may nao dang giu slot (de giai phong); VIP chi biet "dang ban"
+    // Admin thay may nao dang giu slot (de giai phong); nguoi co ma chi biet "dang ban"
     holder: busy && actor.role === "admin" ? holderOf(quota.machines[0]) : null,
     daily,
-    maxMinutes: actor.role === "vip" ? maxMinutes() : null,
+    maxMinutes: actor.role === "code" ? maxMinutes() : null,
     sources: sources.map(({ accounts: _a, ...src }) => src), // khong lo tai khoan nao chua snapshot
     accounts: actor.role === "admin" && quota.accounts.length > 1 ? quota.accounts.map((p) => ({ n: p.n, ok: Boolean(p.quota), slot: p.quota?.slot || null })) : undefined,
     checkedAt: new Date(now).toISOString(),
@@ -369,7 +369,7 @@ export async function launchPhone(actor, { sandboxId, source, lane = 0, screen }
     throw Object.assign(new InstaBoxError("", { code: "phone_exists", status: 409 }), { sandboxId: mine[0].id, count: mine.length, max: parallelLimit(actor) });
   }
   if (full) throw full;
-  if (actor.role === "vip") {
+  if (actor.role === "code") {
     const used = await usedToday(actor.owner, now);
     if (used === null) throw new InstaBoxError("", { code: "ledger_unavailable", status: 503 });
     if (used >= vipDaily()) throw Object.assign(new InstaBoxError("", { code: "vip_daily", status: 429 }), { used, max: vipDaily() });
@@ -429,7 +429,7 @@ async function stopPhoneHere(actor, sandboxId, now, wipe) {
   return { success: true, operationId };
 }
 
-/** Xoa may phien VIP theo webhook (vd. bi tam dung vi ranh) - giai phong slot chung. Khong nem loi. */
+/** Xoa may phien nguoi co ma theo webhook (vd. bi tam dung vi ranh) - giai phong slot chung. Khong nem loi. */
 export async function releaseFromWebhook(machine, reason, now = Date.now()) {
   if (!isPhone(machine) || ownerOf(machine) === "admin" || !validMachineId(machine.id)) return false;
   try {
@@ -442,27 +442,25 @@ export async function releaseFromWebhook(machine, reason, now = Date.now()) {
 
 // ---------------------------------------------------------------------------- loi -> HTTP
 const MESSAGES = {
-  vip_required: (e) => (e.role === "user"
-    ? "Cloud Android dành cho VIP – tài khoản của bạn đang ở gói Free. Nâng cấp tại /pricing."
-    : "Cloud Android dành cho VIP – đăng nhập Telegram và nâng cấp tại /pricing. Điện thoại ảo trên trình duyệt vẫn dùng miễn phí."),
+  phone_locked: () => "Cloud Android chỉ dành cho admin hoặc người có mã truy cập riêng. Điện thoại ảo trên trình duyệt vẫn dùng tự do.",
   phone_exists: (e) => (e.max > 1
     ? `Bạn đang giữ ${e.count}/${e.max} máy Cloud Android cùng lúc – ngắt bớt 1 máy trước khi mở thêm`
     : "Bạn đang có 1 phiên Cloud Android – bấm Kết nối lại hoặc Ngắt kết nối trước khi mở phiên mới"),
   slot_busy: () => "Tất cả máy Cloud Android đang có người dùng – thử lại sau ít phút",
   slot_full: (e) => `Đã đủ ${e.quota?.slot?.used}/${e.quota?.slot?.max} máy của gói – giải phóng máy đang giữ slot trước`,
   vip_daily: (e) => `Bạn đã dùng ${e.used}/${e.max} phiên Cloud Android hôm nay – reset 00:00 UTC (07:00 giờ VN)`,
-  ledger_unavailable: () => "Không kiểm tra được lượt dùng VIP (cơ sở dữ liệu lỗi) – thử lại sau",
+  ledger_unavailable: () => "Không kiểm tra được lượt dùng (cơ sở dữ liệu lỗi) – thử lại sau",
   source_unknown: () => "Nguồn khởi tạo không hợp lệ hoặc chưa được admin cho phép",
   not_owner: () => "Phiên này không phải của bạn",
   not_phone: () => "Máy này không thuộc Điện thoại Cloud – không thao tác được ở đây",
   machine_gone: () => "Máy đã bị xóa (hết giờ / bị thu hồi) – mở phiên mới",
 };
-const STATUS = { vip_required: 403, phone_exists: 409, slot_busy: 409, vip_daily: 429, ledger_unavailable: 503, source_unknown: 400, not_owner: 403, not_phone: 403 };
+const STATUS = { phone_locked: 403, phone_exists: 409, slot_busy: 409, vip_daily: 429, ledger_unavailable: 503, source_unknown: 400, not_owner: 403, not_phone: 403 };
 
-// Loi cau hinh phia server (khoa sai / thieu quyen / chua dat) -> VIP chi thay thong bao chung, admin thay chi tiet
+// Loi cau hinh phia server (khoa sai / thieu quyen / chua dat) -> nguoi co ma chi thay thong bao chung, admin thay chi tiet
 const CONFIG_ERROR = /_key$|^missing_scope$|^permission_denied$|^not_configured$|^snapshot_invalid$|^stream_url_invalid$/;
 
-export function phoneError(err, role = "vip") {
+export function phoneError(err, role = "code") {
   if (role !== "admin" && err instanceof InstaBoxError && CONFIG_ERROR.test(err.code)) {
     const safe = new InstaBoxError("", { code: "unavailable", status: 503 });
     if (err.sandboxId) safe.sandboxId = err.sandboxId;

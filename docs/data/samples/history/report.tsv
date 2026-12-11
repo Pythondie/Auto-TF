@@ -1,0 +1,16 @@
+name	http	content_type	bytes	seconds	cloudflare_challenge	url
+vcb-exchangerates-1	200	application/json; charset=utf-8	5117	1.163780	no	https://www.vietcombank.com.vn/api/exchangerates?date=2026-12-08
+pnj-history-edge-1	200	application/json	6781	0.861822	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20261208
+pnj-history-edgecf-1	200	application/json	6781	0.426709	no	https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20261208
+vcb-exchangerates-30	200	application/json; charset=utf-8	5117	0.250894	no	https://www.vietcombank.com.vn/api/exchangerates?date=2026-11-09
+pnj-history-edge-30	200	application/json	23795	1.022520	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20261109
+pnj-history-edgecf-30	200	application/json	23795	1.172581	no	https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20261109
+vcb-exchangerates-180	200	application/json; charset=utf-8	5117	0.752998	no	https://www.vietcombank.com.vn/api/exchangerates?date=2026-06-12
+pnj-history-edge-180	200	application/json	27829	0.914625	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20260612
+pnj-history-edgecf-180	200	application/json	27829	0.325456	no	https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20260612
+vcb-exchangerates-365	200	application/json; charset=utf-8	5137	0.653193	no	https://www.vietcombank.com.vn/api/exchangerates?date=2025-12-09
+pnj-history-edge-365	200	application/json	12965	0.906106	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20251209
+pnj-history-edgecf-365	200	application/json	12965	0.310412	no	https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20251209
+vcb-exchangerates-730	200	application/json; charset=utf-8	5117	0.369856	no	https://www.vietcombank.com.vn/api/exchangerates?date=2024-12-09
+pnj-history-edge-730	200	application/json	5257	0.834881	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20241209
+pnj-history-edgecf-730	200	application/json	5257	0.287649	no	https://edge-cf-api.pnj.io/ecom-frontend/v1/get-gold-price-history?date=20241209

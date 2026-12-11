@@ -65,11 +65,11 @@ export function useDealsMeta(serverMeta = null) {
   return useSyncExternalStore(subscribe, () => snapshot() ?? serverMeta ?? null, () => serverMeta ?? null);
 }
 
-/** true = an Goc Deal khoi Dock / man hinh chinh / bang lenh (tat, chua co deal, hoac VIP + che do "an"). */
+/** true = an Goc Deal khoi Dock / man hinh chinh / bang lenh (tat, chua co deal, hoac thanh vien da duyet + che do "an"). */
 export function useDealsHidden(serverMeta = null) {
   const m = useDealsMeta(serverMeta);
   const plan = usePlan();
-  return !dealsVisible(m, plan.vip);
+  return !dealsVisible(m, plan.approved);
 }
 
 // ---------------------------------------------------------------------------- danh sach

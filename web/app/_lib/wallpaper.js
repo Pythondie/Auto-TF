@@ -4,7 +4,7 @@
 //   bg      - "random" (moi lan mo trang 1 anh toi gian 4K) | "earth" (vu tru WebGL: Trai Dat xoay, mat trang,
 //             sao, tinh van, sao bang) | "none" (nen CSS cua theme) | id anh trong lib/wallpapers.js
 //   mono    - anh nen den trang (hop giao dien Pha Le)
-//   refract - kinh khuc xa "giot nuoc" (SVG displacement trong backdrop-filter - chi Chromium)
+//   refract - khuc xa vien kinh (SVG #glass-refract tren lop vien - glass.css; chi Chromium, tang T0, man >= 1024px)
 //   space   - (cu) false = da tat hinh nen vu tru -> doc thanh bg "none"
 // Co Tu (giay sang, chu muc nau) KHONG dung nen vu tru: chu toi tren nen toi se khong doc duoc.
 import { useSyncExternalStore } from "react";
@@ -62,7 +62,7 @@ export function useWallpaperPrefs() {
 }
 
 /**
- * Kinh khuc xa can backdrop-filter: url(#svg) - hien chi Chromium (Chrome / Edge / Opera / Brave / Samsung) ve dung.
+ * Khuc xa vien (filter: url(#svg) tren lop co backdrop-filter) - hien chi Chromium (Chrome / Edge / Opera / Brave / Samsung) ve dung.
  * Safari / Firefox nhan cu phap nhung bo ca bo loc -> mat luon lop mo => chi bat khi chac chan la Chromium.
  * Tat khi nguoi dung bat "Giam do trong suot" hoac may qua yeu (< 4 luong CPU).
  */

@@ -1,0 +1,46 @@
+name	http	content_type	bytes	seconds	cloudflare_challenge	url
+pnj-zone-00	200	application/json	1985	0.768186	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00
+pnj-zone-01	422	application/json	75	0.849031	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=01
+pnj-zone-02	422	application/json	75	0.718093	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=02
+pnj-zone-03	422	application/json	75	0.716847	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=03
+pnj-zone-04	422	application/json	75	0.799615	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=04
+pnj-zone-05	422	application/json	75	0.747055	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=05
+pnj-zone-06	422	application/json	75	0.766041	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=06
+pnj-zone-07	200	application/json	1982	0.865404	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=07
+pnj-zone-08	422	application/json	75	0.772657	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=08
+pnj-zone-09	422	application/json	75	0.687506	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=09
+pnj-zone-10	422	application/json	75	0.704581	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=10
+pnj-zone-11	200	application/json	1981	0.844265	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=11
+pnj-zone-12	422	application/json	75	0.717015	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=12
+pnj-zone-13	200	application/json	1982	0.710175	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=13
+pnj-zone-14	200	application/json	1985	0.704910	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=14
+pnj-zone-15	422	application/json	75	0.708544	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=15
+pnj-zone-16	422	application/json	75	0.705014	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=16
+pnj-zone-17	422	application/json	75	0.734853	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=17
+pnj-zone-18	422	application/json	75	0.761932	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=18
+pnj-zone-19	422	application/json	75	0.708095	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=19
+pnj-zone-20	422	application/json	75	0.771974	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=20
+pnj-zone-21	200	application/json	1985	0.695070	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=21
+pnj-zone-22	422	application/json	75	0.692478	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=22
+pnj-zone-23	422	application/json	75	0.699033	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=23
+pnj-zone-24	422	application/json	75	0.756959	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=24
+pnj-zone-25	422	application/json	75	0.723055	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=25
+pnj-zone-26	422	application/json	75	0.703552	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=26
+pnj-zone-27	422	application/json	75	0.710514	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=27
+pnj-zone-28	422	application/json	75	0.692425	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=28
+pnj-zone-29	422	application/json	75	0.701991	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=29
+pnj-zone-30	422	application/json	75	0.696171	no	https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=30
+fx-bidv-get	301	text/html	0	1.844356	no	https://www.bidv.com.vn/ServicesBIDV/ExchangeDetailServlet
+fx-bidv-post	200	application/json; charset=UTF-8	7100	1.179261	no	https://bidv.com.vn/ServicesBIDV/ExchangeDetailServlet
+fx-tcb	200	application/json;charset=utf-8	3968	1.226400	no	https://techcombank.com/content/techcombank/web/vn/vi/cong-cu-tien-ich/ty-gia/_jcr_content.exchange-rates.integration.json
+fx-tcb-date	200	application/json;charset=utf-8	3968	0.343141	no	https://techcombank.com/content/techcombank/web/vn/en/cong-cu-tien-ich/ty-gia/_jcr_content.exchange-rates.2026-12-09.integration.json
+fx-vietinbank	200	text/html; charset=utf-8	333038	0.800257	no	https://www.vietinbank.vn/ca-nhan/ty-gia-khcn
+fx-agribank	200	text/html; charset=UTF-8	49474	2.461725	no	https://www.agribank.com.vn/vn/ty-gia
+fx-mbbank	403	text/html	387	0.551914	no	https://www.mbbank.com.vn/ExchangeRate
+fx-acb	200	text/html; charset=utf-8	249146	5.603945	no	https://acb.com.vn/ty-gia-hoi-doai
+fx-sacombank	200	text/html;charset=utf-8	221074	2.285579	no	https://www.sacombank.com.vn/cong-cu/ty-gia.html
+fx-eximbank	200	text/html; charset=utf-8	409146	3.596709	no	https://eximbank.com.vn/bang-ty-gia
+fx-vcb-api	200	application/json; charset=utf-8	5157	1.581698	no	https://www.vietcombank.com.vn/api/exchangerates?date=2026-12-09
+interest-bidv-get	301	text/html	0	1.883125	no	https://www.bidv.com.vn/ServicesBIDV/InterestDetailServlet
+interest-bidv-page	301	text/html	0	2.032674	no	https://www.bidv.com.vn/vn/tra-cuu-lai-suat
+interest-tcb	200	text/html;charset=utf-8	156460	1.567111	no	https://techcombank.com/cong-cu-tien-ich/bieu-phi-lai-suat

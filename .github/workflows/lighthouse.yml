@@ -15,7 +15,7 @@ on:
         required: true
       pages:
         description: "Cac trang phu (cach nhau dau cach, moi trang do 2 lan)"
-        default: "/gioi-thieu /cinema /pricing /arcade"
+        default: "/gioi-thieu /cinema /quyen-gop /arcade"
         required: false
       build_ref:
         description: "Bo trong = do site. Dat ref (vd. main / ten nhanh) = build ref do ngay tren runner roi do localhost (so sanh A/B khong can deploy)"
@@ -100,7 +100,7 @@ jobs:
             done
           }
           measure / "$RUNS"
-          for p in ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do measure "$p" 2; done
+          for p in ${PAGES:-/gioi-thieu /cinema /quyen-gop /arcade}; do measure "$p" 2; done
 
       - name: Vi pham CSP / Trusted Types (console Chrome, UA di dong nhu Lighthouse)
         env:
@@ -108,7 +108,7 @@ jobs:
           PAGES: ${{ inputs.pages }}
         run: |
           UA="Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
-          for p in / ${PAGES:-/gioi-thieu /cinema /pricing /arcade}; do
+          for p in / ${PAGES:-/gioi-thieu /cinema /quyen-gop /arcade}; do
             timeout 60 google-chrome --headless=new --no-sandbox --disable-gpu --enable-logging=stderr --v=0 --window-size=412,823 \
               --user-agent="$UA" --virtual-time-budget=10000 --dump-dom "$SITE$p" > /dev/null 2> "csp.log" || true
             lines="$(grep -iE 'Content Security Policy|Trusted Type|Refused to|report-only' csp.log | sed -E 's/^.*CONSOLE[^"]*"//' | sort | uniq -c | sort -rn | head -n 6 | cut -c1-400)"

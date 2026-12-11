@@ -193,7 +193,7 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
         animate="show"
         exit="exit"
         onClick={onClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-[3px]"
+        className="lg-scrim absolute inset-0 bg-black/60"
         aria-hidden="true"
       />
       <motion.aside
@@ -207,11 +207,10 @@ export default function RunDrawer({ automation, session, latestRun, ui, now, ref
         exit="exit"
         className={[
           "absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col overflow-hidden",
-          "border-l border-white/[0.08] bg-gradient-to-b from-ink-800/90 to-ink-950/95 backdrop-blur-2xl backdrop-saturate-150",
+          "lg lg-3 lg-solid rounded-l-[var(--glass-radius-lg)]",
           "shadow-[-40px_0_80px_-20px_rgb(var(--shade)/0.9),inset_1px_0_0_color-mix(in_srgb,var(--color-white)_5%,transparent)]",
         ].join(" ")}
       >
-        <div aria-hidden="true" className="glass-edge" />
         <div aria-hidden="true" className={`pointer-events-none absolute -right-24 -top-24 size-72 rounded-full blur-3xl opacity-50 ${v.halo}`} />
 
         {/* Header */}

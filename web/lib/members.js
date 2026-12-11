@@ -1,8 +1,10 @@
-// Thanh vien (dang nhap bang Telegram) + quyen truy cap: guest / user / vip / admin.
+// Thanh vien (dang ky bang Telegram, ADMIN DUYET) + quyen truy cap: guest / user / admin.
 // CHI chay phia server. Du lieu nam tren Turso:
-//   users      (id, telegram_id, username, role: guest|user|vip|admin, is_vip, vip_expires_at, theme_config JSON)
+//   users      (id, telegram_id, username, status: pending|approved|rejected, theme_config JSON)
+//              cot role / is_vip / vip_expires_at con lai tu ban VIP cu - KHONG con duoc doc.
 //   tg_login   lien ket "trinh duyet <-> tai khoan Telegram" qua deep link t.me/<bot>?start=<token>
-//   user_vault ban sao luu Cloud cua thanh vien VIP (du lieu localStorage: phim / bookmark / lich su)
+//   user_vault kho Cloud cua thanh vien DA DUYET (du lieu localStorage: phim / bookmark / lich su)
+// Moi tinh nang deu mo cho tat ca; tai khoan chi can de LUU DU LIEU len Cloud -> phai duoc admin duyet.
 import "server-only";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
@@ -15,9 +17,11 @@ export const LOGIN_TTL_SECONDS = 600;
 const DAY_MS = 86_400_000;
 const NO_STORE = { "Cache-Control": "no-store" };
 
-/** Cac quyen hop le (cot users.role). Admin dang nhap bang OTP Telegram (cookie phien), khach khong co ban ghi. */
-export const ROLES = Object.freeze(["guest", "user", "vip", "admin"]);
-export const normalizeRole = (r) => (ROLES.includes(String(r)) ? String(r) : ROLE_USER);
+/** Quyen hieu luc. Admin dang nhap bang OTP Telegram (cookie phien), khach khong co ban ghi. */
+export const ROLES = Object.freeze(["guest", "user", "admin"]);
+/** Trang thai dang ky (cot users.status). */
+export const STATUSES = Object.freeze(["pending", "approved", "rejected"]);
+export const normalizeStatus = (s) => (STATUSES.includes(String(s)) ? String(s) : "pending");
 
 const MEMBER_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -61,7 +65,7 @@ const MEMBER_SCHEMA = [
     size INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
-  // Phong xem phim chung: host (VIP / admin) day vi tri phat, nguoi xem (da dang nhap) hoi 5 giay / lan
+  // Phong xem phim chung: host (thanh vien da duyet / admin) day vi tri phat, nguoi xem (da dang nhap) hoi 5 giay / lan
   `CREATE TABLE IF NOT EXISTS watch_party (
     room_id TEXT PRIMARY KEY,
     host TEXT NOT NULL,
@@ -88,6 +92,11 @@ const MEMBER_MIGRATIONS = [
   "ALTER TABLE tg_login ADD COLUMN req_info TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE tg_login ADD COLUMN pending_tg TEXT",
   "ALTER TABLE tg_login ADD COLUMN outcome TEXT",
+  // Dang ky can admin duyet. Moi tai khoan da ton tai (ke ca VIP cu) nhan 'pending' -> cho duyet lai.
+  "ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'",
+  "ALTER TABLE users ADD COLUMN status_at INTEGER",
+  "ALTER TABLE users ADD COLUMN status_by TEXT",
+  "ALTER TABLE users ADD COLUMN reg_notified_at INTEGER",
 ];
 
 async function migrateMembers() {
@@ -129,45 +138,32 @@ export function shortId(len = 8) {
 export const SHORT_ID_RE = /^[A-Z2-9]{8}$/;
 
 // ---------------------------------------------------------------------------- users
-/** VIP con han: role = 'vip' (hoac is_vip cua ban cu) VA vip_expires_at > bay gio. Het han -> tu tinh la 'user'. */
-export function isVipActive(user, now = Date.now()) {
-  if (!user) return false;
-  const flagged = user.role === "vip" || Number(user.is_vip) === 1;
-  return flagged && Number(user.vip_expires_at || 0) > now;
-}
-
-/** Quyen hieu luc cua thanh vien (khong tin cot role mot minh: VIP het han -> user). */
-export function effectiveRole(user, now = Date.now()) {
-  if (!user) return "guest";
-  if (isVipActive(user, now)) return "vip";
-  return "user";
-}
+/** Tai khoan da duoc admin duyet (duoc luu du lieu len Cloud). */
+export const isApproved = (user) => Boolean(user) && user.status === "approved";
 
 const rowToUser = (r) => r && ({
   id: String(r.id),
   telegram_id: r.telegram_id == null ? null : String(r.telegram_id),
   username: String(r.username || ""),
-  role: normalizeRole(r.role || ROLE_USER),
-  is_vip: Number(r.is_vip || 0),
-  vip_expires_at: r.vip_expires_at == null ? null : Number(r.vip_expires_at),
+  status: normalizeStatus(r.status),
+  status_at: r.status_at == null ? null : Number(r.status_at),
+  reg_notified_at: r.reg_notified_at == null ? null : Number(r.reg_notified_at),
   theme_config: parseThemeConfig(r.theme_config),
   created_at: Number(r.created_at || 0),
 });
 
-const USER_COLUMNS = "id, telegram_id, username, role, is_vip, vip_expires_at, theme_config, created_at";
+const USER_COLUMNS = "id, telegram_id, username, status, status_at, reg_notified_at, theme_config, created_at";
 
 /** Ban gui ve trinh duyet (khong co telegram_id day du). */
 export function publicUser(user) {
   if (!user) return null;
-  const vip = isVipActive(user);
   return {
     id: user.id,
     username: user.username,
     telegram: user.telegram_id ? `…${user.telegram_id.slice(-4)}` : null,
-    role: effectiveRole(user),
-    vip,
-    vipExpiresAt: user.vip_expires_at,
-    themeConfig: vip ? user.theme_config : null, // theme tuy bien chi ap dung khi VIP con han
+    status: user.status,
+    approved: isApproved(user),
+    themeConfig: isApproved(user) ? user.theme_config : null, // theme luu tren Cloud chi khi da duyet
   };
 }
 
@@ -190,15 +186,15 @@ export async function getUserByTelegram(telegramId) {
   return rowToUser(r.rows[0]);
 }
 
-/** Tao (lan dau) hoac cap nhat username cua thanh vien theo telegram_id. */
+/** Tao (lan dau, trang thai 'pending' - cho admin duyet) hoac cap nhat username cua thanh vien theo telegram_id. */
 export async function upsertTelegramUser(telegramId, username) {
   await ensureMemberSchema();
   const now = Date.now();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const r = await db().execute({
-        sql: `INSERT INTO users (id, telegram_id, username, role, is_vip, vip_expires_at, created_at, updated_at)
-              VALUES (?, ?, ?, 'user', 0, NULL, ?, ?)
+        sql: `INSERT INTO users (id, telegram_id, username, role, is_vip, vip_expires_at, status, created_at, updated_at)
+              VALUES (?, ?, ?, 'user', 0, NULL, 'pending', ?, ?)
               ON CONFLICT(telegram_id) DO UPDATE SET username = excluded.username, updated_at = excluded.updated_at
               RETURNING ${USER_COLUMNS}`,
         args: [shortId(), String(telegramId), String(username || "").slice(0, 64), now, now],
@@ -212,47 +208,102 @@ export async function upsertTelegramUser(telegramId, username) {
   throw new MemberError(503, "Không tạo được tài khoản – thử lại.");
 }
 
+// ---------------------------------------------------------------------------- duyet dang ky
+/** Gui lai yeu cau duyet cho admin toi da 1 lan / 24 gio / tai khoan (dang nhap lai nhieu lan khong spam admin). */
+export const REG_RENOTIFY_MS = DAY_MS;
+
+/**
+ * Danh dau "da bao admin" mot cach nguyen tu: true = request nay duoc quyen gui tin cho admin.
+ * Chi tai khoan 'pending' va chua bao trong 24 gio qua.
+ */
+export async function claimRegistrationNotice(userId, now = Date.now()) {
+  if (!SHORT_ID_RE.test(String(userId || ""))) return false;
+  await ensureMemberSchema();
+  const r = await db().execute({
+    sql: `UPDATE users SET reg_notified_at = ?
+          WHERE id = ? AND status = 'pending' AND (reg_notified_at IS NULL OR reg_notified_at < ?)`,
+    args: [now, userId, now - REG_RENOTIFY_MS],
+  });
+  return r.rowsAffected > 0;
+}
+
+/** Tra lai quyen gui thong bao (gui Telegram that bai) -> lan dang nhap sau thu lai. */
+export async function releaseRegistrationNotice(userId) {
+  if (!SHORT_ID_RE.test(String(userId || ""))) return;
+  await ensureMemberSchema();
+  await db().execute({ sql: "UPDATE users SET reg_notified_at = NULL WHERE id = ? AND status = 'pending'", args: [userId] });
+}
+
+/**
+ * Admin duyet / tu choi / thu hoi (nut Telegram). Tra { user, changed } hoac null (khong co tai khoan).
+ * Bam lai cung quyet dinh -> changed = false (khong nhan tin trung cho thanh vien).
+ */
+export async function decideRegistration(userId, approve, by = "admin") {
+  if (!SHORT_ID_RE.test(String(userId || ""))) return null;
+  await ensureMemberSchema();
+  const status = approve ? "approved" : "rejected";
+  const now = Date.now();
+  const r = await db().execute({
+    sql: `UPDATE users SET status = ?, status_at = ?, status_by = ?, updated_at = ? WHERE id = ? AND status <> ?
+          RETURNING ${USER_COLUMNS}`,
+    args: [status, now, String(by).slice(0, 64), now, userId, status],
+  });
+  if (r.rows[0]) return { user: rowToUser(r.rows[0]), changed: true };
+  const user = await getUser(userId);
+  return user ? { user, changed: false } : null;
+}
+
+/** So lieu cho trang He thong: tong / da duyet / cho duyet. */
+export async function memberStats() {
+  await ensureMemberSchema();
+  const row = (await db().execute(`SELECT COUNT(*) AS users,
+    SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+    SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending FROM users`)).rows[0] || {};
+  return { users: Number(row.users || 0), approved: Number(row.approved || 0), pending: Number(row.pending || 0) };
+}
+
 // ---------------------------------------------------------------------------- session / quyen
-/** Cookie phien thanh vien (HttpOnly, SameSite=Strict). Trang thai VIP luon doc lai tu Turso (khong luu trong cookie). */
+/** Cookie phien thanh vien (HttpOnly, SameSite=Strict). Trang thai duyet luon doc lai tu Turso (khong luu trong cookie). */
 export function setMemberSession(response, user, request) {
   const maxAge = SESSION_DAYS * 86400;
   response.cookies.set(SESSION_COOKIE, sign({ t: "session", role: ROLE_USER, uid: user.id, ...sessionClaims(request, maxAge) }), cookieOptions(maxAge));
 }
 
 /**
- * Quyen cua request:
- *  - admin : cookie phien admin (OTP Telegram) -> toan quyen, tinh nhu VIP
- *  - vip   : thanh vien co is_vip = 1 va vip_expires_at con han
- *  - user  : thanh vien da dang nhap Telegram, chua / het VIP
+ * Quyen cua request: { role, approved, user }
+ *  - admin : cookie phien admin (OTP Telegram) -> toan quyen
+ *  - user  : thanh vien da dang nhap Telegram (approved = da duoc admin duyet -> luu Cloud)
  *  - guest : khach (du lieu chi luu localStorage)
  */
 export async function accessOf(request) {
   const s = await activeSession(request); // chu ky + han + ho trinh duyet + chua bi thu hoi
-  if (s?.role === ROLE_ADMIN) return { role: "admin", vip: true, user: null };
+  if (s?.role === ROLE_ADMIN) return { role: "admin", approved: true, user: null };
   if (s?.role === ROLE_USER && s.uid && dbConfigured()) {
     const user = await getUser(s.uid);
-    if (user) {
-      const vip = isVipActive(user);
-      return { role: effectiveRole(user), vip, user };
-    }
+    if (user) return { role: "user", approved: isApproved(user), user };
   }
-  return { role: "guest", vip: false, user: null };
+  return { role: "guest", approved: false, user: null };
 }
 
 const deny = (status, error, extra = {}) => NextResponse.json({ error, ...extra }, { status, headers: NO_STORE });
 
-/** Route chi cho thanh vien da dang nhap (user / vip). Tra { access } hoac { denied: NextResponse }. */
+/** Route chi cho thanh vien da dang nhap (moi trang thai). Tra { access } hoac { denied: NextResponse }. */
 export async function requireMember(request) {
   const access = await accessOf(request);
-  if (!access.user) return { access, denied: deny(401, "Cần đăng nhập bằng Telegram (trang /pricing).", { role: access.role }) };
+  if (!access.user) return { access, denied: deny(401, "Cần đăng nhập bằng Telegram (trang /tai-khoan).", { role: access.role }) };
   return { access };
 }
 
-/** Route chi cho VIP con han (tinh nang tra phi). Admin khong co ban ghi users -> khong dung duoc kho rieng. */
-export async function requireVip(request) {
+/** Thong bao cho thanh vien chua duoc duyet (dung chung route + giao dien). */
+export const notApprovedMessage = (user) => (user?.status === "rejected"
+  ? "Tài khoản của bạn chưa được admin duyệt – dữ liệu vẫn lưu trên trình duyệt này."
+  : "Tài khoản đang chờ admin duyệt – sau khi duyệt mới lưu được dữ liệu lên Cloud. Dữ liệu vẫn lưu trên trình duyệt này.");
+
+/** Route chi cho thanh vien DA DUYET (luu du lieu len Cloud). Admin khong co ban ghi users -> khong dung kho rieng. */
+export async function requireApproved(request) {
   const { access, denied } = await requireMember(request);
   if (denied) return { access, denied };
-  if (!access.vip) return { access, denied: deny(402, "Tính năng dành cho VIP – nâng cấp tại /pricing.", { role: access.role }) };
+  if (!access.approved) return { access, denied: deny(403, notApprovedMessage(access.user), { role: access.role, status: access.user.status }) };
   return { access };
 }
 
@@ -264,24 +315,22 @@ export async function accessFromCookies() {
     return await accessOf({ cookies: store, headers: await headers() });
   } catch (err) {
     console.error(`[members] access: ${err?.message || err}`);
-    return { role: "guest", vip: false, user: null, error: true };
+    return { role: "guest", approved: false, user: null, error: true };
   }
 }
 
 /**
- * Du lieu Cloud (Turso) qua /api/sync: CHI 'vip' va 'admin'. Khach / thanh vien thuong -> 403
+ * Du lieu Cloud (Turso) qua /api/sync: admin + thanh vien DA DUYET. Khach / chua duyet -> 403
  * (du lieu cua ho chi nam trong localStorage).
  */
 export async function requireCloud(request) {
   const access = await accessOf(request);
-  if (access.role === "admin" || access.role === "vip") return { access };
-  const msg = access.role === "user"
-    ? "Đồng bộ Cloud dành cho VIP – dữ liệu của bạn đang lưu trên trình duyệt này. Nâng cấp tại /pricing."
-    : "Đồng bộ Cloud dành cho VIP – đăng nhập và nâng cấp tại /pricing.";
+  if (access.role === "admin" || access.approved) return { access };
+  const msg = access.user ? notApprovedMessage(access.user) : "Lưu dữ liệu lên Cloud cần tài khoản được admin duyệt – đăng ký tại /tai-khoan.";
   return { access, denied: deny(403, msg, { role: access.role }) };
 }
 
-// ---------------------------------------------------------------------------- theme tuy bien (VIP)
+// ---------------------------------------------------------------------------- theme tuy bien (luu Cloud: thanh vien da duyet)
 export async function saveThemeConfig(userId, input) {
   const config = input === null ? null : sanitizeThemeConfig(input); // nem ThemeError neu sai
   await ensureMemberSchema();
@@ -442,7 +491,7 @@ export async function claimLogin(challengeToken) {
   return { status: "done", user };
 }
 
-// ---------------------------------------------------------------------------- kho Cloud cua VIP
+// ---------------------------------------------------------------------------- kho Cloud cua thanh vien da duyet
 export const VAULT_MAX_BYTES = 512 * 1024;
 
 export async function readUserVault(userId) {
@@ -481,7 +530,7 @@ function applyVaultOp(tables, op) {
 }
 
 /**
- * VIP: ap dung lo thao tac (put / del, da kiem tra bang cleanOps) vao kho Cloud rieng.
+ * Thanh vien da duyet: ap dung lo thao tac (put / del, da kiem tra bang cleanOps) vao kho Cloud rieng.
  * Doc -> sua -> ghi co dieu kien (updated_at khong doi) de 2 tab cung luc khong ghi de nhau; thu lai 3 lan.
  */
 export async function applyUserVaultOps(userId, rawOps) {

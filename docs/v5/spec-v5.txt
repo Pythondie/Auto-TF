@@ -1,0 +1,437 @@
+=====================================================================
+PROMPT v5 — "MOAT" CHO diejj.vercel.app
+Tầng cache + Nuôi DB lịch sử + Programmatic SEO + Kênh push
+Paste nguyên khối vào agent. Không sửa, không tóm tắt, không bỏ phase.
+=====================================================================
+
+BẠN LÀ: senior Next.js engineer + data/infra engineer + technical SEO engineer.
+Bạn làm việc trên site ĐANG CHẠY PRODUCTION (Next.js App Router, TypeScript strict,
+Tailwind, deploy Vercel Hobby), không phải demo.
+
+BỐI CẢNH: site đã có sẵn các tool tiện ích (đã hoặc đang tách route: /gia-vang, /tu-vi,
+/gia-vang, /ty-gia, /lai-suat, tool ảnh/PDF, /cinema, /arcade, module kênh TV). Module phim
+đã bị xoá vĩnh viễn, KHÔNG được tạo lại.
+
+NHIỆM VỤ LẦN NÀY — 3 TRỤ, không làm gì ngoài 3 trụ này:
+
+  TRỤ 1 — HẠ TẦNG DỮ LIỆU: biến mỗi lần gọi API nguồn thành 1 lần/phút thay vì 1 lần/người dùng.
+           Cache nhiều tầng + last-good snapshot + circuit breaker + single-flight.
+           Kèm theo: tự lưu lịch sử mỗi ngày vào DB free → tài sản dữ liệu quá khứ.
+
+  TRỤ 2 — PROGRAMMATIC SEO: 1 registry duy nhất làm nguồn sự thật → sinh hàng nghìn trang
+           có URL riêng, nội dung unique theo dữ liệu, đủ dày để không bị coi là doorway page.
+
+  TRỤ 3 — KÊNH PUSH: kênh quay lại hàng ngày không phụ thuộc Google (Telegram bot trước,
+           email sau). Double opt-in, có huỷ đăng ký, rate limit, 0 đồng.
+
+Mục tiêu cuối: đối thủ gọi API nguồn bị rate-limit, site tôi không. Đối thủ không có dữ liệu
+quá khứ, site tôi có. Đối thủ chờ Google, site tôi có kênh push buổi sáng.
+
+─────────────────────────────────────────────────────────────────────
+0. RÀNG BUỘC CỨNG — ĐỌC TRƯỚC KHI VIẾT DÒNG CODE ĐẦU TIÊN
+─────────────────────────────────────────────────────────────────────
+
+0.1 TIỀN = 0 ĐỒNG (tuyệt đối)
+    - Chỉ dùng free tier: Vercel Hobby, Supabase free (500MB), Cloudflare D1/KV/Workers free,
+      GitHub Actions free (repo private vẫn có 2.000 phút/tháng), Telegram Bot API (miễn phí
+      không giới hạn), Resend/Brevo free tier (100–300 mail/ngày).
+    - CẤM cài: VPS, Redis trả tiền, Sentry, Auth0, ZNS/Zalo trả phí, reCAPTCHA Enterprise,
+      Firebase Blaze, bất kỳ SaaS nào có thẻ tín dụng.
+    - Nếu 1 yêu cầu buộc phải trả tiền → DỪNG phần đó, ghi rõ trong báo cáo, đề xuất phương án
+      free thay thế. Không tự ý nâng cấp gói.
+
+0.2 KHÔNG PHÁ CÁI ĐANG CHẠY
+    - KHÔNG nâng major version Next/React/Tailwind. KHÔNG đổi sang Pages Router.
+    - KHÔNG đổi layout/spacing/theme/màu accent. KHÔNG đổi text marketing/giá/điều khoản.
+    - KHÔNG xoá route/file nào trước khi `git grep` xác nhận không còn referrer.
+    - Module kênh TV: GIỮ NGUYÊN và không được làm hỏng. Nếu đụng header/CSP phải whitelist đúng
+      host player đang dùng (set frame-src 'none' = giết player = fail).
+    - Module phim: đã xoá, KHÔNG tạo lại. Nghiệm thu: grep phải = 0 dòng.
+
+0.3 KHÔNG THÊM DEPENDENCY NẶNG
+    - Trước khi cài bất kỳ package nào: báo lý do + gzip size ước tính. Ưu tiên 0 dependency
+      (fetch + Intl + CSS là đủ cho 90% việc).
+    - CẤM: moment, lodash full, MUI/AntD, chart lib nặng (recharts nếu buộc phải vẽ chart thì
+      chỉ import dynamic + chỉ ở trang chart), thư viện cron, ORM nặng. Dùng `pg`/`postgres` nhẹ
+      hoặc gọi REST của Supabase bằng fetch.
+
+0.4 NỘI DUNG PHÁP LÝ / ĐẠO ĐỨC DỮ LIỆU
+    - Chỉ lấy dữ liệu công khai, không đăng nhập, không vượt paywall/login/anti-bot.
+    - Ghi rõ nguồn + thời điểm cập nhật trên mọi trang hiển thị số liệu ("Nguồn: ..., cập nhật
+      07:30 09/12/2026"). Nguồn chết → hiện số cũ kèm nhãn giờ, KHÔNG bịa số, KHÔNG hiện "0".
+    - Không scrape dữ liệu cá nhân, không lưu IP thô, không lưu nội dung chat của người dùng.
+
+0.5 CÁCH XỬ LÝ CHỖ SPEC KHÔNG RÕ
+    - Chọn phương án ÍT RỦI RO NHẤT, ghi 1 dòng "đã tự quyết: ... vì ..." rồi đi tiếp.
+    - Không dừng hỏi từng chi tiết nhỏ. Chỉ hỏi khi có nguy cơ mất dữ liệu/mất tiền.
+
+0.6 CHIA LƯỢT — BẮT BUỘC
+    Không làm 1 hơi. Làm đúng 4 lượt, mỗi lượt 1 branch riêng, KHÔNG merge main:
+      Lượt 1 = PHASE 0 + PHASE 1 (khảo sát + tầng cache)
+      Lượt 2 = PHASE 2 (DB lịch sử + cron + backfill)
+      Lượt 3 = PHASE 3 (registry + programmatic pages + sitemap)
+      Lượt 4 = PHASE 4 + PHASE 5 (kênh push + đo nghiệm thu)
+    Hết mỗi lượt: build + tsc + báo cáo theo mục 7, chờ tôi duyệt mới sang lượt sau.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 0 — KHẢO SÁT TRƯỚC KHI SỬA (bắt buộc, không được nhảy)
+─────────────────────────────────────────────────────────────────────
+
+0.1 Liệt kê TOÀN BỘ nguồn dữ liệu đang có trong code, ra bảng `docs/data/sources.md`:
+
+    | resource | file đang gọi | URL nguồn | method | auth? | tần suất nguồn cho phép (nếu biết) | timeout hiện tại | có fallback? |
+    |---|---|---|---|---|---|---|---|
+    | gold | ... | ... | GET | không | ? | ? | không |
+    | fx | ... | https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx | GET | không | ~1 req/5 phút | ? | ? |
+    | interest | ... | ... | GET | ? | ? | ? | ? |
+    | tv-channel | ... | ... | iframe/hls | ? | ? | ? | ? |
+
+    Ghi rõ: nguồn nào đang bị chặn từ server nước ngoài (403/Cloudflare challenge), nguồn nào
+    trả HTML thay vì JSON/XML.
+
+0.2 Đo baseline (để cuối so sánh):
+    - `docs/perf/baseline-v5.json`: với 3 route dữ liệu (/gia-vang, /ty-gia, /lai-suat):
+      TTFB, LCP, CLS, first-load JS (KB gzip), số request tới nguồn/1 lần load trang (đếm bằng
+      log server), số request tới nguồn/100 lượt xem (đo bằng cách bắn 100 request local và đếm).
+    - CẤM tối ưu khi chưa có file này. Con số "100 request → bao nhiêu request nguồn" chính là
+      chỉ số trụ 1 phải cải thiện (mục tiêu: 100 → ≤ 2).
+
+0.3 Liệt kê route hiện có + tool nào còn trong modal (chưa tách route) →
+    `docs/seo/inventory.md`. Đây là đầu vào của Phase 3.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 1 — TẦNG DỮ LIỆU: CACHE NHIỀU TẦNG + LAST-GOOD + CIRCUIT BREAKER
+─────────────────────────────────────────────────────────────────────
+
+Mục tiêu số: 100 lượt xem trang → tối đa 2 request tới nguồn. Nguồn chết → trang KHÔNG trắng,
+hiện số cũ + nhãn giờ + banner nhỏ "đang dùng dữ liệu lúc HH:mm".
+
+1.1 KIẾN TRÚC (đúng thứ tự này, không tự sáng tạo thêm tầng)
+
+    browser
+      └─ CDN/Vercel cache (route segment, ISR)
+           └─ unstable_cache (Data Cache, key theo resource+params)
+                └─ single-flight map (chống stampede trong cùng instance)
+                     └─ circuit breaker (3 fail liên tiếp → mở 10 phút)
+                          └─ adapter nguồn (fetch, timeout, UA, retry 1)
+                               └─ last-good snapshot (file JSON commit sẵn / DB) ← fallback cuối
+
+1.2 FILE CẦN TẠO
+
+    lib/data/types.ts          — type chung: DataResult<T> = { data: T; fetchedAt: string;
+                                 source: "live" | "cache" | "last-good"; stale: boolean }
+    lib/data/fetcher.ts        — fetchJson/fetchXml: AbortController timeout 5s, retry 1 (chỉ retry
+                                 khi lỗi mạng/5xx, KHÔNG retry 4xx), UA rõ ràng:
+                                 "diejj-bot/1.0 (+https://diejj.vercel.app)".
+                                 KHÔNG gửi Referer giả, KHÔNG xoay UA để lách chặn.
+    lib/data/cache.ts          — wrapper unstable_cache + tag + revalidate theo bảng TTL ở 1.3.
+    lib/data/single-flight.ts  — Map<string, Promise> dedupe trong 1 instance (xong thì xoá key).
+    lib/data/circuit.ts        — đếm fail theo resource trong module-level Map:
+                                 3 fail liên tiếp → status "open" 10 phút → trả last-good ngay,
+                                 không gọi nguồn. Sau 10 phút: 1 request thử (half-open),
+                                 thành công → "closed", fail → "open" tiếp 10 phút.
+    lib/data/last-good.ts      — đọc/ghi snapshot: ưu tiên đọc DB (Phase 2), fallback file
+                                 `data/last-good/<resource>.json` (commit vào repo, có fetchedAt).
+    lib/data/adapters/gold.ts   — 3 nguồn theo thứ tự, mỗi nguồn 1 hàm parse riêng, chuẩn hoá về
+                                 cùng shape: { items: [{ brand, buy, sell, unit, updatedAt }] }
+    lib/data/adapters/fx.ts     — Vietcombank XML (parse bằng regex/không cần lib XML):
+                                 bóc <Exrate CurrencyCode Buy Transfer Sell>.
+    lib/data/adapters/interest.ts — nếu nguồn là HTML: parse bằng regex có kiểm chứng trên
+                                 snapshot HTML đã lưu `docs/data/samples/*.html` (lưu mẫu trước
+                                 khi parse, để sau nguồn đổi format còn test lại được).
+
+1.3 BẢNG TTL (dùng đúng số này, không tự giảm)
+
+    | resource | nguồn cho phép | TTL cache | revalidate ISR | last-good max age |
+    |---|---|---|---|---|
+    | gold (giá vàng) | không rõ → giả định 1 phút | 10 phút | 600s | 48 giờ |
+    | fx (tỷ giá) | ~1 req / 5 phút | 15 phút (BẮT BUỘC ≥15) | 900s | 7 ngày |
+    | interest (lãi suất) | 1 lần/ngày | 6 giờ | 21600s | 30 ngày |
+    | tv (danh sách kênh) | tĩnh | không cache động | tĩnh | — |
+    | tu-vi / lịch | tĩnh theo ngày | 24 giờ | 86400s | — |
+
+    TTL phải là hằng số 1 chỗ: `lib/data/ttl.ts` export const TTL = {...} — cấm hard-code rải rác.
+
+1.4 HỢP ĐỒNG API NỘI BỘ (route handler)
+    - GET /api/data/gold      → DataResult<GoldItem[]>
+    - GET /api/data/fx        → DataResult<FxItem[]>
+    - GET /api/data/interest  → DataResult<InterestItem[]>
+    - Header response: `Cache-Control: public, s-maxage=<ttl>, stale-while-revalidate=<ttl*4>`
+      + `X-Data-Source: live|cache|last-good` + `X-Data-Fetched-At: <ISO>`.
+    - Response lỗi: HTTP 200 với `{ data: lastGood, stale: true, fetchedAt: <cũ> }` nếu có
+      last-good; chỉ trả 503 khi KHÔNG có last-good. UI đọc `stale` để hiện banner.
+    - CẤM trả 500 kèm stack trace ra client.
+
+1.5 UI KHI DỮ LIỆU CŨ (bắt buộc)
+    - `stale: true` → banner 1 dòng dưới bảng: "Dữ liệu lúc HH:mm dd/MM (nguồn đang cập nhật lại)".
+    - Không có last-good → khối "Nguồn đang bảo trì, vui lòng thử lại sau" + link về trang chủ.
+      Tuyệt đối không render bảng rỗng, không render số 0, không render "NaN".
+
+1.6 NGHIỆM THU PHASE 1 (phải chứng minh bằng số)
+    - Script `scripts/loadtest-data.ts` (dùng fetch local, không cần lib): bắn 100 request đồng thời
+      vào /gia-vang. Đo bằng log đếm trong adapter (biến đếm module-level, in ra khi process exit).
+      Kết quả bắt buộc: request tới nguồn ≤ 2.
+    - Ngắt mạng / set ENV sai URL nguồn → trang vẫn hiện dữ liệu last-good + banner giờ cũ.
+    - Chặn nguồn trả 403 → circuit breaker mở, log rõ "open", request tiếp theo không gọi nguồn.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 2 — NUÔI DB LỊCH SỬ (tài sản quá khứ, đối thủ không có)
+─────────────────────────────────────────────────────────────────────
+
+Mục tiêu: mỗi ngày lưu 1 snapshot/resource. Sau 3–6 tháng có dữ liệu để sinh trang
+"biểu đồ 6 tháng", "so sánh 12 tháng" — loại trang đối thủ không thể copy.
+
+2.1 CHỌN DB (chọn 1, mặc định Supabase vì có REST + dashboard xem tay)
+    - Ưu tiên 1: Supabase free (Postgres 500MB — đủ ~10 năm dữ liệu text).
+    - Phương án 2: Cloudflare D1 free (5GB) nếu đã có Cloudflare.
+    - KHÔNG dùng file JSON trong repo làm DB chính (repo phình + build chậm). File JSON chỉ là
+      last-good fallback.
+
+2.2 SCHEMA (chạy đúng SQL này, Postgres)
+
+    create table if not exists data_snapshot (
+      id          bigserial primary key,
+      resource    text        not null,           -- 'gold' | 'fx' | 'interest'
+      item_key    text        not null,           -- 'sjc' | 'USD' | 'vcb-12m'
+      payload     jsonb       not null,           -- toàn bộ object của item tại thời điểm đó
+      value_num   numeric,                        -- số chính để vẽ chart (giá bán / tỷ giá / lãi suất)
+      unit        text,
+      captured_at timestamptz not null default now(),
+      captured_day date       generated always as ((captured_at at time zone 'Asia/Ho_Chi_Minh')::date) stored
+    );
+
+    -- 1 dòng / item / ngày (giữ bản ghi cuối cùng trong ngày) => chống phình
+    create unique index if not exists data_snapshot_day_uidx
+      on data_snapshot (resource, item_key, captured_day);
+
+    create index if not exists data_snapshot_lookup_idx
+      on data_snapshot (resource, item_key, captured_at desc);
+
+    Nếu dùng D1 (SQLite): bỏ `generated always`, thay bằng cột `captured_day text` và tính ở code.
+
+2.3 UPSERT (chống phình — quan trọng)
+    Ghi bằng `on conflict (resource, item_key, captured_day) do update set payload=excluded.payload,
+    value_num=excluded.value_num, captured_at=excluded.captured_at;`
+    → mỗi ngày 1 điểm dữ liệu/item, không phải mỗi 10 phút 1 điểm.
+
+2.4 CRON FREE (Vercel Hobby chỉ cho cron 1 lần/ngày → dùng GitHub Actions)
+    - Vercel Hobby: cron quá ít, KHÔNG dựa vào nó cho việc cần 10 phút/lần.
+    - Tạo `.github/workflows/snapshot.yml`: schedule mỗi 30 phút (hoặc 15 phút cho gold),
+      gọi `curl -s -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://diejj.vercel.app/api/cron/snapshot`.
+    - Route `/api/cron/snapshot`: kiểm tra `Authorization: Bearer <CRON_SECRET>` (so sánh timing-safe),
+      gọi adapter (dùng lại cache Phase 1), upsert DB. Trả `{ ok, resource, items, ms }`.
+    - Route phải idempotent: chạy 2 lần cùng phút không tạo 2 dòng.
+    - Ghi `docs/data/cron.md`: cách set secret, cách chạy tay, cách xem log.
+
+2.5 BACKFILL (chỉ khi có nguồn lịch sử công khai)
+    - Nếu nguồn có endpoint trả lịch sử (gold/fx thường có) → `scripts/backfill.ts` kéo về,
+      ghi vào bảng với `captured_at` đúng ngày lịch sử.
+    - Nếu KHÔNG có → CẤM bịa dữ liệu lịch sử. Ghi rõ trong báo cáo "không backfill được, bắt đầu
+      tích luỹ từ hôm nay". Trang lịch sử phải hiện đúng "dữ liệu từ dd/mm/yyyy".
+
+2.6 API ĐỌC LỊCH SỬ
+    - GET /api/data/history?resource=gold&item=sjc&range=30d → [{ date, value, unit }]
+    - Chỉ trả ngày có dữ liệu thật, không nội suy, không fill 0.
+    - Cache 1 giờ. Range cho phép: 7d | 30d | 90d | 365d (giới hạn để không kéo cả bảng).
+
+2.7 NGHIỆM THU PHASE 2
+    - Chạy cron tay 3 lần → `select count(*)` không tăng sau lần 2 (upsert đúng).
+    - Set CRON_SECRET sai → 401, không ghi DB.
+    - /api/data/history?range=30d trả đúng số ngày đã tích luỹ (không bịa).
+    - Bảng `docs/data/storage.md`: ước tính dung lượng 1 năm (số item × 365 × ~0.5KB) để chứng minh
+      còn trong free tier.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 3 — REGISTRY + PROGRAMMATIC SEO (phase ra tiền)
+─────────────────────────────────────────────────────────────────────
+
+Nguyên tắc số 1: 1 nguồn sự thật duy nhất. Sitemap, nav, trang chủ, breadcrumb, JSON-LD
+ĐỀU đọc từ registry. Cấm copy danh sách tool ra nhiều file.
+
+3.1 REGISTRY — `lib/registry/tools.ts`
+
+    export type ToolEntry = {
+      slug: string;              // 'gia-vang' — dùng làm URL
+      kind: 'tool' | 'data' | 'game' | 'tv';
+      title: string;             // <title> và card
+      h1: string;
+      description: string;       // meta description 140–160 ký tự
+      keywords: string[];        // 3–6 từ khoá, không nhồi
+      category: string;          // 'tai-chinh' | 'anh-pdf' | 'tu-vi' | 'giai-tri'
+      updatedAt: string;         // ISO
+      schemaType: 'WebApplication' | 'Dataset' | 'FAQPage';
+      faq: { q: string; a: string }[];  // ≥5 cặp, nội dung thật không trùng giữa các tool
+      related: string[];         // slug khác, ≥3
+      indexable: boolean;        // false nếu chưa đủ nội dung => noindex + không vào sitemap
+    }
+
+    Và `lib/registry/programmatic.ts` cho trang sinh tự động:
+      { pattern: '/gia-vang/[tinh-thanh]', dataSource: 'provinces', minItems: 1, ... }
+
+3.2 DANH SÁCH TRANG PROGRAMMATIC (làm đúng thứ tự, không mở rộng)
+
+    Ưu tiên 1 (làm ngay — volume cao, lặp hàng ngày):
+      /gia-vang/[tinh-thanh]            63 trang (63 tỉnh/thành)
+      /ty-gia/[ngoai-te]                ~25–30 trang (USD, EUR, JPY, CNY, KRW, AUD, ...)
+      /ty-gia/[ngoai-te]/[ngan-hang]    ~30 × 8 ngân hàng lớn (chỉ ngân hàng có dữ liệu thật)
+      /lai-suat/[ngan-hang]             ~15–25 trang
+      /lai-suat/[ngan-hang]/[ky-han]    ~25 × 6 kỳ hạn
+
+    Ưu tiên 2 (chỉ khi ưu tiên 1 đã index):
+      /lai-suat/so-sanh                trang bảng so sánh (không phải programmatic)
+      /gia-vang/lich-su/[khoang]       từ DB Phase 2 (7-ngay, 30-ngay, 6-thang, 1-nam)
+      /tu-vi/[cung]/[nam-sinh]         nếu dữ liệu là công thức thật, không random
+      /xem-ngay-tot/[ngay]             CHỈ khi có nguồn lịch thật; nếu không → bỏ
+
+    CẤM sinh trang không có dữ liệu thật (ví dụ 63 tỉnh × 30 ngoại tệ = 1890 trang rỗng).
+    Mỗi URL phải có dữ liệu thật + khác biệt thật.
+
+3.3 TEMPLATE TRANG PROGRAMMATIC (bắt buộc đủ 9 khối, đúng thứ tự)
+
+    1. H1 chứa đúng từ khoá + địa danh/đối tượng: "Giá vàng SJC tại Hà Nội hôm nay 09/12/2026"
+    2. Khối trả lời trực tiếp 40–60 chữ, đặt ngay dưới H1 (để AI/Google trích):
+       "Giá vàng SJC tại Hà Nội ngày 09/12/2026 là 8x,xx triệu/lượng (mua vào) — tăng/giảm ..."
+    3. Bảng dữ liệu HTML thật (không phải ảnh): cột thương hiệu/loại, mua, bán, chênh lệch, cập nhật.
+    4. Biểu đồ (dynamic import, chỉ tải khi cuộn tới — nếu có dữ liệu lịch sử ≥7 điểm).
+    5. Đoạn phân tích 150–250 chữ SINH TỪ CHÍNH DỮ LIỆU (so sánh hôm qua, chênh lệch mua-bán,
+       cao nhất/thấp nhất trong 7 ngày). Không dùng câu mẫu giống nhau cho mọi trang — bắt buộc
+       có ít nhất 2 câu chứa con số riêng của trang đó.
+    6. "Hướng dẫn / giải thích" 300–500 chữ riêng cho loại trang (vàng miếng khác vàng nhẫn;
+       tỷ giá chuyển khoản khác tiền mặt; lãi suất tại quầy khác online). Được tái dùng theo LOẠI
+       trang nhưng phải khác nhau giữa các loại.
+    7. FAQ 5–8 câu, có câu trả lời riêng theo địa danh/đối tượng, kèm JSON-LD FAQPage.
+    8. Internal link ≥5: 3 trang cùng loại (tỉnh khác/ngoại tệ khác) + 2 tool liên quan.
+    9. Nguồn + thời điểm cập nhật + "Giá chỉ mang tính tham khảo".
+
+    Ngưỡng chống doorway page (fail nếu không đạt):
+      - Tổng chữ unique của trang ≥ 450 chữ (không tính nav/footer).
+      - Có ≥ 6 con số riêng của trang (giá, chênh lệch, ngày, %).
+      - Trùng lặp với trang khác < 60% (đo bằng script ở 3.6).
+
+3.4 KỸ THUẬT ROUTE
+    - `generateStaticParams()` cho toàn bộ danh sách (63 tỉnh...), render tĩnh + ISR
+      `export const revalidate = 600` (gold) / 900 (fx) / 21600 (interest).
+    - `generateMetadata()` đọc registry + dữ liệu thật: title ≤ 60 ký tự, description 140–160,
+      canonical tự sinh, openGraph có ảnh (dùng route `opengraph-image` của Next, không cần dịch vụ).
+    - Breadcrumb JSON-LD + WebPage JSON-LD + FAQPage JSON-LD + (nếu có bảng số liệu) Dataset JSON-LD.
+    - Trang không có dữ liệu → `notFound()` (404 thật), KHÔNG render trang rỗng 200.
+    - Trang < 450 chữ / chưa đủ nội dung → `robots: { index: false }` và KHÔNG vào sitemap.
+
+3.5 SITEMAP (phải chia nhỏ — đừng nhồi 50.000 URL vào 1 file)
+    - `app/sitemap.xml/route.ts` trả sitemap index, trỏ tới:
+      /sitemap-static.xml, /sitemap-tools.xml, /sitemap-gia-vang.xml, /sitemap-ty-gia.xml,
+      /sitemap-lai-suat.xml (mỗi file ≤ 5.000 URL, ≤ 50MB).
+    - Mỗi entry: `lastModified` = updatedAt thật (không phải now()), `changeFrequency` hợp lý
+      (gold: hourly, fx: hourly, interest: daily).
+    - Chỉ include entry có `indexable: true`.
+    - `robots.ts`: trỏ tới sitemap index, không chặn route nào đang cần index.
+
+3.6 SCRIPT CHỐNG TRÙNG NỘI DUNG — `scripts/seo-audit.ts` (bắt buộc chạy trước khi báo xong)
+    - Build xong, đọc HTML các trang sinh ra (hoặc fetch local sau `next start`).
+    - Với mỗi trang: đếm số chữ trong <main>, đếm số con số, lấy text thuần.
+    - So cặp: tính % trùng bằng shingle 5-gram (Jaccard). In ra cặp nào > 80% trùng.
+    - In bảng: slug | words | numbers | maxSimilarity | indexable.
+    - Nghiệm thu: không cặp nào > 80%, tất cả trang indexable phải ≥ 450 chữ.
+    - Lưu kết quả `docs/seo/audit-report.md` và COMMIT (không để trong thư mục gitignore).
+
+3.7 NGHIỆM THU PHASE 3
+    - `curl` 5 URL ngẫu nhiên trong mỗi nhóm: HTTP 200, có H1 đúng, có JSON-LD parse được
+      (`node -e` parse JSON-LD từ HTML).
+    - /sitemap.xml là index, trỏ đúng các file con, không file nào > 5000 URL.
+    - Search Console (nếu có quyền) hoặc `site:` check: không có trang nào bị noindex ngoài ý muốn.
+    - Chạy `scripts/seo-audit.ts` → pass ngưỡng 3.6.
+    - Tốc độ: LCP trang programmatic < 2.0s trên 4G throttle (đo bằng Lighthouse CLI mobile),
+      JS first-load của trang dữ liệu ≤ baseline + 20KB.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 4 — KÊNH PUSH (giữ khách không phụ thuộc Google)
+─────────────────────────────────────────────────────────────────────
+
+Làm Telegram trước (miễn phí tuyệt đối, không giới hạn), email sau, Zalo chỉ ghi chú.
+
+4.1 TELEGRAM (bắt buộc làm)
+    - Bot mới qua @BotFather → token vào ENV `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`.
+    - Bảng `subscriber`:
+        id bigserial pk, channel text ('tg'|'email'), external_id text,               -- chat_id hoặc email lowercase
+        status text ('pending'|'active'|'unsubscribed'),
+        token text, created_at timestamptz, confirmed_at timestamptz,
+        last_sent_at timestamptz, unique (channel, external_id)
+    - Flow double opt-in:
+        POST /api/subscribe { channel, target } → tạo record 'pending' + token → gửi tin xác nhận
+        GET /api/subscribe/confirm?token=... → set 'active'
+    - Gửi hàng ngày: `/api/cron/push` (gọi từ cùng GitHub Actions hoặc workflow riêng lúc 07:30
+      giờ VN = 00:30 UTC):
+        - Lấy dữ liệu từ cache Phase 1 (KHÔNG gọi nguồn trực tiếp).
+        - Soạn 1 tin gọn 5–8 dòng: giá vàng SJC (mua/bán + chênh so hôm qua), USD/VND, lãi suất
+          cao nhất, 1 link tới trang chi tiết.
+        - Gửi theo batch 25 tin/lần, delay 1s giữa batch (tránh flood 429).
+        - Ghi `last_sent_at`; bỏ qua subscriber đã 'unsubscribed'.
+        - Chống trùng: nếu đã gửi hôm nay (theo captured_day) → skip.
+    - Phải có lệnh /start, /huy (unsubscribe), /homnay (gửi lại bản hôm nay theo yêu cầu).
+    - KHÔNG spam: tối đa 1 tin/ngày/người. Không gửi quảng cáo.
+
+4.2 EMAIL (làm sau, cùng flow)
+    - Resend/Brevo free tier. Double opt-in y như trên. Bắt buộc footer có link huỷ.
+    - Giới hạn 100–300 mail/ngày → chỉ gửi digest 1 lần/ngày, không gửi transactional.
+
+4.3 ZALO — GHI CHÚ TRUNG THỰC, KHÔNG HỨA
+    - Zalo OA gói miễn phí bị giới hạn lượt gửi và cần xác thực OA; ZNS (tin dịch vụ) là
+      TRẢ TIỀN → KHÔNG dùng.
+    - Việc cần làm: chỉ tạo nút "Theo dõi Zalo OA" trỏ tới OA nếu chủ site đã có OA.
+      Không code API Zalo trong lượt này. Ghi rõ trong báo cáo: "Zalo chưa tích hợp vì free tier
+      hạn chế + ZNS trả tiền".
+
+4.4 NGHIỆM THU PHASE 4
+    - Subscribe → nhận tin xác nhận → confirm → status 'active' trong DB (chụp ảnh/log).
+    - Chạy cron push 2 lần trong cùng ngày → lần 2 không gửi trùng (log "skip: already sent").
+    - /huy → status 'unsubscribed' → cron hôm sau không gửi.
+    - Token sai → 401/404, không gửi.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 5 — ĐO & NGHIỆM THU TỔNG (bắt buộc có số, không viết văn)
+─────────────────────────────────────────────────────────────────────
+
+Chạy trên preview deployment (hoặc local `next start` + Lighthouse CLI mobile):
+
+  1. Request tới nguồn / 100 lượt xem /gia-vang: trước ___ → sau ___ (mục tiêu ≤ 2)
+  2. TTFB /gia-vang: trước ___ ms → sau ___ ms
+  3. LCP mobile 4G /gia-vang, /ty-gia/USD, 1 trang programmatic: ___ / ___ / ___ (mục tiêu < 2.0s)
+  4. CLS: ___ (mục tiêu 0)
+  5. First-load JS /gia-vang: ___ KB gzip (≤ baseline + 20KB)
+  6. Số URL trong sitemap index: ___ (mỗi file con ≤ 5000)
+  7. Số trang indexable: ___ / tổng sinh ra ___ (lý do loại: ___)
+  8. seo-audit: maxSimilarity = ___% (phải < 80%), min words = ___
+  9. Nguồn chết (set ENV sai) → trang hiện last-good lúc ___ , không trắng: có/không
+ 10. Cron snapshot: số dòng DB sau 3 lần chạy = ___ (không tăng sau lần 2)
+ 11. Push: gửi thành công ___ người, skip trùng: có/không
+
+─────────────────────────────────────────────────────────────────────
+6. NHỮNG THỨ TUYỆT ĐỐI KHÔNG ĐƯỢC LÀM (vi phạm = revert)
+─────────────────────────────────────────────────────────────────────
+
+  - Tạo lại module phim dưới bất kỳ dạng nào (route, lib, ENV, nav, sitemap, JSON-LD Movie).
+  - Xoá/đổi hành vi module kênh TV. Set frame-src 'none' khi player còn dùng iframe.
+  - Sinh trang programmatic không có dữ liệu thật, hoặc copy cùng 1 đoạn văn cho mọi trang.
+  - Bịa số liệu khi nguồn chết. Fill 0. Nội suy lịch sử. Backfill bằng dữ liệu tự tạo.
+  - Nhồi toàn bộ URL vào 1 file sitemap > 5.000 entry hoặc > 50MB.
+  - Đổi layout/spacing/theme/font. Đổi text marketing/giá/điều khoản đang có.
+  - Cài dịch vụ trả tiền, dùng ZNS, dùng reCAPTCHA Enterprise.
+  - Gửi push > 1 tin/ngày/người, gửi khi chưa confirm, không có link huỷ.
+  - Commit secret/DB URL vào repo. Mọi thứ qua ENV + `.env.example`.
+  - Merge vào main. Deploy production. (Chỉ push branch + preview URL.)
+
+─────────────────────────────────────────────────────────────────────
+7. ĐỊNH DẠNG BÁO CÁO (mỗi lượt, đúng form này)
+
+    1) Danh sách file tạo mới / sửa (đường dẫn đầy đủ, không tóm tắt)
+    2) npm run build: pass/fail | npx tsc --noEmit: ___ lỗi | ESLint: ___ warning mới
+    3) Bảng số liệu của phase vừa làm (đúng các mục ở Phase 5 liên quan)
+    4) Ảnh chụp: 390px + 1440px của 2 trang tiêu biểu + trạng thái nguồn chết (last-good banner)
+       → copy vào `docs/v5/<phase>/` và COMMIT (bỏ khỏi .gitignore)
+    5) Preview URL của branch
+    6) "Đã tự quyết: ... vì ..." (liệt kê các chỗ spec mơ hồ)
+    7) Những gì CÒN PHỤ THUỘC BÊN THỨ BA và cách chứng minh module không sập khi nguồn chết
+    Không cần giải thích kiến trúc lại. Không viết văn dài.
+=====================================================================
+HẾT
+=====================================================================

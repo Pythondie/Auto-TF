@@ -5,7 +5,7 @@
 // Tinh toan tren trinh duyet (lib/iching). Nut AI gui { kind: "iching", lines } toi /api/tarot (luot AI rieng, 3 / ngay).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Crown, History, RotateCcw, Trash2, Volume2, VolumeX, WandSparkles } from "lucide-react";
+import { ArrowRight, UserCheck, History, RotateCcw, Trash2, Volume2, VolumeX, WandSparkles } from "lucide-react";
 import { LINE_NAMES, LINE_POSITION, TRIGRAMS, castLines, isMoving, isYang, readCast, readingFocus } from "@/lib/iching";
 import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
@@ -432,8 +432,8 @@ export default function KinhDich() {
 
               <div className="flex flex-wrap justify-center gap-2">
                 {exhausted ? (
-                  <a href="/pricing" className={buttonClass({ variant: "primary", size: "sm" })}>
-                    <Crown className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Hỏi tiếp với VIP
+                  <a href="/tai-khoan" className={buttonClass({ variant: "primary", size: "sm" })}>
+                    <UserCheck className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Đăng ký tài khoản
                   </a>
                 ) : (
                   <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="iching-ai">
@@ -460,7 +460,7 @@ export default function KinhDich() {
                 <div role="alert" className="rounded-2xl border border-blood-500/30 bg-blood-500/[0.06] px-4 py-3 text-sm text-red-200">
                   {ai.error}
                   {ai.code === "quota_exceeded" ? (
-                    <a href="/pricing" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}><Crown className="size-4" aria-hidden="true" /> Xem gói VIP</a>
+                    <a href="/tai-khoan" className={buttonClass({ variant: "ghost", size: "sm", className: "ml-2" })}><UserCheck className="size-4" aria-hidden="true" /> Tài khoản</a>
                   ) : (
                     <Button size="sm" variant="ghost" icon={RotateCcw} className="ml-2" onClick={askAi}>Thử lại</Button>
                   )}

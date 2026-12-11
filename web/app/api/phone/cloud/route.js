@@ -1,5 +1,5 @@
-// Dien thoai ao -> Cloud Android (InstaBox). CHI VIP con han + admin; khach / thanh vien thuong -> 403 vip_required
-// (middleware con chan som request khong co cookie phien). Trinh duyet KHONG BAO GIO goi InstaBox: route nay goi bang khoa trong env.
+// Dien thoai ao -> Cloud Android (InstaBox). CHI admin + nguoi da nhap dung MA RIENG (cookie ky HMAC, /api/phone/access);
+// con lai -> 403 phone_locked (middleware con chan som request khong co cookie phien / cookie ma). Trinh duyet KHONG BAO GIO goi InstaBox: route nay goi bang khoa trong env.
 //  GET                                        -> trang thai: han ngach phut / gio / ngay UTC / may, phien cua toi, nguon duoc chon
 //  POST { action: "launch", source?, lane? }  -> tao may Android -> { iframeUrl, sandboxId, expiresAt, endsAt } (200) | { pending } (202)
 //                                             lane 0/1...: mo nhieu may cung luc -> moi may lay 1 tai khoan con trong khac nhau
@@ -12,6 +12,7 @@
 import { NextResponse, after } from "next/server";
 import { instaboxConfigured } from "@/lib/instabox";
 import { accessOf } from "@/lib/members";
+import { phoneGrantOf } from "@/lib/phone-access";
 import { DETACH_GRACE_MS, detachSessions, launchPhone, reapDetached, phoneActor, phoneError, phoneStatus, stopPhone, touchSessions } from "@/lib/cloud-phone";
 import { validMachineId } from "@/lib/sandbox-emulator";
 import { clientIp, guardMutation, guardRead, sendTelegram } from "@/lib/server";
@@ -36,7 +37,7 @@ async function actorOf(request) {
     return { denied: json({ error: "Không đọc được quyền tài khoản – thử lại sau", code: "access_unavailable" }, 503) };
   }
   try {
-    return { actor: phoneActor(access), access };
+    return { actor: phoneActor(access, phoneGrantOf(request)), access };
   } catch (err) {
     return { denied: phoneError(err) };
   }
@@ -108,7 +109,8 @@ export async function POST(request) {
       lane: Number.isInteger(body?.lane) && body.lane >= 0 && body.lane < 5 ? body.lane : 0,
     });
     if (result.created) {
-      const who = actor.role === "admin" ? "admin" : `VIP ${access.user?.username ? `@${access.user.username}` : access.user?.id}`;
+      const who = actor.role === "admin" ? "admin"
+        : `người có mã${access.user ? ` (${access.user.username ? `@${access.user.username}` : access.user.id})` : ""} ${actor.owner}`;
       await notify(`📱 Cloud Android: ${who} mở phiên ${result.sandboxId} (${result.source}) · IP ${clientIp(request)}`);
     }
     if (result.pending) return json({ pending: true, sandboxId: result.sandboxId, phase: result.phase }, 202);

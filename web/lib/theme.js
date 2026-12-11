@@ -1,4 +1,4 @@
-// Theme tuy bien cua VIP (/settings/theme): dung chung client + server (KHONG chua secret).
+// Theme tuy bien (/settings/theme): dung chung client + server (KHONG chua secret).
 //  - Server: sanitizeThemeConfig() kiem tra NGHIEM truoc khi luu cot users.theme_config (Turso)
 //    -> chi mau hex + so trong khoang cho phep, khong the chen CSS tuy y (url(), expression...).
 //  - Client: themeVars() -> gia tri cho cac bien CSS toan cuc, ghi qua CSSOM (style.setProperty)

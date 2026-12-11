@@ -1,0 +1,715 @@
+=====================================================================
+PROMPT NÂNG CẤP TOÀN DIỆN — diejj.vercel.app  (BẢN CUỐI v4)
+Liquid Glass MAX + Motion System + SEO/Doanh thu + Performance + Security + Freemium
+Paste nguyên khối vào agent. Không sửa, không tóm tắt, không bỏ phase.
+=====================================================================
+
+BẠN LÀ: senior Next.js engineer + motion/interaction designer + performance & security
+specialist + technical SEO engineer. Bạn làm việc trên một site ĐANG CHẠY PRODUCTION,
+không phải demo.
+
+NHIỆM VỤ: nâng cấp site Next.js hiện có của tôi (App Router, TypeScript strict, Tailwind,
+deploy Vercel Hobby — miễn phí) theo 5 trục CÙNG LÚC:
+
+  (1) Vật liệu giao diện "Liquid Glass" đạt chuẩn cao cấp — khúc xạ thật, phản quang bám con trỏ,
+      viền sáng, nhiễu, chiều sâu; mục tiêu là nhìn "xịn hơn cả Apple", không phải card trắng mờ.
+  (2) Motion system: chuyển trang, morph, scroll-linked, magnetic, spring — chỉ transform/opacity.
+  (3) Kiến trúc SEO: mỗi tool thành 1 route riêng để ăn traffic Google.
+  (4) Performance + bảo mật (header, rate limit, validate, CSP an toàn).
+  (5) Freemium 0 đồng + chỗ đặt quảng cáo/affiliate/donate.
+
+SITE: https://diejj.vercel.app
+
+Chia 8 phase, làm ĐÚNG THỨ TỰ, mỗi phase: build pass + commit riêng trên branch riêng + báo cáo
+ngắn, rồi mới sang phase sau.
+
+─────────────────────────────────────────────────────────────────────
+0. QUY TẮC CHUNG — ĐỌC TRƯỚC KHI VIẾT DÒNG CODE ĐẦU TIÊN
+─────────────────────────────────────────────────────────────────────
+
+0.1 RÀNG BUỘC TIỀN = 0 ĐỒNG (cứng)
+    - Chỉ dùng: Vercel Hobby free tier, package npm miễn phí, (tuỳ chọn) Upstash Redis free tier,
+      (tuỳ chọn) Cloudflare free.
+    - KHÔNG cài bất kỳ dịch vụ trả tiền: không Stripe/Paddle/Lemon Squeezy, không Sentry, không Auth0,
+      không captcha trả tiền (reCAPTCHA Enterprise / hCaptcha Pro), không CDN trả tiền, không DB trả tiền,
+      không email trả tiền, không VPS.
+    - Nếu một yêu cầu buộc phải trả tiền mới làm được → DỪNG phần đó, ghi rõ trong báo cáo, đề xuất
+      phương án miễn phí thay thế. Không tự ý cài dịch vụ trả tiền.
+
+0.2 KHÔNG PHÁ CÁI ĐANG CHẠY
+    - KHÔNG nâng major version Next/React/Tailwind. Dùng đúng version trong package.json.
+      KHÔNG đổi sang Pages Router.
+    - KHÔNG đổi cấu trúc route đang có, KHÔNG đổi text marketing / giá / điều khoản đang có.
+    - KHÔNG xoá route/file nào trước khi `git grep` xác nhận không còn referrer.
+    - Mọi thứ chạy trên Node runtime free của Vercel. Không dùng feature đòi Pro
+      (không cron dày, không password protection, không edge config trả tiền).
+
+0.3 MODULE PHIM ĐÃ BỊ XOÁ — KHÔNG ĐƯỢC TẠO LẠI
+    - Trong repo hiện tại module phim đã bị gỡ. Tuyệt đối KHÔNG tạo lại: không route `/phim`,
+      không `lib/phim`, không `api/phim`, không ENV `PHIM_*`, không link trong nav/sitemap,
+      không adapter nguonc/phimapi, không iframe phim, không JSON-LD Movie.
+    - KHÔNG "nhân tiện" thêm lại, KHÔNG để lại code chết có chữ "phim" trong đường dẫn.
+    - Nghiệm thu bắt buộc: `grep -riE "lib/phim|/phim|PHIM_|nguonc|phimapi|embed12" --include="*.ts*" --include="*.json" .`
+      phải trả về 0 dòng (ngoài file changelog nếu có).
+    - Mọi sự chú ý dồn vào: MODULE KÊNH TV (giữ nguyên và nâng cấp), tool tài chính, tool ảnh/PDF.
+
+0.4 MODULE KÊNH TV PHẢI ĐƯỢC GIỮ VÀ NÂNG CẤP (không được xoá)
+    - Module xem kênh TV đang chạy bằng iframe/hls. Giữ nguyên chức năng, nâng cấp theo Phase 0.4 + Phase 1.
+    - Trước khi đụng CSP, PHẢI liệt kê toàn bộ host thật đang dùng trong iframe/player
+      (ví dụ đang thấy: `tv.ctvcamau.vn`, `livecdn-vthcm-bp.vieon.vn`, cùng các host khác trong code)
+      và whitelist CHÍNH XÁC từng host vào `frame-src` + `media-src` + `connect-src`.
+      Set `frame-src 'none'` là giết player → cấm.
+    - Danh sách kênh phải chuyển sang data file (`lib/tv/channels.ts`), không hard-code rải rác.
+
+0.5 CODE STYLE
+    - TypeScript strict. Không `any` bừa. Không tắt eslint/ts để build pass.
+    - KHÔNG thêm dependency nặng (no MUI/AntD/moment/lodash full). Trước khi cài BẤT KỲ package nào:
+      báo lý do + kích thước gzip ước tính. Ưu tiên 0 dependency (CSS + Web API là đủ cho 90% việc).
+    - Mọi text UI là tiếng Việt, thân thiện. Không hiện stack trace, URL nội bộ, tên API, mã lỗi thô.
+    - Không commit secret. Mọi key/endpoint đọc từ ENV, kèm `.env.example`.
+
+0.6 CÁCH XỬ LÝ CHỖ SPEC KHÔNG RÕ
+    - Chọn phương án ÍT RỦI RO NHẤT (không phá cái đang chạy).
+    - Ghi 1 dòng "đã tự quyết: ... vì ..." trong báo cáo rồi đi tiếp.
+    - Không dừng lại hỏi từng chi tiết nhỏ; chỉ hỏi khi có nguy cơ mất dữ liệu/tiền của chủ site.
+
+0.7 XUNG ĐỘT SCOPE — CHỖ AGENT HAY LÀM SAI
+    - Phase 1 BẮT BUỘC đổi vật liệu bề mặt toàn site → đây là NGOẠI LỆ DUY NHẤT được phép "đụng giao diện".
+      Nhưng CHỈ đổi vật liệu: không đổi layout, spacing scale, grid, màu accent thương hiệu, vị trí thành phần,
+      font. Nếu phải chọn giữa "đẹp hơn" và "không phá layout" → giữ layout.
+    - Phase 2–7 không được đổi vật liệu nữa; chỉ dùng lại component glass đã tạo ở Phase 1.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 0 — NỀN TẢNG: ĐO BASELINE + FIX BUG CŨ + BẢO MẬT
+─────────────────────────────────────────────────────────────────────
+Rủi ro thấp nhất, làm trước để mọi phase sau có số so sánh.
+
+0.1 ĐO BASELINE TRƯỚC KHI SỬA BẤT CỨ GÌ
+    - Cài `@next/bundle-analyzer` (dev dep, free).
+    - Ghi `docs/perf/baseline.json` cho 5 route đại diện (trang chủ, /cinema, /arcade, /gioi-thieu,
+      1 trang tool bất kỳ) + `docs/perf/baseline.md` dạng bảng:
+      LCP, CLS, INP, TTFB, first-load JS (KB gzip), CSS (KB gzip), số request, số ảnh.
+    - CẤM viết code tối ưu khi chưa có file baseline này.
+
+0.2 FIX BUG MOBILE ĐÃ XÁC ĐỊNH — cửa sổ "AI Viết" tràn ngang ở 390px
+    Triệu chứng thật: nội dung bên trong rộng ~501px nhét trong khung ~374px, wrapper có
+    `overflow: hidden` → mất ~127px bên phải. Hàng chip nền tảng (Facebook/TikTok/Instagram/
+    Threads/Shopee) và hàng giọng điệu bị cắt cụt, không vuốt được; placeholder ô nhập bị cắt chữ.
+    Yêu cầu:
+      - Cột flex-col chứa nội dung: thêm `min-w-0 w-full`.
+      - 2 hàng chip: `flex-wrap` HOẶC `overflow-x-auto flex-nowrap` + ẩn scrollbar
+        (`scrollbar-width:none; ::-webkit-scrollbar{display:none}`), kèm `scroll-snap-type: x proximity`
+        nếu cuộn ngang.
+      - input/textarea: `min-w-0`, placeholder không bị cắt.
+      - Rà mọi container cha có `overflow:hidden` đang cắt nội dung ngang → bỏ hidden ở trục X.
+      - Nghiệm thu: ở 390px, `document.body.scrollWidth === document.body.clientWidth` trên 8 trang chính;
+        mọi chip nhìn thấy hoặc vuốt tới được; không phần tử nào rộng quá viewport.
+
+0.3 FIX LOGO KÊNH BỊ 429 (rate-limit i.imgur.com)
+    - KHÔNG load trực tiếp i.imgur.com nữa.
+    - Ưu tiên (b): bỏ hẳn ảnh logo, dùng avatar chữ cái (fallback đang có) làm mặc định — nhẹ hơn.
+    - Nếu chọn (a) proxy `/api/logo?u=...`: fetch server-side, `Cache-Control: public, max-age=31536000, immutable`,
+      WHITELIST đúng host (không để thành open proxy), chặn path traversal, chặn content-type lạ.
+    - Mọi trường hợp đều phải có `onError` fallback về avatar chữ cái.
+
+0.4 KÊNH TV: NGUỒN CHẾT TỰ LOẠI + PLAYER KHÔNG TREO IM LẶNG
+    - Health-check (khi load danh sách hoặc khi bấm "Kiểm tra"): timeout 4s, tối đa 2–6 request song song.
+      BẮT BUỘC gửi `User-Agent` trình duyệt thật + `Referer: https://diejj.vercel.app/` + `Accept: text/html`
+      — nhiều host trả 403 khi KHÔNG có Referer dù trình duyệt xem bình thường.
+    - Phân loại: 404/410 = "dead"; 403/429/5xx/timeout = "unknown" (KHÔNG coi là dead, KHÔNG ẩn khỏi UI).
+    - Nguồn "dead": ẩn khỏi danh sách mặc định, vẫn xem được trong mục "Nguồn lỗi" (collapse).
+    - Cache kết quả 3h ở localStorage (client-side) / 6h server-side.
+    - Khi phát lỗi: thông báo thân thiện tiếng Việt + nút "Thử kênh khác". KHÔNG render player trắng,
+      KHÔNG để spinner chạy vô hạn (timeout 8s → hiện gợi ý).
+    - Nếu player là HLS: dùng hls.js đúng cách, `lowLatencyMode:false`, destroy instance khi unmount
+      (chống leak), hiện nút chọn chất lượng nếu manifest có nhiều level.
+
+0.5 SECURITY HEADER (miễn phí, đặt trong `next.config.js` → `headers()`)
+    - Content-Security-Policy:
+        default-src 'self';
+        script-src 'self' 'nonce-<per-request>' 'strict-dynamic';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: https:;
+        font-src 'self' data:;
+        connect-src 'self' <API thật + host kênh TV>;
+        media-src 'self' blob: <host stream TV>;
+        frame-src <whitelist CHÍNH XÁC host player/kênh TV còn dùng>;
+        frame-ancestors 'none';
+        object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;
+      * Next.js chèn inline script (hydration, next-data). Enforce CSP ngay mà chưa có nonce
+        → SITE TRẮNG TRANG. Cách an toàn bắt buộc:
+        bước 1 `Content-Security-Policy-Report-Only` (kèm `report-to`/`report-uri` nếu có endpoint free),
+        thu violation, sửa hết, bước 2 mới enforce.
+        Bản enforce cuối KHÔNG được còn `'unsafe-inline'` cho `script-src`.
+      * Nếu thấy rủi ro trắng trang trong lúc chuyển, được phép giữ Report-Only và ghi rõ trong báo cáo —
+        nhưng phải kèm danh sách violation còn lại. Không được im lặng bỏ qua.
+    - Strict-Transport-Security: `max-age=63072000; includeSubDomains; preload`
+    - X-Content-Type-Options: `nosniff`
+    - Referrer-Policy: `strict-origin-when-cross-origin`
+    - Permissions-Policy: `camera=(), microphone=(), geolocation=(), payment=(), usb=()`
+    - Cross-Origin-Opener-Policy: `same-origin`
+    - Cross-Origin-Resource-Policy: `same-origin`
+    - X-Frame-Options: `SAMEORIGIN` (vì site còn module TV; nếu chọn DENY phải chứng minh TV không dùng
+      iframe cùng origin — mặc định để SAMEORIGIN cho an toàn)
+    - Nghiệm thu: `curl -sI https://<preview> | grep -iE "content-security|strict-transport|x-frame|permissions-policy"`
+      + securityheaders.com phải hạng A hoặc A+.
+
+0.6 RATE LIMIT + VALIDATE CHO MỌI `/api/*`
+    - Rate limit trong `middleware.ts`: sliding window theo IP + route. In-memory Map + TTL dọn dẹp
+      (hoặc Upstash Redis free tier 10k req/ngày nếu muốn chính xác hơn).
+      Ngưỡng gợi ý: 30 req/phút route đọc dữ liệu, 5 req/phút route nặng. Trả 429 + `Retry-After`.
+      Ghi rõ trong báo cáo: in-memory chỉ chính xác trong 1 instance, đủ chặn bot cơ bản,
+      KHÔNG phải rate limit phân tán, KHÔNG đủ chống tấn công thật.
+    - Validate body bằng zod. Cap request size: đọc content-length, chặn > 32KB.
+    - Trả lỗi có cấu trúc `{ error: CODE }` — không leak stack, không leak URL nội bộ, không echo input user.
+    - Cơ chế chặn client lạ đang có (403 "Client không được phép") → nâng lên ký HMAC bằng Web Crypto,
+      nonce + timestamp hết hạn 5 phút, chống replay. Ghi rõ đây chỉ là lớp chống bot nghiệp dư,
+      KHÔNG phải auth thật.
+    - Sanitize mọi chỗ render input người dùng. Không `dangerouslySetInnerHTML` trừ khi qua sanitizer.
+    - `git grep NEXT_PUBLIC_` → không có key thật nào bị public.
+    - `npm audit` → xử lý high/critical, gỡ package không dùng.
+    - robots.txt + sitemap: không lộ `/api`. Không log PII, không log body request.
+    - Form công khai: honeypot field + kiểm tra thời gian điền (< 2s = bot) — thay captcha trả tiền.
+
+0.7 CACHE & CẤU HÌNH
+    - `next.config.js`: `poweredByHeader: false`, `compress: true`, `images.formats: ['image/avif','image/webp']`,
+      `experimental.optimizePackageImports` cho package icon nếu có.
+    - Asset tĩnh: `Cache-Control: public, max-age=31536000, immutable`.
+
+NGHIỆM THU PHASE 0: baseline.json + baseline.md tồn tại · 390px scrollWidth == clientWidth trên 8 trang ·
+securityheaders A/A+ · 100% route `/api` có validate + rate limit · 0 script inline không nonce ở bản enforce ·
+grep module phim = 0 dòng · kênh TV vẫn phát được ít nhất 1 kênh · build pass · tsc 0 lỗi · eslint 0 warning mới.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 1 — LIQUID GLASS MAX (phase quyết định "chất" của cả site)
+─────────────────────────────────────────────────────────────────────
+ĐÂY LÀ PHASE QUAN TRỌNG NHẤT VỀ MẶT THẨM MỸ. Đọc hết 1.0 → 1.14 trước khi gõ code.
+
+1.0 TIÊU CHUẨN "ĐẠT"
+    Một tấm kính đạt chuẩn ở đây phải có ĐỦ 6 dấu hiệu sau. Thiếu bất kỳ dấu hiệu nào = CHƯA ĐẠT,
+    phải làm lại (đây là checklist nghiệm thu bằng mắt + bằng số, không phải cảm tính):
+
+      (a) KHÚC XẠ Ở VIỀN: mép kính bẻ cong hình nền phía sau (không phải chỉ mờ đều), rõ nhất ở 2 góc.
+      (b) PHẢN QUANG ĐỘNG: một vệt sáng bám theo con trỏ khi rê qua mặt kính, có phương hướng
+          (sáng ở phía gần con trỏ, tối ở phía đối diện), tắt dần khi rời đi.
+      (c) VIỀN SÁNG KHÔNG ĐỀU: viền trên-trái sáng, dưới-phải tối (giả lập nguồn sáng từ trên-trái),
+          cộng hairline 1px sắc như cắt.
+      (d) NHIỄU BỀ MẶT: hạt noise rất nhẹ (2.5–4%) làm kính không bị "nhựa bóng".
+      (e) CHIỀU SÂU: bóng đổ nhiều lớp + inner highlight khiến tấm kính "nổi" khỏi nền, không dán phẳng.
+      (f) NỘI DUNG ĐỌC ĐƯỢC: chữ trên kính vẫn đạt WCAG AA 4.5:1 ở mọi vị trí nền.
+
+    ❌ Anti-pattern (làm ra cái này = fail, phải sửa):
+       - `backdrop-blur-md bg-white/10 border border-white/20 rounded-2xl` rồi gọi là liquid glass.
+       - Blur đều tất cả, không có viền khúc xạ, không có specular, không có noise.
+       - Blur 40px + shadow xanh tím "glassmorphism 2021".
+       - Bo góc + gradient chéo nhiều màu rực rỡ (kiểu neon).
+       - Dùng ảnh PNG noise, ảnh "glass texture" tải từ ngoài.
+
+1.1 KIẾN TRÚC 7 LỚP VẬT LIỆU (bắt buộc dựng đúng thứ tự này)
+    Mỗi `<GlassSurface>` render đúng 7 lớp, lớp sau chồng lên lớp trước:
+
+      L0  Ambient backdrop — nền động phía sau (mesh gradient + 2–3 "liquid blob" di chuyển cực chậm
+          60–120s/vòng, blur 80–120px). Đặt 1 lần ở layout, KHÔNG lặp ở từng card.
+      L1  Tint — lớp màu mỏng (rgba theo theme, alpha .04–.10) quyết định "nhiệt độ" của kính.
+      L2  Backdrop filter — `backdrop-filter: blur(var(--glass-blur)) saturate(180%) brightness(1.06)`.
+      L3  Refraction edge — vùng viền 10–20px bị bẻ cong bằng SVG `feDisplacementMap` (xem 1.4).
+      L4  Specular — gradient radial bám con trỏ (`--sx/--sy`) + "wet highlight" cố định trên-trái.
+      L5  Noise — SVG `feTurbulence` data-uri, opacity .025–.04, `mix-blend-mode: overlay`.
+      L6  Bevel + hairline — inner shadows nhiều lớp + viền gradient 1px bằng mask-composite.
+      L7  Content — nội dung thật, `position: relative` để nằm trên mọi lớp trang trí.
+
+    Yêu cầu kỹ thuật:
+      - L3/L4/L5/L6 đều là pseudo-element hoặc SVG overlay, `pointer-events: none`.
+      - TUYỆT ĐỐI không lồng `backdrop-filter` nhiều tầng (kính trong kính = 3x GPU, tụt fps).
+        Kính lồng nhau chỉ được dùng tint + hairline, không blur lần 2.
+
+1.2 TOKEN (CSS variables — đặt ở `:root` và `[data-theme="dark"]`)
+    Bắt buộc có, KHÔNG hardcode số trong component:
+
+      --glass-blur: 24px;              /* 16px mobile, 12px low-end */
+      --glass-blur-soft: 12px;
+      --glass-saturate: 180%;
+      --glass-brightness: 1.06;
+      --glass-bg-1 / --glass-bg-2 / --glass-bg-3   (theo cấp dày)
+      --glass-tint: rgba(...);
+      --glass-stroke-strong: rgba(255,255,255,.55);
+      --glass-stroke-weak: rgba(255,255,255,.08);
+      --glass-edge-dark: rgba(0,0,0,.28);
+      --specular-x / --specular-y       (đơn vị %, mặc định 30% / 20%)
+      --specular-strength: .16;
+      --glass-noise-opacity: .03;
+      --glass-shadow-1 / -2 / -3
+      --glass-radius: 20px;  --glass-radius-lg: 28px;  --glass-radius-pill: 999px;
+      --glass-ease: cubic-bezier(.16,1,.3,1);
+      --glass-dur-fast: 140ms;  --glass-dur: 220ms;  --glass-dur-slow: 380ms;
+
+    Dark mode: tint riêng (kính trên nền tối phải sáng hơn nền, không phải tối hơn),
+    stroke mạnh hơn (alpha .12–.18), shadow đậm hơn, brightness 1.12.
+
+1.3 CÔNG THỨC VẬT LIỆU CHUẨN (dùng làm base, chỉnh theo theme)
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.45),          /* highlight mép trên */
+        inset 0 -1px 0 rgba(0,0,0,.18),               /* tối mép dưới */
+        inset 0 0 0 1px rgba(255,255,255,.06),        /* hairline trong */
+        0 24px 48px -24px rgba(0,0,0,.45),            /* bóng xa */
+        0 2px 8px -2px rgba(0,0,0,.18);               /* bóng gần */
+      Viền gradient 1px (không dùng `border: 1px solid`):
+        dùng lớp ::after với `padding:1px; background:linear-gradient(145deg, var(--glass-stroke-strong), transparent 40%, var(--glass-stroke-weak)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;`
+
+1.4 KHÚC XẠ THẬT Ở VIỀN (phần làm nên khác biệt — làm đủ, đừng bỏ)
+    Hai cách, chọn 1 và ghi rõ lý do:
+
+    CÁCH A (khuyến nghị, rẻ và ổn định): SVG filter dùng chung, khai báo 1 lần trong layout
+      `<svg width="0" height="0">` với:
+        <filter id="glass-refract" x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="noise"/>
+          <feGaussianBlur in="noise" stdDeviation="6" result="softNoise"/>
+          <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="9"
+                             xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      Áp dụng lên LỚP OVERLAY VIỀN (không áp lên nội dung — áp lên content là chữ bị méo):
+        một `<div>` phủ toàn mặt kính, `backdrop-filter: blur(...)`, `filter: url(#glass-refract)`,
+        rồi mask để chỉ hiện ở 10–16px sát viền:
+        `mask: radial-gradient(120% 120% at 50% 50%, transparent 72%, #000 78%)` (hoặc linear 4 cạnh).
+      Tinh chỉnh: `scale` 6–12 (quá cao = méo rõ như nước, quá thấp = không thấy). Chỉ desktop ≥1024px.
+
+    CÁCH B (nặng hơn, chỉ nếu Cách A không đủ đẹp): render displacement map bằng canvas
+      (radial gradient + nhiễu) rồi `feImage` + `feDisplacementMap`.
+      CẤM nếu máy yếu; phải nằm trong nhánh fallback tier xuống.
+
+    Tuyệt đối không: dùng `filter: blur()` lên chính element kính (làm mờ cả chữ), hoặc
+    `backdrop-filter` + `transform: scale` lên cùng element (gây viền răng cưa + nhấp nháy Safari).
+
+1.5 SPECULAR BÁM CON TRỎ (dấu hiệu (b))
+    - 1 listener `pointermove` DUY NHẤT toàn site (đặt trong provider), `{ passive: true }`,
+      gói trong 1 `requestAnimationFrame` (không update mỗi event).
+    - Ghi `--sx` / `--sy` (đơn vị %) lên element gần nhất có `[data-glass]` (dùng `elementFromPoint`
+      hoặc mouseenter set target). KHÔNG set vào `:root` rồi để mọi card cùng sáng (sai vật lý).
+    - CSS:
+        [data-glass]::before {
+          background: radial-gradient(520px circle at var(--sx,30%) var(--sy,20%),
+                      rgba(255,255,255,var(--specular-strength)), transparent 42%);
+          opacity: 0; transition: opacity var(--glass-dur) var(--glass-ease);
+        }
+        [data-glass]:hover::before { opacity: 1; }
+    - Mobile/touch (`(hover: none)`): tắt hoàn toàn specular tracking, chỉ giữ wet highlight tĩnh.
+    - Khi rời chuột: `--specular-strength` giảm về 0 trong 300ms (không cắt đột ngột).
+    - Đăng ký `@property --sx { syntax:'<percentage>'; inherits:false; initial-value:30% }`
+      (tương tự --sy) để animation mượt, không nhảy.
+
+1.6 "LIQUID" — PHẦN CHUYỂN ĐỘNG CỦA VẬT LIỆU (không chỉ tĩnh)
+    - Hover một card → kính "căng ra" nhẹ: `border-radius` morph từ 20px → 24px / 16px theo vị trí
+      con trỏ (2 giá trị khác nhau cho 2 góc gần con trỏ), dùng `@property` + transition 320ms.
+      Biên độ tối đa 6px — quá là thành "blob" đồ chơi.
+    - Press → kính "lún": scale .985 + inner shadow tăng + specular giảm 40%, 90ms.
+    - Chuyển state (mở modal / đổi tab): dùng `View Transitions API` nếu có, fallback morph bằng
+      FLIP (First-Last-Invert-Play) với transform + borderRadius. Không animate width/height.
+    - Nav "condense" khi scroll: blur 16→24px, chiều cao giảm 4px, hairline dưới đậm lên —
+      dùng `animation-timeline: scroll()` nếu hỗ trợ, fallback IntersectionObserver + class.
+    - Dock/nav icon magnification kiểu macOS (nếu site có nav icon): scale theo khoảng cách tới con trỏ,
+      tối đa 1.15x, vùng ảnh hưởng 80px.
+
+1.7 NOISE (dấu hiệu (d))
+    - SVG data-uri: `<svg><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8"
+      numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>`
+      encode base64, `background-size: 180px 180px` (tile nhỏ, không nặng).
+    - `opacity: var(--glass-noise-opacity)` (.025–.04), `mix-blend-mode: overlay`, `pointer-events:none`.
+    - KHÔNG dùng file PNG noise. KHÔNG dùng noise animation (đốt CPU vô ích).
+
+1.8 3 CẤP DÀY + COMPONENT API
+    Tạo `components/glass/`:
+      - `GlassSurface.tsx` — base, props: `level?: 1|2|3`, `tone?: 'auto'|'light'|'dark'`,
+        `radius?: 'sm'|'md'|'lg'|'pill'`, `refract?: boolean`, `interactive?: boolean`, `as?: ElementType`.
+      - `GlassPanel` (level 2, dùng cho section/khung tool)
+      - `GlassCard` (level 1, interactive mặc định)
+      - `GlassModal` (level 3, portal, focus-trap, ESC, scroll-lock)
+      - `GlassNav` (level 3 + condense-on-scroll)
+      - `GlassButton` (variants: primary/ghost/glass, press state, loading state)
+      - `GlassTooltip`, `GlassSheet` (mobile bottom sheet)
+    Cấp dày:
+      level 1 `<Card>`: blur 16px, tint nhẹ, shadow gần
+      level 2 `<Panel>`: blur 24px, tint vừa, có refraction edge, shadow xa
+      level 3 `<Modal/Nav>`: blur 28px, tint đậm, specular mạnh hơn, shadow lớn nhất
+    Tất cả phải render đúng semantic (`article/section/nav/dialog`), có `role` phù hợp cho modal.
+
+1.9 A11Y TRÊN KÍNH (điều kiện cứng, không phải "nên")
+    - Text trên kính: contrast ≥ 4.5:1 đo trên NỀN SÁNG NHẤT mà kính có thể nằm trên (không đo trên
+      màu trung bình). Nếu fail → tăng `--glass-tint` alpha hoặc giảm blur, KHÔNG đổi màu chữ thương hiệu.
+    - Không dùng kính cho body text dài (chỉ heading, label, số liệu, nút).
+    - Focus: `:focus-visible` ring 2px màu accent + offset 2px, phải nhìn rõ trên kính sáng và tối
+      (dùng thêm 1 lớp ring trắng mờ phía ngoài để đảm bảo tương phản cả 2 theme).
+    - Hit target ≥ 44px (mobile). Chip trong hàng cuộn ngang: kèm `scroll-padding` để chip cuối
+      không bị cắt khi focus bằng bàn phím.
+    - `GlassModal`: focus-trap + `aria-modal` + trả focus về trigger khi đóng.
+
+1.10 FALLBACK 4 TẦNG (bắt buộc code đủ 4, không chỉ 2)
+      T0 Full      — desktop mạnh: blur 24–28px + refraction + specular + noise + displacement.
+      T1 Reduced   — mobile / `deviceMemory <= 4` / `hardwareConcurrency <= 4`: blur 12–16px,
+                     KHÔNG displacement, specular tĩnh, noise giữ (rẻ).
+      T2 Solid     — `@supports not (backdrop-filter: blur(1px))` hoặc
+                     `@media (prefers-reduced-transparency: reduce)`: surface đặc + tint + hairline.
+      T3 Minimal   — `@media (prefers-reduced-motion: reduce)` hoặc `navigator.connection.saveData`:
+                     không animation, không specular, chuyển trang tức thời.
+    Cách chọn tầng: 1 script nhỏ chạy trước paint (inline, có nonce) set `data-glass-tier` lên `<html>`.
+    TUYỆT ĐỐI không để mặc định là T0 rồi mới hạ — phải set đúng ngay từ đầu để tránh "flash nặng rồi nhẹ".
+
+1.11 PERFORMANCE DISCIPLINE CHO GLASS (đây là chỗ giết fps)
+    - Tối đa 3 vùng `backdrop-filter` TRONG 1 viewport. Danh sách dài (kênh TV, grid tool):
+      bọc 1 khung glass cho cả danh sách, các item dùng surface đặc/tint — KHÔNG mỗi item 1 blur.
+    - `backdrop-filter` chỉ đặt trên element có diện tích hữu hạn; cấm đặt trên `body`, `main`,
+      container full-page.
+    - Element glass chuyển động: `will-change: transform` chỉ bật khi đang animate, tắt sau
+      (`onanimationend`/timeout). Không để `will-change` vĩnh viễn.
+    - Tắt mọi effect khi element ra khỏi viewport: IntersectionObserver gỡ `data-glass-active`.
+    - Khi tab ẩn: `document.hidden` → dừng blob animation + rAF loop.
+    - Không animate `backdrop-filter`, `filter`, `box-shadow` (đắt). Muốn "đậm lên" → animate
+      opacity của 1 lớp overlay.
+    - Đo bằng Chrome Performance với CPU throttle 4x, ghi số fps khi scroll trang nặng nhất.
+
+1.12 MIGRATION TOÀN SITE (đây là phạm vi được phép "đụng giao diện")
+    - Thay TOÀN BỘ card / panel / modal / nav / dropdown / toast / tooltip hiện có bằng component glass.
+    - Giữ nguyên: layout, spacing scale, grid, breakpoint, màu accent thương hiệu, font, nội dung,
+      thứ tự thành phần. Nếu một chỗ trông xấu sau khi đổi vật liệu → chỉnh ĐỘ DÀY/TINT,
+      KHÔNG đổi vị trí/kích thước.
+    - Trang chủ: hero có đúng 1 "signature moment" (xem 1.13), không biến cả trang thành demo effect.
+    - Áp dụng cho cả module kênh TV (danh sách kênh, player frame, nút chọn kênh) — player giữ
+      đúng tỉ lệ 16:9, khung glass không được cắt video.
+
+1.13 SIGNATURE MOMENTS (chọn 2–3, không làm hết, phải tinh)
+    Ý tưởng đạt chuẩn "cao cấp hơn mặc định":
+      - Hero: 1 khối glass lớn, bên trong có blob ánh sáng di chuyển chậm, specular bám chuột,
+        viền khúc xạ rõ ở 2 góc. Đây là thứ người ta chụp màn hình chia sẻ.
+      - Nav dock: icon phóng to theo khoảng cách con trỏ + active indicator "giọt nước" trượt
+        giữa các tab (dùng FLIP, không animate left).
+      - Chuyển trang: trang cũ "tan" bằng scale .98 + fade, trang mới glass panel "đọng lại" từ blur.
+      - Modal: morph từ card được bấm (shared element) thay vì popup giữa màn hình.
+      - Số liệu: counter đếm lên 1 lần khi vào viewport, dùng tabular-nums để không nhảy layout.
+    Mỗi signature moment phải có fallback T2/T3. Cấm autoplay video nền.
+
+1.14 NGHIỆM THU PHASE 1 (phải có SỐ, không nói miệng)
+      - 100% card/panel/modal/nav dùng component glass · `grep -rn "backdrop-blur" components/ app/`
+        → chỉ còn trong `styles/glass.css` và component glass (0 chỗ hardcode rải rác).
+      - 0 hardcode blur/màu trong component (đọc từ CSS vars).
+      - 390px: `scrollWidth === clientWidth` trên 10 trang; modal mở không tràn.
+      - Contrast: ghi bảng ratio thật cho 5 cặp text/nền tiêu biểu (phải ≥ 4.5:1).
+      - fps: Chrome CPU throttle 4x, scroll trang nặng nhất ≥ 55fps; long task < 50ms.
+      - Test trên Android thật hoặc ít nhất Chrome device emulation + CPU 4x; ghi rõ môi trường.
+      - Kiểm tra 3 máy/3 trình duyệt nếu có thể: Chrome, Safari (iOS nếu có), Firefox.
+        Safari hay lỗi `backdrop-filter` + `mask-composite` → phải test và ghi kết quả.
+      - Ảnh chụp: hero, 1 card hover (thấy specular), 1 modal, 1 trang danh sách kênh TV,
+        mỗi ảnh ở 390px và 1440px. Commit vào `docs/upgrade/phase1/` (bỏ khỏi .gitignore).
+
+─────────────────────────────────────────────────────────────────────
+PHASE 2 — KIẾN TRÚC SEO: MỖI TOOL = 1 ROUTE RIÊNG (phase ra tiền)
+─────────────────────────────────────────────────────────────────────
+Vấn đề: tool đang nằm trong modal → Google không index → 0 traffic tự nhiên.
+Không ai search "mọi tiện ích trong một trang"; người ta search "giá vàng nhẫn hôm nay".
+
+2.1 Với MỖI tool cần kiếm tiền, tạo route riêng `/<slug>`:
+    /gia-vang, /ty-gia, /lai-suat, /tinh-lai-vay, /tinh-luong-gross-net, /tinh-bhxh-1-lan,
+    /tinh-thue-tncn, /nen-anh, /doi-dinh-dang-anh, /cat-anh, /anh-sang-pdf, /xoa-nen-anh.
+    - Route dùng lại ĐÚNG component tool đang có trong modal. KHÔNG viết lại logic, chỉ bọc layout trang.
+    - Modal cũ vẫn giữ (không phá flow trang chủ). Trang chủ link sang route mới.
+    - Mỗi route: `export const metadata` đầy đủ (title ≤ 60 ký tự, description 140–160 ký tự,
+      canonical, openGraph, twitter, `alternates`).
+    - Trang tool dùng `GlassPanel` cho khung tool, giữ đúng vật liệu Phase 1.
+
+2.2 TEMPLATE NỘI DUNG BẮT BUỘC (đây là thứ AdSense cần để trả giá cao)
+    - `<h1>` chứa đúng từ khoá chính, chỉ 1 h1/trang.
+    - Khối mô tả 80–120 chữ ngay dưới h1 (trước tool): tool làm gì, cho ai, có miễn phí không.
+    - Tool ở giữa trang.
+    - Khối "Hướng dẫn sử dụng" 3–5 bước dạng danh sách.
+    - Khối "Câu hỏi thường gặp" 5–8 câu, mỗi câu trả lời 40–80 chữ.
+    - Khối "Công cụ liên quan" 4–6 internal link cùng cụm.
+    - Tổng text ≥ 600 chữ/trang. KHÔNG nhồi từ khoá — viết như người thật giải thích.
+    - JSON-LD: `WebApplication` + `FAQPage` (map đúng khối FAQ) + `BreadcrumbList`.
+    - Không bịa số liệu, không bịa nguồn, không hứa hẹn lợi nhuận.
+
+2.3 SITEMAP ĐỘNG + REGISTRY
+    - `lib/tools/registry.ts` là nguồn duy nhất: slug / title / description / cluster / keywords / icon.
+      Thêm tool mới chỉ sửa 1 chỗ.
+    - `app/sitemap.ts` sinh từ registry + trang tĩnh + trang cụm. `app/robots.ts` cho index trừ
+      `/api`, `/admin`.
+    - Mỗi cluster có 1 trang hub: `/tai-chinh`, `/anh-pdf` — liệt kê tool + 300 chữ mô tả + internal link.
+
+NGHIỆM THU PHASE 2: `/sitemap.xml` tăng đúng số tool · mỗi trang mới có title/h1/description/canonical/JSON-LD ·
+Rich Results Test pass FAQPage + WebApplication · 0 trang 2 h1 · 0 cặp trang trùng title/description ·
+390px không tràn ngang trên từng trang mới.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 3 — CỤM TÀI CHÍNH (traffic lặp lại hằng ngày, RPM cao nhất)
+─────────────────────────────────────────────────────────────────────
+Làm đúng thứ tự dưới (volume cao trước). Mỗi trang: h1 + mô tả + tool + hướng dẫn + FAQ + JSON-LD.
+
+3.1 /gia-vang — giá vàng hôm nay (SJC, nhẫn 9999, BTMC, DOJI nếu có)
+    NGUỒN — đã test thực tế từ server nước ngoài, đọc kỹ:
+      - `sjc.com.vn/xml/tygiavang.xml` → BỊ CLOUDFLARE CHẶN từ IP datacenter (trả trang challenge).
+        Vẫn có thể thử nhưng KHÔNG được phụ thuộc vào nó, KHÔNG được coi là nguồn chính.
+      - `api.btmc.vn` → cần key (đăng ký free trên trang họ); nếu có key thì đặt vào ENV
+        `BTMC_API_KEY` và đây là nguồn chính (dữ liệu doanh nghiệp, ổn định hơn scrape).
+      - Không có endpoint công khai nào 100% ổn định từ server nước ngoài → thiết kế adapter:
+          `lib/finance/gold/index.ts` export `getGoldPrices()` chạy THEO THỨ TỰ:
+            (a) BTMC API (nếu có ENV key)
+            (b) SJC XML (timeout 5s)
+            (c) scrape 1 trang có bảng giá HTML (chọn 1 trang cố định, ghi rõ trong báo cáo)
+          Mỗi nguồn: timeout 5s, UA thật + Referer site, 1 retry, KHÔNG gọi song song làm spam.
+      - QUY TẮC VÀNG: nếu tất cả nguồn fail → đọc snapshot cuối cùng đã lưu ở
+        `data/gold-last-good.json` (commit vào repo), hiển thị kèm nhãn
+        "Giá cập nhật lúc HH:mm dd/MM (nguồn đang bảo trì)". KHÔNG bịa số, KHÔNG hiện bảng trống,
+        KHÔNG hiện "0".
+    - Route API: `/api/gia-vang` server fetch + `revalidate: 600` (10 phút). Client không gọi trực tiếp nguồn.
+    - Hiển thị: bảng theo loại vàng (mua/bán/chênh lệch), `<table>` semantic, thời gian cập nhật rõ,
+      dòng ghi chú "giá tham khảo".
+    - JSON-LD `Dataset` + `Table` hợp lệ.
+
+3.2 /ty-gia — tỷ giá ngoại tệ (USD, EUR, JPY, CNY, KRW, AUD...) + tỷ giá chợ đen (ghi rõ "tham khảo")
+    NGUỒN ĐÃ VERIFY CHẠY ĐƯỢC:
+      - Vietcombank XML: `https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx`
+        → trả XML sạch, đúng định dạng. LƯU Ý: họ ghi rõ "only one request every 5 minutes"
+        → cache server 15–30 phút, TUYỆT ĐỐI không fetch mỗi request người dùng.
+      - Parse XML server-side bằng regex/parser nhỏ (không cài thư viện XML nặng).
+      - Bảng: mã, tên, mua tiền mặt, chuyển khoản, bán. Sort mặc định theo độ phổ biến.
+      - Tỷ giá chợ đen: KHÔNG scrape nếu không có nguồn ổn định; thay bằng khối "Giá tham khảo cộng đồng"
+        chỉ hiện khi có dữ liệu cấu hình tay trong `data/usd-black-market.json` + ngày cập nhật.
+        Không bịa số.
+
+3.3 /lai-suat — so sánh lãi suất tiết kiệm các ngân hàng (bảng + sort theo kỳ hạn + filter)
+    - Dữ liệu lấy từ 1 nguồn cố định, cache 6h, có ngày cập nhật. Fail → snapshot cũ + nhãn.
+
+3.4 /tinh-lai-vay — calculator trả góp: dư nợ giảm dần + niên kim (annuity), có bảng amortization
+    theo tháng, xuất được bảng (copy/CSV client-side).
+3.5 /tinh-luong-gross-net — gross ↔ net, bảng giảm trừ đúng luật VN hiện hành (ghi rõ phiên bản luật).
+3.6 /tinh-bhxh-1-lan — BHXH 1 lần, công thức + disclaimer "chỉ tham khảo, không thay thế cơ quan BHXH".
+3.7 /tinh-thue-tncn — thuế TNCN luỹ tiến từng phần, có giải thích từng bậc.
+
+QUY TẮC CHUNG CHO MỌI CALCULATOR:
+    - Tính 100% client-side, không gọi server, không lưu input lên server.
+    - Hiện rõ công thức đã dùng + giả định (để người đọc tin và để Google thấy nội dung thật).
+    - Kết quả cập nhật realtime khi gõ, không cần bấm "Tính" (nhưng vẫn cho nút để rõ ràng).
+    - Không dùng số liệu bịa. Nếu luật thay đổi, ghi ngày áp dụng.
+
+NGHIỆM THU PHASE 3: mỗi trang 200 · có h1 + hướng dẫn + FAQ ≥ 5 + JSON-LD hợp lệ ·
+so tay 1 giá trị với nguồn thật và GHI LẠI số đã so trong báo cáo · cache hoạt động
+(2 request liên tiếp chỉ đánh 1 lần nguồn) · nguồn chết → UI vẫn có dữ liệu cũ + nhãn thời gian ·
+0 request từ client tới domain nguồn (kiểm bằng Network tab).
+
+─────────────────────────────────────────────────────────────────────
+PHASE 4 — CỤM TOOL ẢNH & PDF (hút số lượng, chi phí vận hành = 0)
+─────────────────────────────────────────────────────────────────────
+TẤT CẢ chạy client-side. TUYỆT ĐỐI không upload file lên server (tốn băng thông + rủi ro riêng tư +
+Vercel Hobby không chịu được). Phải ghi rõ trên UI: "File được xử lý ngay trên máy bạn, không tải lên server."
+
+4.1 /nen-anh — nén ảnh: Canvas + `toBlob`, quality slider, hiện % giảm, so sánh trước/sau (slider kéo),
+    chọn giữ nguyên kích thước hoặc resize theo chiều rộng.
+4.2 /doi-dinh-dang-anh — JPG/PNG/WebP converter (kèm kiểm tra trình duyệt có hỗ trợ WebP/AVIF encode).
+4.3 /cat-anh — crop (kéo chọn vùng + tỉ lệ cố định 1:1, 4:3, 16:9) + rotate 90°.
+4.4 /anh-sang-pdf — nhiều ảnh → 1 PDF, sắp xếp lại thứ tự (drag), chọn khổ A4/Letter, canh lề.
+    Dùng `pdf-lib` (báo kích thước trước khi cài) hoặc tự sinh PDF tối giản nếu nhẹ hơn.
+4.5 /xoa-nen-anh — CHỈ dùng model chạy client-side (onnxruntime-web + model nhỏ, lazy load khi bấm).
+    Nếu model quá nặng (> 15MB) → ghi rõ "sắp ra mắt", KHÔNG giả vờ có, KHÔNG gọi API trả tiền.
+
+QUY TẮC CHUNG:
+    - Chọn nhiều file, có progress, có nút "Tải tất cả" (zip client-side bằng JSZip nếu cần).
+    - File lớn (> 10MB) xử lý trong Web Worker để không đơ UI.
+    - Xong việc: `URL.revokeObjectURL`, giải phóng canvas, không leak memory.
+    - Không giới hạn số file cứng; cảnh báo nếu tổng > 200MB.
+
+NGHIỆM THU PHASE 4: nén 1 ảnh 3MB → giảm ≥ 50%, ảnh kết quả mở được · main thread không block > 100ms ·
+0 request mạng trong lúc xử lý file (kiểm Network) · tải nhiều file không crash tab ·
+tiếng Việt rõ ràng, không lỗi kỹ thuật thô.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 5 — MOTION SYSTEM (mượt, có gu, không đốt CPU)
+─────────────────────────────────────────────────────────────────────
+Nguyên tắc: chỉ animate `transform` + `opacity`. TUYỆT ĐỐI không animate width/height/top/left/
+box-shadow/filter/backdrop-filter. Không thư viện nặng.
+
+5.1 Chọn 1 hướng và báo lý do: framer-motion (`LazyMotion` + `domAnimation`, chỉ nạp phần cần)
+    HOẶC CSS thuần + View Transitions API. KHÔNG dùng cả 2.
+5.2 Chuyển trang: `next/link` + View Transitions (Next experimental) hoặc AnimatePresence.
+    Fade + scale .98→1, 220ms, `cubic-bezier(.16,1,.3,1)`. Không chặn tương tác.
+5.3 Thanh tiến trình route 2px trên cùng: chỉ transform scaleX, không gây layout shift.
+5.4 Card hover: scale 1.01 + specular bám con trỏ + spring (stiffness 300, damping 30).
+    Touch: chỉ press state, không hover.
+5.5 Stagger list: delay 40ms/item, tối đa 12 item (quá 12 → fade cả block).
+5.6 Modal: scale .96→1 + backdrop blur 0→8px, 180ms; đóng nhanh hơn mở (120ms).
+5.7 Scroll reveal: `animation-timeline: view()` nếu hỗ trợ, fallback IntersectionObserver.
+    KHÔNG BAO GIỜ để nội dung kẹt `opacity: 0` khi JS lỗi — mặc định phải hiện
+    (progressive enhancement: chỉ ẩn khi đã có class `js-ready` trên `<html>`).
+5.8 Micro-interaction: magnetic CTA (dịch tối đa 4px), ripple bằng CSS var, counter đếm 1 lần.
+5.9 Skeleton → content: crossfade 150ms, giữ `aspect-ratio` để không nhảy layout.
+5.10 `@media (prefers-reduced-motion: reduce)` → tắt toàn bộ, chỉ còn opacity fade 120ms.
+     Đây là nghiệm thu CỨNG, không phải tuỳ chọn.
+5.11 Kiểm tra jank: Performance panel khi scroll trang nặng nhất — long task < 50ms, không frame > 32ms.
+     Ghi số thật.
+
+NGHIỆM THU PHASE 5: 0 animation layout-triggering (kiểm bằng DevTools "Layout Shift" + source grep) ·
+reduced-motion tắt sạch (quay video/ghi chú kết quả) · long task < 50ms · tắt JS vẫn đọc được nội dung.
+
+─────────────────────────────────────────────────────────────────────
+PHASE 6 — PERFORMANCE (mất 1s = mất ~20% traffic)
+─────────────────────────────────────────────────────────────────────
+Budget CỨNG, vượt là phải sửa, KHÔNG được báo "chấp nhận được":
+
+    LCP < 1.8s (4G mobile) · CLS < 0.02 · INP < 200ms · TTFB < 200ms ·
+    first-load JS < 120KB gzip mỗi route tool (không tính layout chung).
+
+6.1 Rà "use client": chỉ giữ ở leaf component có tương tác; còn lại Server Component.
+6.2 `next/font`: subset latin + vietnamese, `display: swap`, preload đúng 1 font chính,
+    `size-adjust` cho font fallback (chống CLS).
+6.3 `next/image` cho MỌI ảnh: width/height bắt buộc, `sizes` đúng grid, `priority` chỉ ảnh above-the-fold,
+    còn lại `loading="lazy" decoding="async"`.
+6.4 Tool nặng (AI Viết, Cinema, Arcade, module TV, pdf) tách chunk bằng `next/dynamic` +
+    prefetch on hover. Không nạp code tool khi chưa mở.
+6.5 `next/link` prefetch hợp lý; tắt prefetch cho danh sách dài (registry tool, danh sách kênh).
+6.6 Rà mọi script bên thứ ba: bỏ cái không dùng; còn lại `next/script` `lazyOnload`.
+6.7 CSS: kiểm Tailwind content glob đúng, không safelist bừa; đo kích thước CSS bundle.
+    Glass CSS phải nằm trong 1 file, không nhân bản utility.
+6.8 `preconnect`/`dns-prefetch` chỉ tới domain thật sự gọi.
+6.9 Trang tĩnh → `export const dynamic = 'force-static'` hoặc `revalidate` phù hợp.
+6.10 Mọi media/iframe: `aspect-ratio` cố định để CLS = 0. Player TV phải có khung 16:9 trước khi load.
+6.11 ĐO LẠI: `docs/perf/after.json` + bảng so sánh trước/sau từng mục (KB, ms) so với baseline Phase 0.
+
+NGHIỆM THU PHASE 6: Lighthouse mobile Perf ≥ 90 · mọi budget đạt · bảng trước/sau có số thật ·
+thiếu số thì KHÔNG được nói "đã tối ưu".
+
+─────────────────────────────────────────────────────────────────────
+PHASE 7 — FREEMIUM 0 ĐỒNG + CHỖ KIẾM TIỀN
+─────────────────────────────────────────────────────────────────────
+7.1 BA TẦNG NGƯỜI DÙNG (KHÔNG paywall cứng, KHÔNG trang checkout):
+    - Guest (không đăng nhập): 5 lượt/ngày mỗi tool.
+    - Free (đăng nhập bằng cơ chế sẵn có của site, KHÔNG thêm auth trả tiền): 30 lượt/ngày.
+    - Pro (KIẾM được, KHÔNG mua): mở bằng streak 7 ngày HOẶC chia sẻ link `?ref=` HOẶC gửi feedback.
+      Pro = quota cao hơn + không quảng cáo nội bộ. Không mở khoá tính năng phải trả tiền.
+7.2 ĐẾM QUOTA — chọn 1, ghi rõ trade-off:
+    (a) Cookie ký HMAC + Map in-memory: 0 đồng 100%, reset khi cold start, lách được bằng xoá cookie.
+    (b) Upstash Redis free tier (10k req/ngày): bền hơn, chính xác hơn, vẫn 0 đồng. Đọc ENV.
+    Khuyến nghị (b) nếu site nhiều tool; (a) nếu muốn tuyệt đối không thêm dịch vụ.
+7.3 GATE UI: KHÔNG chặn cứng. Luôn hiện trước một phần kết quả (blur + overlay glass),
+    nút "Mở khoá miễn phí" giải thích rõ 3 cách mở. Không dùng chữ "trả tiền", "mua".
+7.4 Tracking ref: `?ref=` lưu cookie 30 ngày, cộng quota bonus. Không cần backend trả tiền.
+7.5 Analytics: Vercel Analytics free hoặc tự đếm event server-side. KHÔNG thêm GA4 nặng.
+7.6 `<AdSlot />` DUY NHẤT: props `slot`, `format`; render `null` nếu thiếu `NEXT_PUBLIC_ADSENSE_ID`.
+    Mọi vị trí quảng cáo đi qua component này.
+    Vị trí: SAU khối hướng dẫn và SAU khối FAQ (trong content), 1 slot dưới kết quả tool.
+    TUYỆT ĐỐI KHÔNG: cạnh nút chính, phủ lên tool, popunder, interstitial, autoplay video,
+    quảng cáo nhảy layout (đặt `min-height` cố định để CLS = 0). Tối đa 3 slot/trang.
+7.7 Affiliate: `lib/affiliate.ts` cấu hình link (Accesstrade, Shopee, Lazada, VPS/hosting).
+    Khối "Gợi ý" có nhãn rõ "Liên kết tài trợ". Không bịa số liệu, không hứa lợi nhuận,
+    không nhét affiliate vào tool tài chính kiểu lừa người dùng.
+7.8 `/ung-ho` thay `/pricing`: nói rõ web miễn phí, ủng hộ để duy trì server, liệt kê quyền lợi
+    cụ thể (không quảng cáo khi đã ủng hộ / tên trong trang cảm ơn / ưu tiên góp ý).
+    `/pricing` cũ → redirect 301 sang `/ung-ho`, KHÔNG để 404. Giữ nguyên nội dung pháp lý hiện có.
+    KHÔNG tích hợp cổng thanh toán trả phí; chỉ link donate có sẵn (Momo/bank QR) nếu chủ site cung cấp
+    (đặt trong ENV/JSON, không hardcode).
+7.9 Consent: banner nhỏ nếu có analytics/cookie không thiết yếu. Không chặn nội dung bằng wall.
+7.10 Giữ chân: `<NewsletterInline />` cuối trang tool tài chính ("Nhận giá vàng + tỷ giá mỗi sáng").
+     Không backend riêng: Mailchimp free / Google Form / Upstash / Zalo OA link.
+     KHÔNG bắt đăng ký mới dùng được tool. KHÔNG popup sau 3 giây.
+7.11 Trang `/gioi-thieu` cập nhật mô tả đúng hướng mới (tiện ích tài chính + tool ảnh/PDF + kênh TV).
+
+NGHIỆM THU PHASE 7: user mới dùng được 5 lượt không cần đăng nhập · 0 route yêu cầu thanh toán để dùng tool ·
+đường mở khoá miễn phí hiển thị rõ trên mọi gate · quota reset đúng 24h · CLS = 0 khi slot quảng cáo trống ·
+AdSlot render null sạch khi thiếu ENV · `/ung-ho` trả 200 · `/pricing` redirect 301 đúng ·
+không có popup chen ngang khi đang dùng tool.
+
+─────────────────────────────────────────────────────────────────────
+8. KHÔNG ĐƯỢC LÀM (vi phạm = revert)
+─────────────────────────────────────────────────────────────────────
+- Không tạo lại module phim dưới bất kỳ hình thức (route/lib/ENV/nav/iframe/JSON-LD), không thêm nguồn phim.
+- Không xoá module kênh TV, không làm player TV chết (CSP frame-src phải whitelist đúng host).
+- Không thêm module mới ngoài scope 8 phase.
+- Không đổi layout / spacing scale / grid / màu accent / font (ngoại lệ duy nhất: vật liệu glass Phase 1).
+- Không đổi text marketing, giá, điều khoản đang có.
+- Không refactor lan man "nhân tiện sửa luôn".
+- Không bịa dữ liệu tài chính, không bịa nguồn, không bịa số pageview/RPM, không hứa hẹn lợi nhuận.
+- Không tắt eslint/ts để build pass.
+- Không commit `.env`, không hard-code API key, không đưa key thật vào `NEXT_PUBLIC_*`.
+- Không cài dịch vụ trả tiền dưới bất kỳ hình thức nào.
+- Không enforce CSP khi chưa chạy Report-Only và chưa xử lý violation (trừ khi ghi rõ trong báo cáo).
+- Không để ảnh chụp nghiệm thu nằm trong thư mục bị gitignore.
+- Không dùng "glass" giả: chỉ `backdrop-blur + bg-white/10 + border` là KHÔNG đạt Phase 1.
+- Không animate `backdrop-filter`, `filter`, `box-shadow`, width/height/top/left.
+- Không để nội dung phụ thuộc JS để hiển thị (progressive enhancement bắt buộc).
+
+─────────────────────────────────────────────────────────────────────
+9. BÁO CÁO (thiếu mục nào = coi như CHƯA XONG)
+─────────────────────────────────────────────────────────────────────
+Sau MỖI phase, trả đúng form này, không viết văn dài:
+
+  1. Danh sách file tạo mới / sửa (đường dẫn đầy đủ).
+  2. `npm run build`: pass / fail (fail thì dán lỗi).
+  3. `npx tsc --noEmit`: số lỗi.
+  4. ESLint: số warning mới so với baseline.
+  5. Số đo liên quan phase đó (sitemap URLs / LCP / JS KB route / scrollWidth vs clientWidth /
+     fps / contrast ratio / % giảm dung lượng ảnh...).
+  6. Ảnh chụp 390px + 1440px của ≥ 1 trang mới — copy vào `docs/upgrade/phaseN/` và COMMIT
+     (bỏ thư mục đó khỏi `.gitignore`, không được để ảnh trong thư mục bị ignore).
+  7. Những gì còn phụ thuộc bên thứ ba (nguồn giá vàng, tỷ giá, host kênh TV) + cách nó fail an toàn.
+  8. Những gì KHÔNG làm được vì giới hạn free tier — nói thẳng, đừng giấu.
+  9. "Đã tự quyết: ... vì ..." cho mọi chỗ spec không nói rõ.
+
+BÁO CÁO CUỐI (sau Phase 7) phải có thêm:
+  10. Bảng số đo trước/sau: JS first-load mỗi route, LCP, CLS, INP, TTFB, CSS size (so với baseline Phase 0).
+  11. Lighthouse mobile: Perf / A11y / BP / SEO — số thật, không hứa.
+  12. securityheaders.com: hạng + danh sách header đã set.
+  13. reduced-motion: đã test chưa, kết quả.
+  14. Checklist 6 dấu hiệu Liquid Glass (1.0) — tick từng cái kèm ảnh/dẫn chứng.
+  15. Ba rủi ro lớn nhất của kiến trúc hiện tại sau nâng cấp.
+
+─────────────────────────────────────────────────────────────────────
+10. THỨ TỰ THỰC HIỆN & CÁCH CHIA LƯỢT
+─────────────────────────────────────────────────────────────────────
+Thứ tự bắt buộc: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7.
+Mỗi phase: build pass · tsc 0 · eslint 0 warning mới · commit riêng trên branch riêng · báo cáo ngắn · rồi sang phase sau.
+
+  Lượt 1: Phase 0 + 1  (nền tảng + bảo mật + Liquid Glass MAX). Deploy preview. BÁO CÁO. DỪNG.
+  Lượt 2: Phase 2 + 3  (SEO routes + /gia-vang, /ty-gia, /lai-suat). BÁO CÁO. DỪNG.
+  Lượt 3: Phase 4      (3 tool ảnh đầu: /nen-anh, /doi-dinh-dang-anh, /anh-sang-pdf). BÁO CÁO. DỪNG.
+  Lượt 4: Phase 5 + 6  (motion + performance hardening). BÁO CÁO. DỪNG.
+  Lượt 5: Phase 7      (freemium + ads/affiliate + /ung-ho + giữ chân) + các tool còn lại.
+
+Mỗi lượt: branch riêng, KHÔNG merge main cho tới khi chủ site duyệt. Deploy preview từ branch,
+gửi preview URL kèm báo cáo.
+
+─────────────────────────────────────────────────────────────────────
+11. GHI CHÚ CHO CHỦ SITE (đọc trước khi giao cho agent)
+─────────────────────────────────────────────────────────────────────
+1. Liquid Glass là thứ đốt GPU nhất trong danh sách này. `backdrop-filter` 24px + specular tracking +
+   feDisplacementMap trên Android tầm trung sẽ tụt fps thấy rõ. Đừng bỏ phần fallback theo
+   `hardwareConcurrency`/`deviceMemory`, và phải test trên máy Android thật, không chỉ DevTools giả lập.
+
+2. CSP với Next.js là chỗ dễ vỡ nhất. Enforce ngay mà không có nonce = trắng trang.
+   Cách an toàn: Report-Only trước, xem violation, rồi enforce. Kiểm bằng `curl -sI`, đừng tin báo cáo miệng.
+
+3. Site vẫn còn module kênh TV dùng iframe → CSP `frame-src 'none'` sẽ giết player TV.
+   Phải whitelist đúng host, hoặc (nếu muốn set 'none') thì phải bỏ hẳn module TV — mà yêu cầu là GIỮ.
+
+4. Nguồn giá vàng: đã test từ server datacenter — SJC bị Cloudflare chặn, BTMC cần key riêng.
+   Nên đặt `BTMC_API_KEY` (free, đăng ký trên trang họ) để có nguồn chính ổn định; nếu không,
+   chấp nhận cơ chế "last-known-good + nhãn thời gian" và kiểm bảng giá bằng mắt 1 lần sau deploy.
+   Tỷ giá Vietcombank XML thì đã xác nhận chạy được, nhưng họ giới hạn 1 request/5 phút → cache ≥ 15 phút.
+
+5. Rate limit in-memory trên Vercel không đáng tin khi có nhiều instance. Đủ chặn bot quét ngây thơ,
+   KHÔNG đủ chống tấn công thật. Nếu tool tốn tài nguyên, ưu tiên Upstash free tier (10k req/ngày).
+
+6. Freemium 0 đồng mà không có auth thật thì quota luôn lách được (xoá cookie, đổi IP).
+   Đừng cố làm nó "không thể lách" — sẽ tốn tiền và phức tạp. Mục tiêu đúng: người dùng tử tế thấy
+   công bằng, bot bị chặn ở mức cơ bản.
+
+7. Đừng chạy 1 lượt cả 8 phase. Làm gộp rất dễ ra kết quả "pass hết test nhưng xấu" hoặc
+   "trắng trang vì CSP". Chia lượt như mục 10.
+
+8. Nếu agent yếu: cắt Phase 5 + 7 và một nửa Phase 4, chỉ giao Phase 0 + 1 + 2 + 6.
+   Bốn phase đó verify được bằng số, không phụ thuộc gu thẩm mỹ.
+
+9. Nhánh ra tiền nhanh nhất: Phase 2 + 3 (mỗi tool 1 route + cụm tài chính).
+   Banner quảng cáo chỉ có nghĩa khi đã có traffic SEO; gắn AdSense lúc 0 traffic = 0 đồng.
+
+10. Về "xịn hơn Apple": phần quyết định không phải hiệu ứng nhiều hay ít, mà là ĐỘ CHÍNH XÁC của
+    vật liệu — viền khúc xạ đúng chỗ, specular đúng hướng, hairline sắc, chuyển động đúng nhịp.
+    Nếu agent chỉ thêm blur + gradient thì đó là glassmorphism 2021, không phải liquid glass.
+    Dùng checklist 6 dấu hiệu ở mục 1.0 làm điều kiện duyệt.
+=====================================================================

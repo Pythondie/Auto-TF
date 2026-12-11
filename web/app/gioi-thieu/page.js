@@ -45,7 +45,7 @@ const GROUPS = [
     id: "tien-ich", title: "Tiện ích hằng ngày", icon: Coins,
     apps: [
       { icon: Coins, name: "Giá vàng · Tỷ giá · Đổi đơn vị", tint: "text-amber-200", href: "/?app=tienich", text: "Giá SJC, PNJ, vàng thế giới; tỷ giá 18 ngoại tệ; đổi độ dài, khối lượng, lượng / chỉ, sào / mẫu, nhiệt độ…" },
-      { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", href: "/?app=vault", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ khi là VIP." },
+      { icon: Database, name: "Kho dữ liệu", tint: "text-emerald-300", href: "/?app=vault", text: "Phim, bookmark, ghi chú: nhập / xuất JSON, đồng bộ Cloud khi tài khoản được duyệt." },
       { icon: Activity, name: "Hệ thống", tint: "text-sky-300", href: "/?app=system", text: "Bộ nhớ, ngoại tuyến, cài như ứng dụng, đổi giao diện." },
     ],
   },
@@ -54,17 +54,17 @@ const GROUPS = [
     apps: [
       { icon: Clapperboard, name: "Rạp phim", tint: "text-rose-300", href: "/?app=cinema", text: "Dán link là xem, thư viện phim, phòng xem chung." },
       { icon: Gamepad2, name: "Trạm Game", tint: "text-accent-300", href: "/arcade", text: "Máy chơi game cổ điển NES / SNES / GBA ngay trên trình duyệt." },
-      { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; VIP bật được máy Android 14 thật chạy trên mây." },
+      { icon: Smartphone, name: "Điện thoại ảo", tint: "text-emerald-300", href: "/?app=phone", text: "Điện thoại trên trình duyệt; người được cấp quyền bật được máy Android 14 thật chạy trên mây." },
     ],
   },
 ];
 
 const FAQ = (f) => [
-  { q: "Có mất phí không?", a: "Hầu hết tiện ích miễn phí, không cần tài khoản. Các tính năng AI có lượt miễn phí mỗi ngày; gói VIP mở không giới hạn lượt AI, đồng bộ dữ liệu và máy Android trên mây." },
+  { q: "Có mất phí không?", a: "Không. Mọi tiện ích miễn phí, không cần tài khoản. Tính năng AI có lượt dùng mỗi ngày; tài khoản Telegram được admin duyệt dùng AI không giới hạn và lưu dữ liệu lên Cloud. Nếu muốn, bạn có thể quyên góp tự nguyện." },
   { q: "Có phải cài đặt gì không?", a: "Không. Mở bằng Chrome, Edge, Safari hay Firefox trên máy tính hoặc điện thoại. Muốn nhanh hơn, bấm \"Cài đặt\" để thêm ra màn hình chính như một ứng dụng – dùng được cả khi mất mạng." },
-  { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi bật đồng bộ VIP mới lưu lên máy chủ." },
+  { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi tài khoản được duyệt mới đồng bộ lên máy chủ." },
   { q: "Lượt AI tính thế nào?", a: "Mỗi loại (Tarot, Kinh Dịch, giải mộng, hợp tuổi, xem ngày) có 3 lượt miễn phí mỗi ngày, AI Viết có 10 lượt; đặt lại lúc 0 giờ. AI lỗi thì không trừ lượt." },
-  { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Dành cho VIP.` },
+  { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Chỉ mở cho người được cấp quyền.` },
 ];
 
 const SHORTCUTS = [
@@ -136,7 +136,7 @@ export default function AboutPage() {
               {g.apps.map((a) => (
                 <li key={a.name}>
                   {/* Tai lai toan trang: Desktop doc ?app= khi khoi dong -> mo thang ung dung */}
-                  <a href={a.href} className="glass-fill neon-frame flex h-full gap-4 rounded-panel p-4 transition hover:neon-frame-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+                  <a href={a.href} className="lg lg-flat lg-i flex h-full gap-4 rounded-[var(--glass-radius-lg)] p-4">
                     <span className="grid size-11 shrink-0 place-items-center rounded-tile border border-white/10 bg-white/[0.04]">
                       <a.icon className={`size-5 ${a.tint}`} strokeWidth={1.5} aria-hidden="true" />
                     </span>
@@ -154,7 +154,7 @@ export default function AboutPage() {
         <Section icon={ShieldCheck} title="Câu hỏi thường gặp" id="hoi-dap">
           <div className="space-y-2">
             {FAQ(f).map((x) => (
-              <details key={x.q} className="glass-fill neon-frame group rounded-panel px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
+              <details key={x.q} className="lg lg-flat group rounded-[var(--glass-radius)] px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-4 font-medium text-stone-100">
                   {x.q}
                   <span aria-hidden="true" className="text-accent-300 transition group-open:rotate-45">+</span>
@@ -192,7 +192,7 @@ export default function AboutPage() {
         </Section>
 
         <Section icon={Keyboard} title="Phím tắt" id="phim-tat">
-          <dl className="glass-fill neon-frame divide-y divide-[var(--hairline)] rounded-panel">
+          <dl className="lg lg-2 divide-y divide-[var(--hairline)] rounded-[var(--glass-radius-lg)]">
             {SHORTCUTS.map((s) => (
               <div key={s.text} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
                 <dt className="flex shrink-0 items-center gap-1 sm:w-48">
@@ -210,21 +210,21 @@ export default function AboutPage() {
             <li>Đăng nhập chỉ lưu Telegram ID và username. Không quảng cáo theo dõi, không bán dữ liệu.</li>
             <li>
               Chi tiết trong{" "}
-              <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Chính sách bảo mật</Link> và{" "}
+              <Link href="/chinh-sach-bao-mat" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Chính sách quyền riêng tư</Link> và{" "}
               <Link href="/dieu-khoan" prefetch={false} className="text-accent-200 underline underline-offset-4 hover:text-accent-100">Điều khoản sử dụng</Link>.
             </li>
           </ul>
         </Section>
 
-        <section aria-label="Bắt đầu" className="glass-fill neon-frame mt-14 flex flex-col items-start gap-4 rounded-panel p-6 sm:flex-row sm:items-center">
+        <section aria-label="Bắt đầu" className="lg lg-2 mt-14 flex flex-col items-start gap-4 rounded-[var(--glass-radius-lg)] p-6 sm:flex-row sm:items-center">
           <Flame className="size-6 shrink-0 text-accent-300" aria-hidden="true" />
           <p className="flex-1 text-stone-300">Mọi thứ bạn cần mỗi ngày, gói gọn trong một trang.</p>
           <div className="flex flex-wrap gap-2">
             <Link href="/" prefetch={false} className={buttonClass({ variant: "primary" })}>
               Vào sảnh <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-            <Link href="/pricing" prefetch={false} className={buttonClass({ variant: "secondary" })}>
-              <Command className="size-4" aria-hidden="true" /> Gói VIP
+            <Link href="/tai-khoan" prefetch={false} className={buttonClass({ variant: "secondary" })}>
+              <Command className="size-4" aria-hidden="true" /> Tài khoản
             </Link>
           </div>
         </section>

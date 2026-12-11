@@ -4,15 +4,19 @@ import HomeScreen from "./_desktop/HomeScreen";
 import { peekDailyQuote } from "@/lib/daily-quote";
 import { peekAffiliateMeta } from "@/lib/affiliate";
 import JsonLd from "./_components/JsonLd";
-import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { cookies } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, themeMeta } from "@/lib/themes";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
+// Tieu de trang chu theo brief: "Website của Trọng Đại - Mọi tiện ích trong một trang" (absolute: bo template layout)
+const HOME_TITLE = `${SITE_NAME} - Mọi tiện ích trong một trang`;
 export const metadata = {
+  title: { absolute: HOME_TITLE },
   alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title: `${SITE_NAME} · ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: [OG_IMAGE] },
+  openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
 // schema.org: WebSite (ten site) + WebApplication (ung dung web mien phi, tieng Viet)
