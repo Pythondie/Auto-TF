@@ -4,8 +4,8 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { guardRead } from "@/lib/server";
-import { getData } from "./cache";
-import { STALE_S_MAXAGE, TTL } from "./ttl";
+import { peekData } from "./cache";
+import { API_WAIT_MS, STALE_S_MAXAGE, TTL } from "./ttl";
 import type { Resource } from "./types";
 
 export const MAINTENANCE = "Nguồn đang bảo trì, vui lòng thử lại sau";
@@ -14,7 +14,7 @@ export async function dataResponse(request: Request, resource: Resource): Promis
   const denied = guardRead(request);
   if (denied) return denied;
   try {
-    const result = await getData(resource);
+    const result = await peekData(resource, API_WAIT_MS);
     if (!result) {
       return NextResponse.json({ error: MAINTENANCE, code: "source_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "120" } });
     }

@@ -140,6 +140,14 @@ test("fetcher: UA diejj-bot, khong Referer; 403 KHONG thu lai; 5xx / loi mang th
   await assert.rejects(fetchText("https://c.example/", { fetchImpl: hang, timeoutMs: 30, retries: 0 }), (e) => e.kind === "timeout");
 });
 
+test("fetcher: timeout bao ca luc doc body (nguon gui header roi treo body -> khong treo request)", async () => {
+  // Header 200 ve ngay, body KHONG bao gio ket thuc va bo qua signal (truong hop xau nhat)
+  const stall = () => Promise.resolve(new Response(new ReadableStream({ start() {} }), { status: 200 }));
+  const t0 = Date.now();
+  await assert.rejects(fetchText("https://d.example/", { fetchImpl: stall, timeoutMs: 40, retries: 1 }), (e) => e.kind === "timeout");
+  assert.ok(Date.now() - t0 < 1500, "phai dung trong ~2 x timeout + 300ms cho lan thu lai");
+});
+
 test("sourceUrl: ENV ghi de URL (kiem thu nguon chet), 'off' tat nguon", () => {
   reset();
   assert.equal(sourceUrl("DATA_X_URL", "https://a"), "https://a");

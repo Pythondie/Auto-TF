@@ -23,6 +23,12 @@ export const STALE_S_MAXAGE = 60;
 /** Trang render tu may chu cho du lieu toi da bay nhieu ms, qua thi dung ban du phong / de client tu tai. */
 export const SSR_WAIT_MS = 1200;
 
+/**
+ * GET /api/data/* cho toi da bay nhieu ms (< maxDuration 15 s cua route). Qua -> tra last-good ngay (stale) va giu
+ * function lay tiep (after) cho luot sau; khong co last-good -> 503 bao tri. Khong bao gio treo toi khi bi giet.
+ */
+export const API_WAIT_MS = 8000;
+
 /** Single-flight giu ket qua thanh cong them 3 giay: gom "duoi" dot request dong thoi trong luc Data Cache dang ghi. */
 export const SINGLE_FLIGHT_GRACE_MS = 3000;
 

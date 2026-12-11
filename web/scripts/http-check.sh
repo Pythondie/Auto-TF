@@ -14,14 +14,22 @@ pass=0; fail=0; rows=()
 # IP gia ngau nhien moi request (chi co tac dung khi chay cuc bo - tranh rate limit 60 req/phut/IP cua middleware)
 ip() { echo "10.$((RANDOM % 250)).$((RANDOM % 250)).$((RANDOM % 250))"; }
 
-# curl co thu lai khi bi rate limit (429): cho Retry-After (toi da 30 giay) roi goi lai 1 lan
+# curl co thu lai: 429 -> cho Retry-After (toi da 30 giay) roi goi lai 1 lan;
+# 000 (khong co phan hoi: timeout / dut ket noi, vd cold start ngay sau deploy) -> cho 5 giay, goi lai 1 lan.
+# `-w '%{http_code}'` da in 000 khi loi -> KHONG noi them "|| echo 000" (truoc day ra "000000").
 fetch() { # $@ = tham so curl; in ra ma HTTP
-  local code wait
-  code=$(curl -s -D "$TMP/rl" "$@" || echo 000)
+  local code wait rc
+  code=$(curl -s -D "$TMP/rl" "$@"); rc=$?
+  if [ -z "$code" ] || [ "$code" = 000 ]; then
+    echo "… không có phản hồi (curl exit $rc), thử lại sau 5s" >&2; sleep 5
+    code=$(curl -s -D "$TMP/rl" "$@"); rc=$?
+    [ -z "$code" ] && code=000
+    [ "$code" = 000 ] && code="000 (curl exit $rc)"
+  fi
   if [ "$code" = 429 ]; then
     wait=$(grep -i '^retry-after:' "$TMP/rl" | tr -dc '0-9'); wait=${wait:-10}; [ "$wait" -gt 30 ] && wait=30
     echo "… 429, chờ ${wait}s" >&2; sleep "$wait"
-    code=$(curl -s "$@" || echo 000)
+    code=$(curl -s "$@"); [ -z "$code" ] && code=000
   fi
   echo "$code"
 }
