@@ -509,6 +509,21 @@ export function transcript(output: unknown, maxChars: number): Transcript | null
   return { text, language: lang || null, opening, durationMs: Number.isFinite(end) && end > 0 ? end : null };
 }
 
+// --------------------------------------------------------------------------------------------- rap phim
+
+/** Bo dau / ky tu dac biet, chu thuong -> so khop ten phim trong tieu de bai Reddit. */
+export function normTitle(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Chi giu bai co nhac dung ten phim (Reddit search khop tung tu -> ten ngan / pho bien de lan bai khong lien quan). */
+export function relevantPosts(items: SocialItem[], title: string): SocialItem[] {
+  const want = normTitle(title);
+  if (want.length < 2) return [];
+  const re = new RegExp(`(^| )${want}( |$)`); // want chi gom [a-z0-9 ] -> an toan trong RegExp
+  return items.filter((p) => re.test(normTitle(p.title)));
+}
+
 // --------------------------------------------------------------------------------------------- AI Viet
 
 export type VideoRef = { source: "youtube"; video: string } | { source: "tiktok"; video: string };

@@ -226,6 +226,19 @@ test("count / isoDate / cleanText", () => {
   assert.equal(socialItem("youtube", { id: "aaaaaaaaaaa" }), null, "khong tieu de -> bo");
 });
 
+test("rap phim: chi giu bai Reddit nhac dung ten phim", () => {
+  const { normTitle, relevantPosts } = core;
+  assert.equal(normTitle("Đất Rừng Phương Nam!"), "dat rung phuong nam");
+  const posts = [
+    { title: "Dune: Part Two – Official Discussion" }, { title: "Dunes of Arrakis fan art" }, { title: "Best sci-fi of 2024? Dune part two" },
+    { title: "Up (2009) rewatch" }, { title: "What's up with the ending?" },
+  ];
+  assert.deepEqual(relevantPosts(posts, "Dune: Part Two").map((p) => p.title), ["Dune: Part Two – Official Discussion", "Best sci-fi of 2024? Dune part two"]);
+  assert.deepEqual(relevantPosts(posts, "Up").map((p) => p.title), ["Up (2009) rewatch", "What's up with the ending?"]);
+  assert.deepEqual(relevantPosts(posts, "?"), [], "ten rong -> khong lay gi");
+  assert.deepEqual(relevantPosts(posts, "a.*b(").length, 0, "ky tu dac biet khong vao RegExp");
+});
+
 test("billing.actualCost / reportedCost > 0 -> not_free; PENDING / QUEUED -> van hoi lai", async () => {
   let f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", billing: { actualCost: { value: 1200, unit: "MICRO_DOLLAR" } }, output: { items: [{}] } })]);
   assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
