@@ -18,7 +18,7 @@ export interface VideoTranscript extends Transcript {
 async function live(source: VideoRef["source"], video: string): Promise<VideoTranscript | null> {
   const endpoint = source === "youtube" ? "/free/youtube/transcript" : "/free/tiktok/transcript";
   try {
-    const out = await monidRun(endpoint, { video }, "aiviet", 25_000);
+    const out = await monidRun(endpoint, { video }, "aiviet", 34_000);
     const t = transcript(out, TRANSCRIPT_MAX_CHARS);
     if (!t) return null;
     const url = source === "youtube" ? `https://www.youtube.com/watch?v=${video}` : video;

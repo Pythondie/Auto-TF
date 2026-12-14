@@ -200,6 +200,24 @@ function codeOfStatus(status: number, errorCode: string): MonidCode {
   return "upstream";
 }
 
+const IDEM_WINDOW_MS = 30 * 60_000;
+
+/** FNV-1a 32 bit (hex) - chi de rut gon khoa, khong dung cho bao mat. */
+function fnv(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+/** Khoa idempotency: tinh nang + bam(endpoint, input) + khung 30 phut. */
+export function idempotencyKey(feature: MonidFeature, endpoint: string, body: Json, now: number): string {
+  const text = `${endpoint}|${JSON.stringify(body)}`;
+  return `atf-${feature}-${fnv(text)}${fnv(`${text}#`)}-${Math.floor(now / IDEM_WINDOW_MS).toString(36)}`;
+}
+
 /**
  * Chay 1 endpoint mien phi. Tra `output` cua Monid. Nem MonidError (khong bao gio nem loi khac).
  * Ket qua rong (404 / output khong co gi) -> hoan luot + nem "empty".
@@ -210,8 +228,20 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = now() + (deps.deadlineMs ?? 25_000);
-  const refund = await reserve(deps.store, feature, now());
-  const headers = { Authorization: `Bearer ${deps.key}`, "Content-Type": "application/json", Accept: "application/json" };
+  const startedAt = now();
+  const reserved = await reserve(deps.store, feature, startedAt);
+  let refunded = false;
+  const refund = async () => {
+    if (refunded) return;
+    refunded = true;
+    await reserved();
+  };
+  // Cung (endpoint, input) trong cung 30 phut -> cung 1 luot chay phia Monid: lan truoc het gio cho (Monid van chay xong
+  // va van tinh luot) thi lan sau nhan lai dung ket qua do ngay, khong chay / tinh them luot.
+  const headers = {
+    Authorization: `Bearer ${deps.key}`, "Content-Type": "application/json", Accept: "application/json",
+    "Idempotency-Key": idempotencyKey(feature, endpoint, body, startedAt),
+  };
   const left = () => Math.max(1000, deadline - now());
 
   const coolDown = async (res: Response) => {
@@ -258,6 +288,9 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
     }
 
     if (priceValue(d) > 0) throw new MonidError("not_free");
+    // Ket qua phat lai (luot chay tao truoc lan goi nay) -> Monid khong tinh them -> tra lai luot vua giu o bo dem
+    const created = Date.parse(String(d.createdAt ?? ""));
+    if (Number.isFinite(created) && created < startedAt - 2000) await refund();
     const status = String(d.status ?? "");
     if (status === "BLOCKED") throw new MonidError("blocked");
     if (status === "TIMED_OUT") throw new MonidError("timeout");
@@ -522,6 +555,14 @@ export function relevantPosts(items: SocialItem[], title: string): SocialItem[] 
   if (want.length < 2) return [];
   const re = new RegExp(`(^| )${want}( |$)`); // want chi gom [a-z0-9 ] -> an toan trong RegExp
   return items.filter((p) => re.test(normTitle(p.title)));
+}
+
+const FILM_SUB = /movie|film|cinema|boxoffice|television|^tv|tvdetails|trailer|hbo|netflix|marvel|starwars|horror|anime/i;
+
+/** Uu tien bai o subreddit ve phim / truyen hinh (giu thu tu lien quan cua Reddit trong tung nhom). */
+export function rankFilmPosts(items: SocialItem[]): SocialItem[] {
+  const film = (p: SocialItem) => (FILM_SUB.test(p.community ?? "") ? 0 : 1);
+  return items.map((p, i) => ({ p, i })).sort((a, b) => film(a.p) - film(b.p) || a.i - b.i).map((x) => x.p);
 }
 
 // --------------------------------------------------------------------------------------------- AI Viet

@@ -9,7 +9,7 @@ import { monidEnabled } from "@/lib/monid/server";
 import { filmBuzz } from "@/lib/monid/film";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 45;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 // Du lieu cong khai, da cache 3 ngay o Data Cache -> CDN giu 1 gio

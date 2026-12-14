@@ -29,22 +29,16 @@ jobs:
             return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
           };
           const KEY = (process.env.MONID_API_KEY || "").trim();
-          const B = "https://api.monid.ai";
-          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
-          const deep = (v) => JSON.stringify(v, (k, x) => (typeof x === "string" && x.length > 60 ? x.slice(0, 60) + "…" : Array.isArray(x) && x.length > 2 ? [...x.slice(0, 2), `…+${x.length - 2}`] : x));
-          for (const endpoint of ["/free/youtube/comments", "/free/reddit/search"]) {
-            const r = await fetch(`${B}/v1/inspect`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint }) });
+          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json", "idempotency-key": `atf-check-${Date.now().toString(36)}` };
+          const body = JSON.stringify({ provider: "sft", endpoint: "/free/reddit/search", maxCost: 0, input: { body: { query: "Dune Part Two", limit: 3 } }, tag: "atf-check" });
+          for (let i = 0; i < 2; i++) {
+            const t0 = Date.now();
+            const r = await fetch("https://api.monid.ai/v1/run", { method: "POST", headers: H, body });
             const j = await r.json().catch(() => null);
-            log("inspect", endpoint, r.status, deep(j?.input?.body), "| summary:", j?.summary, "| desc:", j?.description);
+            log(`try ${i}`, r.status, `${Date.now() - t0}ms`, "runId", j?.runId, "status", j?.status, "err", j?.errorCode, j?.message?.slice?.(0, 150), "items", j?.output?.posts?.length, "billed", j?.billedUnits);
           }
-          const runs = [
-            ["/free/youtube/comments", { video: "l91Km49W9qI", limit: 20 }],
-            ["/free/reddit/search", { query: "Harry Potter and the Philosopher's Stone", limit: 10 }],
-          ];
-          for (const [endpoint, body] of runs) {
-            const r = await fetch(`${B}/v1/run`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint, maxCost: 0, input: { body }, tag: "atf-check" }) });
-            const j = await r.json().catch(() => null);
-            log("run", endpoint, r.status, deep({ ...j, hints: undefined }).slice(0, 2500));
-          }
+          const r3 = await fetch("https://api.monid.ai/v1/run", { method: "POST", headers: { ...H, "idempotency-key": "atf-bad key!" }, body: body.replace("limit\":3", "limit\":2") });
+          const j3 = await r3.json().catch(() => null);
+          log("odd-key", r3.status, j3?.errorCode, j3?.message?.slice?.(0, 150));
           EOF
           node probe.mjs

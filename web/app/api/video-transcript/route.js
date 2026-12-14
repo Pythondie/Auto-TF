@@ -10,7 +10,7 @@ import { MonidError, monidEnabled } from "@/lib/monid/server";
 import { parseVideo, videoTranscript } from "@/lib/monid/transcript";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 45;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (data, status = 200, headers = {}) => NextResponse.json(data, { status, headers: { ...NO_STORE, ...headers } });
