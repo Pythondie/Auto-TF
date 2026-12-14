@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Probe
+        env:
+          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
         run: |
           cat > probe.mjs <<'EOF'
           const out = [];
@@ -26,23 +28,23 @@ jobs:
             if (v && typeof v === "object") return d > 2 ? "{…}" : "{" + Object.keys(v).slice(0, 25).map((k) => `${k}: ${show(v[k], d + 1)}`).join(", ") + "}";
             return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
           };
-          const SITE = "https://diejj.vercel.app";
-          const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
-          const base = { "user-agent": UA, "x-requested-with": "AutoTF-Dashboard" };
-          const t0 = Date.now();
-          let r = await fetch(`${SITE}/api/movies/movie-671/social`, { headers: base });
-          let j = await r.json().catch(() => null);
-          log("social 671", r.status, `${Date.now() - t0}ms`, show(j));
-          r = await fetch(`${SITE}/api/session`, { headers: base });
-          const cookie = (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
-          const sj = await r.json().catch(() => ({}));
-          log("session", r.status, "csrf", Boolean(sj.csrfToken), "cookie", cookie.length);
-          const h = { ...base, cookie, origin: SITE, "content-type": "application/json", "x-csrf-token": sj.csrfToken || "", "sec-fetch-site": "same-origin" };
-          r = await fetch(`${SITE}/api/video-transcript`, { headers: base });
-          log("transcript GET", r.status, await r.text());
-          const t1 = Date.now();
-          r = await fetch(`${SITE}/api/video-transcript`, { method: "POST", headers: h, body: JSON.stringify({ url: "https://www.youtube.com/watch?v=jNQXAC9IVRw" }) });
-          j = await r.json().catch(() => null);
-          log("transcript POST", r.status, `${Date.now() - t1}ms`, show(j));
+          const KEY = (process.env.MONID_API_KEY || "").trim();
+          const B = "https://api.monid.ai";
+          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
+          const deep = (v) => JSON.stringify(v, (k, x) => (typeof x === "string" && x.length > 60 ? x.slice(0, 60) + "…" : Array.isArray(x) && x.length > 2 ? [...x.slice(0, 2), `…+${x.length - 2}`] : x));
+          for (const endpoint of ["/free/youtube/comments", "/free/reddit/search"]) {
+            const r = await fetch(`${B}/v1/inspect`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint }) });
+            const j = await r.json().catch(() => null);
+            log("inspect", endpoint, r.status, deep(j?.input?.body), "| summary:", j?.summary, "| desc:", j?.description);
+          }
+          const runs = [
+            ["/free/youtube/comments", { video: "l91Km49W9qI", limit: 20 }],
+            ["/free/reddit/search", { query: "Harry Potter and the Philosopher's Stone", limit: 10 }],
+          ];
+          for (const [endpoint, body] of runs) {
+            const r = await fetch(`${B}/v1/run`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint, maxCost: 0, input: { body }, tag: "atf-check" }) });
+            const j = await r.json().catch(() => null);
+            log("run", endpoint, r.status, deep({ ...j, hints: undefined }).slice(0, 2500));
+          }
           EOF
           node probe.mjs
