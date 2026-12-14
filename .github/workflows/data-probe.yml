@@ -116,10 +116,20 @@ jobs:
             while read -r b; do
               n=$((n+1))
               body=$(jq -nc --arg ep "$RUN_EP" --argjson b "$b" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
-              s=$(date +%s); code=$(curl "${A[@]}" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
+              ik="probe-$(printf '%s%s' "$RUN_EP" "$b" | sha256sum | cut -c1-32)"
+              s=$(date +%s); code=$(curl "${A[@]}" -H "Idempotency-Key: $ik" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
+              rid=$(jq -r '.runId // empty' r.json 2>/dev/null)
+              # 202 = bat dong bo -> hoi GET /v1/runs/{id} toi khi xong (toi da ~120 s)
+              for i in $(seq 1 40); do
+                st=$(jq -r '.status // empty' r.json 2>/dev/null)
+                case "$st" in RUNNING|PENDING|QUEUED|READY|STOPPING) ;; *) break;; esac
+                [ -n "$rid" ] || break
+                sleep 3; code=$(curl "${A[@]}" -o r.json -w '%{http_code}' "https://api.monid.ai/v1/runs/$rid" || echo 000)
+              done
+              code="$code/$(jq -r '.status // "-"' r.json 2>/dev/null)"
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
               summary="$summary $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
-              if [ "$code" = 200 ] && [ ! -f shape.done ]; then
+              if [ "${code%%/*}" = 200 ] && [ ! -f shape.done ]; then
                 touch shape.done
                 note "run $RUN_EP shape" "$(jq -c "{keys:(.output|keys), first:($list[0])}" r.json)"
               fi
