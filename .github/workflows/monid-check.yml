@@ -12,8 +12,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Probe
-        env:
-          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
         run: |
           cat > probe.mjs <<'EOF'
           const out = [];
@@ -28,23 +26,14 @@ jobs:
             if (v && typeof v === "object") return d > 2 ? "{…}" : "{" + Object.keys(v).slice(0, 25).map((k) => `${k}: ${show(v[k], d + 1)}`).join(", ") + "}";
             return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
           };
-          const KEY = (process.env.MONID_API_KEY || "").trim();
-          const B = "https://api.monid.ai";
-          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
-          const deep = (v) => JSON.stringify(v, (k, x) => (typeof x === "string" && x.length > 60 ? x.slice(0, 60) + "…" : Array.isArray(x) && x.length > 2 ? [...x.slice(0, 2), `…+${x.length - 2}`] : x));
-          for (const endpoint of ["/free/youtube/comments", "/free/reddit/search"]) {
-            const r = await fetch(`${B}/v1/inspect`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint }) });
+          const SITE = "https://diejj.vercel.app";
+          const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+          const base = { "user-agent": UA, "x-requested-with": "AutoTF-Dashboard" };
+          for (const id of ["movie-671", "movie-693134"]) {
+            const t0 = Date.now();
+            const r = await fetch(`${SITE}/api/movies/${id}/social`, { headers: base });
             const j = await r.json().catch(() => null);
-            log("inspect", endpoint, r.status, deep(j?.input?.body), "| summary:", j?.summary, "| desc:", j?.description);
-          }
-          const runs = [
-            ["/free/youtube/comments", { video: "l91Km49W9qI", limit: 20 }],
-            ["/free/reddit/search", { query: "Harry Potter and the Philosopher's Stone", limit: 10 }],
-          ];
-          for (const [endpoint, body] of runs) {
-            const r = await fetch(`${B}/v1/run`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint, maxCost: 0, input: { body }, tag: "atf-check" }) });
-            const j = await r.json().catch(() => null);
-            log("run", endpoint, r.status, deep({ ...j, hints: undefined }).slice(0, 2500));
+            log("social", id, r.status, `${Date.now() - t0}ms`, "errors", JSON.stringify(j?.errors), "comments", j?.comments ? j.comments.items.length : "null", "reddit", j?.reddit ? j.reddit.items.length : "null", "| r0:", j?.reddit?.items?.[0]?.title?.slice(0, 60), "| c0:", j?.comments?.items?.[0]?.text?.slice(0, 60));
           }
           EOF
           node probe.mjs
