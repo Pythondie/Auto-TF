@@ -557,7 +557,7 @@ export function relevantPosts(items: SocialItem[], title: string): SocialItem[] 
   return items.filter((p) => re.test(normTitle(p.title)));
 }
 
-const FILM_SUB = /movie|film|cinema|boxoffice|television|^tv|tvdetails|trailer|hbo|netflix|marvel|starwars|horror|anime/i;
+const FILM_SUB = /movie|film|cinema|boxoffice|letterboxd|television|^tv|tvdetails|trailer|hbo|netflix|marvel|starwars|horror|anime/i;
 
 /** Uu tien bai o subreddit ve phim / truyen hinh (giu thu tu lien quan cua Reddit trong tung nhom). */
 export function rankFilmPosts(items: SocialItem[]): SocialItem[] {

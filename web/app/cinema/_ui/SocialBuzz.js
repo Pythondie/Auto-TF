@@ -14,15 +14,17 @@ const NUM = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractio
 
 const LIMIT_CODES = new Set(["quota", "cooldown", "rate_limited"]);
 /** Ly do khi chua lay duoc: het luot mien phi trong ngay / loi tam thoi. */
-const failText = (code, what) => (LIMIT_CODES.has(code) ? `Đã hết lượt lấy ${what} miễn phí – vui lòng quay lại sau.` : `Chưa tải được ${what} – vui lòng quay lại sau.`);
+const failText = (code, what, retrying) =>
+  retrying && code === "timeout" ? `Nguồn phản hồi chậm – đang lấy ${what}…`
+  : LIMIT_CODES.has(code) ? `Đã hết lượt lấy ${what} miễn phí – vui lòng quay lại sau.` : `Chưa tải được ${what} – vui lòng quay lại sau.`;
 
 function Foot({ section, source }) {
   return section ? <p className="mt-3 border-t border-white/[0.06] pt-2 text-xs text-stone-500">Cập nhật lần cuối: {updatedAt(section.fetchedAt)} · Nguồn: {source}</p> : null;
 }
 
-function Comments({ section, trailer, error }) {
+function Comments({ section, trailer, error, retrying }) {
   if (!trailer) return <p className="text-sm text-stone-400">Phim này chưa có trailer YouTube nên chưa có bình luận.</p>;
-  if (!section) return <p className="text-sm text-stone-400">{failText(error, "bình luận")}</p>;
+  if (!section) return <p className="text-sm text-stone-400">{failText(error, "bình luận", retrying)}</p>;
   if (!section.items.length) return <p className="text-sm text-stone-400">Trailer này đã tắt bình luận hoặc chưa có bình luận công khai.</p>;
   return (
     <ul className="space-y-2">
@@ -36,8 +38,8 @@ function Comments({ section, trailer, error }) {
   );
 }
 
-function Reddit({ section, error }) {
-  if (!section) return <p className="text-sm text-stone-400">{failText(error, "thảo luận")}</p>;
+function Reddit({ section, error, retrying }) {
+  if (!section) return <p className="text-sm text-stone-400">{failText(error, "thảo luận", retrying)}</p>;
   if (!section.items.length) return <p className="text-sm text-stone-400">Chưa thấy bài thảo luận nào về phim này trên Reddit.</p>;
   return (
     <ul className="space-y-1">
@@ -67,17 +69,26 @@ export default function SocialBuzz({ id }) {
     if (!el) return undefined;
     let alive = true;
     let started = false;
+    let retryTimer;
+    const fetchOnce = (retry) =>
+      api(`/api/movies/${id}/social`)
+        .then((data) => {
+          if (!alive) return;
+          // Nguon cham (timeout): Monid van chay xong -> thu lai 1 lan sau 12 giay (khong ton them luot)
+          const slow = !retry && data.enabled && Object.values(data.errors || {}).includes("timeout");
+          setState({ status: data.enabled ? "done" : "off", data, retrying: slow });
+          if (slow) retryTimer = setTimeout(() => fetchOnce(true), 12_000);
+        })
+        .catch((err) => alive && setState((prev) => (retry && prev.data ? { ...prev, retrying: false } : { status: err.status === 404 ? "off" : "error", data: null })));
     const load = () => {
       if (started) return;
       started = true;
       setState({ status: "loading", data: null });
-      api(`/api/movies/${id}/social`)
-        .then((data) => alive && setState({ status: data.enabled ? "done" : "off", data }))
-        .catch((err) => alive && setState({ status: err.status === 404 ? "off" : "error", data: null }));
+      fetchOnce(false);
     };
     if (typeof IntersectionObserver === "undefined") {
       load();
-      return () => { alive = false; };
+      return () => { alive = false; clearTimeout(retryTimer); };
     }
     const io = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) {
@@ -86,7 +97,7 @@ export default function SocialBuzz({ id }) {
       }
     }, { rootMargin: "200px" });
     io.observe(el);
-    return () => { alive = false; io.disconnect(); };
+    return () => { alive = false; io.disconnect(); clearTimeout(retryTimer); };
   }, [id]);
 
   if (state.status === "off") return null;
@@ -107,12 +118,12 @@ export default function SocialBuzz({ id }) {
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Glass className="p-4 sm:p-5">
             <h3 className="mb-3 text-sm font-medium text-stone-300">Bình luận nổi bật dưới trailer</h3>
-            <Comments section={d.comments} trailer={d.trailer} error={d.errors?.comments} />
+            <Comments section={d.comments} trailer={d.trailer} error={d.errors?.comments} retrying={state.retrying} />
             <Foot section={d.comments} source="YouTube (qua Monid)" />
           </Glass>
           <Glass className="p-4 sm:p-5">
             <h3 className="mb-3 text-sm font-medium text-stone-300">Thảo luận trên Reddit</h3>
-            <Reddit section={d.reddit} error={d.errors?.reddit} />
+            <Reddit section={d.reddit} error={d.errors?.reddit} retrying={state.retrying} />
             <Foot section={d.reddit} source="Reddit (qua Monid)" />
           </Glass>
         </div>
