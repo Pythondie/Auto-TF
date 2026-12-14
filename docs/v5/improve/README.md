@@ -12,6 +12,8 @@
 | `SUPPORT_EMAIL` | không | – | Email hỗ trợ hiện ở khối "Cần hỗ trợ…" và `/ho-tro`. |
 | `SUPPORT_URL` | không | – | Link hỗ trợ ngoài (form, trang FAQ…), chỉ nhận `https://`. |
 | `TELEGRAM_BOT_USERNAME` | đã có | – | Tên bot (không có `@`) cho nút "Mở bot Telegram" – lệnh `/hotro`. |
+| `MONID_API_KEY` | không | – | Key Monid (`monid_live_…`) cho dữ liệu YouTube / TikTok / Reddit miễn phí (`/xu-huong`…). Thiếu → tính năng tự ẩn. Xem [monid.md](monid.md). |
+| `MONID_ENABLED` | không | – | `0` = tắt tạm mọi tính năng Monid. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | TODO | – | Chưa dùng. Đăng nhập Google cần tạo OAuth client (miễn phí) rồi mới làm. |
 
 Đặt trên Vercel: Project → Settings → Environment Variables (Preview trước, Production sau khi duyệt). Không commit giá trị thật.

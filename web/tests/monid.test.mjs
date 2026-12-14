@@ -1,0 +1,227 @@
+// Monid free tools (lib/monid/core.ts): khoa 0 dong (allowlist + maxCost 0 + bo ket qua co phi), han muc rieng
+// (ngay / gio / tinh nang, hoan luot khi rong), hoi lai khi 202, chuan hoa ket qua (link an toan, khong doan so lieu).
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const core = await import("../lib/monid/core.ts");
+const { runFree, MonidError, memoryStore, reserve, usage, quotaKeys, MONID_LIMITS, COOLDOWN_KEY, isFreeEndpoint, cleanKey,
+  socialItems, socialItem, siteUrl, youtubeId, tiktokUrl, comments, transcript, count, isoDate, cleanText } = core;
+
+const KEY = "monid_live_test_0123456789abcdef";
+const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+function fakeFetch(responses) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null, headers: init.headers });
+    const r = responses.shift();
+    if (!r) throw new Error("no more responses");
+    return typeof r === "function" ? r() : r;
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+const deps = (fetch, extra = {}) => ({ key: KEY, store: memoryStore(), fetch, sleep: async () => {}, now: () => Date.UTC(2026, 10, 28, 9), ...extra });
+const code = async (p) => { try { await p; return "ok"; } catch (e) { assert.ok(e instanceof MonidError, `loi khong phai MonidError: ${e}`); return e.code; } };
+
+test("khong key -> disabled, khong goi mang", async () => {
+  const f = fakeFetch([]);
+  assert.equal(await code(runFree("/free/youtube/search", { query: "x" }, "trend", { ...deps(f), key: "" })), "disabled");
+  assert.equal(f.calls.length, 0);
+});
+
+test("endpoint ngoai allowlist (ke ca endpoint co phi) -> not_allowed, khong goi mang", async () => {
+  const f = fakeFetch([]);
+  for (const ep of ["/youtube/search", "/free/search", "/free/linkedin/search", "/free/youtube/../search", "/api/v1/youtube/web/search_video"]) {
+    assert.equal(isFreeEndpoint(ep), false, ep);
+    assert.equal(await code(runFree(ep, {}, "trend", deps(f))), "not_allowed", ep);
+  }
+  assert.equal(f.calls.length, 0);
+});
+
+test("moi luot gui provider sft + maxCost 0 + input.body + Bearer", async () => {
+  const f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", price: { amount: { value: 0, currency: "USD" } }, providerResponse: { httpStatus: 200 }, output: { items: [{ id: "a" }] } })]);
+  const out = await runFree("/free/youtube/search", { query: "giá vàng", limit: 10 }, "trend", deps(f));
+  assert.deepEqual(out, { items: [{ id: "a" }] });
+  const c = f.calls[0];
+  assert.equal(c.url, "https://api.monid.ai/v1/run");
+  assert.equal(c.method, "POST");
+  assert.equal(c.body.provider, "sft");
+  assert.equal(c.body.maxCost, 0);
+  assert.deepEqual(c.body.input, { body: { query: "giá vàng", limit: 10 } });
+  assert.equal(c.headers.Authorization, `Bearer ${KEY}`);
+});
+
+test("ket qua bao co phi -> bo (not_free); 400 MAX_COST_EXCEEDED / 402 -> not_free", async () => {
+  let f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", price: { amount: { value: 0.001, currency: "USD" } }, output: { items: [{}] } })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
+  f = fakeFetch([json(400, { code: 400, message: "x", errorCode: "MAX_COST_EXCEEDED" })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
+  f = fakeFetch([json(402, { code: 402, message: "x", errorCode: "WALLET_INSUFFICIENT_FUNDS" })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
+});
+
+test("202 -> hoi lai GET /v1/runs/{id} toi khi xong", async () => {
+  const f = fakeFetch([
+    json(202, { runId: "run_abc", status: "RUNNING" }),
+    json(200, { runId: "run_abc", status: "RUNNING" }),
+    json(200, { runId: "run_abc", status: "COMPLETED", price: { amount: { value: 0 } }, providerResponse: { httpStatus: 200 }, output: { text: "xin chào" } }),
+  ]);
+  assert.deepEqual(await runFree("/free/youtube/transcript", { video: "dQw4w9WgXcQ" }, "aiviet", deps(f)), { text: "xin chào" });
+  assert.equal(f.calls[1].url, "https://api.monid.ai/v1/runs/run_abc");
+  assert.equal(f.calls[1].method, "GET");
+});
+
+test("runId la -> khong ghep vao URL", async () => {
+  const f = fakeFetch([json(202, { runId: "../../wallet", status: "RUNNING" })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "upstream");
+  assert.equal(f.calls.length, 1);
+});
+
+test("BLOCKED / TIMED_OUT / provider 404 / 429", async () => {
+  const run = (d) => runFree("/free/reddit/search", { query: "x" }, "cinema", deps(fakeFetch([json(200, { runId: "r", ...d })])));
+  assert.equal(await code(run({ status: "BLOCKED", reason: "budget" })), "blocked");
+  assert.equal(await code(run({ status: "TIMED_OUT" })), "timeout");
+  assert.equal(await code(run({ status: "COMPLETED", providerResponse: { httpStatus: 404 } })), "empty");
+  assert.equal(await code(run({ status: "COMPLETED", providerResponse: { httpStatus: 500 } })), "upstream");
+});
+
+test("han muc: vuot han tinh nang -> quota, khong goi mang; rong -> hoan luot", async () => {
+  const store = memoryStore(() => Date.UTC(2026, 10, 28, 9));
+  const at = Date.UTC(2026, 10, 28, 9);
+  const k = quotaKeys("trend", at);
+  for (let i = 0; i < MONID_LIMITS.feature.trend; i++) await store.incr(k.feature, 3600);
+  const f = fakeFetch([]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", { ...deps(f), store })), "quota");
+  assert.equal(f.calls.length, 0);
+  // tinh nang khac van con han
+  const f2 = fakeFetch([json(404, { code: 404, message: "no match", errorCode: "NOT_FOUND" })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "cinema", { ...deps(f2), store })), "empty");
+  const u = await usage(store, at);
+  assert.equal(u.byFeature.cinema, 0, "ket qua rong duoc hoan luot");
+  assert.equal(u.day, 0);
+});
+
+test("han tong / gio", async () => {
+  const at = Date.UTC(2026, 10, 28, 9);
+  const store = memoryStore(() => at);
+  for (let i = 0; i < MONID_LIMITS.hour; i++) await reserve(store, i % 2 ? "aiviet" : "cinema", at);
+  assert.equal(await code(reserve(store, "trend", at)), "quota");
+  const u = await usage(store, at);
+  assert.equal(u.hour, MONID_LIMITS.hour, "luot bi tu choi duoc hoan");
+  // gio sau (UTC) con han gio, han ngay van dem tiep
+  const next = at + 3600_000;
+  await reserve(store, "trend", next);
+  assert.equal((await usage(store, next)).day, MONID_LIMITS.hour + 1);
+});
+
+test("429 -> nghi tam (cooldown) theo Retry-After, luot sau khong goi mang", async () => {
+  const store = memoryStore();
+  const f = fakeFetch([json(429, { code: 429, message: "slow", errorCode: "RATE_LIMITED" }, { "retry-after": "120" })]);
+  assert.equal(await code(runFree("/free/tiktok/search", {}, "trend", { ...deps(f), store })), "rate_limited");
+  assert.equal(await store.hasFlag(COOLDOWN_KEY), true);
+  const f2 = fakeFetch([]);
+  assert.equal(await code(runFree("/free/tiktok/search", {}, "trend", { ...deps(f2), store })), "cooldown");
+  assert.equal(f2.calls.length, 0);
+});
+
+test("loi mang / JSON hong -> MonidError, khong lo loi tho", async () => {
+  const boom = async () => { throw new TypeError("fetch failed"); };
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(boom))), "upstream");
+  const bad = fakeFetch([new Response("<html>", { status: 200 })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(bad))), "upstream");
+  const auth = fakeFetch([json(401, { code: 401, message: "bad key", errorCode: "UNAUTHENTICATED" })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(auth))), "auth");
+});
+
+test("cleanKey", () => {
+  assert.equal(cleanKey(` "Bearer ${KEY}" `), KEY);
+  assert.equal(cleanKey(""), "");
+  assert.equal(cleanKey("short"), "");
+  assert.equal(cleanKey(undefined), "");
+});
+
+test("siteUrl: chi https dung host cua nguon", () => {
+  assert.equal(siteUrl("tiktok", "https://www.tiktok.com/@a/video/123"), "https://www.tiktok.com/@a/video/123");
+  assert.equal(siteUrl("tiktok", "javascript:alert(1)"), null);
+  assert.equal(siteUrl("tiktok", "http://www.tiktok.com/@a/video/1"), null);
+  assert.equal(siteUrl("tiktok", "https://www.tiktok.com.evil.io/@a"), null);
+  assert.equal(siteUrl("reddit", "/r/movies/comments/abc/x/"), "https://www.reddit.com/r/movies/comments/abc/x/");
+  assert.equal(siteUrl("reddit", "https://user:pw@www.reddit.com/r/x"), null);
+});
+
+test("youtubeId / tiktokUrl", () => {
+  for (const s of ["dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", "https://youtu.be/dQw4w9WgXcQ?si=x", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/embed/dQw4w9WgXcQ"]) {
+    assert.equal(youtubeId(s), "dQw4w9WgXcQ", s);
+  }
+  for (const s of ["https://evil.com/watch?v=dQw4w9WgXcQ", "javascript:dQw4w9WgXcQ", "https://www.youtube.com/watch?v=short", "", null]) {
+    assert.equal(youtubeId(s), null, String(s));
+  }
+  assert.equal(tiktokUrl("https://www.tiktok.com/@hoa.nguyen/video/7311111111111111111?lang=vi"), "https://www.tiktok.com/@hoa.nguyen/video/7311111111111111111");
+  assert.equal(tiktokUrl("https://vm.tiktok.com/ZSabc123/"), "https://vm.tiktok.com/ZSabc123/");
+  assert.equal(tiktokUrl("https://www.tiktok.com/@a"), null);
+  assert.equal(tiktokUrl("https://tiktok.com.evil.io/@a/video/73111111111"), null);
+});
+
+test("socialItems YouTube: link + anh dung, sap theo luot xem, thieu so -> null (khong dien 0)", () => {
+  const out = { items: [
+    { id: "aaaaaaaaaaa", title: "Video A", channel: "Kênh A", views: 100, durationSeconds: 75, postedAt: "2026-11-27T00:00:00Z", thumbnailUrl: "https://evil/x.jpg" },
+    { id: "bbbbbbbbbbb", title: "Video B\u202e", author: { name: "Kênh B" }, views: 5000, likes: null },
+    { id: "ccccccccccc", title: "Video C" },
+    { id: "bad", title: "Không có id hợp lệ" },
+    { id: "aaaaaaaaaaa", title: "Trùng" },
+  ] };
+  const items = socialItems("youtube", out, 10, Date.UTC(2026, 10, 28));
+  assert.deepEqual(items.map((i) => i.id), ["bbbbbbbbbbb", "aaaaaaaaaaa", "ccccccccccc"]);
+  assert.equal(items[0].title, "Video B", "bo ky tu bidi");
+  assert.equal(items[0].author, "Kênh B");
+  assert.equal(items[0].likes, null);
+  assert.equal(items[1].url, "https://www.youtube.com/watch?v=aaaaaaaaaaa");
+  assert.equal(items[1].thumb, "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg", "anh tu dung i.ytimg.com, bo link ngoai");
+  assert.equal(items[1].durationSeconds, 75);
+  assert.equal(items[2].views, null);
+});
+
+test("socialItems TikTok / Reddit", () => {
+  const tt = socialItems("tiktok", [
+    { id: "1", url: "https://www.tiktok.com/@x/video/1", text: "Mẹo tiết kiệm. Phần 2 #fyp", views: "1200", author: { uniqueId: "x" }, thumbnailUrl: "https://p16.tiktokcdn.com/a.jpg" },
+    { id: "2", url: "javascript:alert(1)", text: "xấu" },
+  ], 10);
+  assert.equal(tt.length, 1);
+  assert.equal(tt[0].title, "Mẹo tiết kiệm");
+  assert.equal(tt[0].views, 1200);
+  assert.equal(tt[0].thumb, null, "anh TikTok co han dung -> khong hien");
+  const rd = socialItems("reddit", { posts: [
+    { id: "p1", url: "https://www.reddit.com/r/movies/comments/p1/x/", title: "Thảo luận", subreddit: "r/movies", likes: 50, comments: 10 },
+    { id: "p2", url: "https://www.reddit.com/r/movies/comments/p2/y/", title: "Hot hơn", subreddit: "movies", likes: 900 },
+  ] }, 10);
+  assert.deepEqual(rd.map((r) => r.id), ["p2", "p1"]);
+  assert.equal(rd[1].community, "movies");
+});
+
+test("comments / transcript", () => {
+  const c = comments({ comments: [{ id: "1", author: "A", text: "Hay quá", likes: 3 }, { id: "2", text: "[deleted]" }, { id: "3", text: "" }] }, 5);
+  assert.deepEqual(c.map((x) => x.text), ["Hay quá"]);
+  const t = transcript({ videoId: "x", language: "vi", text: "Xin chào các bạn. Hôm nay mình nói về vàng.", segments: [
+    { startMs: 0, durationMs: 2000, text: "Xin chào các bạn." }, { startMs: 2000, durationMs: 3000, text: "Hôm nay mình nói về vàng." }, { startMs: 45000, durationMs: 1000, text: "Hết." },
+  ] }, 8000);
+  assert.equal(t.language, "vi");
+  assert.equal(t.opening, "Xin chào các bạn. Hôm nay mình nói về vàng.");
+  assert.equal(t.durationMs, 46000);
+  assert.equal(transcript({ text: "" }, 100), null);
+  assert.equal(transcript(null, 100), null);
+  assert.equal(transcript({ text: "a".repeat(200) }, 50).text.length, 50);
+});
+
+test("count / isoDate / cleanText", () => {
+  assert.equal(count(-1), null);
+  assert.equal(count(NaN), null);
+  assert.equal(count("12"), 12);
+  assert.equal(count("1.2K"), null, "khong doan so");
+  const now = Date.UTC(2026, 10, 28);
+  assert.equal(isoDate("2030-01-01T00:00:00Z", now), null);
+  assert.equal(isoDate(1764288000, now), new Date(1764288000 * 1000).toISOString());
+  assert.equal(cleanText("a\u0000b\u200bc   d", 10), "abc d");
+  assert.equal(socialItem("youtube", { id: "aaaaaaaaaaa" }), null, "khong tieu de -> bo");
+});

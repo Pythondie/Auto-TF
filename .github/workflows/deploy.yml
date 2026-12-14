@@ -84,6 +84,7 @@ jobs:
           TURSO_DATABASE_URL: libsql://leak-canary-turso.invalid
           TURSO_AUTH_TOKEN: leak-canary-turso-token-7d3e
           TMDB_API_KEY: leak-canary-tmdb-2c8f
+          MONID_API_KEY: monid_live_leak-canary-monid-6a1c
           OPENROUTER_API_KEY: leak-canary-openrouter-8e4b
           KEY1: leak-canary-gemini-key1-1a2b
           KEY2: leak-canary-gemini-key2-3c4d
@@ -234,6 +235,9 @@ jobs:
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           # Rap phim: metadata TMDB (API Key v3 hoac Read Access Token v4) - chi dung phia server
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          # Tuy chon: Monid (YouTube / TikTok / Reddit mien phi - /xu-huong...). Khong co -> tinh nang tu an
+          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
+          MONID_ENABLED: ${{ vars.MONID_ENABLED }}
           # Daily Quote tren Desktop: OpenRouter (model free) - chi dung phia server. Khong co -> quote mac dinh
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
@@ -287,7 +291,7 @@ jobs:
           # Chi truyen bien co gia tri -> khong ghi de bien da dat trong Vercel Project Settings
           runtime_env=(); missing=(); optional_missing=()
           vip_missing=(); ai_missing=()
-          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY \
+          for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY MONID_API_KEY MONID_ENABLED \
                       KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
                       OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID PHONE_ACCESS_CODE TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
                       INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5 \
@@ -314,6 +318,10 @@ jobs:
               if [ -z "$KEY2$KEY3$KEY4" ]; then ai_missing+=("KEY1..KEY4 (Gemini)"); fi
             elif [[ "$name" == OPENROUTER_API_KEY ]]; then
               ai_missing+=("OPENROUTER_API_KEY (du phong)")
+            elif [[ "$name" == MONID_ENABLED ]]; then
+              :  # tuy chon: "0" = tat tam Monid
+            elif [[ "$name" == MONID_API_KEY ]]; then
+              annotate notice "Monid chua bat" "Chua co secret MONID_API_KEY -> /xu-huong va cac tinh nang YouTube / TikTok / Reddit tu an. Lay key mien phi tai app.monid.ai/access/api-keys"
             elif [[ "$name" == TMDB_* ]]; then
               annotate notice "Rap phim chua co TMDB" "Chua co secret TMDB_API_KEY -> /cinema van chay (thu vien + phat nhanh) nhung khong tim / hien metadata phim. Lay key tai themoviedb.org/settings/api"
             else
