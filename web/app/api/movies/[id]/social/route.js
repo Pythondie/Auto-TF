@@ -1,6 +1,7 @@
 // GET /api/movies/movie-671/social -> { trailer, comments, reddit } - binh luan noi bat duoi trailer YouTube + thao luan
 // Reddit cua 1 tua (Monid, mien phi; lib/monid/film.ts). Chua cau hinh Monid -> 404 { enabled: false }.
 // Khoi "Mọi người nói gì" chi goi khi nguoi xem cuon toi (khong ton luot cho moi lan mo trang).
+// Nguon cham -> tra ngay { pending: [...] } (<= 2,5 s), luot Monid chay nen; trinh duyet hoi lai toi khi xong.
 import { NextResponse } from "next/server";
 import { guardRead } from "@/lib/server";
 import { titleDetail, TmdbError } from "@/lib/tmdb";
@@ -9,7 +10,7 @@ import { monidEnabled } from "@/lib/monid/server";
 import { filmBuzz } from "@/lib/monid/film";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 45;
+export const maxDuration = 150; // luot Monid chay nen (after) toi ~110 s; Fluid compute cho toi 300 s
 
 const NO_STORE = { "Cache-Control": "no-store" };
 // Du lieu cong khai, da cache 3 ngay o Data Cache -> CDN giu 1 gio
@@ -30,6 +31,6 @@ export async function GET(request, { params }) {
     return NextResponse.json({ error: "Chưa đọc được thông tin phim" }, { status, headers: NO_STORE });
   }
   const buzz = await filmBuzz(detail.trailer?.key ?? null, detail.originalTitle || detail.title || "");
-  const complete = (buzz.comments || !detail.trailer) && buzz.reddit;
+  const complete = !buzz.pending.length && !Object.keys(buzz.errors).length;
   return NextResponse.json({ enabled: true, trailer: detail.trailer, ...buzz }, { headers: complete ? PUBLIC : NO_STORE });
 }

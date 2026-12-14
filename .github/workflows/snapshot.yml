@@ -76,6 +76,24 @@ jobs:
             exit 1
           fi
 
+      - name: Làm nóng Monid (Rạp phim + Xu hướng)
+        # Route tra 202 ngay, viec lam nong chay nen tren Vercel -> ~1 giay. Loi o day khong lam hong job snapshot.
+        if: always() && github.event_name == 'schedule'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+            token="$(printf 'atf-cron:%s' "$pat" | sha256sum | cut -d' ' -f1)"
+          fi
+          echo "::add-mask::$token"
+          code=$(curl -sS -o warm.json -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer ${token}" "${SITE_URL%/}/api/cron/monid-warm" || echo 000)
+          echo "monid-warm HTTP $code $(head -c 200 warm.json 2>/dev/null)"
+          case "$code" in 200|202) ;; 404) echo "::notice title=Monid warm bỏ qua::route chưa deploy";; *) echo "::warning title=Monid warm::HTTP $code";; esac
+
   backfill:
     if: inputs.task == 'backfill'
     runs-on: ubuntu-latest

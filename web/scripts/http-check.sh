@@ -146,6 +146,7 @@ api POST /api/cron/maintenance 401 -H "Authorization: Bearer sai-token"
 api POST /api/cron/tick 401
 # v5 Phase 2: cron snapshot token sai -> 401 (khong doc nguon, khong ghi DB)
 api GET /api/cron/snapshot 401 -H "Authorization: Bearer sai-token"
+api GET /api/cron/monid-warm 401 -H "Authorization: Bearer sai-token"
 if [ -n "$CRON" ]; then
   # Token dung -> chay bao tri that (khong gui Telegram). Thieu Turso / GitHub van tra 200 kem loi tung phan.
   api POST "/api/cron/maintenance?notify=0" 200 -H "Authorization: Bearer $CRON"

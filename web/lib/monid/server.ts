@@ -2,6 +2,7 @@
 // cache ket qua (unstable_cache) + ban tot gan nhat trong bo nho + nghi tam khi loi (khong goi lai lien tuc).
 // Thieu key -> monidEnabled() = false -> moi tinh nang dung Monid tu an (trang 404, khong vao sitemap, nut an).
 import "server-only";
+import { after } from "next/server";
 import { Redis } from "@upstash/redis";
 import { cleanKey, memoryStore, MonidError, runFree, usage, type CounterStore, type MonidFeature } from "./core";
 
@@ -58,6 +59,57 @@ export function monidRun(endpoint: string, body: Record<string, unknown>, featur
 }
 
 /** Luot da dung hom nay (UTC) - cho trang trang thai. Khong goi Monid. */
+/** Deadline cho luot chay NEN (after): Monid co luc mat ~60 s (do thuc te); Vercel Fluid cho toi 300 s. */
+export const BACKGROUND_DEADLINE_MS = 110_000;
+
+/** Ticket cho phep GET hoi lai ket qua cua 1 tac vu nen (chi tao sau POST hop le) - kho chung moi instance. */
+export async function setTicket(name: string, ttlSec: number): Promise<void> {
+  await store().setFlag(`monid:ticket:${name}`, ttlSec);
+}
+export async function hasTicket(name: string): Promise<boolean> {
+  return store().hasFlag(`monid:ticket:${name}`);
+}
+
+// --------------------------------------------------------------------------------------------- tac vu nen
+
+const jobs = new Map<string, Promise<unknown>>();
+
+export type Joined<T> = { done: true; value: T } | { done: false };
+
+/**
+ * Chay (hoac nhap vao tac vu dang chay cung khoa trong instance nay) va cho toi da `waitMs`.
+ *  - Xong kip -> { done: true, value } (loi -> nem lai cho noi goi).
+ *  - Chua xong -> { done: false } ngay; tac vu chay tiep NEN sau khi tra loi (after() - Vercel giu function toi
+ *    maxDuration cua route). Lan hoi lai: cung instance -> nhap vao tac vu nay; instance khac -> chay lai voi cung
+ *    khoa idempotency -> Monid cho luot dau xong roi tra cung ket qua (khong chay / tinh them luot).
+ */
+export async function startOrJoin<T>(jobKey: string, work: () => Promise<T>, waitMs: number): Promise<Joined<T>> {
+  let job = jobs.get(jobKey) as Promise<T> | undefined;
+  if (!job) {
+    const created: Promise<T> = work().finally(() => {
+      if (jobs.get(jobKey) === created) jobs.delete(jobKey);
+    });
+    created.catch(() => undefined); // loi duoc xu ly o noi cho; tranh unhandled rejection khi tra loi som
+    jobs.set(jobKey, created);
+    job = created;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = Symbol("late");
+  try {
+    const hit = await Promise.race([job, new Promise<typeof late>((r) => { timer = setTimeout(() => r(late), waitMs); })]);
+    if (hit !== late) return { done: true, value: hit as T };
+  } finally {
+    clearTimeout(timer);
+  }
+  const running = job;
+  try {
+    after(() => running.then(() => undefined, () => undefined));
+  } catch {
+    /* ngoai pham vi request (vd. test) -> tac vu van chay trong tien trinh */
+  }
+  return { done: false };
+}
+
 export function monidUsage(): ReturnType<typeof usage> {
   return usage(store(), Date.now());
 }

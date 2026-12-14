@@ -5,9 +5,10 @@
 // 20 ket qua gan nhat luu tren may. Ket qua -> sao chep / dua sang Ghi chu.
 // Caption / Tom tat: "Lay loi thoai tu video" (YouTube / TikTok qua Monid, mien phi) -> dien san noi dung + cau mo dau.
 // Server chua cau hinh Monid -> /api/video-transcript bao enabled=false -> an han khoi nay.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, FileText, Languages, NotebookPen, PenLine, Sparkles, Trash2, Video, WandSparkles } from "lucide-react";
 import { api } from "../_lib/api";
+import { pollUntil } from "../_lib/poll";
 import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { toast } from "../_ui/toast";
@@ -55,25 +56,34 @@ const VIDEO_SOURCE = { youtube: "YouTube", tiktok: "TikTok" };
 function VideoImport({ onText }) {
   const [url, setUrl] = useState("");
   const [state, setState] = useState({ status: "idle", data: null, error: "" });
+  const ctrl = useRef(null);
+  useEffect(() => () => ctrl.current?.abort(), []);
   const run = async (e) => {
     e.preventDefault();
     if (!url.trim() || state.status === "loading") return;
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    const started = Date.now();
     setState({ status: "loading", data: null, error: "" });
-    const body = JSON.stringify({ url: url.trim() });
     try {
-      let res;
-      try {
-        res = await api("/api/video-transcript", { method: "POST", body });
-      } catch (err) {
-        if (err.code !== "timeout") throw err;
-        // Video dai / nguon cham: Monid van chay xong -> thu lai 1 lan (cung luot chay, khong ton them luot)
-        setState({ status: "loading", data: null, error: "", slow: true });
-        await new Promise((r) => setTimeout(r, 12_000));
-        res = await api("/api/video-transcript", { method: "POST", body });
+      // POST tra ngay ket qua (video co san trong cache / nguon nhanh) hoac 202 { pending, job } -> hoi lai toi khi xong
+      const first = await api("/api/video-transcript", { method: "POST", body: JSON.stringify({ url: url.trim() }), signal: c.signal });
+      let res = first;
+      if (first.pending) {
+        const out = await pollUntil((signal) => api(`/api/video-transcript?job=${encodeURIComponent(first.job)}`, { signal }), {
+          signal: c.signal,
+          maxMs: 140_000,
+          isPending: (d) => d.pending === true,
+          onUpdate: (d) => d.pending && setState({ status: "loading", data: null, error: "", slow: Math.round((Date.now() - started) / 1000) }),
+        });
+        if (out.timedOut) throw new Error("Nguồn đang phản hồi rất chậm – bấm lấy lại sau ít phút (không tốn thêm lượt).");
+        res = out.data;
       }
       onText(res.transcript.text);
       setState({ status: "done", data: res.transcript, error: "" });
     } catch (err) {
+      if (err?.name === "AbortError") return;
       setState({ status: "error", data: null, error: err.message || "Chưa lấy được lời thoại" });
     }
   };
@@ -89,7 +99,9 @@ function VideoImport({ onText }) {
           <Button type="submit" size="sm" variant="secondary" busy={state.status === "loading"} disabled={!url.trim()}>Lấy lời thoại</Button>
         </div>
       </form>
-      {state.status === "loading" && state.slow && <p role="status" className="mt-2 text-xs text-stone-400">Video dài hoặc nguồn phản hồi chậm – đang lấy tiếp…</p>}
+      {state.status === "loading" && state.slow > 0 && (
+        <p role="status" className="mt-2 text-xs text-stone-400">Video dài hoặc nguồn phản hồi chậm – đang lấy tiếp… ({state.slow} giây, thường dưới 1 phút)</p>
+      )}
       {state.status === "error" && <p role="alert" className="mt-2 text-xs text-rose-300">{state.error}</p>}
       {state.status === "done" && t && (
         <div className="mt-2 space-y-2 text-xs text-stone-400">
