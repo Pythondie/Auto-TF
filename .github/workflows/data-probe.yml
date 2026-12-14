@@ -14,10 +14,14 @@ on:
         type: boolean
         default: true
       target:
-        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production"
+        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production | monid = do thoi gian Monid chay nen + poll tren production"
         type: choice
-        options: [sources, history, phase3, http]
+        options: [sources, history, phase3, http, monid]
         default: sources
+      film:
+        description: "target=monid: ma phim de do (vd. movie-238)"
+        type: string
+        default: movie-238
 permissions:
   contents: write
 concurrency:
@@ -30,6 +34,50 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Monid production (chay nen + poll + lam nong)
+        if: ${{ inputs.target == 'monid' }}
+        env:
+          SITE: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          FILM: ${{ inputs.film || 'movie-238' }}
+        run: |
+          SITE="${SITE%/}"
+          H=(-sS -A "Mozilla/5.0 (X11; Linux x86_64) Chrome/130" -H "x-requested-with: AutoTF-Dashboard")
+          # 1) Phim chua co cache: lan dau phai tra nhanh (pending), poll toi khi du
+          t0=$(date +%s%3N); log=""
+          for i in $(seq 1 40); do
+            s=$(date +%s%3N)
+            code=$(curl "${H[@]}" -o s.json -w '%{http_code}' --max-time 60 "$SITE/api/movies/$FILM/social" || echo 000)
+            e=$(( $(date +%s%3N) - s )); at=$(( ($(date +%s%3N) - t0) / 1000 ))
+            p=$(jq -c '.pending // []' s.json 2>/dev/null); er=$(jq -c '.errors // {}' s.json 2>/dev/null)
+            log="$log t=${at}s:${code}/${e}ms/pending=${p}/err=${er};"
+            [ "$p" = "[]" ] && break
+            sleep 4
+          done
+          echo "::notice title=Social $FILM (lan dau + poll)::$log"
+          echo "::notice title=Social $FILM ket qua::$(jq -c '{comments:(.comments|length),reddit:(.reddit|length),reddit0:(.reddit[0].title // null),errors}' s.json)"
+          # 2) Lan xem tiep theo (cache)
+          curl "${H[@]}" -o /dev/null -w '%{http_code} %{time_total}s' "$SITE/api/movies/$FILM/social" > t.txt
+          echo "::notice title=Social $FILM xem lai (cache)::$(cat t.txt)"
+          # 3) Cron lam nong: phai tra 202 ngay
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          [ -n "$token" ] || token="$(printf 'atf-cron:%s' "$(printf '%s' "$GH_PAT" | tr -d '[:space:]')" | sha256sum | cut -d' ' -f1)"
+          echo "::add-mask::$token"
+          r=$(curl -sS -o w.json -w '%{http_code} %{time_total}s' --max-time 30 -H "Authorization: Bearer $token" "$SITE/api/cron/monid-warm" || echo 000)
+          echo "::notice title=Cron monid-warm::$r $(head -c 200 w.json)"
+          # 4) Sau khi lam nong nen: /xu-huong + top phim thinh hanh phai co san
+          sleep 100
+          curl "${H[@]}" -o x.html -w '%{http_code} %{time_total}s' "$SITE/xu-huong" > t.txt
+          echo "::notice title=/xu-huong sau lam nong::$(cat t.txt) dang-lay=$(grep -c 'trang sẽ tự cập nhật' x.html || true)"
+          ids=$(curl "${H[@]}" "$SITE/api/movies" | jq -r '.results[:8][].id')
+          out=""
+          for id in $ids; do
+            r=$(curl "${H[@]}" -o f.json -w '%{time_total}' "$SITE/api/movies/$id/social")
+            out="$out $id:${r}s:$(jq -c '[(.pending|length),(.comments|length),(.reddit|length)]' f.json 2>/dev/null);"
+          done
+          echo "::notice title=Top 8 thinh hanh [pending,comments,reddit]::$out"
+
       - name: HTTP check production (chi doc, khong deploy)
         if: ${{ inputs.target == 'http' }}
         run: bash web/scripts/http-check.sh "${{ vars.SITE_URL || 'https://diejj.vercel.app' }}"
