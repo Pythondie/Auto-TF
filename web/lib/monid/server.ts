@@ -72,6 +72,7 @@ const FAIL_BACKOFF_MS: Partial<Record<MonidError["code"], number>> = {
   blocked: 60 * 60_000,
   not_free: 6 * 3600_000,
   bad_input: 6 * 3600_000,
+  timeout: 60_000, // Monid van chay xong -> lan sau (cung khoa idempotency) lay lai ket qua ngay
 };
 const failedUntil = new Map<string, number>();
 const MAX_KEYS = 2000;

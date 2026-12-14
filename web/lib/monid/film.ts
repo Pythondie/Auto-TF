@@ -3,10 +3,11 @@
 // 50 luot / ngay (lib/monid/core.ts) -> co ai do quet nhieu tua cung chi anh huong khoi nay, khong anh huong tinh nang khac.
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { comments, MonidError, normTitle, relevantPosts, socialItems, type Comment, type SocialItem } from "./core";
+import { comments, MonidError, normTitle, rankFilmPosts, relevantPosts, socialItems, type Comment, type SocialItem } from "./core";
 import { backingOff, lastFailure, markFailed, monidRun } from "./server";
 
 const REVALIDATE_S = 3 * 86400;
+const FILM_DEADLINE_MS = 34_000; // Reddit search co luc > 25 s (p95 Monid ~19 s); route maxDuration 45
 
 export interface Section<T> {
   items: T[];
@@ -15,7 +16,7 @@ export interface Section<T> {
 
 async function liveComments(videoKey: string): Promise<Section<Comment>> {
   try {
-    const out = await monidRun("/free/youtube/comments", { video: videoKey, limit: 20 }, "cinema");
+    const out = await monidRun("/free/youtube/comments", { video: videoKey, limit: 20 }, "cinema", FILM_DEADLINE_MS);
     return { items: comments(out, 8), fetchedAt: new Date().toISOString() };
   } catch (err) {
     if (err instanceof MonidError && err.code === "empty") return { items: [], fetchedAt: new Date().toISOString() };
@@ -25,8 +26,8 @@ async function liveComments(videoKey: string): Promise<Section<Comment>> {
 
 async function liveReddit(query: string): Promise<Section<SocialItem>> {
   try {
-    const out = await monidRun("/free/reddit/search", { query, limit: 10 }, "cinema");
-    return { items: relevantPosts(socialItems("reddit", out, 10), query).slice(0, 6), fetchedAt: new Date().toISOString() };
+    const out = await monidRun("/free/reddit/search", { query, limit: 10 }, "cinema", FILM_DEADLINE_MS);
+    return { items: rankFilmPosts(relevantPosts(socialItems("reddit", out, 10), query)).slice(0, 6), fetchedAt: new Date().toISOString() };
   } catch (err) {
     if (err instanceof MonidError && err.code === "empty") return { items: [], fetchedAt: new Date().toISOString() };
     throw err;

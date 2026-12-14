@@ -263,3 +263,28 @@ test("parseVideo: YouTube (watch / youtu.be / shorts / ma) + TikTok; link khac -
   assert.equal(parseVideo("javascript:alert(1)"), null);
   assert.equal(parseVideo(42), null);
 });
+
+test("idempotency: cung input + khung 30 phut -> cung khoa; ket qua phat lai -> hoan luot", async () => {
+  const { idempotencyKey } = core;
+  const t = Date.UTC(2026, 10, 28, 9, 5);
+  const a = idempotencyKey("cinema", "/free/reddit/search", { query: "Dune", limit: 10 }, t);
+  assert.equal(a, idempotencyKey("cinema", "/free/reddit/search", { query: "Dune", limit: 10 }, t + 20 * 60_000));
+  assert.notEqual(a, idempotencyKey("cinema", "/free/reddit/search", { query: "Dune", limit: 10 }, t + 31 * 60_000));
+  assert.notEqual(a, idempotencyKey("cinema", "/free/reddit/search", { query: "Dune 2", limit: 10 }, t));
+  assert.match(a, /^atf-cinema-[0-9a-f]{16}-[0-9a-z]+$/);
+
+  const store = memoryStore(() => t);
+  const f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", createdAt: new Date(t - 60_000).toISOString(), providerResponse: { httpStatus: 200 }, output: { posts: [{}] } })]);
+  await runFree("/free/reddit/search", { query: "Dune", limit: 10 }, "cinema", { ...deps(f, { now: () => t }), store });
+  assert.equal(f.calls[0].headers["Idempotency-Key"], a);
+  assert.equal((await usage(store, t)).byFeature.cinema, 0, "luot phat lai khong tinh");
+  const f2 = fakeFetch([json(200, { runId: "r2", status: "COMPLETED", createdAt: new Date(t).toISOString(), providerResponse: { httpStatus: 200 }, output: { posts: [{}] } })]);
+  await runFree("/free/reddit/search", { query: "Dune", limit: 10 }, "cinema", { ...deps(f2, { now: () => t }), store });
+  assert.equal((await usage(store, t)).byFeature.cinema, 1, "luot moi van tinh");
+});
+
+test("rap phim: uu tien subreddit ve phim, giu thu tu trong nhom", () => {
+  const { rankFilmPosts } = core;
+  const ps = [{ id: "a", community: "PrequelMemes" }, { id: "b", community: "movies" }, { id: "c", community: null }, { id: "d", community: "boxoffice" }];
+  assert.deepEqual(rankFilmPosts(ps).map((p) => p.id), ["b", "d", "a", "c"]);
+});
