@@ -12,7 +12,8 @@ import { hasTicket, MonidError, monidEnabled, setTicket, startOrJoin } from "@/l
 import { parseVideo, videoTranscript } from "@/lib/monid/transcript";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 150; // luot Monid chay nen toi ~110 s (Fluid compute cho toi 300 s)
+// KHONG dat maxDuration rieng: moi gia tri moi = 1 nhom function moi tren Vercel (Hobby toi da 12 / deployment).
+// Mac dinh du an = 300 s (fluid compute) -> du cho luot Monid chay nen (after) toi ~110 s.
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (data, status = 200, headers = {}) => NextResponse.json(data, { status, headers: { ...NO_STORE, ...headers } });

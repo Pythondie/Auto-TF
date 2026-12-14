@@ -12,7 +12,8 @@ import { TOPICS, trendTopic } from "@/lib/monid/trends";
 import { titleDetail, trendingTitles } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+// KHONG dat maxDuration rieng: moi gia tri moi = 1 nhom function moi tren Vercel (Hobby toi da 12 / deployment).
+// Mac dinh du an = 300 s (fluid compute) -> du cho luot Monid chay nen (after) toi ~110 s.
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const TOP_FILMS = 8;
