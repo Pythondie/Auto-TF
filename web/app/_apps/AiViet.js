@@ -3,8 +3,10 @@
 // AI Viet: Caption mang xa hoi (3 phuong an) · Tom tat · Dich (11 ngon ngu) · Viet lai / sua chinh ta.
 // Goi /api/tarot { kind: "write" } (luot rieng 10 / ngay cho khach). Khong luu noi dung tren may chu;
 // 20 ket qua gan nhat luu tren may. Ket qua -> sao chep / dua sang Ghi chu.
+// Caption / Tom tat: "Lay loi thoai tu video" (YouTube / TikTok qua Monid, mien phi) -> dien san noi dung + cau mo dau.
+// Server chua cau hinh Monid -> /api/video-transcript bao enabled=false -> an han khoi nay.
 import { useEffect, useState } from "react";
-import { Copy, FileText, Languages, NotebookPen, PenLine, Sparkles, Trash2, WandSparkles } from "lucide-react";
+import { Copy, FileText, Languages, NotebookPen, PenLine, Sparkles, Trash2, Video, WandSparkles } from "lucide-react";
 import { api } from "../_lib/api";
 import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
@@ -45,6 +47,58 @@ function resultText(r) {
   if (r.mode === "summary") return [r.tldr, ...(r.items || []).map((x) => `• ${x}`)].filter(Boolean).join("\n");
   if (r.mode === "caption") return (r.items || []).join("\n\n");
   return r.text;
+}
+
+const VIDEO_SOURCE = { youtube: "YouTube", tiktok: "TikTok" };
+
+/** Dan link YouTube / TikTok -> lay loi thoai, dien vao o noi dung (cat theo gioi han cua che do) + hien cau mo dau. */
+function VideoImport({ onText }) {
+  const [url, setUrl] = useState("");
+  const [state, setState] = useState({ status: "idle", data: null, error: "" });
+  const run = async (e) => {
+    e.preventDefault();
+    if (!url.trim() || state.status === "loading") return;
+    setState({ status: "loading", data: null, error: "" });
+    try {
+      const res = await api("/api/video-transcript", { method: "POST", body: JSON.stringify({ url: url.trim() }) });
+      onText(res.transcript.text);
+      setState({ status: "done", data: res.transcript, error: "" });
+    } catch (err) {
+      setState({ status: "error", data: null, error: err.message || "Chưa lấy được lời thoại" });
+    }
+  };
+  const t = state.data;
+  return (
+    <Panel>
+      <form onSubmit={run} className="flex min-w-0 flex-col gap-2">
+        <label htmlFor="aiwrite-video" className="flex items-center gap-1.5 text-xs text-stone-400">
+          <Video className="size-3.5" aria-hidden="true" /> Lấy lời thoại từ video YouTube / TikTok
+        </label>
+        <div className="flex min-w-0 gap-2">
+          <input id="aiwrite-video" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Dán link video…" autoComplete="off" className={`${INPUT} min-w-0 flex-1`} />
+          <Button type="submit" size="sm" variant="secondary" busy={state.status === "loading"} disabled={!url.trim()}>Lấy lời thoại</Button>
+        </div>
+      </form>
+      {state.status === "error" && <p role="alert" className="mt-2 text-xs text-rose-300">{state.error}</p>}
+      {state.status === "done" && t && (
+        <div className="mt-2 space-y-2 text-xs text-stone-400">
+          <p role="status">
+            Đã điền lời thoại ({t.text.length.toLocaleString("vi-VN")} ký tự{t.language ? `, ngôn ngữ ${t.language}` : ""}) · Nguồn: {VIDEO_SOURCE[t.source] || "video"}.
+            Bấm nút bên dưới để AI xử lý.
+          </p>
+          {t.opening && (
+            <div className="rounded-xl border border-white/[0.07] bg-black/25 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-stone-500">
+                Câu mở đầu (hook)
+                <Button size="icon" variant="ghost" icon={Copy} aria-label="Sao chép câu mở đầu" onClick={() => copy(t.opening)} />
+              </div>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-100">{t.opening}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
 }
 
 function Result({ r, onNote }) {
@@ -91,12 +145,14 @@ export default function AiViet({ payload }) {
   const [, setNotes] = useStoredState("notes.items", []);
   const [quota, setQuota] = useState(null);
   const [state, setState] = useState({ status: "idle", data: null, error: "" });
+  const [video, setVideo] = useState(false); // server da bat Monid?
   useEffect(() => {
     if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);
   }, [payload, setTab]);
   useEffect(() => {
     let alive = true;
     api("/api/tarot?kind=write").then((r) => alive && setQuota(r.quota || null)).catch(() => {});
+    api("/api/video-transcript").then((r) => alive && setVideo(r.enabled === true)).catch(() => {});
     return () => { alive = false; };
   }, []);
   const mode = TABS.some((t) => t.id === tab) ? tab : "caption";
@@ -132,6 +188,7 @@ export default function AiViet({ payload }) {
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto overflow-x-hidden p-3 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
+          {video && (mode === "summary" || mode === "caption") && <VideoImport key={mode} onText={setText} />}
           <Panel>
             <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[mode]} aria-label="Nội dung" rows={mode === "caption" ? 4 : 9} className={TEXTAREA} />
             <div className="mt-2 flex min-w-0 flex-col gap-2">

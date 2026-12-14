@@ -154,7 +154,7 @@ export interface RunDeps {
   pollMs?: number;
 }
 
-const IN_PROGRESS = new Set(["READY", "RUNNING", "STOPPING"]);
+const IN_PROGRESS = new Set(["READY", "RUNNING", "PENDING", "QUEUED", "STOPPING"]);
 const RUN_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_BYTES = 2_000_000; // 1 transcript dai co moc thoi gian van vua
 
@@ -174,12 +174,15 @@ async function readJson(res: Response): Promise<Json | null> {
   }
 }
 
+const amount = (v: unknown): number => {
+  const n = isObj(v) ? Number(v.value) : 0;
+  return Number.isFinite(n) ? n : 0;
+};
+/** Chi phi bao ve lop 2 (lop 1 = maxCost 0): price.amount hoac billing.actualCost / reportedCost (MICRO_DOLLAR). */
 function priceValue(d: Json): number {
-  const p = d.price;
-  if (!isObj(p)) return 0;
-  const a = p.amount;
-  const v = isObj(a) ? Number(a.value) : 0;
-  return Number.isFinite(v) ? v : 0;
+  const price = isObj(d.price) ? amount(d.price.amount) : 0;
+  const b = isObj(d.billing) ? d.billing : {};
+  return Math.max(price, amount(b.actualCost), amount(b.reportedCost));
 }
 
 function retryAfterSec(res: Response): number {
@@ -504,4 +507,16 @@ export function transcript(output: unknown, maxChars: number): Transcript | null
   const end = last ? Number(last.startMs) + Number(last.durationMs) : NaN;
   const lang = cleanText(output.language, 12);
   return { text, language: lang || null, opening, durationMs: Number.isFinite(end) && end > 0 ? end : null };
+}
+
+// --------------------------------------------------------------------------------------------- AI Viet
+
+export type VideoRef = { source: "youtube"; video: string } | { source: "tiktok"; video: string };
+
+/** Link / ma video -> nguon + ma chuan hoa (khoa cache on dinh). null = khong phai link YouTube / TikTok hop le. */
+export function parseVideo(input: unknown): VideoRef | null {
+  const yt = youtubeId(input);
+  if (yt) return { source: "youtube", video: yt };
+  const tt = tiktokUrl(input);
+  return tt ? { source: "tiktok", video: tt } : null;
 }

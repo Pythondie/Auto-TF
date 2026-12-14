@@ -35,6 +35,17 @@ không hiện nút).
 - Chỉ ảnh YouTube (`i.ytimg.com`, link ổn định). Ảnh TikTok / Reddit là link có hạn dùng nên không hiện.
 - Sửa chủ đề / từ khoá: `TOPICS` trong `web/lib/monid/trends.ts`.
 
+### 2. AI Viết – lấy lời thoại từ video
+
+- Tab **Caption** và **Tóm tắt** có thêm ô "Lấy lời thoại từ video YouTube / TikTok" (chỉ hiện khi đã bật Monid).
+- Dán link (YouTube `watch` / `youtu.be` / Shorts, TikTok `@user/video/…` hoặc `vm.tiktok.com`). Lời thoại được điền
+  vào ô nội dung (cắt theo giới hạn của chế độ), kèm **câu mở đầu (hook)**: phần nói trong 30 giây đầu.
+  Sau đó dùng nút Tóm tắt / Viết caption như bình thường (lượt AI tính như cũ).
+- `POST /api/video-transcript`:
+  - bucket "heavy" 5 lượt/phút/IP; 8 video/ngày/IP; hạn tính năng 60 lượt/ngày;
+  - cache 7 ngày theo video, nên một video dán lại không tốn thêm lượt;
+  - video không có phụ đề → 422, hiện câu báo rõ ràng.
+
 ## Kiểm tra cục bộ
 
 ```bash
