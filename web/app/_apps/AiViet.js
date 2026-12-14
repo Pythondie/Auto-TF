@@ -59,8 +59,18 @@ function VideoImport({ onText }) {
     e.preventDefault();
     if (!url.trim() || state.status === "loading") return;
     setState({ status: "loading", data: null, error: "" });
+    const body = JSON.stringify({ url: url.trim() });
     try {
-      const res = await api("/api/video-transcript", { method: "POST", body: JSON.stringify({ url: url.trim() }) });
+      let res;
+      try {
+        res = await api("/api/video-transcript", { method: "POST", body });
+      } catch (err) {
+        if (err.code !== "timeout") throw err;
+        // Video dai / nguon cham: Monid van chay xong -> thu lai 1 lan (cung luot chay, khong ton them luot)
+        setState({ status: "loading", data: null, error: "", slow: true });
+        await new Promise((r) => setTimeout(r, 12_000));
+        res = await api("/api/video-transcript", { method: "POST", body });
+      }
       onText(res.transcript.text);
       setState({ status: "done", data: res.transcript, error: "" });
     } catch (err) {
@@ -79,6 +89,7 @@ function VideoImport({ onText }) {
           <Button type="submit" size="sm" variant="secondary" busy={state.status === "loading"} disabled={!url.trim()}>Lấy lời thoại</Button>
         </div>
       </form>
+      {state.status === "loading" && state.slow && <p role="status" className="mt-2 text-xs text-stone-400">Video dài hoặc nguồn phản hồi chậm – đang lấy tiếp…</p>}
       {state.status === "error" && <p role="alert" className="mt-2 text-xs text-rose-300">{state.error}</p>}
       {state.status === "done" && t && (
         <div className="mt-2 space-y-2 text-xs text-stone-400">
