@@ -288,3 +288,46 @@ test("rap phim: uu tien subreddit ve phim, giu thu tu trong nhom", () => {
   const ps = [{ id: "a", community: "PrequelMemes" }, { id: "b", community: "movies" }, { id: "c", community: null }, { id: "d", community: "boxoffice" }];
   assert.deepEqual(rankFilmPosts(ps).map((p) => p.id), ["b", "d", "a", "c"]);
 });
+
+test("instagram: phat lai 202 COMPLETED khong kem output -> lay qua GET /v1/runs/{id}, khong coi la rong", async () => {
+  const t = Date.UTC(2026, 10, 28, 9);
+  const post = { id: "Dg8DVEgiXGC", url: "https://www.instagram.com/reel/Dg8DVEgiXGC/", author: { handle: "netflix", displayName: "Netflix US" },
+    text: "Even Cameron Diaz has bad days.\n\nBAD DAY", mediaType: "video", likes: 435, comments: 10, views: 38984, postedAt: "2026-11-27T19:00:03.000Z",
+    thumbnailUrl: "https://scontent-hou1-1.cdninstagram.com/v/x.jpg?oe=6B262597" };
+  const f = fakeFetch([
+    json(202, { runId: "run_ig1", status: "COMPLETED", createdAt: new Date(t - 120_000).toISOString(), output: null }),
+    json(200, { runId: "run_ig1", status: "COMPLETED", createdAt: new Date(t - 120_000).toISOString(), providerResponse: { httpStatus: 200 }, output: { handle: "netflix", posts: [post] } }),
+  ]);
+  const out = await runFree("/free/instagram/posts", { handle: "netflix", limit: 12 }, "trend", deps(f, { now: () => t }));
+  assert.equal(f.calls[1].url, "https://api.monid.ai/v1/runs/run_ig1");
+  const [it] = socialItems("instagram", out, 6, t);
+  assert.equal(it.title, "Even Cameron Diaz has bad days");
+  assert.equal(it.author, "Netflix US");
+  assert.equal(it.url, "https://www.instagram.com/reel/Dg8DVEgiXGC/");
+  assert.equal(it.likes, 435);
+  assert.equal(it.thumb, null, "anh CDN Instagram co chu ky, het han -> khong hien");
+});
+
+test("instagram: chi link instagram.com https; xep theo luot thich (khong tron luot xem video voi thich anh)", () => {
+  assert.equal(siteUrl("instagram", "https://www.instagram.com/p/abc/"), "https://www.instagram.com/p/abc/");
+  assert.equal(siteUrl("instagram", "https://instagram.com.evil.io/p/abc/"), null);
+  assert.equal(siteUrl("instagram", "javascript:alert(1)"), null);
+  const items = socialItems("instagram", { posts: [
+    { id: "a", url: "https://www.instagram.com/reel/a/", text: "Video", likes: 100, views: 90000 },
+    { id: "b", url: "https://www.instagram.com/p/b/", text: "Anh", likes: 5000 },
+  ] }, 6);
+  assert.deepEqual(items.map((i) => i.id), ["b", "a"]);
+});
+
+test("instagram 429 -> chi nghi tam Instagram (5 phut), nguon khac van chay", async () => {
+  const store = memoryStore();
+  const f = fakeFetch([json(429, { code: 429, message: "slow", errorCode: "RATE_LIMITED" })]);
+  assert.equal(await code(runFree("/free/instagram/posts", { handle: "netflix" }, "trend", { ...deps(f), store })), "rate_limited");
+  assert.equal(await store.hasFlag(COOLDOWN_KEY), false, "khong chan toan bo Monid");
+  assert.equal(await store.hasFlag(`${COOLDOWN_KEY}:instagram`), true);
+  const f2 = fakeFetch([]);
+  assert.equal(await code(runFree("/free/instagram/posts", { handle: "cafef.vn" }, "trend", { ...deps(f2), store })), "cooldown");
+  assert.equal(f2.calls.length, 0);
+  const f3 = fakeFetch([json(200, { runId: "r", status: "COMPLETED", providerResponse: { httpStatus: 200 }, output: { posts: [{}] } })]);
+  assert.equal(await code(runFree("/free/reddit/search", { query: "Dune" }, "cinema", { ...deps(f3), store })), "ok", "Rap phim khong bi anh huong");
+});

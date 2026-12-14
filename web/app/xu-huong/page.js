@@ -1,4 +1,4 @@
-// /xu-huong - video / bai noi bat theo chu de tu YouTube, TikTok, Reddit (Monid, mien phi). Render tu may chu, khong
+// /xu-huong - video / bai noi bat theo chu de tu YouTube, TikTok, Reddit, Instagram (Monid, mien phi). Render tu may chu, khong
 // can JS. Moi khoi ghi ro nguon + gio cap nhat that; nguon loi -> ban cu kem ghi chu, khong co gi -> noi ro.
 // Chua cau hinh MONID_API_KEY -> 404 (trang an, khong vao sitemap).
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import { monidEnabled } from "@/lib/monid/server";
 import { SOURCES, SOURCE_NAME, TOPICS, trendTopic } from "@/lib/monid/trends";
 import AutoRefresh from "./AutoRefresh";
 
-const DESCRIPTION = "Video và bài viết đang được xem nhiều theo chủ đề Công nghệ, Giải trí, Tài chính từ YouTube, TikTok và Reddit – cập nhật vài giờ một lần, ghi rõ nguồn và thời điểm lấy dữ liệu.";
+const DESCRIPTION = "Video và bài viết đang được xem nhiều theo chủ đề Công nghệ, Giải trí, Tài chính từ YouTube, TikTok, Reddit và Instagram – cập nhật vài giờ một lần, ghi rõ nguồn và thời điểm lấy dữ liệu.";
 
 export const metadata = pageMeta({ title: "Xu hướng mạng xã hội", description: DESCRIPTION, path: "/xu-huong", dash: true });
 // CSP nonce -> render theo request; du lieu lay tu Data Cache (8 gio) nen khong ton luot Monid moi lan xem
@@ -75,10 +75,18 @@ function Item({ item }) {
   );
 }
 
-function Block({ source, block, pending }) {
+function Block({ source, block, pending, topic }) {
   return (
     <Glass className="p-4 sm:p-5">
       <h3 className="font-display text-xl text-stone-100">{SOURCE_NAME[source]}</h3>
+      {source === "instagram" && (
+        <p className="mt-0.5 text-xs text-stone-500">
+          Bài gần đây của{" "}
+          <a href={`https://www.instagram.com/${topic.instagram}/`} target="_blank" rel="noopener noreferrer nofollow" className="underline decoration-white/30 underline-offset-2 hover:text-stone-300">
+            @{topic.instagram}
+          </a>
+        </p>
+      )}
       {!block ? (
         <p className="mt-3 text-sm text-stone-400">
           {pending ? "Đang lấy dữ liệu mới – trang tự cập nhật khi có (thường dưới 1 phút)." : "Chưa có dữ liệu – nguồn đang cập nhật. Vui lòng quay lại sau."}
@@ -107,8 +115,9 @@ export default async function XuHuongPage() {
     <CinemaShell kicker="Website của Trọng Đại" title="Xu hướng mạng xã hội">
       {pending && <AutoRefresh />}
       <p className="max-w-3xl text-[15px] leading-relaxed text-stone-300">
-        Video và bài viết đang được xem nhiều theo từng chủ đề, lấy từ YouTube, TikTok và Reddit. Danh sách sắp theo lượt
-        xem (Reddit: theo điểm), làm mới vài giờ một lần.
+        Video và bài viết đang được xem nhiều theo từng chủ đề, lấy từ YouTube, TikTok, Reddit và Instagram. Danh sách sắp
+        theo lượt xem (Reddit: theo điểm; Instagram: bài gần đây của một tài khoản tiêu biểu, theo lượt thích), làm mới vài
+        giờ một lần.
       </p>
       <nav aria-label="Chủ đề" className="mt-5 flex flex-wrap gap-2">
         {TOPICS.map((t) => (
@@ -120,8 +129,8 @@ export default async function XuHuongPage() {
       {TOPICS.map((t, i) => (
         <section key={t.id} id={t.id} aria-labelledby={`${t.id}-h`} className="mt-10 scroll-mt-24">
           <h2 id={`${t.id}-h`} className="font-display text-3xl text-stone-100">{t.name}</h2>
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            {SOURCES.map((s) => <Block key={s} source={s} block={data[i].blocks[s]} pending={data[i].pending} />)}
+          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {SOURCES.map((s) => <Block key={s} source={s} block={data[i].blocks[s]} pending={data[i].pending} topic={t} />)}
           </div>
         </section>
       ))}

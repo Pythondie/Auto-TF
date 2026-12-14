@@ -1,6 +1,7 @@
-// /xu-huong (CHI server): video / bai noi bat theo chu de tu YouTube, TikTok, Reddit qua Monid (mien phi).
-// Chi phi luot: 3 chu de x 3 nguon = 9 luot / lan lam moi; Data Cache 8 gio (dung chung moi instance)
-// -> toi da ~27 luot / ngay (han rieng cua tinh nang: 40). Loi -> giu ban tot gan nhat + nghi tam, khong goi lai lien tuc.
+// /xu-huong (CHI server): video / bai noi bat theo chu de tu YouTube, TikTok, Reddit, Instagram qua Monid (mien phi).
+// Chi phi luot: 3 chu de x 4 nguon = 12 luot / lan lam moi; Data Cache 8 gio (dung chung moi instance)
+// -> toi da ~36 luot / ngay (han rieng cua tinh nang: 48).
+// Instagram mien phi KHONG co tim theo tu khoa (chi theo tai khoan) -> moi chu de 1 tai khoan cong khai chon san. Loi -> giu ban tot gan nhat + nghi tam, khong goi lai lien tuc.
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
@@ -14,20 +15,21 @@ const LAST_GOOD_MAX_AGE_MS = 3 * 86_400_000;
 export interface Topic {
   id: string;
   name: string;
-  /** Tu khoa tim tren YouTube / TikTok; subreddit cho Reddit (bai "hot"). */
+  /** Tu khoa tim tren YouTube / TikTok; subreddit cho Reddit (bai "hot"); tai khoan Instagram cong khai (bai moi). */
   youtube: string;
   tiktok: string;
   subreddit: string;
+  instagram: string;
 }
 
 export const TOPICS: Topic[] = [
-  { id: "cong-nghe", name: "Công nghệ", youtube: "công nghệ mới nhất", tiktok: "công nghệ", subreddit: "technology" },
-  { id: "giai-tri", name: "Giải trí", youtube: "phim chiếu rạp mới", tiktok: "giải trí", subreddit: "movies" },
-  { id: "tai-chinh", name: "Tài chính", youtube: "giá vàng hôm nay", tiktok: "tài chính cá nhân", subreddit: "personalfinance" },
+  { id: "cong-nghe", name: "Công nghệ", youtube: "công nghệ mới nhất", tiktok: "công nghệ", subreddit: "technology", instagram: "techcrunch" },
+  { id: "giai-tri", name: "Giải trí", youtube: "phim chiếu rạp mới", tiktok: "giải trí", subreddit: "movies", instagram: "netflix" },
+  { id: "tai-chinh", name: "Tài chính", youtube: "giá vàng hôm nay", tiktok: "tài chính cá nhân", subreddit: "personalfinance", instagram: "cafef.vn" },
 ];
 
-export const SOURCES: Source[] = ["youtube", "tiktok", "reddit"];
-export const SOURCE_NAME: Record<Source, string> = { youtube: "YouTube", tiktok: "TikTok", reddit: "Reddit" };
+export const SOURCES: Source[] = ["youtube", "tiktok", "reddit", "instagram"];
+export const SOURCE_NAME: Record<Source, string> = { youtube: "YouTube", tiktok: "TikTok", reddit: "Reddit", instagram: "Instagram" };
 const PER_SOURCE = 6;
 
 export interface TrendBlock {
@@ -44,6 +46,7 @@ interface Snap {
 function request(topic: Topic, source: Source): { endpoint: string; body: Record<string, unknown> } {
   if (source === "youtube") return { endpoint: "/free/youtube/search", body: { query: topic.youtube, limit: 10 } };
   if (source === "tiktok") return { endpoint: "/free/tiktok/search", body: { query: topic.tiktok, limit: 10 } };
+  if (source === "instagram") return { endpoint: "/free/instagram/posts", body: { handle: topic.instagram, limit: 12 } };
   return { endpoint: "/free/reddit/subreddit-posts", body: { subreddit: topic.subreddit, sort: "hot", limit: 10 } };
 }
 
@@ -105,7 +108,7 @@ export interface TrendTopic {
 
 export async function trendTopic(topicId: string, waitMs = 4000): Promise<TrendTopic> {
   const now = Date.now();
-  const out = { youtube: null, tiktok: null, reddit: null } as Record<Source, TrendBlock | null>;
+  const out = { youtube: null, tiktok: null, reddit: null, instagram: null } as Record<Source, TrendBlock | null>;
   if (!monidEnabled()) return { blocks: out, pending: false };
   const jobs = SOURCES.map((s) => load(topicId, s));
   let timer: ReturnType<typeof setTimeout> | undefined;
