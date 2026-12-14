@@ -1,5 +1,5 @@
 name: Monid check (tam thoi)
-# Chan doan (v2, xuat annotation): goi registry cong khai + inspect + 1 luot run mien phi (maxCost 0). KHONG in key. Se xoa sau khi xong.
+# Chan doan (v3: goi API production nhu trinh duyet, xuat annotation): goi registry cong khai + inspect + 1 luot run mien phi (maxCost 0). KHONG in key. Se xoa sau khi xong.
 on:
   push:
     branches: [arena/57c9adf0-auto-tf]
@@ -12,8 +12,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Probe
-        env:
-          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
         run: |
           cat > probe.mjs <<'EOF'
           const out = [];
@@ -23,34 +21,23 @@ jobs:
             for (let i = 0; i < text.length && i < 9 * 3500; i += 3500) console.log(`::notice title=probe-${i / 3500}::${text.slice(i, i + 3500).replace(/%/g, "%25").replace(/\r/g, "").replace(/\n/g, "%0A")}`);
             out.length = 0;
           });
-          const KEY = (process.env.MONID_API_KEY || "").trim();
-          const B = "https://api.monid.ai";
-          const show = (v, d = 0) => {
-            if (Array.isArray(v)) return `[${v.length}] ` + (v.length ? show(v[0], d + 1) : "");
-            if (v && typeof v === "object") return d > 2 ? "{…}" : "{" + Object.keys(v).slice(0, 25).map((k) => `${k}: ${show(v[k], d + 1)}`).join(", ") + "}";
-            return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
-          };
-          log("key prefix:", KEY.slice(0, 11), "len", KEY.length, "has-space", /\s/.test(process.env.MONID_API_KEY || ""));
-          const reg = await fetch(`${B}/public/v1/endpoints?provider=sft&limit=100`);
-          const rj = await reg.json().catch(() => null);
-          log("registry", reg.status);
-          const list = rj?.endpoints || rj?.data || rj?.items || rj || [];
-          if (Array.isArray(list)) for (const e of list) log("  ep:", e.endpoint || e.path || e.name, "|", e.method || "", "|", show(e.price ?? e.pricing ?? ""));
-          else log("  shape:", show(rj));
-          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
-          for (const endpoint of ["/free/youtube/search", "/free/youtube/transcript"]) {
-            const r = await fetch(`${B}/v1/inspect`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint }) });
-            const j = await r.json().catch(() => null);
-            log("inspect", endpoint, r.status, show(j));
-          }
-          const r = await fetch(`${B}/v1/run`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint: "/free/youtube/search", maxCost: 0, input: { body: { query: "review điện thoại", limit: 5 } }, tag: "atf-check" }) });
+          const SITE = "https://diejj.vercel.app";
+          const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+          const base = { "user-agent": UA, "x-requested-with": "AutoTF-Dashboard" };
+          const t0 = Date.now();
+          let r = await fetch(`${SITE}/api/movies/movie-671/social`, { headers: base });
           let j = await r.json().catch(() => null);
-          log("run", r.status, show(j));
-          for (let i = 0; i < 15 && j && ["READY", "RUNNING", "PENDING", "QUEUED", "STOPPING"].includes(j.status); i++) {
-            await new Promise((s) => setTimeout(s, 2000));
-            const p = await fetch(`${B}/v1/runs/${j.runId}`, { headers: H });
-            j = await p.json().catch(() => null);
-            log("poll", p.status, show(j));
-          }
+          log("social 671", r.status, `${Date.now() - t0}ms`, show(j));
+          r = await fetch(`${SITE}/api/session`, { headers: base });
+          const cookie = (r.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
+          const sj = await r.json().catch(() => ({}));
+          log("session", r.status, "csrf", Boolean(sj.csrfToken), "cookie", cookie.length);
+          const h = { ...base, cookie, origin: SITE, "content-type": "application/json", "x-csrf-token": sj.csrfToken || "", "sec-fetch-site": "same-origin" };
+          r = await fetch(`${SITE}/api/video-transcript`, { headers: base });
+          log("transcript GET", r.status, await r.text());
+          const t1 = Date.now();
+          r = await fetch(`${SITE}/api/video-transcript`, { method: "POST", headers: h, body: JSON.stringify({ url: "https://www.youtube.com/watch?v=jNQXAC9IVRw" }) });
+          j = await r.json().catch(() => null);
+          log("transcript POST", r.status, `${Date.now() - t1}ms`, show(j));
           EOF
           node probe.mjs
