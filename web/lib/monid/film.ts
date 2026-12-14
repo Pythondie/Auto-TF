@@ -4,7 +4,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { comments, MonidError, normTitle, relevantPosts, socialItems, type Comment, type SocialItem } from "./core";
-import { backingOff, markFailed, monidRun } from "./server";
+import { backingOff, lastFailure, markFailed, monidRun } from "./server";
 
 const REVALIDATE_S = 3 * 86400;
 
@@ -36,27 +36,34 @@ async function liveReddit(query: string): Promise<Section<SocialItem>> {
 const cachedComments = unstable_cache(liveComments, ["monid", "film-comments", "v1"], { revalidate: REVALIDATE_S, tags: ["monid:film"] });
 const cachedReddit = unstable_cache(liveReddit, ["monid", "film-reddit", "v1"], { revalidate: REVALIDATE_S, tags: ["monid:film"] });
 
-async function guarded<T>(key: string, work: () => Promise<Section<T>>): Promise<Section<T> | null> {
-  if (backingOff(key)) return null;
+type Got<T> = { section: Section<T> | null; error: string | null };
+
+async function guarded<T>(key: string, work: () => Promise<Section<T>>): Promise<Got<T>> {
+  if (backingOff(key)) return { section: null, error: lastFailure(key) ?? "upstream" };
   try {
-    return await work();
+    return { section: await work(), error: null };
   } catch (err) {
-    markFailed(key, err);
-    return null;
+    return { section: null, error: markFailed(key, err) };
   }
 }
 
 export interface FilmBuzz {
   comments: Section<Comment> | null;
   reddit: Section<SocialItem> | null;
+  /** Ma loi (khong nhay cam) cua muc chua lay duoc: quota / rate_limited / timeout / upstream … */
+  errors: { comments?: string; reddit?: string };
 }
 
 /** trailerKey: ma YouTube 11 ky tu (TMDB) hoac null; title: ten goc (tieng Anh) cua phim. null section = chua lay duoc. */
 export async function filmBuzz(trailerKey: string | null, title: string): Promise<FilmBuzz> {
   const q = title.replace(/\s+/g, " ").trim().slice(0, 80);
+  const none: Got<never> = { section: null, error: null };
   const [c, r] = await Promise.all([
-    trailerKey && /^[\w-]{11}$/.test(trailerKey) ? guarded(`film-c:${trailerKey}`, () => cachedComments(trailerKey)) : Promise.resolve(null),
-    normTitle(q).length >= 2 ? guarded(`film-r:${normTitle(q)}`, () => cachedReddit(q)) : Promise.resolve(null),
+    trailerKey && /^[\w-]{11}$/.test(trailerKey) ? guarded(`film-c:${trailerKey}`, () => cachedComments(trailerKey)) : Promise.resolve(none),
+    normTitle(q).length >= 2 ? guarded(`film-r:${normTitle(q)}`, () => cachedReddit(q)) : Promise.resolve(none),
   ]);
-  return { comments: c, reddit: r };
+  const errors: FilmBuzz["errors"] = {};
+  if (c.error) errors.comments = c.error;
+  if (r.error) errors.reddit = r.error;
+  return { comments: c.section, reddit: r.section, errors };
 }

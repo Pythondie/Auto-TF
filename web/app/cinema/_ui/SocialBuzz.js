@@ -12,28 +12,32 @@ import { Glass } from "./ui";
 
 const NUM = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
 
+const LIMIT_CODES = new Set(["quota", "cooldown", "rate_limited"]);
+/** Ly do khi chua lay duoc: het luot mien phi trong ngay / loi tam thoi. */
+const failText = (code, what) => (LIMIT_CODES.has(code) ? `Đã hết lượt lấy ${what} miễn phí – vui lòng quay lại sau.` : `Chưa tải được ${what} – vui lòng quay lại sau.`);
+
 function Foot({ section, source }) {
   return section ? <p className="mt-3 border-t border-white/[0.06] pt-2 text-xs text-stone-500">Cập nhật lần cuối: {updatedAt(section.fetchedAt)} · Nguồn: {source}</p> : null;
 }
 
-function Comments({ section, trailer }) {
+function Comments({ section, trailer, error }) {
   if (!trailer) return <p className="text-sm text-stone-400">Phim này chưa có trailer YouTube nên chưa có bình luận.</p>;
-  if (!section) return <p className="text-sm text-stone-400">Chưa tải được bình luận – vui lòng quay lại sau.</p>;
-  if (!section.items.length) return <p className="text-sm text-stone-400">Trailer chưa có bình luận công khai.</p>;
+  if (!section) return <p className="text-sm text-stone-400">{failText(error, "bình luận")}</p>;
+  if (!section.items.length) return <p className="text-sm text-stone-400">Trailer này đã tắt bình luận hoặc chưa có bình luận công khai.</p>;
   return (
     <ul className="space-y-2">
       {section.items.map((c) => (
         <li key={c.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-2.5">
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{c.text}</p>
-          <p className="mt-1 text-xs text-stone-500">{[c.author, c.likes !== null && `${NUM.format(c.likes)} thích`].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1 text-xs text-stone-500">{[c.author, c.likes > 0 && `${NUM.format(c.likes)} thích`].filter(Boolean).join(" · ")}</p>
         </li>
       ))}
     </ul>
   );
 }
 
-function Reddit({ section }) {
-  if (!section) return <p className="text-sm text-stone-400">Chưa tải được thảo luận – vui lòng quay lại sau.</p>;
+function Reddit({ section, error }) {
+  if (!section) return <p className="text-sm text-stone-400">{failText(error, "thảo luận")}</p>;
   if (!section.items.length) return <p className="text-sm text-stone-400">Chưa thấy bài thảo luận nào về phim này trên Reddit.</p>;
   return (
     <ul className="space-y-1">
@@ -103,12 +107,12 @@ export default function SocialBuzz({ id }) {
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Glass className="p-4 sm:p-5">
             <h3 className="mb-3 text-sm font-medium text-stone-300">Bình luận nổi bật dưới trailer</h3>
-            <Comments section={d.comments} trailer={d.trailer} />
+            <Comments section={d.comments} trailer={d.trailer} error={d.errors?.comments} />
             <Foot section={d.comments} source="YouTube (qua Monid)" />
           </Glass>
           <Glass className="p-4 sm:p-5">
             <h3 className="mb-3 text-sm font-medium text-stone-300">Thảo luận trên Reddit</h3>
-            <Reddit section={d.reddit} />
+            <Reddit section={d.reddit} error={d.errors?.reddit} />
             <Foot section={d.reddit} source="Reddit (qua Monid)" />
           </Glass>
         </div>

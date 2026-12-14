@@ -36,7 +36,7 @@ function duration(sec) {
 function Stats({ item }) {
   const parts = [
     item.views !== null && `${fmt(item.views)} lượt xem`,
-    item.likes !== null && `${fmt(item.likes)} ${item.source === "reddit" ? "điểm" : "thích"}`,
+    item.likes !== null && (item.likes > 0 || item.source === "reddit") && `${fmt(item.likes)} ${item.source === "reddit" ? "điểm" : "thích"}`, // 0 thich = thuong la bi an
     item.comments !== null && `${fmt(item.comments)} bình luận`,
     ago(item.postedAt),
   ].filter(Boolean);
@@ -72,12 +72,14 @@ function Item({ item }) {
   );
 }
 
-function Block({ source, block }) {
+function Block({ source, block, pending }) {
   return (
     <Glass className="p-4 sm:p-5">
       <h3 className="font-display text-xl text-stone-100">{SOURCE_NAME[source]}</h3>
       {!block ? (
-        <p className="mt-3 text-sm text-stone-400">Chưa có dữ liệu – nguồn đang cập nhật. Vui lòng quay lại sau.</p>
+        <p className="mt-3 text-sm text-stone-400">
+          {pending ? "Đang lấy dữ liệu mới – tải lại trang sau khoảng 20 giây." : "Chưa có dữ liệu – nguồn đang cập nhật. Vui lòng quay lại sau."}
+        </p>
       ) : block.items.length === 0 ? (
         <p className="mt-3 text-sm text-stone-400">Chưa tìm thấy nội dung nổi bật cho chủ đề này.</p>
       ) : (
@@ -114,7 +116,7 @@ export default async function XuHuongPage() {
         <section key={t.id} id={t.id} aria-labelledby={`${t.id}-h`} className="mt-10 scroll-mt-24">
           <h2 id={`${t.id}-h`} className="font-display text-3xl text-stone-100">{t.name}</h2>
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            {SOURCES.map((s) => <Block key={s} source={s} block={data[i][s]} />)}
+            {SOURCES.map((s) => <Block key={s} source={s} block={data[i].blocks[s]} pending={data[i].pending} />)}
           </div>
         </section>
       ))}

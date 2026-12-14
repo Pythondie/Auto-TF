@@ -85,12 +85,25 @@ export function backingOff(cacheKey: string, now: number = Date.now()): boolean 
   return false;
 }
 
-export function markFailed(cacheKey: string, err: unknown, now: number = Date.now()): void {
+const failedCode = new Map<string, MonidError["code"]>();
+
+/** Ghi nhan loi (nghi tam theo ma loi) + 1 dong log ngan (chi ma loi, khong co key / noi dung) de chan doan tren Vercel. */
+export function markFailed(cacheKey: string, err: unknown, now: number = Date.now()): MonidError["code"] {
   const code = err instanceof MonidError ? err.code : "upstream";
   failedUntil.set(cacheKey, now + (FAIL_BACKOFF_MS[code] ?? 10 * 60_000));
+  failedCode.set(cacheKey, code);
   if (failedUntil.size > MAX_KEYS) failedUntil.delete(failedUntil.keys().next().value as string);
+  if (failedCode.size > MAX_KEYS) failedCode.delete(failedCode.keys().next().value as string);
+  console.warn(`[monid] ${cacheKey.slice(0, 80)}: ${code}${err instanceof MonidError ? "" : " (loi khong xac dinh)"}`);
+  return code;
+}
+
+/** Ma loi gan nhat cua khoa (dang nghi tam) - de giao dien bao dung ly do. */
+export function lastFailure(cacheKey: string): MonidError["code"] | null {
+  return failedCode.get(cacheKey) ?? null;
 }
 
 export function resetMonidMemory(): void {
   failedUntil.clear();
+  failedCode.clear();
 }
