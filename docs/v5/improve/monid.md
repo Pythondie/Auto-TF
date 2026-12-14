@@ -46,6 +46,14 @@ không hiện nút).
   - cache 7 ngày theo video, nên một video dán lại không tốn thêm lượt;
   - video không có phụ đề → 422, hiện câu báo rõ ràng.
 
+### 3. Rạp phim – "Mọi người nói gì"
+
+- Trang phim `/cinema/<id>` có thêm khối bình luận nổi bật dưới trailer YouTube (TMDB) và bài thảo luận trên Reddit
+  (chỉ giữ bài có nhắc đúng tên gốc của phim).
+- Chỉ tải khi người xem cuộn tới (`GET /api/movies/<id>/social`); cache 3 ngày theo trailer / tên phim → tối đa
+  2 lượt / phim / 3 ngày; hạn tính năng 50 lượt/ngày.
+- Bình luận hiển thị chữ thuần + ghi rõ nguồn, kèm ghi chú "nội dung người dùng, không kiểm duyệt".
+
 ## Kiểm tra cục bộ
 
 ```bash
