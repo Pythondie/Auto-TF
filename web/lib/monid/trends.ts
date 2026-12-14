@@ -6,7 +6,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { MonidError, socialItems, type SocialItem, type Source } from "./core";
-import { BACKGROUND_DEADLINE_MS, backingOff, markFailed, monidEnabled, monidRun } from "./server";
+import { BACKGROUND_DEADLINE_MS, backingOff, lastFailure, markFailed, monidEnabled, monidRun } from "./server";
 
 export const TREND_REVALIDATE_S = 8 * 3600;
 /** Ban cu qua 3 ngay -> khong hien nua (tranh "xu huong" da cu). */
@@ -133,4 +133,16 @@ export async function trendTopic(topicId: string, waitMs = 4000): Promise<TrendT
 
 export function topicById(id: string | undefined): Topic {
   return TOPICS.find((t) => t.id === id) ?? TOPICS[0];
+}
+
+/** Chan doan (cron ?wait=1): ma loi gan nhat cua tung (chu de, nguon) dang nghi tam tren instance nay. */
+export function trendFailures(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const t of TOPICS) {
+    for (const src of SOURCES) {
+      const k = `trend:${t.id}:${src}`;
+      if (backingOff(k)) out[`${t.id}:${src}`] = lastFailure(k) ?? "upstream";
+    }
+  }
+  return out;
 }
