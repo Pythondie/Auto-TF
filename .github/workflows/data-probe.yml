@@ -110,9 +110,21 @@ jobs:
           done
           if [ -n "$RUN_EP" ]; then
             case "$RUN_EP" in /free/*) ;; *) echo "::error::chi cho phep /free/*"; exit 1;; esac
-            body=$(jq -nc --arg ep "$RUN_EP" --argjson b "$RUN_BODY" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
-            s=$(date +%s); code=$(curl "${A[@]}" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
-            note "run $RUN_EP HTTP $code $(( $(date +%s)-s ))s" "$(jq -c '{status,cost:.billing.reportedCost,keys:(.output|keys? // null),n:((.output.posts // .output.reels // .output.items // .output.media // [])|length),first:((.output.posts // .output.reels // .output.items // .output.media // [])[0])}' r.json 2>/dev/null || head -c 2000 r.json)"
+            # run_body: 1 object hoac mang object (chay lan luot, toi da 8)
+            echo "$RUN_BODY" | jq -c 'if type=="array" then .[:8][] else . end' > bodies.txt
+            n=0; summary=""
+            while read -r b; do
+              n=$((n+1))
+              body=$(jq -nc --arg ep "$RUN_EP" --argjson b "$b" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
+              s=$(date +%s); code=$(curl "${A[@]}" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
+              list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
+              summary="$summary $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
+              if [ "$code" = 200 ] && [ ! -f shape.done ]; then
+                touch shape.done
+                note "run $RUN_EP shape" "$(jq -c "{keys:(.output|keys), first:($list[0])}" r.json)"
+              fi
+            done < bodies.txt
+            note "run $RUN_EP tong hop" "$summary"
           fi
 
       - name: HTTP check production (chi doc, khong deploy)
