@@ -1,6 +1,6 @@
 // Monid "Simple Free Tools" (provider `sft`) - LOI THUAN (test duoc, khong import server-only / next).
 // Nguyen tac 0 dong (spec v5):
-//   1. Chi goi endpoint trong FREE_ENDPOINTS (/free/youtube|tiktok|reddit/...), provider "sft".
+//   1. Chi goi endpoint trong FREE_ENDPOINTS (/free/youtube|tiktok|reddit|instagram/...), provider "sft".
 //   2. Moi lan chay gui maxCost: 0 -> Monid TU CHOI moi luot co uoc tinh > 0 (400 MAX_COST_EXCEEDED, khong tru tien).
 //   3. Ket qua co price > 0 (khong the xay ra neu 1+2 dung) -> bo ket qua, bao "not_free".
 //   4. Han muc rieng: tong / ngay, tong / gio, tung tinh nang / ngay (duoi han free 50/gio, 200/ngay cua Monid).
@@ -20,6 +20,7 @@ export const FREE_ENDPOINTS = [
   "/free/tiktok/transcript",
   "/free/reddit/search",
   "/free/reddit/subreddit-posts",
+  "/free/instagram/posts",
 ] as const;
 export type FreeEndpoint = (typeof FREE_ENDPOINTS)[number];
 
@@ -32,7 +33,7 @@ export type MonidFeature = "trend" | "aiviet" | "cinema";
 export const MONID_LIMITS = {
   day: 150,
   hour: 40,
-  feature: { trend: 40, aiviet: 60, cinema: 50 } satisfies Record<MonidFeature, number>,
+  feature: { trend: 48, aiviet: 60, cinema: 50 } satisfies Record<MonidFeature, number>,
 };
 
 export type MonidCode =
@@ -118,10 +119,18 @@ export function quotaKeys(feature: MonidFeature, at: number): { day: string; hou
   return { day: `${PREFIX}:d:${day}`, hour: `${PREFIX}:h:${hour}`, feature: `${PREFIX}:d:${day}:${feature}` };
 }
 export const COOLDOWN_KEY = `${PREFIX}:cooldown`;
+/**
+ * Instagram (sft) co gioi han tan suat RIENG (~3 luot / phut, da thay 429 o luot thu 4 trong 1 phut) -> 429 cua no chi
+ * nghi tam Instagram, khong chan Rap phim / AI Viet. 429 cua nguon khac (thuong la han gio / ngay chung) -> nghi tat ca.
+ */
+export const platformCooldownKey = (endpoint: string): string | null =>
+  endpoint.startsWith("/free/instagram/") ? `${COOLDOWN_KEY}:instagram` : null;
 
 /** Giu 1 luot. Vuot bat ky han nao -> hoan ca 3 va nem "quota". Tra ham hoan luot (dung khi ket qua rong). */
-export async function reserve(store: CounterStore, feature: MonidFeature, at: number): Promise<() => Promise<void>> {
+export async function reserve(store: CounterStore, feature: MonidFeature, at: number, endpoint = ""): Promise<() => Promise<void>> {
   if (await store.hasFlag(COOLDOWN_KEY)) throw new MonidError("cooldown");
+  const own = platformCooldownKey(endpoint);
+  if (own && (await store.hasFlag(own))) throw new MonidError("cooldown");
   const k = quotaKeys(feature, at);
   const [d, h, f] = await Promise.all([store.incr(k.day, 2 * 86400), store.incr(k.hour, 2 * 3600), store.incr(k.feature, 2 * 86400)]);
   const refund = async () => {
@@ -229,7 +238,7 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = now() + (deps.deadlineMs ?? 25_000);
   const startedAt = now();
-  const reserved = await reserve(deps.store, feature, startedAt);
+  const reserved = await reserve(deps.store, feature, startedAt, endpoint);
   let refunded = false;
   const refund = async () => {
     if (refunded) return;
@@ -244,8 +253,11 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
   };
   const left = () => Math.max(1000, deadline - now());
 
+  const own = platformCooldownKey(endpoint);
   const coolDown = async (res: Response) => {
-    await deps.store.setFlag(COOLDOWN_KEY, retryAfterSec(res));
+    // Gioi han theo phut cua rieng nen tang -> nghi ngan (Retry-After neu co, mac dinh 5 phut), chi nen tang do
+    if (own) await deps.store.setFlag(own, res.headers.get("retry-after") ? retryAfterSec(res) : 5 * 60);
+    else await deps.store.setFlag(COOLDOWN_KEY, retryAfterSec(res));
   };
 
   try {
@@ -287,6 +299,17 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
       if (!d) throw new MonidError("upstream");
     }
 
+    // Lan goi lap lai (Idempotency-Key) cua luot BAT DONG BO da xong: Monid tra 202 + status COMPLETED nhung KHONG kem
+    // output (da thay voi /free/instagram/*) -> lay ket qua day du qua GET /v1/runs/{id}, khong coi la "rong".
+    if (res.status === 202 && String(d.status ?? "") === "COMPLETED" && (d.output === null || d.output === undefined) && RUN_ID.test(String(d.runId ?? ""))) {
+      try {
+        res = await deps.fetch(`${MONID_API}/v1/runs/${String(d.runId)}`, { headers, signal: AbortSignal.timeout(left()), redirect: "error", cache: "no-store" });
+      } catch (err) {
+        throw new MonidError(err instanceof Error && err.name === "TimeoutError" ? "timeout" : "upstream");
+      }
+      if (res.ok) d = (await readJson(res)) ?? d;
+    }
+
     if (priceValue(d) > 0) throw new MonidError("not_free");
     // Ket qua phat lai (luot chay tao truoc lan goi nay) -> Monid khong tinh them -> tra lai luot vua giu o bo dem
     const created = Date.parse(String(d.createdAt ?? ""));
@@ -302,7 +325,7 @@ export async function runFree(endpoint: string, body: Json, feature: MonidFeatur
       throw new MonidError("empty");
     }
     if (http === 429) {
-      await deps.store.setFlag(COOLDOWN_KEY, 15 * 60);
+      await deps.store.setFlag(own ?? COOLDOWN_KEY, own ? 5 * 60 : 15 * 60);
       throw new MonidError("rate_limited");
     }
     if (Number.isFinite(http) && http >= 400) throw new MonidError(http === 400 || http === 422 ? "bad_input" : "upstream");
@@ -349,11 +372,12 @@ export function isoDate(v: unknown, now: number = Date.now()): string | null {
   return new Date(t).toISOString();
 }
 
-export type Source = "youtube" | "tiktok" | "reddit";
+export type Source = "youtube" | "tiktok" | "reddit" | "instagram";
 const HOSTS: Record<Source, string[]> = {
   youtube: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
   tiktok: ["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"],
   reddit: ["reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com", "redd.it"],
+  instagram: ["instagram.com", "www.instagram.com"],
 };
 
 /** Link chi giu khi la https tren dung trang cua nguon (khong javascript:, data:, host gia). */
@@ -447,7 +471,7 @@ export interface SocialItem {
   comments: number | null;
   postedAt: string | null;
   durationSeconds: number | null;
-  /** Anh nho on dinh (chi YouTube: i.ytimg.com) - TikTok / Reddit tra link co han dung nen khong hien. */
+  /** Anh nho on dinh (chi YouTube: i.ytimg.com) - TikTok / Reddit / Instagram tra link co chu ky, het han nen khong hien. */
   thumb: string | null;
   /** Reddit: ten subreddit (khong co "r/"). */
   community: string | null;
@@ -496,7 +520,8 @@ export function socialItems(source: Source, output: unknown, limit: number, now:
     seen.add(it.url);
     out.push(it);
   }
-  const score = (i: SocialItem) => (source === "reddit" ? i.likes : (i.views ?? i.likes)) ?? -1;
+  // Reddit: diem; Instagram: luot thich (anh khong co luot xem -> so luot xem video voi thich cua anh la sai lech)
+  const score = (i: SocialItem) => (source === "reddit" || source === "instagram" ? i.likes : (i.views ?? i.likes)) ?? -1;
   return out.sort((a, b) => score(b) - score(a)).slice(0, limit);
 }
 

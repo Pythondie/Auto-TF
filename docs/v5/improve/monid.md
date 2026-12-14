@@ -1,4 +1,4 @@
-# Monid – dữ liệu YouTube / TikTok / Reddit miễn phí
+# Monid – dữ liệu YouTube / TikTok / Reddit / Instagram miễn phí
 
 Web dùng nhóm công cụ **Simple Free Tools** (provider `sft`) của Monid qua REST API (`https://api.monid.ai`).
 Không cài CLI, không thêm thư viện. Thiếu key → mọi tính năng dưới đây **tự ẩn** (trang 404, không vào sitemap,
@@ -29,10 +29,10 @@ không hiện nút).
 
 ### 1. `/xu-huong` – Xu hướng mạng xã hội
 
-- 3 chủ đề (Công nghệ, Giải trí, Tài chính) × 3 nguồn (YouTube search, TikTok search, Reddit subreddit "hot").
+- 3 chủ đề (Công nghệ, Giải trí, Tài chính) × 4 nguồn (YouTube search, TikTok search, Reddit subreddit "hot", Instagram bài gần đây của 1 tài khoản/chủ đề). 12 lượt / lần làm mới, ~36 / ngày (hạn tính năng 48).
 - Data Cache 8 giờ / (chủ đề, nguồn) → tối đa ~27 lượt/ngày. Mỗi khối ghi "Cập nhật lần cuối: HH:mm, DD/MM/YYYY ·
   Nguồn: …". Nguồn lỗi → bản tốt gần nhất (≤ 3 ngày) kèm ghi chú, không có → "Chưa có dữ liệu".
-- Chỉ ảnh YouTube (`i.ytimg.com`, link ổn định). Ảnh TikTok / Reddit là link có hạn dùng nên không hiện.
+- Chỉ ảnh YouTube (`i.ytimg.com`, link ổn định). Ảnh TikTok / Reddit / Instagram là link có chữ ký, hết hạn nên không hiện.
 - Sửa chủ đề / từ khoá: `TOPICS` trong `web/lib/monid/trends.ts`.
 
 ### 2. AI Viết – lấy lời thoại từ video
@@ -74,3 +74,13 @@ Monid có lúc mất ~60 s (reddit/search). Thiết kế hiện tại:
 - **Client** `app/_lib/poll.js` (`pollUntil`): gọi lại với giãn cách tăng dần 2,5 s → 8 s, tạm dừng khi tab ẩn, huỷ khi rời trang (AbortController), tối đa 140–150 s. Phần nào xong hiện ngay (bình luận / Reddit độc lập). `/xu-huong` dùng `router.refresh()` (`AutoRefresh.js`).
 - **Lời thoại**: `GET ?job=` chỉ hợp lệ khi có vé 10 phút do POST tạo (POST đã qua CSRF + giới hạn 8/ngày/IP), nên GET không thể kích hoạt video tuỳ ý. Thiếu vé → 410 `no_job`.
 - **Làm nóng trước** `/api/cron/monid-warm` (gọi từ `snapshot.yml` mỗi 3 giờ): trả 202 ngay, rồi ở nền làm mới 3 chủ đề Xu hướng (cache 8 h) và "Mọi người nói gì" của 8 phim thịnh hành (cache 3 ngày, nên phim cũ chỉ là cache hit). `?wait=1` để kiểm tra tay. Hạn mức tính năng (cinema 50 / trend 40 / ngày) vẫn áp dụng.
+
+## Instagram (đã khảo sát bằng `data-probe` target=monid-catalog)
+
+- Endpoint miễn phí: `/free/instagram/posts|reels|profile|comments`, **chỉ theo tài khoản** (`handle`), không có tìm kiếm theo từ khoá. Web chỉ mở `posts` (`{handle, limit 1–36}`).
+- Output: `{handle, posts:[{id, url, author:{handle, displayName}, text, mediaType, likes, comments, views?, postedAt, thumbnailUrl}]}`. Ảnh `thumbnailUrl` (cdninstagram, có `oe=` hết hạn) nên không hiện.
+- Chạy **bất đồng bộ**: lần đầu trả 202 rồi hỏi `GET /v1/runs/{id}` (~10–40 s). Lần gọi lặp lại cùng Idempotency-Key trả **202 + COMPLETED + `output: null`**, nên `runFree` lấy kết quả qua `GET /v1/runs/{id}` (có test).
+- Tài khoản mỗi chủ đề chọn trong `lib/monid/trends.ts` (`TOPICS[].instagram`). Đổi tài khoản thì chạy probe để kiểm tra trước (có tài khoản trả rỗng, ví dụ `theverge`).
+- Tài khoản đang dùng: Công nghệ `techcrunch`, Giải trí `netflix`, Tài chính `cafef.vn`, đều đã thử có ≥ 6 bài. Đã thử nhưng ít hoặc rỗng: `genk.vn` (1 bài), `theverge`, `tinhte.vn`, `kenh14.vn`. Có dữ liệu nhưng chưa dùng: `vnexpress.official`, `bloombergbusiness`, `mkbhd`.
+- **Giới hạn tần suất riêng của Instagram**: lượt thứ 4 trong khoảng 1 phút bị 429. Một lượt 429 từ `/free/instagram/*` chỉ tạm nghỉ Instagram (`atf:monid:cooldown:instagram`, Retry-After hoặc 5 phút), không chặn Rạp phim / AI Viết. 429 từ nguồn khác vẫn tạm nghỉ toàn bộ.
+- Probe dùng chung key với production. Mỗi lần probe nên dưới 3 lượt Instagram.
