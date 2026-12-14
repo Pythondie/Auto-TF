@@ -129,10 +129,11 @@ jobs:
               code="$code/$(jq -r '.status // "-"' r.json 2>/dev/null)"
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
               summary="$summary $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
-              if [ "${code%%/*}" = 200 ] && [ ! -f shape.done ]; then
+              if [ "${code%%/*}" = 200 ] && [ ! -f shape.done ] && [ "$(jq "$list|length" r.json)" -gt 0 ]; then
                 touch shape.done
                 note "run $RUN_EP shape" "$(jq -c "{keys:(.output|keys), first:($list[0])}" r.json)"
               fi
+              [ "$(jq "$list|length" r.json 2>/dev/null || echo 0)" = 0 ] && summary="$summary [rong: $(jq -c '{o:(.output|tostring|.[:200]),e:.error}' r.json 2>/dev/null)]"
             done < bodies.txt
             note "run $RUN_EP tong hop" "$summary"
           fi
