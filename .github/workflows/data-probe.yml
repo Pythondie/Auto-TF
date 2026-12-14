@@ -14,14 +14,26 @@ on:
         type: boolean
         default: true
       target:
-        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production | monid = do thoi gian Monid chay nen + poll tren production"
+        description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production | monid = do thoi gian Monid chay nen + poll tren production | monid-catalog = khao sat endpoint mien phi Monid"
         type: choice
-        options: [sources, history, phase3, http, monid]
+        options: [sources, history, phase3, http, monid, monid-catalog]
         default: sources
       film:
         description: "target=monid: ma phim de do (vd. movie-238)"
         type: string
         default: movie-238
+      platform:
+        description: "target=monid-catalog: nen tang (instagram, linkedin, tiktok...)"
+        type: string
+        default: instagram
+      run_endpoint:
+        description: "target=monid-catalog: (tuy chon) chay thu 1 endpoint /free/... voi maxCost 0"
+        type: string
+        default: ""
+      run_body:
+        description: "target=monid-catalog: JSON body cho run_endpoint"
+        type: string
+        default: "{}"
 permissions:
   contents: write
 concurrency:
@@ -77,6 +89,31 @@ jobs:
             out="$out $id:${r}s:$(jq -c '[(.pending|length),(.comments.items|length),(.reddit.items|length)]' f.json 2>/dev/null);"
           done
           echo "::notice title=Top 8 thinh hanh [pending,comments,reddit]::$out"
+
+      - name: Monid catalog (endpoint mien phi + schema; chay thu chi /free/* voi maxCost 0)
+        if: ${{ inputs.target == 'monid-catalog' }}
+        env:
+          KEY: ${{ secrets.MONID_API_KEY }}
+          PLATFORM: ${{ inputs.platform }}
+          RUN_EP: ${{ inputs.run_endpoint }}
+          RUN_BODY: ${{ inputs.run_body }}
+        run: |
+          A=(-sS --max-time 90 -H "Authorization: Bearer $KEY" -H "content-type: application/json")
+          note() { printf '%s' "$2" | head -c 3800 > n.txt; echo "::notice title=$1::$(tr '\n' ' ' < n.txt)"; }
+          curl "${A[@]}" "https://api.monid.ai/public/v1/endpoints?provider=sft" > eps.json
+          eps=$(jq -r --arg p "/free/$PLATFORM/" '[.. | objects | (.endpoint? // .path? // empty) | strings | select(startswith($p))] | unique | .[]' eps.json)
+          [ -n "$eps" ] || note "catalog raw" "$(head -c 3000 eps.json)"
+          note "Endpoint $PLATFORM" "$(echo $eps)"
+          for ep in $eps; do
+            curl "${A[@]}" -X POST https://api.monid.ai/v1/inspect -d "{\"provider\":\"sft\",\"endpoint\":\"$ep\"}" > i.json
+            note "inspect $ep" "$(jq -c '{price:(.price // .pricing // null), input:(.inputSchema // .input // .schema // .)}' i.json)"
+          done
+          if [ -n "$RUN_EP" ]; then
+            case "$RUN_EP" in /free/*) ;; *) echo "::error::chi cho phep /free/*"; exit 1;; esac
+            body=$(jq -nc --arg ep "$RUN_EP" --argjson b "$RUN_BODY" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
+            s=$(date +%s); code=$(curl "${A[@]}" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
+            note "run $RUN_EP HTTP $code $(( $(date +%s)-s ))s" "$(jq -c '{status,cost:.billing.reportedCost,keys:(.output|keys? // null),n:((.output.posts // .output.reels // .output.items // .output.media // [])|length),first:((.output.posts // .output.reels // .output.items // .output.media // [])[0])}' r.json 2>/dev/null || head -c 2000 r.json)"
+          fi
 
       - name: HTTP check production (chi doc, khong deploy)
         if: ${{ inputs.target == 'http' }}
