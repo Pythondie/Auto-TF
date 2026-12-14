@@ -126,6 +126,9 @@ jobs:
                 [ -n "$rid" ] || break
                 sleep 3; code=$(curl "${A[@]}" -o r.json -w '%{http_code}' "https://api.monid.ai/v1/runs/$rid" || echo 000)
               done
+              if [ -n "$rid" ] && [ "$(jq -r '.output == null' r.json 2>/dev/null)" = true ]; then
+                code=$(curl "${A[@]}" -o r.json -w '%{http_code}' "https://api.monid.ai/v1/runs/$rid" || echo 000)
+              fi
               code="$code/$(jq -r '.status // "-"' r.json 2>/dev/null)"
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
               summary="$summary $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
