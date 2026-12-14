@@ -331,3 +331,21 @@ test("instagram 429 -> chi nghi tam Instagram (5 phut), nguon khac van chay", as
   const f3 = fakeFetch([json(200, { runId: "r", status: "COMPLETED", providerResponse: { httpStatus: 200 }, output: { posts: [{}] } })]);
   assert.equal(await code(runFree("/free/reddit/search", { query: "Dune" }, "cinema", { ...deps(f3), store })), "ok", "Rap phim khong bi anh huong");
 });
+
+test("instagram: bo bai ghim cu (> 45 ngay); toan bai cu -> 3 bai moi nhat", () => {
+  const now = Date.UTC(2026, 10, 28);
+  const d = (days) => new Date(now - days * 86_400_000).toISOString();
+  const items = socialItems("instagram", { posts: [
+    { id: "pin", url: "https://www.instagram.com/p/pin/", text: "Bai ghim", likes: 99999, postedAt: d(900) },
+    { id: "a", url: "https://www.instagram.com/p/a/", text: "Moi 1", likes: 50, postedAt: d(2) },
+    { id: "b", url: "https://www.instagram.com/p/b/", text: "Moi 2", likes: 80, postedAt: d(10) },
+  ] }, 6, now);
+  assert.deepEqual(items.map((i) => i.id), ["b", "a"]);
+  const old = socialItems("instagram", { posts: [
+    { id: "o1", url: "https://www.instagram.com/p/o1/", text: "Cu 1", likes: 10, postedAt: d(100) },
+    { id: "o2", url: "https://www.instagram.com/p/o2/", text: "Cu 2", likes: 5, postedAt: d(60) },
+    { id: "o3", url: "https://www.instagram.com/p/o3/", text: "Cu 3", likes: 1, postedAt: d(400) },
+    { id: "o4", url: "https://www.instagram.com/p/o4/", text: "Cu 4", likes: 900, postedAt: d(800) },
+  ] }, 6, now);
+  assert.deepEqual(old.map((i) => i.id), ["o1", "o2", "o3"], "khong de khoi trong; bai ghim rat cu bi bo");
+});
