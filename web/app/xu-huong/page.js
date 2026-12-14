@@ -14,7 +14,8 @@ const DESCRIPTION = "Video và bài viết đang được xem nhiều theo chủ
 export const metadata = pageMeta({ title: "Xu hướng mạng xã hội", description: DESCRIPTION, path: "/xu-huong", dash: true });
 // CSP nonce -> render theo request; du lieu lay tu Data Cache (8 gio) nen khong ton luot Monid moi lan xem
 export const dynamic = "force-dynamic";
-export const maxDuration = 150; // luot Monid chay nen (after) sau khi tra trang, toi ~110 s
+// KHONG dat maxDuration rieng: moi gia tri moi = 1 nhom function moi tren Vercel (Hobby toi da 12 / deployment).
+// Mac dinh du an = 300 s (fluid compute) -> du cho luot Monid chay nen (after) toi ~110 s.
 
 const NUM = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
 const fmt = (n) => (n === null || n === undefined ? null : NUM.format(n));

@@ -10,7 +10,8 @@ import { monidEnabled } from "@/lib/monid/server";
 import { filmBuzz } from "@/lib/monid/film";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 150; // luot Monid chay nen (after) toi ~110 s; Fluid compute cho toi 300 s
+// KHONG dat maxDuration rieng: moi gia tri moi = 1 nhom function moi tren Vercel (Hobby toi da 12 / deployment).
+// Mac dinh du an = 300 s (fluid compute) -> du cho luot Monid chay nen (after) toi ~110 s.
 
 const NO_STORE = { "Cache-Control": "no-store" };
 // Du lieu cong khai, da cache 3 ngay o Data Cache -> CDN giu 1 gio
