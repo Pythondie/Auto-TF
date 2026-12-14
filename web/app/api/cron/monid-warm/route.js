@@ -8,7 +8,7 @@ import { after, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cron";
 import { monidEnabled, monidUsage } from "@/lib/monid/server";
 import { filmBuzz } from "@/lib/monid/film";
-import { TOPICS, trendFailures, trendTopic } from "@/lib/monid/trends";
+import { SOURCES, TOPICS, trendFailures, trendTopic } from "@/lib/monid/trends";
 import { titleDetail, trendingTitles } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ async function warm() {
   const started = Date.now();
   const trends = await Promise.all(TOPICS.map(async (t) => {
     const r = await trendTopic(t.id, 60_000);
-    return `${t.id}:${Object.values(r.blocks).filter(Boolean).length}/3${r.pending ? "+pending" : ""}`;
+    return `${t.id}:${Object.values(r.blocks).filter(Boolean).length}/${SOURCES.length}${r.pending ? "+pending" : ""}`;
   }));
 
   let films = [];

@@ -510,6 +510,8 @@ export function socialItem(source: Source, it: Json, now: number = Date.now()): 
   };
 }
 
+const INSTAGRAM_MAX_AGE_MS = 45 * 86_400_000;
+
 /** Danh sach item da loc trung, sap theo luot xem (Reddit: diem) giam dan; thieu so lieu xep cuoi (khong doan). */
 export function socialItems(source: Source, output: unknown, limit: number, now: number = Date.now()): SocialItem[] {
   const seen = new Set<string>();
@@ -522,7 +524,14 @@ export function socialItems(source: Source, output: unknown, limit: number, now:
   }
   // Reddit: diem; Instagram: luot thich (anh khong co luot xem -> so luot xem video voi thich cua anh la sai lech)
   const score = (i: SocialItem) => (source === "reddit" || source === "instagram" ? i.likes : (i.views ?? i.likes)) ?? -1;
-  return out.sort((a, b) => score(b) - score(a)).slice(0, limit);
+  let list = out;
+  if (source === "instagram") {
+    // Trang ca nhan Instagram co bai GHIM (co the tu vai nam truoc, nhieu luot thich) -> chi giu bai <= 45 ngay;
+    // khong con bai nao -> lay cac bai moi nhat (van ghi ro "x thang truoc"), khong de khoi trong.
+    const recent = out.filter((i) => i.postedAt && now - Date.parse(i.postedAt) <= INSTAGRAM_MAX_AGE_MS);
+    list = recent.length ? recent : [...out].sort((a, b) => Date.parse(b.postedAt ?? "") - Date.parse(a.postedAt ?? "") || 0).slice(0, 3);
+  }
+  return list.sort((a, b) => score(b) - score(a)).slice(0, limit);
 }
 
 export interface Comment {
