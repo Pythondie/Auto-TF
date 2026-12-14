@@ -77,14 +77,13 @@ function load(topicId: string, source: Source): Promise<Snap | null> {
   const running = inflight.get(k);
   if (running) return running;
   const job = (async () => {
-    if (backingOff(k)) return null;
+    if (backingOff(`trend:${k}`)) return null;
     try {
       const snap = await cached(topicId, source);
       lastGood.set(k, snap);
       return snap;
     } catch (err) {
-      markFailed(k, err);
-      if (!(err instanceof MonidError)) console.warn(`[monid] trend ${k}: loi khong xac dinh`);
+      markFailed(`trend:${k}`, err);
       return null;
     } finally {
       inflight.delete(k);
@@ -98,10 +97,16 @@ function load(topicId: string, source: Source): Promise<Snap | null> {
  * Du lieu 1 chu de cho trang render tu server: cho toi da `waitMs`; cham hon -> tra ban tot gan nhat (neu con)
  * va de viec lay tiep chay nen (after) -> luot xem sau co san trong Data Cache.
  */
-export async function trendTopic(topicId: string, waitMs = 4000): Promise<Record<Source, TrendBlock | null>> {
+export interface TrendTopic {
+  blocks: Record<Source, TrendBlock | null>;
+  /** Con dang lay (cham hon waitMs) -> giao dien bao "dang lay, tai lai sau it giay" thay vi "chua co du lieu". */
+  pending: boolean;
+}
+
+export async function trendTopic(topicId: string, waitMs = 4000): Promise<TrendTopic> {
   const now = Date.now();
   const out = { youtube: null, tiktok: null, reddit: null } as Record<Source, TrendBlock | null>;
-  if (!monidEnabled()) return out;
+  if (!monidEnabled()) return { blocks: out, pending: false };
   const jobs = SOURCES.map((s) => load(topicId, s));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = Symbol("late");
@@ -114,7 +119,7 @@ export async function trendTopic(topicId: string, waitMs = 4000): Promise<Record
     const snap = got ?? fresh(lastGood.get(`${topicId}:${s}`), now);
     if (snap) out[s] = { items: snap.items, fetchedAt: snap.fetchedAt, stale: !got };
   });
-  return out;
+  return { blocks: out, pending: hit === late };
 }
 
 export function topicById(id: string | undefined): Topic {

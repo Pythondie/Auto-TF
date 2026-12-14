@@ -1,0 +1,50 @@
+name: Monid check (tam thoi)
+# Chan doan (v3: goi API production nhu trinh duyet, xuat annotation): goi registry cong khai + inspect + 1 luot run mien phi (maxCost 0). KHONG in key. Se xoa sau khi xong.
+on:
+  push:
+    branches: [arena/57c9adf0-auto-tf]
+    paths: [.github/workflows/monid-check.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        env:
+          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
+        run: |
+          cat > probe.mjs <<'EOF'
+          const out = [];
+          const log = (...a) => out.push(a.join(" "));
+          process.on("beforeExit", () => {
+            const text = out.join("\n");
+            for (let i = 0; i < text.length && i < 9 * 3500; i += 3500) console.log(`::notice title=probe-${i / 3500}::${text.slice(i, i + 3500).replace(/%/g, "%25").replace(/\r/g, "").replace(/\n/g, "%0A")}`);
+            out.length = 0;
+          });
+          const show = (v, d = 0) => {
+            if (Array.isArray(v)) return `[${v.length}] ` + (v.length ? show(v[0], d + 1) : "");
+            if (v && typeof v === "object") return d > 2 ? "{…}" : "{" + Object.keys(v).slice(0, 25).map((k) => `${k}: ${show(v[k], d + 1)}`).join(", ") + "}";
+            return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
+          };
+          const KEY = (process.env.MONID_API_KEY || "").trim();
+          const B = "https://api.monid.ai";
+          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
+          const deep = (v) => JSON.stringify(v, (k, x) => (typeof x === "string" && x.length > 60 ? x.slice(0, 60) + "…" : Array.isArray(x) && x.length > 2 ? [...x.slice(0, 2), `…+${x.length - 2}`] : x));
+          for (const endpoint of ["/free/youtube/comments", "/free/reddit/search"]) {
+            const r = await fetch(`${B}/v1/inspect`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint }) });
+            const j = await r.json().catch(() => null);
+            log("inspect", endpoint, r.status, deep(j?.input?.body), "| summary:", j?.summary, "| desc:", j?.description);
+          }
+          const runs = [
+            ["/free/youtube/comments", { video: "l91Km49W9qI", limit: 20 }],
+            ["/free/reddit/search", { query: "Harry Potter and the Philosopher's Stone", limit: 10 }],
+          ];
+          for (const [endpoint, body] of runs) {
+            const r = await fetch(`${B}/v1/run`, { method: "POST", headers: H, body: JSON.stringify({ provider: "sft", endpoint, maxCost: 0, input: { body }, tag: "atf-check" }) });
+            const j = await r.json().catch(() => null);
+            log("run", endpoint, r.status, deep({ ...j, hints: undefined }).slice(0, 2500));
+          }
+          EOF
+          node probe.mjs
