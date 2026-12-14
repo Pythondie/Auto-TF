@@ -9,11 +9,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Probe
-        env:
-          MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
         run: |
           cat > probe.mjs <<'EOF'
           const out = [];
@@ -28,17 +26,15 @@ jobs:
             if (v && typeof v === "object") return d > 2 ? "{…}" : "{" + Object.keys(v).slice(0, 25).map((k) => `${k}: ${show(v[k], d + 1)}`).join(", ") + "}";
             return typeof v === "string" ? JSON.stringify(v.slice(0, 80)) : String(v);
           };
-          const KEY = (process.env.MONID_API_KEY || "").trim();
-          const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json", "idempotency-key": `atf-check-${Date.now().toString(36)}` };
-          const body = JSON.stringify({ provider: "sft", endpoint: "/free/reddit/search", maxCost: 0, input: { body: { query: "Dune Part Two", limit: 3 } }, tag: "atf-check" });
-          for (let i = 0; i < 2; i++) {
+          const SITE = "https://diejj.vercel.app";
+          const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+          const base = { "user-agent": UA, "x-requested-with": "AutoTF-Dashboard" };
+          for (const [id, wait] of [["movie-671", 0], ["movie-693134", 0], ["movie-671", 75000]]) {
+            if (wait) await new Promise((s) => setTimeout(s, wait));
             const t0 = Date.now();
-            const r = await fetch("https://api.monid.ai/v1/run", { method: "POST", headers: H, body });
+            const r = await fetch(`${SITE}/api/movies/${id}/social`, { headers: base });
             const j = await r.json().catch(() => null);
-            log(`try ${i}`, r.status, `${Date.now() - t0}ms`, "runId", j?.runId, "status", j?.status, "err", j?.errorCode, j?.message?.slice?.(0, 150), "items", j?.output?.posts?.length, "billed", j?.billedUnits);
+            log("social", id, r.status, `${Date.now() - t0}ms`, "errors", JSON.stringify(j?.errors), "comments", j?.comments ? j.comments.items.length : "null", "reddit", j?.reddit ? j.reddit.items.length : "null", "| subs:", (j?.reddit?.items || []).map((p) => p.community).join(","));
           }
-          const r3 = await fetch("https://api.monid.ai/v1/run", { method: "POST", headers: { ...H, "idempotency-key": "atf-bad key!" }, body: body.replace("limit\":3", "limit\":2") });
-          const j3 = await r3.json().catch(() => null);
-          log("odd-key", r3.status, j3?.errorCode, j3?.message?.slice?.(0, 150));
           EOF
           node probe.mjs
