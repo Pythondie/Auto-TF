@@ -5,12 +5,21 @@ import { SITE_URL } from "@/lib/seo";
 import { staticEntries, toolEntries } from "@/lib/tools/sitemap";
 import { programmaticSitemap } from "@/lib/registry/programmatic";
 import { loadInputs } from "@/lib/seo/programmatic/server";
+import { monidEnabled } from "@/lib/monid/server";
 import { indexXml, newest, SITEMAP_FILES, urlsetXml, type SitemapFile, type UrlEntry } from "./sitemap";
+
+/** Lan sua noi dung trang /xu-huong gan nhat (du lieu ben trong doi vai gio / lan). */
+const XU_HUONG_UPDATED_AT = "2026-11-28T09:00:00Z";
 
 const DATA_OF_TOOL: Record<string, "gold" | "fx"> = { "gia-vang": "gold", "ty-gia": "fx" };
 
 export async function entriesOf(file: SitemapFile): Promise<UrlEntry[]> {
-  if (file === "static") return staticEntries().map((e) => ({ path: e.path, lastModified: e.updatedAt, changeFrequency: e.changeFrequency, priority: e.priority }));
+  if (file === "static") {
+    const list: UrlEntry[] = staticEntries().map((e) => ({ path: e.path, lastModified: e.updatedAt, changeFrequency: e.changeFrequency, priority: e.priority }));
+    // /xu-huong chi ton tai khi da cau hinh Monid (thieu key -> 404 -> khong dua vao sitemap)
+    if (monidEnabled()) list.push({ path: "/xu-huong", lastModified: XU_HUONG_UPDATED_AT, changeFrequency: "daily", priority: 0.6 });
+    return list;
+  }
   const inp = await loadInputs();
   if (file === "tools") {
     return toolEntries().map((e) => {
