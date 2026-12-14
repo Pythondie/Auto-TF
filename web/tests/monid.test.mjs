@@ -225,3 +225,28 @@ test("count / isoDate / cleanText", () => {
   assert.equal(cleanText("a\u0000b\u200bc   d", 10), "abc d");
   assert.equal(socialItem("youtube", { id: "aaaaaaaaaaa" }), null, "khong tieu de -> bo");
 });
+
+test("billing.actualCost / reportedCost > 0 -> not_free; PENDING / QUEUED -> van hoi lai", async () => {
+  let f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", billing: { actualCost: { value: 1200, unit: "MICRO_DOLLAR" } }, output: { items: [{}] } })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
+  f = fakeFetch([json(200, { runId: "r1", status: "COMPLETED", billing: { reportedCost: { value: 5, unit: "MICRO_DOLLAR" } }, output: { items: [{}] } })]);
+  assert.equal(await code(runFree("/free/youtube/search", {}, "trend", deps(f))), "not_free");
+  f = fakeFetch([
+    json(202, { runId: "run_q", status: "QUEUED" }),
+    json(200, { runId: "run_q", status: "PENDING" }),
+    json(200, { runId: "run_q", status: "COMPLETED", billing: { actualCost: { value: 0, unit: "MICRO_DOLLAR" } }, providerResponse: { httpStatus: 200 }, output: { text: "ok" } }),
+  ]);
+  assert.deepEqual(await runFree("/free/youtube/transcript", { video: "dQw4w9WgXcQ" }, "aiviet", deps(f)), { text: "ok" });
+  assert.equal(f.calls.length, 3);
+});
+
+test("parseVideo: YouTube (watch / youtu.be / shorts / ma) + TikTok; link khac -> null", async () => {
+  const { parseVideo } = core;
+  assert.deepEqual(parseVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10"), { source: "youtube", video: "dQw4w9WgXcQ" });
+  assert.deepEqual(parseVideo("https://youtu.be/dQw4w9WgXcQ"), { source: "youtube", video: "dQw4w9WgXcQ" });
+  assert.deepEqual(parseVideo("https://youtube.com/shorts/dQw4w9WgXcQ"), { source: "youtube", video: "dQw4w9WgXcQ" });
+  assert.equal(parseVideo("https://www.tiktok.com/@abc/video/7300000000000000000")?.source, "tiktok");
+  assert.equal(parseVideo("https://evil.example/watch?v=dQw4w9WgXcQ"), null);
+  assert.equal(parseVideo("javascript:alert(1)"), null);
+  assert.equal(parseVideo(42), null);
+});
