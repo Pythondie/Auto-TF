@@ -76,10 +76,10 @@ jobs:
           token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
           [ -n "$token" ] || token="$(printf 'atf-cron:%s' "$(printf '%s' "$GH_PAT" | tr -d '[:space:]')" | sha256sum | cut -d' ' -f1)"
           echo "::add-mask::$token"
-          r=$(curl -sS -o w.json -w '%{http_code} %{time_total}s' --max-time 30 -H "Authorization: Bearer $token" "$SITE/api/cron/monid-warm" || echo 000)
-          echo "::notice title=Cron monid-warm::$r $(head -c 200 w.json)"
+          r=$(curl -sS -o w.json -w '%{http_code} %{time_total}s' --max-time 280 -H "Authorization: Bearer $token" "$SITE/api/cron/monid-warm?wait=1" || echo 000)
+          echo "::notice title=Cron monid-warm (wait=1)::$r $(head -c 1500 w.json)"
           # 4) Sau khi lam nong nen: /xu-huong + top phim thinh hanh phai co san
-          sleep 100
+          sleep 20
           curl "${H[@]}" -o x.html -w '%{http_code} %{time_total}s' "$SITE/xu-huong" > t.txt
           echo "::notice title=/xu-huong sau lam nong::$(cat t.txt) dang-lay=$(grep -c 'trang sẽ tự cập nhật' x.html || true) instagram-links=$(grep -o 'https://www.instagram.com/[a-z]*/[A-Za-z0-9_-]*/' x.html | grep -v -c '^https://www.instagram.com/[a-z0-9._]*/$' || true) yt=$(grep -o 'youtube.com/watch' x.html | wc -l) tt=$(grep -o 'tiktok.com/@' x.html | wc -l) rd=$(grep -o 'reddit.com/r/' x.html | wc -l)"
           echo "::notice title=Khoi Instagram (text)::$(sed 's/<[^>]*>/ /g; s/  */ /g' x.html | tr '\n' ' ' | grep -o 'Instagram Bài gần đây của.\{0,260\}' | head -3 | tr '\n' '|')"

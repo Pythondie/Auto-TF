@@ -6,9 +6,9 @@
 // Ton luot Monid chi khi co phim moi vao top / chu de het han: uoc tinh <= 15 luot / ngay (han tinh nang van ap dung).
 import { after, NextResponse } from "next/server";
 import { requireCron } from "@/lib/cron";
-import { monidEnabled } from "@/lib/monid/server";
+import { monidEnabled, monidUsage } from "@/lib/monid/server";
 import { filmBuzz } from "@/lib/monid/film";
-import { TOPICS, trendTopic } from "@/lib/monid/trends";
+import { TOPICS, trendFailures, trendTopic } from "@/lib/monid/trends";
 import { titleDetail, trendingTitles } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +65,10 @@ export async function GET(request) {
   if (denied) return denied;
   if (!monidEnabled()) return NextResponse.json({ ok: true, skipped: "monid-disabled" }, { headers: NO_STORE });
   if (new URL(request.url).searchParams.get("wait") === "1") {
-    return NextResponse.json({ ok: true, ...(await warm()) }, { headers: NO_STORE });
+    const result = await warm();
+    // Chan doan: luot da dung (ngay / gio / tinh nang) + nguon dang nghi tam kem ma loi (khong chua du lieu nhay cam)
+    const usage = await monidUsage().catch(() => null);
+    return NextResponse.json({ ok: true, ...result, usage, failures: trendFailures() }, { headers: NO_STORE });
   }
   after(() => warm().then(() => undefined, (err) => console.warn(`[monid-warm] ${err?.message || err}`)));
   return NextResponse.json({ ok: true, started: true }, { status: 202, headers: NO_STORE });
