@@ -63,3 +63,14 @@ node --no-warnings --conditions=react-server --test --import ./tests/register.mj
 
 Thử trang mà không có mạng tới Monid: tạo hook giả lập `fetch` cho `https://api.monid.ai/` rồi chạy
 `MONID_API_KEY=monid_live_test… NODE_OPTIONS="--import ./hook.mjs" npx next start`.
+
+## Chạy nền + poll (không bắt người xem chờ nguồn chậm)
+
+Monid có lúc mất ~60 s (reddit/search). Thiết kế hiện tại:
+
+- **Server trả sớm**: `startOrJoin(jobKey, work, waitMs)` (`lib/monid/server.ts`) chờ tối đa 2,5 s (Rạp phim) / 3 s (lời thoại) / 4 s (Xu hướng). Chưa xong → trả `pending` (Rạp phim), `202 {pending, job}` (lời thoại) hoặc trang có thông báo "đang lấy".
+- **Lượt Monid chạy tiếp nền** bằng `after()` (Vercel fluid compute), hạn 110 s (`BACKGROUND_DEADLINE_MS`), route `maxDuration = 150`. Kết quả ghi vào cache, nên lần poll sau chỉ là cache hit.
+- **Không tính phí trùng**: request đến cùng instance nhập vào job đang chạy (Map trong tiến trình). Instance khác gửi cùng `Idempotency-Key`, Monid giữ request đó tới khi lượt gốc xong và trả cùng `runId`, không tính lượt mới.
+- **Client** `app/_lib/poll.js` (`pollUntil`): gọi lại với giãn cách tăng dần 2,5 s → 8 s, tạm dừng khi tab ẩn, huỷ khi rời trang (AbortController), tối đa 140–150 s. Phần nào xong hiện ngay (bình luận / Reddit độc lập). `/xu-huong` dùng `router.refresh()` (`AutoRefresh.js`).
+- **Lời thoại**: `GET ?job=` chỉ hợp lệ khi có vé 10 phút do POST tạo (POST đã qua CSRF + giới hạn 8/ngày/IP), nên GET không thể kích hoạt video tuỳ ý. Thiếu vé → 410 `no_job`.
+- **Làm nóng trước** `/api/cron/monid-warm` (gọi từ `snapshot.yml` mỗi 3 giờ): trả 202 ngay, rồi ở nền làm mới 3 chủ đề Xu hướng (cache 8 h) và "Mọi người nói gì" của 8 phim thịnh hành (cache 3 ngày, nên phim cũ chỉ là cache hit). `?wait=1` để kiểm tra tay. Hạn mức tính năng (cinema 50 / trend 40 / ngày) vẫn áp dụng.

@@ -5,7 +5,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { MonidError, socialItems, type SocialItem, type Source } from "./core";
-import { backingOff, markFailed, monidEnabled, monidRun } from "./server";
+import { BACKGROUND_DEADLINE_MS, backingOff, markFailed, monidEnabled, monidRun } from "./server";
 
 export const TREND_REVALIDATE_S = 8 * 3600;
 /** Ban cu qua 3 ngay -> khong hien nua (tranh "xu huong" da cu). */
@@ -52,7 +52,7 @@ async function live(topicId: string, source: Source): Promise<Snap> {
   if (!topic) throw new MonidError("not_allowed");
   const { endpoint, body } = request(topic, source);
   try {
-    const out = await monidRun(endpoint, body, "trend");
+    const out = await monidRun(endpoint, body, "trend", BACKGROUND_DEADLINE_MS); // chay nen (after) -> cho duoc lau
     return { items: socialItems(source, out, PER_SOURCE), fetchedAt: new Date().toISOString() };
   } catch (err) {
     // Khong co ket qua la ket qua hop le (luu cache, khong goi lai toi luot sau)
@@ -113,7 +113,13 @@ export async function trendTopic(topicId: string, waitMs = 4000): Promise<TrendT
   const all = Promise.all(jobs);
   const hit = await Promise.race([all, new Promise<typeof late>((r) => { timer = setTimeout(() => r(late), waitMs); })]);
   clearTimeout(timer);
-  if (hit === late) after(() => all.then(() => undefined));
+  if (hit === late) {
+    try {
+      after(() => all.then(() => undefined));
+    } catch {
+      /* ngoai pham vi request (vd. dang trong after() cua cron) -> tac vu van chay trong tien trinh */
+    }
+  }
   SOURCES.forEach((s, i) => {
     const got = hit !== late ? hit[i] : null;
     const snap = got ?? fresh(lastGood.get(`${topicId}:${s}`), now);

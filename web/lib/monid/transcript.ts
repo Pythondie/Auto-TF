@@ -3,7 +3,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { MonidError, transcript, type Transcript, type VideoRef } from "./core";
-import { monidRun } from "./server";
+import { BACKGROUND_DEADLINE_MS, monidRun } from "./server";
 
 export const TRANSCRIPT_MAX_CHARS = 8000; // = gioi han o "Tom tat" cua AI Viet
 
@@ -18,7 +18,7 @@ export interface VideoTranscript extends Transcript {
 async function live(source: VideoRef["source"], video: string): Promise<VideoTranscript | null> {
   const endpoint = source === "youtube" ? "/free/youtube/transcript" : "/free/tiktok/transcript";
   try {
-    const out = await monidRun(endpoint, { video }, "aiviet", 34_000);
+    const out = await monidRun(endpoint, { video }, "aiviet", BACKGROUND_DEADLINE_MS);
     const t = transcript(out, TRANSCRIPT_MAX_CHARS);
     if (!t) return null;
     const url = source === "youtube" ? `https://www.youtube.com/watch?v=${video}` : video;

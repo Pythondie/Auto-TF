@@ -7,12 +7,14 @@ import { pageMeta } from "@/lib/seo";
 import { updatedAt, staleText } from "@/lib/data/format";
 import { monidEnabled } from "@/lib/monid/server";
 import { SOURCES, SOURCE_NAME, TOPICS, trendTopic } from "@/lib/monid/trends";
+import AutoRefresh from "./AutoRefresh";
 
 const DESCRIPTION = "Video và bài viết đang được xem nhiều theo chủ đề Công nghệ, Giải trí, Tài chính từ YouTube, TikTok và Reddit – cập nhật vài giờ một lần, ghi rõ nguồn và thời điểm lấy dữ liệu.";
 
 export const metadata = pageMeta({ title: "Xu hướng mạng xã hội", description: DESCRIPTION, path: "/xu-huong", dash: true });
 // CSP nonce -> render theo request; du lieu lay tu Data Cache (8 gio) nen khong ton luot Monid moi lan xem
 export const dynamic = "force-dynamic";
+export const maxDuration = 150; // luot Monid chay nen (after) sau khi tra trang, toi ~110 s
 
 const NUM = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
 const fmt = (n) => (n === null || n === undefined ? null : NUM.format(n));
@@ -78,7 +80,7 @@ function Block({ source, block, pending }) {
       <h3 className="font-display text-xl text-stone-100">{SOURCE_NAME[source]}</h3>
       {!block ? (
         <p className="mt-3 text-sm text-stone-400">
-          {pending ? "Đang lấy dữ liệu mới – tải lại trang sau khoảng 20 giây." : "Chưa có dữ liệu – nguồn đang cập nhật. Vui lòng quay lại sau."}
+          {pending ? "Đang lấy dữ liệu mới – trang tự cập nhật khi có (thường dưới 1 phút)." : "Chưa có dữ liệu – nguồn đang cập nhật. Vui lòng quay lại sau."}
         </p>
       ) : block.items.length === 0 ? (
         <p className="mt-3 text-sm text-stone-400">Chưa tìm thấy nội dung nổi bật cho chủ đề này.</p>
@@ -99,8 +101,10 @@ function Block({ source, block, pending }) {
 export default async function XuHuongPage() {
   if (!monidEnabled()) notFound();
   const data = await Promise.all(TOPICS.map((t) => trendTopic(t.id)));
+  const pending = data.some((d) => d.pending && SOURCES.some((src) => !d.blocks[src]));
   return (
     <CinemaShell kicker="Website của Trọng Đại" title="Xu hướng mạng xã hội">
+      {pending && <AutoRefresh />}
       <p className="max-w-3xl text-[15px] leading-relaxed text-stone-300">
         Video và bài viết đang được xem nhiều theo từng chủ đề, lấy từ YouTube, TikTok và Reddit. Danh sách sắp theo lượt
         xem (Reddit: theo điểm), làm mới vài giờ một lần.
