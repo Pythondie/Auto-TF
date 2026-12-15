@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Calculator, Clapperboard, Coins, Database, Gem, MoonStar, NotebookPen, PenLine, TabletSmartphone, Timer, Workflow } from "lucide-react";
+import { Activity, AtSign, Calculator, Clapperboard, Coins, Database, Gem, MoonStar, NotebookPen, PenLine, TabletSmartphone, Timer, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
 // de skeleton + ErrorState khong nam trong bundle trang dau (registry co mat ngay tu dau vi icon desktop).
@@ -58,6 +58,16 @@ export const APPS = [
     size: "w-[960px] h-[660px]",
     keywords: "ai viet caption facebook tiktok instagram tom tat dich thuat translate viet lai sua chinh ta van ban",
     component: lazyApp(() => import("./AiViet")),
+  },
+  {
+    // Monid mien phi: may chu chua cau hinh MONID_API_KEY -> ung dung tu bao "chua duoc bat" (khong goi gi them)
+    id: "social",
+    title: "TikTok · Instagram",
+    icon: AtSign,
+    tint: "text-pink-300",
+    size: "w-[880px] h-[700px]",
+    keywords: "tiktok instagram ig mang xa hoi tai khoan ho so profile follower nguoi theo doi video reels bai dang binh luan comment luot xem luot tim tuong tac loi thoai transcript tim kiem hashtag kenh",
+    component: lazyApp(() => import("./MangXaHoi")),
   },
   {
     id: "notes",

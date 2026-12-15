@@ -111,13 +111,15 @@ jobs:
           done
           if [ -n "$RUN_EP" ]; then
             case "$RUN_EP" in /free/*) ;; *) echo "::error::chi cho phep /free/*"; exit 1;; esac
-            # run_body: 1 object hoac mang object (chay lan luot, toi da 8)
+            # run_body: 1 object hoac mang object (chay lan luot, toi da 8); "_ep" trong object = endpoint rieng cho muc do
             echo "$RUN_BODY" | jq -c 'if type=="array" then .[:8][] else . end' > bodies.txt
             n=0; summary=""
             while read -r b; do
               n=$((n+1))
-              body=$(jq -nc --arg ep "$RUN_EP" --argjson b "$b" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
-              ik="probe-$(printf '%s%s' "$RUN_EP" "$b" | sha256sum | cut -c1-32)"
+              ep=$(echo "$b" | jq -r --arg d "$RUN_EP" '._ep // $d'); b=$(echo "$b" | jq -c 'del(._ep)')
+              case "$ep" in /free/*) ;; *) echo "::error::chi cho phep /free/*"; exit 1;; esac
+              body=$(jq -nc --arg ep "$ep" --argjson b "$b" '{provider:"sft",endpoint:$ep,maxCost:0,input:{body:$b}}')
+              ik="probe-$(printf '%s%s' "$ep" "$b" | sha256sum | cut -c1-32)"
               s=$(date +%s); code=$(curl "${A[@]}" -H "Idempotency-Key: $ik" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
               rid=$(jq -r '.runId // empty' r.json 2>/dev/null)
               # 202 = bat dong bo -> hoi GET /v1/runs/{id} toi khi xong (toi da ~120 s)
@@ -132,10 +134,9 @@ jobs:
               fi
               code="$code/$(jq -r '.status // "-"' r.json 2>/dev/null)"
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
-              summary="$summary $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
-              if [ "${code%%/*}" = 200 ] && [ ! -f shape.done ] && [ "$(jq "$list|length" r.json)" -gt 0 ]; then
-                touch shape.done
-                note "run $RUN_EP shape" "$(jq -c "{keys:(.output|keys), first:($list[0])}" r.json)"
+              summary="$summary $ep $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|if type==\"array\" then length else 0 end" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
+              if [ "${code%%/*}" = 200 ]; then
+                note "shape $ep" "$(jq -c "if ($list|type)==\"array\" and ($list|length)>0 then {keys:(.output|keys?), first:$list[0]} else {output:(.output|with_entries(.value|=(if type==\"string\" then .[:160] else . end)))} end" r.json | head -c 1800)"
               fi
               [ "$(jq "$list|length" r.json 2>/dev/null || echo 0)" = 0 ] && summary="$summary [rong: $(jq -c '{o:(.output|tostring|.[:200]),e:.error}' r.json 2>/dev/null)]"
             done < bodies.txt
