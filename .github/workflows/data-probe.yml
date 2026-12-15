@@ -16,7 +16,7 @@ on:
       target:
         description: "sources = nguon hien tai (Phase 0) | history = endpoint lich su (Phase 2 backfill) | phase3 = vung PNJ + ngan hang (Phase 3) | http = http-check production | monid = do thoi gian Monid chay nen + poll tren production | monid-catalog = khao sat endpoint mien phi Monid"
         type: choice
-        options: [sources, history, phase3, http, monid, monid-catalog]
+        options: [sources, history, phase3, http, monid, monid-catalog, social]
         default: sources
       film:
         description: "target=monid: ma phim de do (vd. movie-238)"
@@ -142,6 +142,35 @@ jobs:
             done < bodies.txt
             note "run $RUN_EP tong hop" "$summary"
           fi
+
+      - name: Tien ich TikTok + Instagram production (/mang-xa-hoi + /api/social)
+        if: ${{ inputs.target == 'social' }}
+        env:
+          SITE: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+          RUN_BODY: ${{ inputs.run_body }}
+        run: |
+          SITE="${SITE%/}"
+          note() { printf '%s' "$2" | head -c 3800 > n.txt; echo "::notice title=$1::$(tr '\n' ' ' < n.txt)"; }
+          H=(-sS -A "Mozilla/5.0 (X11; Linux x86_64) Chrome/130" -H "x-requested-with: AutoTF-Dashboard" -b jar.txt -c jar.txt)
+          note "Trang /mang-xa-hoi" "$(curl "${H[@]}" -o p.html -w '%{http_code} %{time_total}s' "$SITE/mang-xa-hoi"); title=$(grep -o '<title>[^<]*' p.html | head -1); app=$(grep -c 'data-testid="social-app"' p.html)"
+          note "GET /api/social" "$(curl "${H[@]}" "$SITE/api/social")"
+          token=$(curl "${H[@]}" "$SITE/api/session" | jq -r '.csrfToken // empty')
+          # run_body: mang { action, platform?, value, sort? } (mac dinh 3 tac vu, <= 2 luot Instagram)
+          body="$RUN_BODY"; [ "$(echo "$body" | jq -r 'type' 2>/dev/null)" = array ] || body='[{"action":"account","platform":"tiktok","value":"@nasa"},{"action":"search","value":"nasa artemis","sort":"relevance"},{"action":"post","value":"https://www.instagram.com/reel/Dg8DVEgiXGC/"}]'
+          echo "$body" | jq -c '.[:5][]' > jobs.txt
+          while read -r b; do
+            s=$(date +%s%3N)
+            code=$(curl "${H[@]}" -o r.json -w '%{http_code}' --max-time 60 -X POST -H "content-type: application/json" -H "x-csrf-token: $token" -H "origin: $SITE" -H "sec-fetch-site: same-origin" "$SITE/api/social" -d "$b" || echo 000)
+            first="$code/$(( $(date +%s%3N) - s ))ms"; polls=0
+            job=$(jq -r '.job // empty' r.json 2>/dev/null)
+            while [ "$code" = 202 ] && [ -n "$job" ] && [ $polls -lt 30 ]; do
+              sleep 4; polls=$((polls+1))
+              code=$(curl "${H[@]}" -o r.json -w '%{http_code}' --max-time 60 -G --data-urlencode "job=$job" "$SITE/api/social" || echo 000)
+            done
+            total=$(( $(date +%s%3N) - s ))
+            sum=$(jq -c '{error, code, profile:(.data.profile|if . then {handle,name,followers,posts,likes,verified} else null end), posts:(.data.posts|if . then length else null end), first:(.data.posts[0]|if . then {author,views,likes,text:(.text|.[:80])} else null end), post:(.data.post|if . then {views,likes,comments,shares} else null end), comments:(.data.comments|if . then length else null end), c0:(.data.comments[0].text // null|if . then .[:80] else null end), fetchedAt:.data.fetchedAt}|with_entries(select(.value != null))' r.json 2>/dev/null)
+            note "social $(echo "$b" | jq -r '.action+" "+(.platform // "")+" "+.value')" "HTTP $code (dau $first, $polls lan hoi, tong ${total}ms) $sum"
+          done < jobs.txt
 
       - name: HTTP check production (chi doc, khong deploy)
         if: ${{ inputs.target == 'http' }}
