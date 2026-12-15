@@ -5,7 +5,7 @@
 // (mo tu the / icon / Dock / Ctrl K); the dung lien ket deep link that /?app=... (giu dinh dang cu).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookHeart, CalendarDays, Check, Clapperboard, Coins, Gamepad2, MoonStar, NotebookPen, PenLine } from "lucide-react";
+import { ArrowRight, AtSign, BookHeart, CalendarDays, Check, Clapperboard, Coins, Gamepad2, MoonStar, NotebookPen, PenLine } from "lucide-react";
 import { buttonClass } from "../_ui/Button";
 import { BETA_NOTE, REFERENCE_NOTE } from "../_ui/site-notes";
 import { APPS } from "../_apps/registry";
@@ -82,6 +82,7 @@ const TOP = [
 const OTHER = [
   { app: "aiwrite", label: "AI Viết", icon: PenLine },
   { app: "notes", label: "Ghi chú", icon: NotebookPen },
+  { app: "social", label: "TikTok · IG", icon: AtSign },
   { app: "cinema", label: "Rạp phim", icon: Clapperboard },
   { app: "tienich", tab: "tygia", label: "Tỷ giá", icon: Coins },
   { app: "huyenhoc", tab: "tuvi", label: "Tử vi · Tarot", icon: MoonStar },

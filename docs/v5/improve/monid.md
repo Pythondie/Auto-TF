@@ -84,3 +84,18 @@ Monid có lúc mất ~60 s (reddit/search). Thiết kế hiện tại:
 - Tài khoản đang dùng: Công nghệ `techcrunch`, Giải trí `netflix`, Tài chính `cafef.vn`, đều đã thử có ≥ 6 bài. Đã thử nhưng ít hoặc rỗng: `genk.vn` (1 bài), `theverge`, `tinhte.vn`, `kenh14.vn`. Có dữ liệu nhưng chưa dùng: `vnexpress.official`, `bloombergbusiness`, `mkbhd`.
 - **Giới hạn tần suất riêng của Instagram**: lượt thứ 4 trong khoảng 1 phút bị 429. Một lượt 429 từ `/free/instagram/*` chỉ tạm nghỉ Instagram (`atf:monid:cooldown:instagram`, Retry-After hoặc 5 phút), không chặn Rạp phim / AI Viết. 429 từ nguồn khác vẫn tạm nghỉ toàn bộ.
 - Probe dùng chung key với production. Mỗi lần probe nên dưới 3 lượt Instagram.
+
+## Tiện ích TikTok · Instagram (`/mang-xa-hoi`, ứng dụng `social` trên Sảnh)
+
+- **Route duy nhất** `app/api/social/route.js` (không đặt `maxDuration`, nên vào nhóm function mặc định; Hobby giới hạn 12). Có 5 action: `account` (TikTok/Instagram), `reels` (Instagram), `post` (link bài), `transcript` (TikTok), `search` (TikTok). Mẫu giống lời thoại: POST tạo vé 10 phút, chờ 3 s rồi trả `202 {pending, job}`, client gọi `GET ?job=`. Khoá job chỉ nhận dạng chuẩn hoá (`lib/monid/social-core.ts` `parseJob`).
+- **Số lượt Monid mỗi lần tra**: tài khoản 2 (profile + videos/posts, chạy song song), Reels 1 (chỉ gọi khi bấm tab), link TikTok 2 (`/free/tiktok/video` + comments), link Instagram 1 (comments, vì chưa có nguồn miễn phí cho số liệu một bài lẻ), lời thoại 1 (dùng chung cache 7 ngày với AI Viết), tìm kiếm 1.
+- **Hạn mức**: bucket `social` 45/ngày (nằm trong 150/ngày của web), 15 lần/ngày/IP, middleware "heavy" 5 POST/phút/IP. Kết quả cache 6 giờ theo tài khoản / link / từ khoá. Lỗi tạm thời (hết lượt, 429, timeout) không được cache.
+- **Output đã đo (2026-11-28, data-probe)**:
+  - profile: `{handle, displayName, bio, followers, following, posts, verified, private, avatarUrl, url, externalUrl?, likes? (TikTok)}`;
+  - tiktok/videos và search: `{handle|query, videos:[{id, url, author:{handle, displayName}, text, likes, comments, shares, views, durationSeconds, postedAt, thumbnailUrl}]}`;
+  - instagram/reels: `{handle, nextCursor, reels:[…]}`;
+  - comments: `{comments:[{id, author, text, likes, replies, postedAt}], videoId|postId}`;
+  - tiktok/video: một object như trên, kèm `hashtags`;
+  - tiktok/transcript: `{videoId, language, text, segments}`. Video chỉ có nhạc trả `output: null` (báo "không có lời thoại").
+- `/free/tiktok/video` và `/free/tiktok/transcript` không có trong catalog công khai nhưng chạy được với giá 0. Nếu sau này bị gỡ, phần số liệu sẽ trống (bình luận vẫn hiện) hoặc lời thoại báo lỗi; không tốn phí vì vẫn có `maxCost: 0`.
+- Không hiện avatar / ảnh bìa: link CDN có chữ ký, hết hạn sau vài giờ, và CSP chặn host lạ.

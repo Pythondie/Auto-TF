@@ -21,10 +21,17 @@ export const FREE_ENDPOINTS = [
   "/free/reddit/search",
   "/free/reddit/subreddit-posts",
   "/free/instagram/posts",
+  // Tien ich TikTok + Instagram (/mang-xa-hoi) - catalog sft, gia 0 (da kiem bang /v1/inspect + chay thu 2026-11-28)
+  "/free/tiktok/profile",
+  "/free/tiktok/videos",
+  "/free/tiktok/comments",
+  "/free/instagram/profile",
+  "/free/instagram/reels",
+  "/free/instagram/comments",
 ] as const;
 export type FreeEndpoint = (typeof FREE_ENDPOINTS)[number];
 
-export type MonidFeature = "trend" | "aiviet" | "cinema";
+export type MonidFeature = "trend" | "aiviet" | "cinema" | "social";
 
 /**
  * Han muc rieng cua web (Monid free: 50/gio, 200/ngay chung cho mang xa hoi; reset 00:00 UTC).
@@ -33,7 +40,8 @@ export type MonidFeature = "trend" | "aiviet" | "cinema";
 export const MONID_LIMITS = {
   day: 150,
   hour: 40,
-  feature: { trend: 48, aiviet: 60, cinema: 50 } satisfies Record<MonidFeature, number>,
+  // social = tien ich TikTok + Instagram (nguoi dung tra tai khoan / link / tu khoa; moi lan 1-2 luot, cache 6 gio)
+  feature: { trend: 48, aiviet: 60, cinema: 50, social: 45 } satisfies Record<MonidFeature, number>,
 };
 
 export type MonidCode =

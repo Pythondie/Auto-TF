@@ -133,6 +133,7 @@ const HEAVY_ROUTES = [
   "/api/admin/sandbox/launch",
   "/api/workflows/batch",
   "/api/video-transcript", // POST = goi Monid (GET = xem bat / tat -> bucket doc)
+  "/api/social", // POST = tra cuu TikTok / Instagram qua Monid (GET = bat / tat + hoi ket qua -> bucket doc)
 ];
 // Hoi lien tuc hop le (dang nhap Telegram hoi 2-3 giay / lan; dong bo Cloud) -> khong ap gioi han doc theo route
 const ROUTE_LIMIT_EXEMPT = new Set(["/api/auth/telegram/poll", "/api/sync"]);
@@ -145,7 +146,7 @@ function routeKey(pathname: string): string {
 }
 
 function isHeavy(pathname: string, method: string): boolean {
-  if (pathname === "/api/tarot" || pathname === "/api/video-transcript") return method !== "GET" && method !== "HEAD";
+  if (pathname === "/api/tarot" || pathname === "/api/video-transcript" || pathname === "/api/social") return method !== "GET" && method !== "HEAD";
   return HEAVY_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }
 
