@@ -134,9 +134,9 @@ jobs:
               fi
               code="$code/$(jq -r '.status // "-"' r.json 2>/dev/null)"
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
-              summary="$summary $ep $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|length" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
+              summary="$summary $ep $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|if type==\"array\" then length else 0 end" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
               if [ "${code%%/*}" = 200 ]; then
-                note "shape $ep" "$(jq -c "{keys:(.output|keys?), first:(($list[0]) // (.output|with_entries(.value|=(if type==\"string\" then .[:120] else . end))))}" r.json | head -c 1800)"
+                note "shape $ep" "$(jq -c "if ($list|type)==\"array\" and ($list|length)>0 then {keys:(.output|keys?), first:$list[0]} else {output:(.output|with_entries(.value|=(if type==\"string\" then .[:160] else . end)))} end" r.json | head -c 1800)"
               fi
               [ "$(jq "$list|length" r.json 2>/dev/null || echo 0)" = 0 ] && summary="$summary [rong: $(jq -c '{o:(.output|tostring|.[:200]),e:.error}' r.json 2>/dev/null)]"
             done < bodies.txt
