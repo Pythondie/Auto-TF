@@ -38,4 +38,12 @@ jobs:
           echo "CHROME=$(node -e 'console.log(require("puppeteer").executablePath())')" >> "$GITHUB_ENV"
 
       - name: Chạy kiểm thử tiện ích trong Chrome
-        run: node web/tests/e2e/extension-e2e.mjs
+        shell: bash
+        run: |
+          set +e
+          node web/tests/e2e/extension-e2e.mjs 2>&1 | tee /tmp/e2e.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" != 0 ]; then
+            echo "::error title=Extension e2e::$(tail -n 25 /tmp/e2e.txt | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          fi
+          exit "$code"
