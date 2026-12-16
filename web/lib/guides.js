@@ -18,6 +18,7 @@ export const TOOL_LINKS = [
   { path: "/ty-gia", name: "Tỷ giá ngoại tệ", short: "USD, EUR, JPY… và quy đổi sang VND" },
   { path: "/tu-vi", name: "Tử vi · Lịch âm", short: "Mệnh, con giáp, lịch âm hôm nay" },
   { path: "/cinema", name: "Rạp phim", short: "Tra cứu phim, phát link do bạn dán" },
+  { path: "/an-danh", name: "Xem story ẩn danh", short: "Tiện ích trình duyệt: xem story Instagram, Facebook không báo “đã xem”" },
   { path: "/nhan-tin", name: "Bản tin sáng", short: "Nhận tóm tắt mỗi sáng qua Telegram hoặc email" },
 ];
 

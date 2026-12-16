@@ -2,7 +2,8 @@
 // (cung component voi ung dung "social" tren Sanh - /?app=social). Du lieu cong khai qua Monid (mien phi, lib/monid/social.ts).
 // Chua cau hinh MONID_API_KEY -> 404 (trang an, khong vao sitemap).
 import { notFound } from "next/navigation";
-import { AtSign } from "lucide-react";
+import Link from "next/link";
+import { AtSign, EyeOff } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
 import { monidEnabled } from "@/lib/monid/server";
@@ -33,6 +34,7 @@ const NOTES = [
   "Chỉ đọc dữ liệu công khai: tài khoản riêng tư chỉ xem được hồ sơ; bài đã xóa hoặc bị ẩn sẽ báo không tìm thấy.",
   "Số liệu lấy tại thời điểm tra cứu và lưu tạm 6 giờ – có thể chênh với ứng dụng gốc. Mỗi kết quả ghi rõ giờ lấy.",
   "Mỗi người tra được 15 lần mỗi ngày; toàn website có hạn mức miễn phí chung, hết lượt sẽ báo rõ và mở lại lúc 7:00 sáng hôm sau.",
+  "Xem trên trang này là ẩn danh: dữ liệu lấy qua máy chủ, không dùng tài khoản của bạn. Riêng nút “Mở” sẽ mở bài gốc trên TikTok / Instagram; nếu trình duyệt hay điện thoại đang đăng nhập thì lượt xem đó tính là bạn xem.",
   "Không cần và không bao giờ hỏi mật khẩu TikTok / Instagram. Website không liên kết với TikTok hay Instagram (Meta).",
 ];
 
@@ -55,7 +57,7 @@ export default function MangXaHoiPage() {
       steps={STEPS}
       notes={NOTES}
       faq={FAQ}
-      related={["/ai-viet", "/cinema", "/ghi-chu"]}
+      related={["/an-danh", "/ai-viet", "/cinema"]}
       features={["Hồ sơ tài khoản", "Video / bài đăng / Reels", "Số liệu và bình luận bài", "Lời thoại video TikTok", "Tìm video TikTok"]}
     >
       <section className="mt-10" aria-labelledby="dung-ngay-h">
@@ -63,6 +65,16 @@ export default function MangXaHoiPage() {
         <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
           <MangXaHoi />
         </div>
+      </section>
+
+      <section className="mt-10 max-w-3xl" aria-labelledby="story-h">
+        <h2 id="story-h" className={H2}>Xem story ẩn danh</h2>
+        <p className="mt-3 text-base leading-relaxed text-stone-300">
+          Dữ liệu công khai không có story. Muốn xem story Instagram / Facebook mà người đăng không thấy tên bạn, hãy cài tiện ích trình duyệt <b className="text-stone-100">Ẩn danh</b> (miễn phí, cho Chrome, Cốc Cốc, Edge trên máy tính).
+        </p>
+        <Link href="/an-danh" prefetch={false} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-stone-100 hover:bg-white/[0.07]">
+          <EyeOff className="size-4" aria-hidden="true" /> Tải tiện ích Ẩn danh + hướng dẫn cài
+        </Link>
       </section>
     </GuidePage>
   );

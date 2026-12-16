@@ -1,0 +1,25 @@
+ẨN DANH – WEBSITE CỦA TRỌNG ĐẠI
+Xem story Instagram và Facebook mà không gửi báo "đã xem".
+Hướng dẫn có hình, luôn cập nhật: https://diejj.vercel.app/an-danh
+
+CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
+1. Giải nén file .zip vừa tải: chuột phải vào file, chọn "Giải nén tất cả" (Extract All).
+   Bạn sẽ có một thư mục chứa file manifest.json.
+2. Chuyển thư mục đó tới một chỗ cố định, ví dụ Tài liệu (Documents). Sau khi cài thì KHÔNG xóa và KHÔNG đổi tên thư mục này.
+3. Gõ vào thanh địa chỉ rồi bấm Enter:
+     Chrome:  chrome://extensions
+     Cốc Cốc: coccoc://extensions
+     Edge:    edge://extensions
+     Brave:   brave://extensions
+     Opera:   opera://extensions
+4. Bật "Chế độ dành cho nhà phát triển" (Developer mode), thường nằm ở góc trên bên phải.
+5. Bấm "Tải tiện ích đã giải nén" (Load unpacked), rồi chọn thư mục ở bước 2 (thư mục có manifest.json bên trong).
+6. Bấm biểu tượng mảnh ghép trên thanh công cụ, rồi bấm ghim cạnh "Ẩn danh".
+7. Tải lại (F5) tab Instagram / Facebook đang mở. Khi xem story, góc dưới sẽ hiện
+   "Ẩn danh: đã chặn báo đã xem ...".
+
+LƯU Ý
+- Chỉ dùng được trên trình duyệt máy tính. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích.
+- Bạn VẪN hiện tên nếu thả cảm xúc, trả lời hoặc nhắn tin từ story.
+- Tiện ích chỉ có quyền trên instagram.com và facebook.com. Nó không đọc mật khẩu, không gửi dữ liệu đi đâu và không có máy chủ.
+- Nếu một ngày không còn thấy thông báo "đã chặn" khi xem story, có thể Meta đã đổi cách gửi. Khi đó hãy tải bản mới tại trang hướng dẫn.

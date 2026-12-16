@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ẩn danh</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/48.png" width="28" height="28" alt="">
+    <div>
+      <h1>Ẩn danh</h1>
+      <p class="muted">Website của Trọng Đại · <span id="ver"></span></p>
+    </div>
+  </header>
+
+  <section class="stat" aria-live="polite">
+    <strong id="count">0</strong>
+    <span>lần đã chặn báo “đã xem”</span>
+    <small id="last" class="muted"></small>
+  </section>
+
+  <section>
+    <label class="row"><span>Story Instagram</span><input type="checkbox" id="igStory" role="switch"></label>
+    <label class="row"><span>Story Facebook</span><input type="checkbox" id="fbStory" role="switch"></label>
+    <label class="row"><span>Hiện thông báo khi chặn</span><input type="checkbox" id="toast" role="switch"></label>
+  </section>
+
+  <p class="note">Đổi cài đặt có tác dụng ngay. Mới cài xong thì tải lại (F5) tab Instagram / Facebook đang mở.</p>
+  <p class="note">Bạn vẫn hiện tên nếu <b>thả cảm xúc, trả lời</b> hoặc <b>nhắn tin</b> từ story.</p>
+
+  <footer>
+    <a id="guide" href="https://diejj.vercel.app/an-danh" target="_blank" rel="noopener">Hướng dẫn &amp; bản mới</a>
+    <button type="button" id="reset">Đặt lại bộ đếm</button>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>
