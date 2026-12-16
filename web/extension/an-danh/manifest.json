@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Ẩn danh – Website của Trọng Đại",
+  "short_name": "Ẩn danh",
+  "version": "1.0.0",
+  "description": "Xem story Instagram và Facebook mà không gửi báo “đã xem”. Không thu thập dữ liệu, không có máy chủ.",
+  "minimum_chrome_version": "111",
+  "homepage_url": "https://diejj.vercel.app/an-danh",
+  "permissions": ["storage"],
+  "host_permissions": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_title": "Ẩn danh",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

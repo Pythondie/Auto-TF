@@ -24,6 +24,7 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/ngay-tot", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-11T06:45:00Z" },
   { path: "/ai-viet", changeFrequency: "monthly", priority: 0.7, updatedAt: "2026-12-11T06:45:00Z" },
   { path: "/ghi-chu", changeFrequency: "monthly", priority: 0.7, updatedAt: "2026-12-11T06:45:00Z" },
+  { path: "/an-danh", changeFrequency: "monthly", priority: 0.6, updatedAt: "2026-11-28T15:00:00Z" }, // tai tien ich Ẩn danh + huong dan
   { path: "/cinema", changeFrequency: "weekly", priority: 0.7, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/arcade", changeFrequency: "monthly", priority: 0.6, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/nhan-tin", changeFrequency: "monthly", priority: 0.5, updatedAt: "2026-12-10T16:50:00Z" }, // ban tin sang (v5 Phase 4)

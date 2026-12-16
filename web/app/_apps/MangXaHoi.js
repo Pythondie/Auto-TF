@@ -6,6 +6,7 @@
 // Server chua cau hinh Monid -> GET /api/social bao enabled=false -> hien thong bao, khong goi gi them.
 // Chi hien so lieu that tu nguon (thieu -> khong hien), khong hien anh (link CDN co chu ky, het han).
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AtSign, BadgeCheck, Copy, ExternalLink, Link2, Lock, MessageCircle, Search, Sparkles } from "lucide-react";
 import { api } from "../_lib/api";
 import { pollUntil } from "../_lib/poll";
@@ -414,6 +415,11 @@ export default function MangXaHoi() {
             <p className="px-1 text-[11px] leading-relaxed text-stone-500">
               Chỉ đọc dữ liệu công khai, không cần đăng nhập. Mỗi người tra được 15 lần mỗi ngày; cùng tài khoản / link trong 6 giờ trả lại kết quả đã lưu.
               Website không liên kết với TikTok hay Instagram.
+            </p>
+            <p className="px-1 text-[11px] leading-relaxed text-stone-500">
+              🕵️ Xem trên đây là ẩn danh (không dùng tài khoản của bạn). Nút “Mở” sang TikTok / Instagram thì có thể tính là bạn xem nếu đang đăng nhập.
+              Muốn xem story Instagram / Facebook ẩn danh:{" "}
+              <Link href="/an-danh" prefetch={false} className="text-accent-300 underline-offset-2 hover:underline">tải tiện ích Ẩn danh</Link>.
             </p>
           </div>
         )}
