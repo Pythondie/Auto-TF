@@ -1,8 +1,9 @@
-// /an-danh - tai tien ich trinh duyet "Ẩn danh" (xem story Instagram / Facebook khong gui bao "da xem") + huong dan cai chi tiet.
+// /an-danh - tai tien ich trinh duyet "Ẩn danh" (xem story Instagram / Facebook / TikTok khong gui bao "da xem", tai video
+// TikTok 1 cham khong logo) + huong dan cai chi tiet.
 // Noi dung that render tu may chu (khong can JS). Phien ban / quyen doc thang tu manifest.json (khong ghi tay -> khong lech).
 // File tai ve: /tai-ve/an-danh-trongdai.zip (dong goi luc build tu web/extension/an-danh).
 import Link from "next/link";
-import { Download, EyeOff, ShieldCheck } from "lucide-react";
+import { Download, EyeOff, ShieldCheck, Video } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import { Faq } from "../_components/tools/ToolPage";
@@ -15,9 +16,9 @@ import CopyText from "./CopyText";
 
 const PATH = "/an-danh";
 const DOWNLOAD = `/tai-ve/${ZIP_NAME}`;
-const DESCRIPTION = "Tải tiện ích Ẩn danh cho Chrome, Cốc Cốc, Edge: xem story Instagram và Facebook mà không gửi báo “đã xem”. Miễn phí, không thu thập dữ liệu, kèm hướng dẫn cài từng bước.";
+const DESCRIPTION = "Tải tiện ích Ẩn danh cho Chrome, Cốc Cốc, Edge: xem story Instagram, Facebook, TikTok không gửi báo “đã xem”, tải video TikTok 1 chạm không logo. Miễn phí, kèm hướng dẫn cài từng bước.";
 
-export const metadata = pageMeta({ title: "Xem story ẩn danh – tải tiện ích", description: DESCRIPTION, path: PATH, dash: true });
+export const metadata = pageMeta({ title: "Xem story ẩn danh, tải video TikTok – tiện ích", description: DESCRIPTION, path: PATH, dash: true });
 // CSP nonce -> render theo request
 export const dynamic = "force-dynamic";
 
@@ -62,9 +63,15 @@ const STEPS = [
     body: <>Bấm biểu tượng <b>mảnh ghép</b> 🧩 cạnh ô địa chỉ, rồi bấm <b>ghim</b> 📌 cạnh “Ẩn danh”. Biểu tượng mặt nạ sẽ hiện trên thanh công cụ. Bấm vào đó để bật / tắt và xem số lần đã chặn.</>,
   },
   {
-    title: "Tải lại Instagram / Facebook và thử",
-    body: <>Tab Instagram hay Facebook nào đang mở thì nhấn <b>F5</b> để tải lại. Mở một story bất kỳ: góc dưới màn hình hiện <b>“🕵️ Ẩn danh: đã chặn báo ‘đã xem’ story…”</b>, và bộ đếm trong biểu tượng mặt nạ tăng lên. Vậy là đã chạy.</>,
+    title: "Tải lại Instagram / Facebook / TikTok và thử",
+    body: <>Tab Instagram, Facebook hay TikTok nào đang mở thì nhấn <b>F5</b> để tải lại. Mở một story bất kỳ: góc dưới màn hình hiện <b>“🕵️ Ẩn danh: đã chặn báo ‘đã xem’ story…”</b>, và bộ đếm trong biểu tượng mặt nạ tăng lên. Vậy là đã chạy. Trên TikTok, góc dưới bên trái còn có nút <b>⬇ Tải video</b>.</>,
   },
+];
+
+const TIKTOK = [
+  { title: "Xem story TikTok ẩn danh", body: <>Khi bạn xem story trên tiktok.com, trang gửi yêu cầu <code className="font-mono">story/view</code> để ghi tên bạn vào danh sách người xem. Tiện ích chặn yêu cầu đó (và cả thống kê lượt xem video, có thể tắt trong biểu tượng mặt nạ). Thả tim, bình luận, theo dõi vẫn hoạt động bình thường.</> },
+  { title: "Tải video 1 chạm, không logo", body: <>Đang xem video nào thì bấm <b>⬇ Tải video</b> ở góc dưới bên trái. File <code className="font-mono">tiktok_@tênkênh_mãvideo.mp4</code> được lưu vào thư mục <b>Tải xuống</b> (hoặc Tải xuống / TikTok). Đây là bản gốc của trình phát web, không chèn logo TikTok, tải thẳng từ máy chủ video của TikTok về máy bạn, không qua máy chủ nào khác.</> },
+  { title: "Xem hồ sơ ẩn danh", body: <>Ở trang cá nhân một kênh (tiktok.com/@tên), bấm <b>🕵️ Xem ẩn danh</b>: hồ sơ và video công khai của kênh mở ở <Link href="/mang-xa-hoi" prefetch={false} className="text-accent-300 underline-offset-4 hover:underline">Tra cứu TikTok</Link> trên web này, không dùng tài khoản của bạn nên không lưu vào “Lịch sử xem hồ sơ” của họ.</> },
 ];
 
 const ERRORS = [
@@ -72,6 +79,8 @@ const ERRORS = [
   { q: "Không thấy nút “Tải tiện ích đã giải nén”", a: "Chưa bật Chế độ dành cho nhà phát triển (bước 5). Bật xong, hàng nút sẽ hiện ra ngay phía trên danh sách tiện ích." },
   { q: "Xem story mà không hiện thông báo “đã chặn”", a: "Tải lại (F5) tab Instagram / Facebook sau khi cài. Mở biểu tượng mặt nạ, kiểm tra công tắc Story Instagram / Story Facebook đang bật. Nếu vẫn không thấy, có thể Meta vừa đổi cách gửi: khi đó đừng coi là ẩn danh, hãy quay lại trang này tải bản mới." },
   { q: "Mở trình duyệt hiện cảnh báo tắt tiện ích ở chế độ nhà phát triển", a: "Một số bản Chrome nhắc mỗi lần mở với tiện ích cài theo cách này. Bấm Giữ lại / đóng thông báo; tiện ích vẫn chạy bình thường." },
+  { q: "Bấm “Tải video” trên TikTok báo không tải được", a: "Bấm vào video để mở ở trang riêng (tiktok.com/@kênh/video/…), cho video phát vài giây rồi bấm lại. Bài dạng ảnh (slideshow), video riêng tư hoặc đang phát trực tiếp chưa tải được. Nếu lần nào cũng lỗi, có thể TikTok vừa đổi cách phát: quay lại trang này tải bản mới." },
+  { q: "Cập nhật lên bản mới thì trình duyệt hỏi thêm quyền", a: "Bản 1.1 thêm TikTok nên cần quyền trên tiktok.com và quyền Tải xuống (để lưu video). Đó là toàn bộ quyền mới; tiện ích vẫn không đọc mật khẩu, không gửi dữ liệu đi đâu." },
   { q: "Tiện ích bị tắt sau khi khởi động lại máy", a: "Thường do thư mục đã bị xoá hoặc di chuyển. Đặt lại thư mục vào chỗ cố định rồi làm lại bước 6." },
 ];
 
@@ -79,20 +88,28 @@ const FAQ = [
   { q: "Tiện ích có miễn phí không?", a: "Có, hoàn toàn miễn phí. Không có quảng cáo, không cần tài khoản, không có bản trả phí." },
   { q: "Có dùng được trên điện thoại không?", a: "Không. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích. Hãy xem story trên trình duyệt máy tính (instagram.com, facebook.com) khi đã cài tiện ích." },
   { q: "Người đăng story có biết mình xem không?", a: "Khi tiện ích đang bật và hiện thông báo “đã chặn”, yêu cầu báo “đã xem” của bạn không được gửi đi, nên tên bạn không có trong danh sách người xem. Nhưng nếu bạn thả cảm xúc, trả lời hoặc nhắn tin từ story thì người đăng vẫn thấy." },
-  { q: "Tiện ích có đọc mật khẩu hay tin nhắn của tôi không?", a: "Không. Tiện ích chỉ chạy trên instagram.com và facebook.com, chỉ chặn đúng yêu cầu báo “đã xem” story, chỉ lưu cài đặt bật / tắt và bộ đếm ngay trên máy bạn, không gửi dữ liệu đi đâu và không có máy chủ." },
-  { q: "TikTok thì sao?", a: "TikTok không có story theo kiểu này. Muốn không hiện trong danh sách “ai đã xem hồ sơ”, mở TikTok, vào Hồ sơ → ☰ → Cài đặt và quyền riêng tư → Quyền riêng tư → Lịch sử xem hồ sơ, rồi tắt đi (khi tắt, bạn cũng không xem được ai đã xem mình). Hoặc dùng tiện ích TikTok · Instagram trên web này: chỉ đọc dữ liệu công khai, không dùng tài khoản của bạn." },
+  { q: "Tiện ích có đọc mật khẩu hay tin nhắn của tôi không?", a: "Không. Tiện ích chỉ chạy trên instagram.com, facebook.com và tiktok.com, chỉ chặn đúng yêu cầu báo “đã xem”, chỉ lưu cài đặt bật / tắt và bộ đếm ngay trên máy bạn, không gửi dữ liệu đi đâu và không có máy chủ." },
+  { q: "TikTok có giấu được việc mình xem hồ sơ không?", a: "Tiện ích chặn được báo đã xem story TikTok, nhưng chưa chặn được “Lịch sử xem hồ sơ”. Cách chắc chắn: bấm nút “Xem ẩn danh” để xem hồ sơ trên web này (không dùng tài khoản của bạn), hoặc tắt trong ứng dụng TikTok: Hồ sơ → ☰ → Cài đặt và quyền riêng tư → Quyền riêng tư → Lượt xem hồ sơ (khi tắt, bạn cũng không xem được ai đã xem mình)." },
+  { q: "Video tải về có logo TikTok không? Có được dùng lại không?", a: "Không có logo: đó là bản gốc trình phát web dùng. Video vẫn thuộc bản quyền của người đăng: chỉ tải để xem lại cho riêng mình, muốn đăng lại hay dùng thương mại thì phải xin phép." },
   { q: "Vì sao không có trên Chrome Web Store?", a: "Đăng lên cửa hàng của Google phải trả phí, mà web này giữ nguyên tắc 0 đồng. Vì vậy tiện ích được phát hành trực tiếp tại trang này, kèm mã nguồn trong file tải về để ai cũng xem được." },
   { q: "Cập nhật bản mới thế nào?", a: "Tải file mới từ trang này, giải nén và chép đè vào thư mục cũ, rồi vào trang quản lý tiện ích bấm nút tải lại (mũi tên vòng) trên thẻ Ẩn danh. Cài đặt và bộ đếm vẫn giữ nguyên." },
   { q: "Gỡ tiện ích thế nào?", a: "Vào trang quản lý tiện ích, bấm Xoá (Remove) trên thẻ Ẩn danh, rồi xoá thư mục an-danh-trongdai nếu muốn." },
 ];
 
 const HOST_NAME = (h) => h.replace(/^https:\/\/\*\./, "").replace(/\/\*$/, "");
+// Giai thich tung quyen (doc tu manifest.json -> them quyen moi ma quen giai thich thi hien ten goc, khong giau)
+const PERM_TEXT = {
+  storage: "Lưu trữ: nhớ cài đặt bật / tắt và bộ đếm ngay trên máy bạn",
+  downloads: "Tải xuống: lưu video TikTok bạn bấm tải vào thư mục Tải xuống",
+  declarativeNetRequestWithHostAccess: "Sửa tiêu đề yêu cầu: chỉ thêm “Referer: tiktok.com” khi tải video TikTok (máy chủ video của TikTok bắt buộc)",
+};
 
 export default function AnDanhPage() {
   const ld = [
     {
       "@context": "https://schema.org", "@type": "SoftwareApplication", name: manifest.name, softwareVersion: manifest.version,
-      applicationCategory: "BrowserApplication", operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
+      applicationCategory: "BrowserApplication",
+      featureList: ["Xem story Instagram ẩn danh", "Xem story Facebook ẩn danh", "Xem story TikTok ẩn danh", "Tải video TikTok không logo"], operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
       description: DESCRIPTION, url: `${SITE_URL}${PATH}`, downloadUrl: `${SITE_URL}${DOWNLOAD}`, inLanguage: "vi",
       offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
     },
@@ -104,7 +121,7 @@ export default function AnDanhPage() {
 
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300">
-          Tiện ích <b className="text-stone-100">Ẩn danh</b> giúp bạn xem story Instagram và Facebook trên máy tính <b className="text-stone-100">mà người đăng không thấy tên bạn</b> trong danh sách người xem. Miễn phí, không cần tài khoản, không thu thập dữ liệu.
+          Tiện ích <b className="text-stone-100">Ẩn danh</b> giúp bạn xem story Instagram, Facebook và TikTok trên máy tính <b className="text-stone-100">mà người đăng không thấy tên bạn</b> trong danh sách người xem, và <b className="text-stone-100">tải video TikTok 1 chạm, không logo</b>. Miễn phí, không cần tài khoản, không thu thập dữ liệu.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a href={DOWNLOAD} download className={buttonClass({ variant: "primary" })} data-testid="an-danh-download">
@@ -124,15 +141,30 @@ export default function AnDanhPage() {
           <div className={CARD}>
             <h3 className="flex items-center gap-2 font-medium text-stone-100"><ShieldCheck className="size-4" aria-hidden="true" /> Quyền tối thiểu</h3>
             <p className="mt-1 text-sm leading-relaxed text-stone-300">
-              Chỉ chạy trên {manifest.host_permissions.map(HOST_NAME).join(" và ")}; quyền duy nhất là <code className="font-mono">{manifest.permissions.join(", ")}</code> để nhớ cài đặt bật / tắt và bộ đếm trên máy bạn. Không đọc cookie hay mật khẩu, không có máy chủ, không gửi dữ liệu đi đâu. Mã nguồn nằm sẵn trong file tải về, mở bằng Notepad là đọc được.
+              Chỉ chạy trên {manifest.host_permissions.map(HOST_NAME).join(", ")}. Không đọc cookie hay mật khẩu, không có máy chủ, không gửi dữ liệu đi đâu. Mã nguồn nằm sẵn trong file tải về, mở bằng Notepad là đọc được. Các quyền xin thêm:
             </p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-stone-300 marker:text-stone-500">
+              {manifest.permissions.map((p) => <li key={p}>{PERM_TEXT[p] || p}</li>)}
+            </ul>
           </div>
         </div>
         <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-stone-300 marker:text-stone-500">
-          <li><b className="text-stone-100">Làm được:</b> xem story Instagram (instagram.com) và story Facebook (facebook.com) mà không gửi báo “đã xem”; có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
-          <li><b className="text-stone-100">Không làm được:</b> ẩn tên khi bạn thả cảm xúc, trả lời hay nhắn tin từ story; chạy trên ứng dụng điện thoại; xem story của tài khoản riêng tư mà bạn chưa được theo dõi.</li>
-          <li><b className="text-stone-100">Cần biết:</b> Meta có thể đổi cách gửi bất cứ lúc nào. Hãy coi thông báo “đã chặn” là dấu hiệu đang ẩn danh; không thấy thông báo thì đừng tin là ẩn danh, và quay lại đây tải bản mới.</li>
+          <li><b className="text-stone-100">Làm được:</b> xem story Instagram, Facebook, TikTok mà không gửi báo “đã xem”; tải video TikTok không logo; mở hồ sơ TikTok ở chế độ xem ẩn danh trên web; có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
+          <li><b className="text-stone-100">Không làm được:</b> ẩn tên khi bạn thả cảm xúc, trả lời hay nhắn tin từ story; ẩn “Lịch sử xem hồ sơ” TikTok khi bạn mở hồ sơ bằng tài khoản của mình; chạy trên ứng dụng điện thoại; xem nội dung riêng tư mà bạn chưa được theo dõi.</li>
+          <li><b className="text-stone-100">Cần biết:</b> Meta và TikTok có thể đổi cách gửi bất cứ lúc nào. Hãy coi thông báo “đã chặn” là dấu hiệu đang ẩn danh; không thấy thông báo thì đừng tin là ẩn danh, và quay lại đây tải bản mới.</li>
         </ul>
+      </section>
+
+      <section className="mt-12" aria-labelledby="tiktok-h">
+        <h2 id="tiktok-h" className={H2}>Trên TikTok</h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          {TIKTOK.map((t) => (
+            <div key={t.title} className={CARD}>
+              <h3 className="flex items-center gap-2 font-medium text-stone-100"><Video className="size-4" aria-hidden="true" /> {t.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-stone-300">{t.body}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="mt-12" aria-labelledby="cai-h">

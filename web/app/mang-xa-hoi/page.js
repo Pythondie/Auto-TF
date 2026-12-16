@@ -45,8 +45,21 @@ const FAQ = [
   { q: "Vì sao không có ảnh / video xem trực tiếp?", a: "Ảnh và video của TikTok / Instagram dùng đường dẫn hết hạn sau vài giờ; bấm Mở để xem bài gốc trên ứng dụng." },
 ];
 
-export default function MangXaHoiPage() {
+const HANDLE_RE = /^@?([A-Za-z0-9._]{1,30})$/;
+
+/** ?tiktok=ten / ?instagram=ten (vd. nut "Xem ẩn danh" cua tien ich tren TikTok) -> dien san o tra cuu. Sai dinh dang -> bo qua. */
+function initialFrom(sp) {
+  for (const platform of ["tiktok", "instagram"]) {
+    const raw = sp?.[platform];
+    const m = typeof raw === "string" ? HANDLE_RE.exec(raw.trim()) : null;
+    if (m) return { platform, value: m[1] };
+  }
+  return null;
+}
+
+export default async function MangXaHoiPage({ searchParams }) {
   if (!monidEnabled()) notFound();
+  const initialAccount = initialFrom(await searchParams);
   return (
     <GuidePage
       guide={GUIDE}
@@ -63,14 +76,14 @@ export default function MangXaHoiPage() {
       <section className="mt-10" aria-labelledby="dung-ngay-h">
         <h2 id="dung-ngay-h" className={H2}>Dùng ngay</h2>
         <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
-          <MangXaHoi />
+          <MangXaHoi initialAccount={initialAccount} />
         </div>
       </section>
 
       <section className="mt-10 max-w-3xl" aria-labelledby="story-h">
         <h2 id="story-h" className={H2}>Xem story ẩn danh</h2>
         <p className="mt-3 text-base leading-relaxed text-stone-300">
-          Dữ liệu công khai không có story. Muốn xem story Instagram / Facebook mà người đăng không thấy tên bạn, hãy cài tiện ích trình duyệt <b className="text-stone-100">Ẩn danh</b> (miễn phí, cho Chrome, Cốc Cốc, Edge trên máy tính).
+          Dữ liệu công khai không có story. Muốn xem story Instagram / Facebook / TikTok mà người đăng không thấy tên bạn, hoặc tải video TikTok 1 chạm không logo, hãy cài tiện ích trình duyệt <b className="text-stone-100">Ẩn danh</b> (miễn phí, cho Chrome, Cốc Cốc, Edge trên máy tính).
         </p>
         <Link href="/an-danh" prefetch={false} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-stone-100 hover:bg-white/[0.07]">
           <EyeOff className="size-4" aria-hidden="true" /> Tải tiện ích Ẩn danh + hướng dẫn cài

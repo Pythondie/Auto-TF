@@ -1,5 +1,5 @@
 /*
- * Ẩn danh – Website của Trọng Đại · bridge.js (world ISOLATED, document_start).
+ * Ẩn danh – Website của Trọng Đại · bridge.js (world ISOLATED, document_start; Instagram / Facebook / TikTok).
  * Cầu nối giữa cài đặt trong popup (chrome.storage) và hook.js chạy trong trang:
  *  - gửi cấu hình bật / tắt cho hook.js (cả khi bạn đổi trong popup lúc đang mở trang);
  *  - mỗi lần hook.js chặn 1 yêu cầu "đã xem": tăng bộ đếm (lưu trên máy) + hiện thông báo nhỏ (nếu bật).
@@ -8,11 +8,11 @@
 /* global chrome */
 (function () {
   "use strict";
-  var DEFAULTS = { igStory: true, fbStory: true, toast: true };
+  var DEFAULTS = { igStory: true, fbStory: true, ttStory: true, ttStats: true, toast: true };
   var cfg = Object.assign({}, DEFAULTS);
 
   function push() {
-    document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ igStory: cfg.igStory, fbStory: cfg.fbStory }) }));
+    document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ igStory: cfg.igStory, fbStory: cfg.fbStory, ttStory: cfg.ttStory, ttStats: cfg.ttStats }) }));
   }
 
   chrome.storage.sync.get(DEFAULTS, function (v) {
@@ -26,7 +26,8 @@
   });
   document.addEventListener("tdandanh:ready", push);
 
-  var NAMES = { "ig-story": "story Instagram", "fb-story": "story Facebook" };
+  // tt-stats (thống kê lượt xem video) chặn âm thầm: mỗi video gửi 1 lần -> không đếm, không hiện thông báo
+  var NAMES = { "ig-story": "story Instagram", "fb-story": "story Facebook", "tt-story": "story TikTok" };
   var lastToast = 0;
 
   function toast(text) {
