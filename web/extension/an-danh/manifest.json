@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Ẩn danh – Website của Trọng Đại",
   "short_name": "Ẩn danh",
-  "version": "1.2.0",
-  "description": "Xem story IG, FB, TikTok không báo “đã xem”; tải video TikTok, chỉnh tốc độ, âm thanh, phát nền. Không thu thập dữ liệu.",
+  "version": "1.3.0",
+  "description": "Xem story, tin nhắn IG, FB, TikTok không báo “đã xem”; link sạch, chặn theo dõi; công cụ TikTok. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
   "permissions": [
@@ -14,9 +14,11 @@
   "host_permissions": [
     "https://*.instagram.com/*",
     "https://*.facebook.com/*",
+    "https://*.messenger.com/*",
     "https://*.tiktok.com/*",
     "https://*.tiktokcdn.com/*",
-    "https://*.tiktokcdn-us.com/*"
+    "https://*.tiktokcdn-us.com/*",
+    "https://*.tiktokv.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -26,6 +28,7 @@
       "matches": [
         "https://*.instagram.com/*",
         "https://*.facebook.com/*",
+        "https://*.messenger.com/*",
         "https://www.tiktok.com/*"
       ],
       "js": [
@@ -39,6 +42,7 @@
       "matches": [
         "https://*.instagram.com/*",
         "https://*.facebook.com/*",
+        "https://*.messenger.com/*",
         "https://www.tiktok.com/*"
       ],
       "js": [
@@ -65,8 +69,21 @@
         "id": "tiktok_referer",
         "enabled": true,
         "path": "rules.json"
+      },
+      {
+        "id": "trackers",
+        "enabled": false,
+        "path": "trackers.json"
       }
     ]
+  },
+  "commands": {
+    "toggle-anon": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Bật / tắt tạm Ẩn danh"
+    }
   },
   "action": {
     "default_title": "Ẩn danh",

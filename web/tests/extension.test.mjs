@@ -17,7 +17,7 @@ const pack = await import("../lib/extension-pack.ts");
 
 function rules() {
   const mod = { exports: {} };
-  vm.runInNewContext(HOOK, { module: mod, URLSearchParams, FormData, TextDecoder, ArrayBuffer });
+  vm.runInNewContext(HOOK, { module: mod, URL, URLSearchParams, FormData, TextDecoder, ArrayBuffer });
   return mod.exports;
 }
 
@@ -247,7 +247,20 @@ test("dong goi: zip hop le, manifest MV3 quyen toi thieu, du file, icon PNG, tat
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.homepage_url, "https://example.vn/an-danh", "trang huong dan = web dang chay");
   assert.deepEqual(manifest.permissions, ["storage", "downloads", "declarativeNetRequestWithHostAccess"], "luu cai dat + tai video TikTok (+ Referer)");
-  assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.tiktok.com/*", "https://*.tiktokcdn.com/*", "https://*.tiktokcdn-us.com/*"]);
+  assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.tiktok.com/*", "https://*.tiktokcdn.com/*", "https://*.tiktokcdn-us.com/*", "https://*.tiktokv.com/*"]);
+  // bo chan theo doi: TAT mac dinh, chi "block", chi yeu cau do chinh trang mang xa hoi gui
+  const tr = manifest.declarative_net_request.rule_resources.find((r) => r.id === "trackers");
+  assert.equal(tr.enabled, false, "chan theo doi tat mac dinh (bat trong popup)");
+  const trackers = JSON.parse(files.get("trackers.json").toString("utf8"));
+  assert.ok(trackers.length >= 4);
+  for (const r of trackers) {
+    assert.equal(r.action.type, "block");
+    assert.ok(r.condition.initiatorDomains.every((d) => /(?:^|\.)(?:tiktok|instagram|facebook|messenger)\.com$/.test(d)), "chi khi trang MXH gui");
+    assert.ok(!r.condition.resourceTypes.includes("main_frame") && !r.condition.resourceTypes.includes("sub_frame"), "khong chan trang");
+  }
+  assert.ok(new RegExp(trackers[0].condition.regexFilter).test("https://mcs-va.tiktokv.com/v1/list"));
+  assert.ok(!new RegExp(trackers[0].condition.regexFilter).test("https://api16-normal-c.tiktokv.com/aweme/v1/feed/"), "khong chan API that");
+  assert.deepEqual(manifest.commands["toggle-anon"].suggested_key, { default: "Alt+Shift+A" });
   const dnr = JSON.parse(files.get("rules.json").toString("utf8"));
   assert.deepEqual(dnr.map((r) => r.action.type), ["modifyHeaders", "modifyHeaders", "modifyHeaders"], "chi doi tieu de, khong chan / chuyen huong gi");
   assert.deepEqual(dnr[0].condition.requestDomains, ["tiktok.com"]);
@@ -497,4 +510,172 @@ test("background.js v1.2: doc phu de chi tu TikTok, ten file nhac / anh, bao Tik
   onUpdated(3, { audible: false });
   onUpdated(3, { title: "x" }); // khong lien quan
   assert.deepEqual(plain(sent), [[7, { type: "tt-other-audio", playing: true }], [7, { type: "tt-other-audio", playing: false }]]);
+});
+
+// ------------------------------------------------------------------ v1.3: tin nhan (Beta), hoi lai khi tha cam xuc story, link sach, tam tat
+
+/** Khung gateway Messenger that: 16 byte dau nhi phan (co "{}" gia) + JSON 3 lop long nhau. */
+function lsFrame(tasks, single = false) {
+  const inner = single ? tasks[0] : { epoch_id: 7, tasks, version_id: "1" };
+  const json = JSON.stringify({ app_id: "2220391788200892", payload: JSON.stringify(inner), request_id: 9, type: single ? 4 : 3 });
+  return new Uint8Array([0x0f, 0x70, 0x00, 0x02, 0x00, 0x00, 0x7b, 0x7d, 0x0d, 0x70, 0x00, 0x2c, 0x02, 0x00, 0x00, 0x80, ...new TextEncoder().encode(json)]);
+}
+const task = (label, payload) => ({ label, payload: JSON.stringify(payload), queue_name: "1", task_id: 1 });
+const MS = "www.messenger.com";
+
+test("tin nhan: chi chan khung CHI chua bao da xem (21 / 72 / 235 / watermark), khung lan -> leak, khung khac di qua", () => {
+  const { wsVerdict, frameJson, siteOf } = rules();
+  const txt = (u8) => new TextDecoder().decode(u8);
+  const on = { fbDm: true, igDm: true };
+  assert.equal(siteOf(MS), "facebook");
+  assert.equal(plain(frameJson(txt(lsFrame([task("72", { thread_key: 1 })])))).type, 3, "bo qua {} gia trong phan dau");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("72", { thread_key: 1 }), task("72", { thread_key: 1 })])), on), "drop");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("235", { thread_key: 1 })])), on), "drop");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("21", { thread_id: 1, last_read_watermark_ts: 1788633948478, sync_group: 1 })], true)), on), "drop", "21 o dang 1 tac vu");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("3", { thread_key: 1, is_typing: 1, is_group_thread: 0 })], true)), on), "drop", "dang nhap");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("72", { thread_key: 1 }), task("46", { thread_id: 1, text: "chao" })])), on), "leak", "lan tin nhan -> khong chan");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("46", { thread_id: 1, text: "72 235 last_read" })])), on), null, "gui tin nhan di qua");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("145", { cursor: "x" })])), on), null);
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("3", { thread_key: 1, is_typing: 0 })], true)), on), null, "ngung nhap khong chan");
+  assert.equal(wsVerdict(MS, txt(lsFrame([task("72", { thread_key: 1 })])), { fbDm: false }), null, "tat cong tac");
+  // Instagram: chua co so do -> KHONG dung so 72 / 235 cua Messenger, chi theo truong watermark
+  assert.equal(wsVerdict("www.instagram.com", txt(lsFrame([task("72", { thread_key: 1 })])), on), null);
+  assert.equal(wsVerdict("www.instagram.com", txt(lsFrame([task("9", { last_read_watermark_ts: 1 })])), on), "drop");
+  assert.equal(wsVerdict(TK, txt(lsFrame([task("72", { thread_key: 1 })])), on), null);
+  assert.equal(wsVerdict(MS, "\u0000\u0002rac{", on), null);
+  // HTTP cu
+  const { match } = rules();
+  assert.equal(match(IG, "/api/v1/direct_v2/threads/340282366841710300949128/items/3011/seen/", "", { igDm: true }), "ig-msg");
+  assert.equal(match(IG, "/api/v1/direct_v2/threads/340282366841710300949128/items/3011/seen/", "", {}), null, "mac dinh tat (Beta)");
+  assert.equal(match(FB, "/ajax/mercury/change_read_status.php", "ids[1]=true", { fbDm: true }), "fb-msg");
+  assert.equal(match(FB, "/api/graphql/", "fb_api_req_friendly_name=MessengerMarkThreadAsReadMutation", { fbDm: true }), "fb-msg");
+});
+
+test("hook: WebSocket.send chan khung bao da xem khi bat, gui binh thuong khi tat / khung khac", () => {
+  const sent = [];
+  class WebSocket { send(d) { sent.push(d); } }
+  const document = new EventTarget();
+  const events = [];
+  document.addEventListener("tdandanh:blocked", (e) => events.push(e.detail));
+  document.addEventListener("tdandanh:leak", (e) => events.push("leak:" + e.detail));
+  const window = { fetch: async () => new Response("{}"), WebSocket };
+  vm.runInNewContext(HOOK, { window, document, navigator: {}, location: { hostname: MS }, CustomEvent, Response, Request, URLSearchParams, FormData, TextDecoder, ArrayBuffer, WeakMap, JSON, Promise, WebSocket });
+  const ws = new WebSocket();
+  const read = lsFrame([task("72", { thread_key: 1 })]);
+  ws.send(read);
+  assert.equal(sent.length, 1, "mac dinh tat (Beta) -> gui");
+  document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ fbDm: true }) }));
+  ws.send(read);
+  ws.send(read.buffer);
+  ws.send(lsFrame([task("46", { text: "hi" })]));
+  ws.send(lsFrame([task("72", { thread_key: 1 }), task("46", { text: "hi" })]));
+  ws.send("ping");
+  assert.equal(sent.length, 4, "2 khung bao da xem bi giu lai");
+  assert.deepEqual(events, ["fb-msg", "fb-msg", "leak:facebook"]);
+});
+
+test("hoi lai truoc khi tha cam xuc / tra loi story; huy -> khong gui; dong y -> gui va 30 giay khong hoi lai", async () => {
+  const { reactGuard } = rules();
+  assert.equal(reactGuard(IG, "/api/graphql", "fb_api_req_friendly_name=PolarisStoriesV3LikeMutation"), "ig-react");
+  assert.equal(reactGuard(IG, "/api/v1/direct_v2/threads/broadcast/reel_react/", "x=1"), "ig-react");
+  assert.equal(reactGuard(FB, "/api/graphql/", "fb_api_req_friendly_name=useStoriesSendReplyMutation"), "fb-react");
+  assert.equal(reactGuard(FB, "/api/graphql/", "fb_api_req_friendly_name=StoriesLwrMutation"), "fb-react");
+  assert.equal(reactGuard(FB, "/api/graphql/", "fb_api_req_friendly_name=storiesUpdateSeenStateMutation"), null, "bao da xem do quy tac khac lo");
+  assert.equal(reactGuard(FB, "/api/graphql/", "fb_api_req_friendly_name=StoriesLikersQuery"), null, "chi mutation");
+  assert.equal(reactGuard(FB, "/api/graphql/", "fb_api_req_friendly_name=StoriesComposerCreateMutation"), null, "dang story cua minh");
+  assert.equal(reactGuard(TK, "/api/commit/item/digg/", "x"), null);
+  assert.equal(reactGuard(IG, "/api/graphql", "PolarisStoriesV3LikeMutation", { guardReact: false }), null);
+
+  const answers = [false, true];
+  const asked = [];
+  const sent = [];
+  const document = new EventTarget();
+  const window = {
+    fetch: async (u) => { sent.push(u); return new Response("{}"); },
+    confirm: (m) => { asked.push(m); return answers.shift(); },
+  };
+  vm.runInNewContext(HOOK, { window, document, navigator: {}, location: { hostname: IG }, CustomEvent, Response, Request, URLSearchParams, FormData, TextDecoder, ArrayBuffer, WeakMap, JSON, Promise });
+  const like = { method: "POST", body: "fb_api_req_friendly_name=PolarisStoriesV3LikeMutation" };
+  const r1 = await window.fetch("/api/graphql", like);
+  assert.equal(r1.status, 200, "huy -> tra thanh cong gia, trang khong bao loi");
+  assert.equal(sent.length, 0);
+  await window.fetch("/api/graphql", like);
+  await window.fetch("/api/graphql", like);
+  assert.equal(sent.length, 2, "dong y -> gui; lan sau trong 30 giay khong hoi");
+  assert.equal(asked.length, 2);
+  assert.match(asked[0], /THẤY TÊN/);
+});
+
+test("link sach: mo thang link ngoai, bo ma theo doi, khong dung tham so can thiet / chu khac", () => {
+  const { cleanUrl, cleanCopied } = rules();
+  assert.equal(cleanUrl("https://l.facebook.com/l.php?u=https%3A%2F%2Fvnexpress.net%2Fa.html%3Ffbclid%3DIwAR1&h=AT0x&s=1"), "https://vnexpress.net/a.html");
+  assert.equal(cleanUrl("https://l.instagram.com/?u=https%3A%2F%2Fshopee.vn%2Fp%3Futm_source%3Dig%26id%3D5&e=AT1"), "https://shopee.vn/p?id=5");
+  assert.equal(cleanUrl("https://l.facebook.com/l.php?u=javascript%3Aalert(1)"), "https://l.facebook.com/l.php?u=javascript%3Aalert(1)", "khong mo javascript:");
+  assert.equal(cleanUrl("https://www.tiktok.com/@a/video/7428123456789012345?_t=8qWx&_r=1&is_from_webapp=1&sender_device=pc&lang=vi"), "https://www.tiktok.com/@a/video/7428123456789012345?lang=vi");
+  assert.equal(cleanUrl("https://www.instagram.com/reel/Cx1abc/?igsh=MWQ1ZGUxMzBkMA=="), "https://www.instagram.com/reel/Cx1abc/");
+  assert.equal(cleanUrl("https://www.facebook.com/permalink.php?story_fbid=12&id=34&__cft__[0]=AZW&__tn__=%2CO%2CP-R#c"), "https://www.facebook.com/permalink.php?story_fbid=12&id=34#c");
+  assert.equal(cleanUrl("https://www.youtube.com/watch?v=abc&si=xyz"), "https://www.youtube.com/watch?v=abc&si=xyz", "site ngoai: chi bo fbclid / igsh / utm");
+  assert.equal(cleanUrl("https://example.com/?ref=a&fbclid=1"), "https://example.com/?ref=a");
+  assert.equal(cleanUrl("khong phai link"), "khong phai link");
+  assert.equal(cleanCopied("https://vt.tiktok.com/ZS1/?_t=1&_r=1"), "https://vt.tiktok.com/ZS1/");
+  assert.equal(cleanCopied("xem nè https://www.tiktok.com/@a?_t=1"), "xem nè https://www.tiktok.com/@a?_t=1", "chu ban tu chep giu nguyen");
+  assert.equal(cleanCopied("https://example.com/?_t=1"), "https://example.com/?_t=1");
+});
+
+test("bridge: tam tat -> gui tat ca cong tac an danh = tat (cong cu TikTok giu nguyen); bat lai -> nhu cu", () => {
+  const BR = readFileSync(new URL("../extension/an-danh/bridge.js", import.meta.url), "utf8");
+  const document = new EventTarget();
+  const got = [];
+  document.addEventListener("tdandanh:config", (e) => got.push(JSON.parse(e.detail)));
+  let onChanged;
+  const store = { paused: true, ttBgPlay: true, fbDm: true };
+  const chrome = {
+    storage: {
+      sync: { get: (d, cb) => cb({ ...d, ...store }) },
+      local: { get() {}, set() {} },
+      onChanged: { addListener: (f) => { onChanged = f; } },
+    },
+  };
+  vm.runInNewContext(BR, { document, chrome, CustomEvent, requestAnimationFrame: () => {}, setTimeout, Date });
+  const a = got.at(-1);
+  assert.equal(a.igStory, false);
+  assert.equal(a.fbDm, false);
+  assert.equal(a.cleanLinks, false);
+  assert.equal(a.ttBgPlay, true, "phat nen khong lien quan an danh");
+  onChanged({ paused: { newValue: false } }, "sync");
+  const b = got.at(-1);
+  assert.equal(b.igStory, true);
+  assert.equal(b.fbDm, true);
+  assert.equal(b.igDm, false, "tin nhan IG van tat mac dinh");
+});
+
+test("background: phim tat Alt+Shift+A dao tam tat, bieu tuong hien TAT, bo chan theo doi theo cong tac (tat khi tam tat)", () => {
+  const sync = { paused: false, blockTrackers: true };
+  let onCommand, onChanged;
+  const badge = [], rulesets = [];
+  const chrome = {
+    runtime: { onMessage: { addListener() {} }, onStartup: { addListener() {} }, onInstalled: { addListener() {} }, lastError: undefined },
+    downloads: { onChanged: { addListener() {} } },
+    tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} } },
+    action: { setBadgeText: (o) => badge.push(o.text), setBadgeBackgroundColor() {} },
+    declarativeNetRequest: { updateEnabledRulesets: (o, cb) => { rulesets.push(o); cb && cb(); } },
+    commands: { onCommand: { addListener: (f) => { onCommand = f; } } },
+    storage: {
+      sync: {
+        get: (d, cb) => cb({ ...d, ...sync }),
+        set: (o) => { const ch = {}; for (const k in o) { ch[k] = { newValue: o[k] }; sync[k] = o[k]; } onChanged(ch, "sync"); },
+      },
+      onChanged: { addListener: (f) => { onChanged = f; } },
+    },
+  };
+  vm.runInNewContext(BG, { chrome });
+  onCommand("toggle-anon");
+  assert.equal(sync.paused, true);
+  assert.equal(badge.at(-1), "TẮT");
+  assert.deepEqual(plain(rulesets.at(-1)), { disableRulesetIds: ["trackers"] }, "tam tat -> tat ca chan theo doi");
+  onCommand("toggle-anon");
+  assert.equal(badge.at(-1), "");
+  assert.deepEqual(plain(rulesets.at(-1)), { enableRulesetIds: ["trackers"] });
+  onCommand("khac");
+  assert.equal(sync.paused, false);
 });
