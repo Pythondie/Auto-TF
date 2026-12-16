@@ -545,7 +545,7 @@ test("hook: WebSocket.send chan khung bao da xem khi bat, gui binh thuong khi ta
   const document = new EventTarget();
   const events = [];
   document.addEventListener("tdandanh:blocked", (e) => events.push(e.detail));
-  document.addEventListener("tdandanh:leak", (e) => events.push("leak:" + e.detail));
+  document.addEventListener("tdandanh:leak", (e) => events.push("leak:" + e.detail)); // da bo: khung lan -> gui am tham
   const window = { fetch: async () => new Response("{}"), WebSocket };
   vm.runInNewContext(HOOK, { window, document, navigator: {}, location: { hostname: MS }, CustomEvent, Response, Request, URLSearchParams, FormData, TextDecoder, ArrayBuffer, WeakMap, JSON, Promise, WebSocket });
   const ws = new WebSocket();
@@ -559,7 +559,7 @@ test("hook: WebSocket.send chan khung bao da xem khi bat, gui binh thuong khi ta
   ws.send(lsFrame([task("72", { thread_key: 1 }), task("46", { text: "hi" })]));
   ws.send("ping");
   assert.equal(sent.length, 4, "2 khung bao da xem bi giu lai");
-  assert.deepEqual(events, ["fb-msg", "fb-msg", "leak:facebook"]);
+  assert.deepEqual(events, ["fb-msg", "fb-msg"], "khung lan: gui di, khong phat su kien canh bao");
 });
 
 test("hoi lai truoc khi tha cam xuc / tra loi story; huy -> khong gui; dong y -> gui va 30 giay khong hoi lai", async () => {
@@ -730,4 +730,66 @@ test("hook: XHR bi chan van 'xong' nhu that (readyState 4, 200, JSON thanh cong 
   assert.deepEqual(got, ["rs4", "load 200", "loadend"]);
   assert.deepEqual(JSON.parse(x.responseText), { status_code: 0, statusCode: 0, status_msg: "" });
   assert.equal(page.sent.xhr.length, 0, "khong gui di");
+});
+
+test("bridge: chi hien thong bao vai giay khi xem STORY (IG / FB / TikTok); tin nhan, thong ke, huy tha cam xuc -> am tham", async () => {
+  const BR = readFileSync(new URL("../extension/an-danh/bridge.js", import.meta.url), "utf8");
+  const document = new EventTarget();
+  const shown = [];
+  document.createElement = () => {
+    const el = { style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { el.gone = true; } };
+    return el;
+  };
+  document.body = { appendChild: (el) => shown.push(el) };
+  const store = {};
+  let onChanged;
+  const chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...store }) }, onChanged: { addListener: (f) => { onChanged = f; } } } };
+  let now = 1_000_000;
+  const timers = [];
+  const ctx = { document, chrome, CustomEvent, requestAnimationFrame: (f) => f(), setTimeout: (f, ms) => timers.push({ f, ms }), Date: { now: () => now } };
+  vm.runInNewContext(BR, ctx);
+  const fire = (rule) => document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: rule }));
+  for (const r of ["fb-msg", "ig-msg", "tt-stats", "react-cancel"]) fire(r);
+  document.dispatchEvent(new CustomEvent("tdandanh:leak", { detail: "facebook" }));
+  assert.equal(shown.length, 0, "tin nhan / thong ke / huy -> khong hien gi");
+  fire("ig-story");
+  assert.equal(shown.length, 1);
+  assert.match(shown[0].textContent, /story Instagram/);
+  assert.equal(shown[0].attrs.role, "status");
+  assert.ok(timers.some((t) => t.ms === 3000), "tu bien mat sau 3 giay");
+  fire("ig-story");
+  assert.equal(shown.length, 1, "1 story gui vai lan -> khong hien don");
+  now += 4500;
+  fire("tt-story");
+  assert.equal(shown.length, 2);
+  assert.match(shown[1].textContent, /story TikTok/);
+  assert.equal(shown[0].gone, true, "thong bao cu bi go truoc khi hien cai moi");
+  onChanged({ toast: { newValue: false } }, "sync");
+  now += 4500;
+  fire("fb-story");
+  assert.equal(shown.length, 2, "tat thong bao -> khong hien");
+  onChanged({ toast: { newValue: true }, paused: { newValue: true } }, "sync");
+  now += 4500;
+  fire("fb-story");
+  assert.equal(shown.length, 2, "dang tam tat -> khong hien");
+});
+
+test("hook: fetch khong bao gio nem loi dong bo (than Request da doc); goi tai len lon chi doc phan dau", async () => {
+  const { bodyText, match } = rules();
+  const page = fakePage(IG);
+  const used = new Request("https://www.instagram.com/api/graphql", { method: "POST", body: "x=1" });
+  await used.text();
+  const r = page.window.fetch(used);
+  assert.ok(r && typeof r.then === "function", "tra Promise, khong nem");
+  await r;
+  assert.equal(page.sent.fetch.length, 1, "van gui binh thuong");
+  const big = new Uint8Array(5_000_000);
+  const head = new TextEncoder().encode("fb_api_req_friendly_name=PolarisStoriesV3SeenMutation&");
+  big.set(head, 0);
+  const t = bodyText(big);
+  assert.ok(t.length <= 20000, "chi giai ma 20 KB dau");
+  assert.equal(match(IG, "/api/graphql", t, {}), "ig-story");
+  assert.equal(bodyText(big.subarray(1)).length <= 20000, true, "TypedArray co offset");
+  const view = new Uint8Array(new TextEncoder().encode("..viewSeenAt..").buffer, 2, 10);
+  assert.equal(bodyText(view), "viewSeenAt", "ton trong byteOffset / byteLength");
 });

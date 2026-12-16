@@ -87,7 +87,10 @@
         return out;
       }
       if (typeof ArrayBuffer !== "undefined" && (body instanceof ArrayBuffer || ArrayBuffer.isView(body))) {
-        return new TextDecoder().decode(body).slice(0, MAX_BODY);
+        // chỉ đọc phần đầu: gói tải ảnh / video lên có thể nặng vài MB, giải mã cả gói mỗi lần làm trang giật
+        var bytes = ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, Math.min(body.byteLength, MAX_BODY))
+          : new Uint8Array(body, 0, Math.min(body.byteLength, MAX_BODY));
+        return new TextDecoder().decode(bytes);
       }
     } catch (e) { /* không đọc được -> coi như rỗng */ }
     return "";
@@ -139,7 +142,7 @@
 
   /**
    * Khung WebSocket có phải "báo đã xem / đang nhập" tin nhắn không -> "drop" (cả khung chỉ toàn tác vụ đó: chặn),
-   * "leak" (lẫn với tác vụ khác: KHÔNG chặn để không hỏng Messenger, nhưng báo cho bạn biết), null.
+   * "leak" (lẫn với tác vụ khác: KHÔNG chặn để không hỏng Messenger), null.
    */
   function wsVerdict(host, text, cfg) {
     cfg = cfg || {};
@@ -315,9 +318,13 @@
       var isReq = typeof Request !== "undefined" && input instanceof Request;
       var url = typeof input === "string" ? input : input && input.url ? input.url : String(input);
       var method = (init && init.method) || (isReq ? input.method : "GET");
-      var body = init && init.body !== undefined ? Promise.resolve(bodyText(init.body))
-        : isReq ? input.clone().text().catch(function () { return ""; })
-        : Promise.resolve("");
+      var body = Promise.resolve("");
+      try {
+        if (init && init.body !== undefined && init.body !== null) body = Promise.resolve(bodyText(init.body));
+        else if (isReq && !/^(?:GET|HEAD)$/i.test(String(method)) && !input.bodyUsed) {
+          body = input.clone().text().catch(function () { return ""; });
+        }
+      } catch (e) { body = Promise.resolve(""); } // than đã đọc / luồng không sao chép được -> coi như rỗng, KHÔNG làm hỏng fetch
       return body.then(function (text) {
         var rule = match(host, url, text, cfg, method);
         if (!rule && !confirmReact(url, text)) rule = "react-cancel";
@@ -425,7 +432,6 @@
             blocked(siteOf(host) === "instagram" ? "ig-msg" : "fb-msg");
             return undefined;
           }
-          if (v === "leak") document.dispatchEvent(new CustomEvent("tdandanh:leak", { detail: siteOf(host) }));
         }
       } catch (e) { /* lỗi đọc khung -> gửi bình thường */ }
       return origWsSend.apply(this, arguments);

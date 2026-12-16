@@ -131,6 +131,27 @@ try {
   await sw.evaluate(() => chrome.storage.sync.set({ paused: false, blockTrackers: false }));
 
   const ig = await open("www.instagram.com");
+  const toastText = () => ig.page.evaluate(() => {
+    const el = document.querySelector("[data-td-toast]");
+    return el ? el.textContent : "";
+  });
+  const t0 = await toastText();
+  check("Thong bao: xem story Instagram -> hien 'da chan bao da xem story Instagram'", () => assert.match(t0, /story Instagram/));
+  await sleep(3400);
+  const t1 = await toastText();
+  check("Thong bao: tu bien mat sau vai giay", () => assert.equal(t1, ""));
+  await sleep(1200); // qua khoang chong hien don
+  await ig.page.evaluate(() => {
+    for (const r of ["ig-msg", "fb-msg", "tt-stats", "react-cancel"]) document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: r }));
+    document.dispatchEvent(new CustomEvent("tdandanh:leak", { detail: "facebook" }));
+  });
+  await sleep(400);
+  const t2 = await toastText();
+  check("Thong bao: tin nhan / thong ke / huy tha cam xuc -> KHONG hien", () => assert.equal(t2, ""));
+  await ig.page.evaluate(() => document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: "fb-story" })));
+  await sleep(300);
+  const t3 = await toastText();
+  check("Thong bao: story Facebook van hien", () => assert.match(t3, /story Facebook/));
   check("Instagram: SeenMutation bi chan (tra gia)", () => assert.equal(ig.r.seen, '{"data":{},"status":"ok"}'));
   check("Instagram: truy van khac van gui", () => assert.equal(ig.r.feed, '{"real":true}'));
   const clean = await ig.page.evaluate(() => {
@@ -149,6 +170,7 @@ try {
   await sleep(800);
   const popupText = await pp.evaluate(() => document.body.innerText);
   check("Popup: mo khong loi", () => assert.deepEqual(popupErrors, []));
+  check("Popup: cong tac thong bao ghi ro 'vai giay khi xem story'", () => assert.match(popupText, /Thông báo vài giây khi xem story ẩn danh/));
   check("Popup: co dong 'Khong luu dau vet', khong con bo dem", () => {
     assert.match(popupText, /Không lưu dấu vết/);
     assert.doesNotMatch(popupText, /lần đã chặn|Đặt lại bộ đếm|đã xem TikTok hôm nay/);
@@ -157,6 +179,10 @@ try {
   await sleep(300);
   const synced = await sw.evaluate(() => chrome.storage.sync.get("igStory"));
   check("Popup: gat cong tac -> luu vao storage.sync", () => assert.equal(synced.igStory, false));
+  await sw.evaluate(() => chrome.storage.sync.set({ igStory: true }));
+  await sleep(400);
+  const live = await pp.evaluate(() => document.getElementById("igStory").checked);
+  check("Popup: doi cai dat o noi khac -> cong tac cap nhat ngay", () => assert.equal(live, true));
 
   const local = await sw.evaluate(() => chrome.storage.local.get(null));
   check("Khong luu dau vet: storage.local rong sau khi dung", () => assert.deepEqual(local, {}));
