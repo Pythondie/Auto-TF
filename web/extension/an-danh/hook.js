@@ -348,14 +348,41 @@
       reqs.set(this, { method: String(method || "GET"), url: String(url) });
       return origOpen.apply(this, arguments);
     };
+    // Yêu cầu bị chặn: không gửi đi nhưng vẫn "xong" như thật (200 + JSON thành công giả) – nếu để treo, trang chờ mãi,
+    // giữ hàng đợi yêu cầu hoặc gửi lại liên tục.
+    var fakeXhr = function (xhr) {
+      var json = null;
+      try { json = JSON.parse(FAKE); } catch (e) { /* bỏ qua */ }
+      var type = "";
+      try { type = xhr.responseType || ""; } catch (e) { /* bỏ qua */ }
+      var props = {
+        readyState: 4, status: 200, statusText: "OK", responseURL: "",
+        responseText: FAKE, response: type === "json" ? json : type === "" || type === "text" ? FAKE : null,
+      };
+      Object.keys(props).forEach(function (k) {
+        try { Object.defineProperty(xhr, k, { configurable: true, get: function () { return props[k]; } }); } catch (e) { /* bỏ qua */ }
+      });
+      setTimeout(function () {
+        ["readystatechange", "load", "loadend"].forEach(function (t) {
+          try {
+            var ev = t !== "readystatechange" && typeof ProgressEvent === "function" ? new ProgressEvent(t) : new Event(t);
+            xhr.dispatchEvent(ev);
+          } catch (e) { /* bỏ qua */ }
+        });
+      }, 0);
+    };
     XHR.send = function (body) {
       var r = reqs.get(this) || {};
       var text = bodyText(body);
       var rule = match(host, r.url, text, cfg, r.method);
-      if (!rule && !confirmReact(r.url, text)) return undefined; // bạn chọn không gửi
+      if (!rule && !confirmReact(r.url, text)) {
+        fakeXhr(this); // bạn chọn không gửi
+        return undefined;
+      }
       if (rule) {
         blocked(rule);
-        return undefined; // không gửi đi
+        fakeXhr(this); // không gửi đi
+        return undefined;
       }
       if (wantItems(host, r.url)) {
         var xhr = this;

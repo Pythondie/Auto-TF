@@ -1,0 +1,49 @@
+name: Extension e2e
+
+# Kiem thu tien ich An danh trong Chrome THAT (Chrome for Testing nap tien ich chua dong goi) voi trang TikTok /
+# Instagram GIA tren may chu HTTPS cuc bo (tests/e2e/extension-e2e.mjs). Chi chay khi tien ich doi -> ~2 phut Actions.
+on:
+  pull_request:
+    paths:
+      - "web/extension/**"
+      - "web/tests/e2e/**"
+      - ".github/workflows/extension-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ext-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Chi cai puppeteer cho buoc nay (khong them vao package.json cua website). Ban co dinh.
+      - name: Cài Chrome for Testing + puppeteer
+        run: |
+          npm init -y > /dev/null
+          npm i --no-audit --no-fund --no-package-lock puppeteer@26.2.0
+          echo "CHROME=$(node -e 'Promise.resolve(require("puppeteer").executablePath()).then((p) => console.log(p))')" >> "$GITHUB_ENV"
+
+      - name: Chạy kiểm thử tiện ích trong Chrome
+        shell: bash
+        run: |
+          set +e
+          node web/tests/e2e/extension-e2e.mjs 2>&1 | tee /tmp/e2e.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" != 0 ]; then
+            echo "::error title=Extension e2e::$(tail -n 25 /tmp/e2e.txt | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          fi
+          exit "$code"
