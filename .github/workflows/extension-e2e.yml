@@ -35,7 +35,7 @@ jobs:
         run: |
           npm init -y > /dev/null
           npm i --no-audit --no-fund --no-package-lock puppeteer@26.2.0
-          echo "CHROME=$(node -e 'console.log(require("puppeteer").executablePath())')" >> "$GITHUB_ENV"
+          echo "CHROME=$(node -e 'Promise.resolve(require("puppeteer").executablePath()).then((p) => console.log(p))')" >> "$GITHUB_ENV"
 
       - name: Chạy kiểm thử tiện ích trong Chrome
         shell: bash
