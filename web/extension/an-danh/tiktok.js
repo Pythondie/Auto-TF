@@ -1,5 +1,7 @@
 /*
  * Ẩn danh – Website của Trọng Đại · tiktok.js (world ISOLATED, chỉ trên www.tiktok.com; dùng hàm của tt-core.js).
+ *  Điều khiển từ biểu tượng tiện ích trên thanh công cụ (popup) hoặc phím tắt Alt+Shift+T – không chèn nút nổi lên trang
+ *  (bật lại nút nổi trong popup nếu muốn).
  *  - "⬇ Tải video": lưu video đang xem (bản gốc của trình phát web, không chèn logo) – tải thẳng từ máy chủ TikTok về máy.
  *  - "🕵️ Xem ẩn danh" trên trang cá nhân: mở hồ sơ đó ở trang Tra cứu TikTok của website (không dùng tài khoản của bạn).
  *  - "⚙ Công cụ": tốc độ 0,25–4×, phát nền, hình trong hình, chụp khung hình, chế độ sạch, bộ cân bằng 10 dải + tăng âm
@@ -91,7 +93,8 @@
 
   // ------------------------------------------------------------------ cài đặt + dữ liệu video
 
-  var cfg = { ttDownload: true, ttAudio: false, ttBgPlay: false, tt: T.normSettings({}) };
+  // ttButtons: nút nổi trên trang (mặc định TẮT – dùng biểu tượng tiện ích trên thanh công cụ / phím tắt Alt+Shift+T)
+  var cfg = { ttDownload: true, ttButtons: false, ttAudio: false, ttBgPlay: false, tt: T.normSettings({}) };
   var homepage = "";
   try {
     homepage = chrome.runtime.getManifest().homepage_url || "";
@@ -339,9 +342,10 @@
       tabs,
       body,
     ]);
+    panel.addEventListener("keydown", function (e) { if (e.key === "Escape") togglePanel(false); });
     anonBtn = h("button", { type: "button", hidden: true, title: "Mở hồ sơ này trên trang Tra cứu (không dùng tài khoản của bạn)", text: "🕵️ Xem ẩn danh", onclick: openAnon });
     dlBtn = h("button", { type: "button", hidden: true, title: "Lưu video đang xem về máy (không chèn logo)", text: "⬇ Tải video", onclick: download });
-    toolBtn = h("button", { type: "button", title: "Tốc độ, âm thanh, phát nền, thông tin video, số liệu kênh…", "aria-expanded": "false", text: "⚙", onclick: function () { togglePanel(); } });
+    toolBtn = h("button", { type: "button", hidden: true, title: "Tốc độ, âm thanh, phát nền, thông tin video, số liệu kênh…", "aria-expanded": "false", text: "⚙", onclick: function () { togglePanel(); } });
     root.appendChild(h("div", { class: "w" }, [panel, toastEl, anonBtn, h("div", { class: "row" }, [toolBtn, dlBtn])]));
     document.documentElement.appendChild(host);
   }
@@ -359,7 +363,11 @@
     var show = open === undefined ? panel.hidden : open;
     panel.hidden = !show;
     toolBtn.setAttribute("aria-expanded", String(show));
-    if (show) render(true);
+    if (show) {
+      render(true);
+      var first = panel.querySelector("[aria-selected=true]");
+      if (first) first.focus();
+    }
   }
 
   function check(label, on, onchange, hint) {
@@ -1039,6 +1047,26 @@
     })(start);
   }
 
+  // Điều khiển từ biểu tượng tiện ích (popup) / phím tắt: trạng thái trang, tải video, mở bảng công cụ
+  chrome.runtime.onMessage.addListener(function (msg, _sender, reply) {
+    if (!msg || msg.type !== "tt-ui") return false;
+    build();
+    var v = current();
+    var it = v ? itemFor(v) : null;
+    if (msg.action === "download") download();
+    else if (msg.action === "tools") togglePanel(true);
+    else if (msg.action === "toggle-tools") togglePanel();
+    reply({
+      ok: true,
+      video: !!v,
+      author: it ? it.author : v ? identify(location.pathname, linksNear(v.el)).author : "",
+      desc: it ? it.desc.slice(0, 80) : "",
+      profile: profileHandle(location.pathname),
+      canDownload: cfg.ttDownload,
+    });
+    return false;
+  });
+
   chrome.runtime.onMessage.addListener(function (msg) {
     if (!msg) return;
     if (msg.type === "tt-download-failed") toast("Tải bị gián đoạn. Tải lại trang (F5) rồi thử lại.", 6000);
@@ -1062,8 +1090,9 @@
     build();
     if (!root) return;
     var list = videos();
-    dlBtn.hidden = !(cfg.ttDownload && list.some(function (v) { return v.area > 0; }));
-    anonBtn.hidden = !(site && profileHandle(location.pathname));
+    dlBtn.hidden = !(cfg.ttButtons && cfg.ttDownload && list.some(function (v) { return v.area > 0; }));
+    anonBtn.hidden = !(cfg.ttButtons && site && profileHandle(location.pathname));
+    toolBtn.hidden = !cfg.ttButtons;
   }
 
   var lastUrl = "";
@@ -1083,8 +1112,9 @@
     if (tab === "video" || tab === "channel" || tab === "time") render();
   }, 3000);
 
-  chrome.storage.sync.get({ ttDownload: true, ttAudio: false, ttBgPlay: false, tt: {} }, function (v) {
+  chrome.storage.sync.get({ ttDownload: true, ttButtons: false, ttAudio: false, ttBgPlay: false, tt: {} }, function (v) {
     cfg.ttDownload = v.ttDownload !== false;
+    cfg.ttButtons = v.ttButtons === true;
     cfg.ttAudio = v.ttAudio === true;
     cfg.ttBgPlay = v.ttBgPlay === true;
     cfg.tt = T.normSettings(v.tt);
@@ -1094,6 +1124,7 @@
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area !== "sync") return;
     if (changes.ttDownload) cfg.ttDownload = changes.ttDownload.newValue !== false;
+    if (changes.ttButtons) cfg.ttButtons = changes.ttButtons.newValue === true;
     if (changes.ttAudio) cfg.ttAudio = changes.ttAudio.newValue === true;
     if (changes.ttBgPlay) cfg.ttBgPlay = changes.ttBgPlay.newValue === true;
     if (changes.tt) cfg.tt = T.normSettings(changes.tt.newValue);

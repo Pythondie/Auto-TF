@@ -679,3 +679,18 @@ test("background: phim tat Alt+Shift+A dao tam tat, bieu tuong hien TAT, bo chan
   onCommand("khac");
   assert.equal(sync.paused, false);
 });
+
+test("popup v1.3.1: moi cong tac co o tuong ung; nut Tai video / Cong cu trong popup; phim tat Alt+Shift+T", () => {
+  const html = readFileSync(new URL("../extension/an-danh/popup.html", import.meta.url), "utf8");
+  const js = readFileSync(new URL("../extension/an-danh/popup.js", import.meta.url), "utf8");
+  const defaults = /var DEFAULTS = \{([\s\S]*?)\};/.exec(js)[1];
+  const keys = [...defaults.matchAll(/(\w+):\s*(?:true|false)/g)].map((m) => m[1]);
+  assert.ok(keys.includes("ttButtons"));
+  for (const k of keys) assert.match(html, new RegExp(`id="${k}"`), `thieu o ${k}`);
+  for (const id of ["tt", "ttDl", "ttTools", "ttAnon", "anonOn"]) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(js, /ttButtons: false/, "nut noi tren trang tat mac dinh");
+  const m = JSON.parse(readFileSync(new URL("../extension/an-danh/manifest.json", import.meta.url), "utf8"));
+  assert.deepEqual(m.commands["tt-tools"].suggested_key, { default: "Alt+Shift+T" });
+  assert.ok(Object.keys(m.commands).length <= 4, "Chrome cho toi da 4 phim tat goi y");
+  assert.match(TT, /cfg\.ttButtons && cfg\.ttDownload/, "nut Tai video noi chi hien khi bat ttButtons");
+});

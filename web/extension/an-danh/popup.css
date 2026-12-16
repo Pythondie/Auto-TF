@@ -25,3 +25,13 @@ button:hover { color: #fff; }
 .rules { margin: 6px 0 0; padding: 0; list-style: none; font-size: 11px; color: #a8a29e; }
 .rules li { display: flex; justify-content: space-between; gap: 8px; }
 .warn { margin-top: 6px; color: #fca5a5; font-size: 11px; }
+.tt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(255,255,255,.04); }
+.tt[hidden] { display: none; }
+.tt p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button.big { min-height: 38px; padding: 8px 10px; border-radius: 10px; background: #fff; color: #000; border: 0; font-weight: 600; font-size: 13px; }
+button.big:hover { color: #000; background: #e7e5e4; }
+button.big:disabled { opacity: .45; cursor: not-allowed; }
+button.big.wide { width: 100%; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); }
+button.big.wide:hover { color: #fff; background: rgba(255,255,255,.08); }
+button.big:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }

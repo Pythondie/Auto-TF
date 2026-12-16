@@ -4,7 +4,7 @@
  *     (video / nhạc / ảnh từ máy chủ của TikTok, kèm cookie của trình duyệt; rules.json thêm Referer TikTok cần).
  *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.
  *  3. Tự dừng TikTok khi tab khác phát tiếng (chỉ biết tab nào "đang phát tiếng", không đọc nội dung / địa chỉ tab khác).
- *  4. Phím tắt Alt+Shift+A tạm tắt / bật lại Ẩn danh (biểu tượng hiện "TẮT"); bật / tắt bộ chặn theo dõi (trackers.json).
+ *  4. Phím tắt Alt+Shift+A tạm tắt / bật lại Ẩn danh; Alt+Shift+T mở bảng công cụ TikTok (biểu tượng hiện "TẮT"); bật / tắt bộ chặn theo dõi (trackers.json).
  * Chỉ nhận yêu cầu từ trang TikTok, chỉ tải từ tên miền TikTok. Không gửi dữ liệu đi đâu.
  */
 /* global chrome */
@@ -119,6 +119,14 @@ if (chrome.storage && chrome.storage.onChanged) {
 
 if (chrome.commands && chrome.commands.onCommand) {
   chrome.commands.onCommand.addListener(function (cmd) {
+    if (cmd === "tt-tools") {
+      // tab TikTok đang mở -> mở / đóng bảng công cụ ngay trong trang
+      chrome.tabs.query({ active: true, currentWindow: true, url: "https://www.tiktok.com/*" }, function (tabs) {
+        if (chrome.runtime.lastError || !tabs || !tabs[0]) return;
+        chrome.tabs.sendMessage(tabs[0].id, { type: "tt-ui", action: "toggle-tools" }, function () { return chrome.runtime.lastError; });
+      });
+      return;
+    }
     if (cmd !== "toggle-anon") return;
     chrome.storage.sync.get({ paused: false }, function (v) { chrome.storage.sync.set({ paused: !v.paused }); });
   });
