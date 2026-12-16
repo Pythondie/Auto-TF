@@ -1,5 +1,5 @@
 ẨN DANH – WEBSITE CỦA TRỌNG ĐẠI
-Xem story Instagram, Facebook, TikTok mà không gửi báo "đã xem".
+Xem story Instagram, Facebook, TikTok (và tin nhắn – Beta) mà không gửi báo "đã xem".
 Tải video TikTok 1 chạm (bản gốc, không chèn logo) + bộ công cụ TikTok: tốc độ, phát nền, âm thanh, số liệu kênh.
 Hướng dẫn có hình, luôn cập nhật: https://diejj.vercel.app/an-danh
 
@@ -31,10 +31,18 @@ CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
      Lọc       ẩn video / bình luận có từ khoá bạn đặt (không phân biệt dấu).
      Thời gian thời gian xem mỗi ngày, nhắc khi xem quá giờ, lịch sử 200 video (chỉ lưu trên máy).
 
+BẢO VỆ THÊM (bấm biểu tượng mặt nạ)
+- Tin nhắn Messenger / Instagram không báo "đã xem" (Beta, tắt sẵn): bật công tắc rồi F5.
+  Chưa chặn được ở cuộc trò chuyện mã hoá đầu cuối (có ổ khoá). Messenger lỗi thì tắt lại.
+- Hỏi lại trước khi thả cảm xúc / trả lời story (việc đó làm lộ tên bạn).
+- Link sạch: bấm link mở thẳng trang đích, sao chép link tự bỏ mã theo dõi (fbclid, igsh, _t, _r...).
+- Alt+Shift+A: tạm tắt / bật lại Ẩn danh. Khi tắt, biểu tượng hiện chữ "TẮT".
+- Chặn gửi dữ liệu theo dõi hành vi (Beta, tắt sẵn).
+
 LƯU Ý
 - Chỉ dùng được trên trình duyệt máy tính. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích.
 - Bạn VẪN hiện tên nếu thả cảm xúc, trả lời hoặc nhắn tin từ story.
-- Tiện ích chỉ có quyền trên instagram.com, facebook.com, tiktok.com và tiktokcdn.com (máy chủ video / ảnh của TikTok),
+- Tiện ích chỉ có quyền trên instagram.com, facebook.com, messenger.com, tiktok.com, tiktokcdn.com, tiktokv.com (máy chủ của TikTok),
   thêm quyền "Tải xuống" để lưu video TikTok.
   Nó không đọc mật khẩu, không gửi dữ liệu đi đâu và không có máy chủ.
 - TikTok: tiện ích chưa chặn được "Lịch sử xem hồ sơ". Muốn không hiện khi xem hồ sơ người khác, tắt trong ứng dụng:
