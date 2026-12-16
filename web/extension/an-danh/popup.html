@@ -17,6 +17,16 @@
 
   <label class="row master"><span><b id="masterText">Ẩn danh đang BẬT</b><small class="muted">Phím tắt Alt+Shift+A để tạm tắt / bật lại</small></span><input type="checkbox" id="anonOn" role="switch"></label>
 
+  <section id="tt" class="tt" hidden aria-label="TikTok đang mở">
+    <p id="ttInfo" class="muted">TikTok</p>
+    <div class="tt-btns">
+      <button type="button" id="ttDl" class="big">⬇ Tải video</button>
+      <button type="button" id="ttTools" class="big">⚙ Công cụ</button>
+    </div>
+    <button type="button" id="ttAnon" class="big wide" hidden>🕵️ Xem ẩn danh</button>
+    <small id="ttMsg" class="muted" aria-live="polite">Phím tắt: Alt+Shift+T mở / đóng bảng công cụ.</small>
+  </section>
+
   <section class="stat" aria-live="polite">
     <strong id="count">0</strong>
     <span>lần đã chặn báo “đã xem”</span>
@@ -36,6 +46,7 @@
     <label class="row"><span>Story TikTok</span><input type="checkbox" id="ttStory" role="switch"></label>
     <label class="row"><span>TikTok: không gửi thống kê lượt xem video</span><input type="checkbox" id="ttStats" role="switch"></label>
     <label class="row"><span>TikTok: nút “Tải video” (không logo)</span><input type="checkbox" id="ttDownload" role="switch"></label>
+    <label class="row"><span>TikTok: hiện nút nổi trên trang</span><input type="checkbox" id="ttButtons" role="switch"></label>
     <label class="row"><span>TikTok: phát nền (chuyển tab vẫn phát)</span><input type="checkbox" id="ttBgPlay" role="switch"></label>
     <label class="row"><span>TikTok: âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D)</span><input type="checkbox" id="ttAudio" role="switch"></label>
     <label class="row"><span>Hiện thông báo khi chặn</span><input type="checkbox" id="toast" role="switch"></label>
@@ -44,7 +55,7 @@
   <section class="stat" aria-live="polite">
     <strong id="watch">0 giây</strong>
     <span>đã xem TikTok hôm nay</span>
-    <small class="muted">Tốc độ, chụp khung hình, lọc từ khoá, số liệu kênh, lịch sử xem…: bấm nút <b>⚙</b> góc dưới bên trái trang TikTok.</small>
+    <small class="muted">Tốc độ, chụp khung hình, lọc từ khoá, số liệu kênh, lịch sử xem…: mở tab TikTok rồi bấm <b>⚙ Công cụ</b> ở trên.</small>
   </section>
 
   <p class="note">Đổi cài đặt có tác dụng ngay. Mới cài xong thì tải lại (F5) tab Instagram / Facebook / TikTok đang mở.</p>
