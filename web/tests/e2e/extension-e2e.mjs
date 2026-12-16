@@ -3,19 +3,25 @@
 // www.instagram.com, mcs.tiktokv.com ve 127.0.0.1 -> content script cua tien ich chay nhu tren trang that.
 // Kiem: chan bao "da xem" (fetch + XHR khong toi may chu, XHR van "xong"), API khac di qua, link sach, popup khong loi,
 // khong luu gi vao storage.local, bo chan theo doi (DNR) bat / tat theo cong tac.
-// Chay: CHROME=/duong/dan/chrome node tests/e2e/extension-e2e.mjs  (can puppeteer-core, openssl)
+// Chay: CHROME=/duong/dan/chrome node tests/e2e/extension-e2e.mjs  (Node >= 22.18 de nap .ts; can puppeteer-core, openssl, unzip)
 /* global chrome -- chrome.* chi chay ben trong service worker cua tien ich (sw.evaluate) */
 import https from "node:https";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer-core";
 
-const EXT = resolve(new URL("../../extension/an-danh", import.meta.url).pathname);
+const WEB = resolve(new URL("../..", import.meta.url).pathname);
 const PORT = 8443;
 const dir = mkdtempSync(join(tmpdir(), "td-e2e-"));
+// Nap DUNG file .zip nguoi dung tai ve (/tai-ve/an-danh-trongdai.zip) – co ca icon sinh luc dong goi.
+const { buildExtension } = await import(join(WEB, "lib/extension-pack.ts"));
+const EXT = join(dir, "ext");
+mkdirSync(EXT);
+writeFileSync(join(dir, "ext.zip"), buildExtension(WEB, "https://diejj.vercel.app/an-danh").zip);
+execFileSync("unzip", ["-q", join(dir, "ext.zip"), "-d", EXT]);
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(dir, "k.pem"), "-out", join(dir, "c.pem"), "-days", "1",
   "-subj", "/CN=www.tiktok.com", "-addext", "subjectAltName=DNS:www.tiktok.com,DNS:www.instagram.com,DNS:mcs.tiktokv.com"], { stdio: "ignore" });
 
