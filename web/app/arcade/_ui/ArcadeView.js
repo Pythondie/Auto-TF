@@ -240,7 +240,7 @@ export default function ArcadeView() {
       <div className="space-y-4">
         <Panel className="p-5">
           <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-200/80">Băng game</p>
-          <input ref={inputRef} type="file" accept={ARCADE_ACCEPT} className="sr-only" data-testid="arcade-file"
+          <input ref={inputRef} type="file" accept={ARCADE_ACCEPT} className="sr-only" data-testid="arcade-file" aria-label="Chọn file băng game" tabIndex={-1}
             onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
           />
           <button type="button" onClick={() => inputRef.current?.click()} disabled={Boolean(session)}

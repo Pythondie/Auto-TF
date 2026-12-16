@@ -89,7 +89,7 @@ export const TOOLS: Tool[] = [
       ],
     },
     faq: [
-      { q: "Giá vàng trên trang lấy từ đâu?", a: "Giá vàng miếng và vàng nhẫn lấy từ dữ liệu công khai của SJC và PNJ, giá vàng thế giới lấy từ gold-api.com, tỷ giá quy đổi lấy từ open.er-api.com. Máy chủ của trang tự gom các nguồn này và lưu tạm khoảng mười phút, trình duyệt của bạn không gọi thẳng tới nguồn nào." },
+      { q: "Giá vàng trên trang lấy từ đâu?", a: "Giá vàng miếng và vàng nhẫn lấy từ dữ liệu công khai của PNJ (khi PNJ không trả lời thì dùng SJC dự phòng), giá vàng thế giới lấy từ gold-api.com, tỷ giá quy đổi lấy từ open.er-api.com. Máy chủ của trang tự gom các nguồn này và lưu tạm khoảng mười phút, trình duyệt của bạn không gọi thẳng tới nguồn nào." },
       { q: "Bao lâu thì giá được cập nhật một lần?", a: "Máy chủ làm mới giá khoảng mười phút một lần. Nếu một nguồn tạm thời không trả lời, trang vẫn hiện số liệu lần gần nhất lấy được kèm thời điểm cập nhật thay vì để bảng trống hay hiện số không. Bạn có thể bấm làm mới để lấy bản mới nhất." },
       { q: "Vì sao giá vàng miếng SJC thường cao hơn giá thế giới quy đổi?", a: "Giá vàng trong nước phụ thuộc cung cầu tại Việt Nam, chi phí nhập khẩu, gia công và cách quản lý thị trường vàng miếng, nên thường không bằng giá thế giới sau khi đổi tiền. Trang hiện cả hai con số cạnh nhau để bạn tự thấy mức chênh hiện tại, không đưa ra dự đoán hay lời khuyên đầu tư." },
       { q: "Vàng nhẫn 9999 và vàng nữ trang 18K khác nhau thế nào?", a: "Vàng 9999 (999.9) có hàm lượng vàng 99,99%, thường là nhẫn trơn hoặc vàng miếng. Vàng 18K hay vàng 750 chỉ chứa 75% vàng, phần còn lại là kim loại khác để cứng hơn, dễ chế tác trang sức. Vì hàm lượng thấp hơn nên giá mỗi lượng của vàng 18K thấp hơn đáng kể." },

@@ -98,7 +98,7 @@ test("quy tac TikTok: chan POST bao da xem story (+ thong ke luot xem neu bat), 
 function fakePage(hostname, reply = "{\"real\":true}") {
   const sent = { fetch: [], xhr: [], beacon: [] };
   const document = new EventTarget();
-  class XMLHttpRequest {
+  class XMLHttpRequest extends EventTarget {
     open(method, url) { this.method = method; this.url = url; }
     send(body) { sent.xhr.push({ url: this.url, body }); }
   }
@@ -107,7 +107,7 @@ function fakePage(hostname, reply = "{\"real\":true}") {
     XMLHttpRequest,
   };
   const navigator = { sendBeacon: (url, data) => { sent.beacon.push({ url, data }); return true; } };
-  const ctx = { window, document, navigator, location: { hostname }, CustomEvent, Response, Request, URLSearchParams, FormData, TextDecoder, ArrayBuffer, WeakMap, JSON, Promise };
+  const ctx = { window, document, navigator, location: { hostname }, CustomEvent, Event, Response, Request, URLSearchParams, FormData, TextDecoder, ArrayBuffer, WeakMap, JSON, Promise, setTimeout };
   vm.runInNewContext(HOOK, ctx);
   return { window, document, navigator, sent, XMLHttpRequest };
 }
@@ -713,4 +713,21 @@ test("background: khoi dong -> xoa sach du lieu cu trong storage.local, bo cai d
   vm.runInNewContext(BG, { chrome });
   assert.equal(cleared, 1);
   assert.deepEqual(plain(sync.tt), { speed: 2 });
+});
+
+test("hook: XHR bi chan van 'xong' nhu that (readyState 4, 200, JSON thanh cong gia, co su kien load) – trang khong treo", async () => {
+  const page = fakePage(TK);
+  const x = new page.window.XMLHttpRequest();
+  const got = [];
+  x.addEventListener("readystatechange", () => got.push("rs" + x.readyState));
+  x.addEventListener("load", () => got.push("load " + x.status));
+  x.addEventListener("loadend", () => got.push("loadend"));
+  x.open("POST", "/api/story/view/");
+  const done = new Promise((r) => { x.addEventListener("loadend", r); setTimeout(r, 2000); });
+  x.send("");
+  assert.deepEqual(got, [], "su kien chay bat dong bo nhu XHR that");
+  await done;
+  assert.deepEqual(got, ["rs4", "load 200", "loadend"]);
+  assert.deepEqual(JSON.parse(x.responseText), { status_code: 0, statusCode: 0, status_msg: "" });
+  assert.equal(page.sent.xhr.length, 0, "khong gui di");
 });

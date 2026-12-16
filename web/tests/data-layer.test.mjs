@@ -310,7 +310,9 @@ test("toLegacyMarket: shape cu cho Tien ich (gold, world quy doi, fx.vnd 18 ma),
   assert.equal(m.stale, true);
   assert.equal(m.staleAt, "2026-12-09T10:00:00.000Z");
   assert.equal(m.at, AT);
-  assert.deepEqual(m.sources, ["PNJ", "gold-api.com", "Vietcombank", "open.er-api"]);
+  assert.deepEqual(m.sources, ["PNJ", "gold-api.com", "open.er-api"], "so tren bang la ty gia trung binh open.er-api -> khong ghi Vietcombank");
+  const vcbOnly = toLegacyMarket(null, { ...fx, data: parseVcb(sample("fx-vcb.xml"), AT) });
+  assert.deepEqual(vcbOnly.sources, ["Vietcombank"], "open.er-api loi -> so la gia chuyen khoan VCB -> nguon Vietcombank");
   assert.equal(toLegacyMarket(null, null), null);
   assert.equal(toLegacyMarket(gold, null).fx, null);
 });

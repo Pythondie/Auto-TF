@@ -2,7 +2,7 @@
 //   { gold: [{ id, name, buy, sell, source }], world: { usdPerOz, at, vndPerLuong } | null, fx: { vnd, at } | null,
 //     errors, at, goldAt, stale, staleAt, sources }
 // -> cua so Tien ich, /gia-vang, /ty-gia giu nguyen giao dien, chi them banner khi stale. Ham thuan (dung o may chu).
-import { ER_CODES } from "./adapters/fx";
+import { ER_CODES, FX_SOURCES } from "./adapters/fx";
 import type { DataResult, FxItem, GoldItem } from "./types";
 
 export const OZ_PER_LUONG = 37.5 / 31.1034768;
@@ -28,10 +28,14 @@ export function toLegacyMarket(gold: DataResult<GoldItem[]> | null, fx: DataResu
   const domestic = (gold?.data || []).filter((g) => g.unit === "VND/lượng");
   const xau = (gold?.data || []).find((g) => g.unit === "USD/oz") || null;
   const vnd: Record<string, number> = {};
+  const fxShown = new Set<string>(); // nguon cua CON SO dang hien (mid = open.er-api, chuyen khoan / ban = Vietcombank)
   for (const code of ER_CODES) {
     const item = fx?.data.find((x) => x.code === code);
     const v = item ? vndRate(item) : null;
-    if (v) vnd[code] = v;
+    if (v && item) {
+      vnd[code] = v;
+      fxShown.add(item.mid ? FX_SOURCES.er.label : item.source);
+    }
   }
   const hasFx = Object.keys(vnd).length > 0;
   if (!domestic.length && !xau && !hasFx) return null;
@@ -48,12 +52,12 @@ export function toLegacyMarket(gold: DataResult<GoldItem[]> | null, fx: DataResu
     goldAt: gold?.fetchedAt ?? null,
     stale: stale.length > 0,
     staleAt: stale.length ? stale.map((r) => r.fetchedAt).sort()[0] : null,
-    sources: [...new Set(used.flatMap((r) => sourcesOf(r)))],
+    sources: [...new Set([...(gold ? sourcesOf(gold) : []), ...fxShown])],
   };
 }
 
 /** Ten nguon de hien dong "Nguon: ..." (lay tu du lieu, khong hard-code). */
-function sourcesOf(r: DataResult<GoldItem[]> | DataResult<FxItem[]>): string[] {
-  const names = (r.data as (GoldItem | FxItem)[]).map((x) => ("brand" in x ? (x.brand === "Thế giới" ? "gold-api.com" : x.brand) : x.source));
+function sourcesOf(r: DataResult<GoldItem[]>): string[] {
+  const names = r.data.map((x) => (x.brand === "Thế giới" ? "gold-api.com" : x.brand));
   return [...new Set(names)];
 }

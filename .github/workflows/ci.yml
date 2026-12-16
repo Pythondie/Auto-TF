@@ -4,7 +4,9 @@ name: CI
 #   /cinema/abc tra 404 THAT (khong soft-404) · cac route chinh 200 · CSP nonce day du + moi <script> co nonce ·
 #   API chan bot · /api/cron/* tu choi token sai (401) va chay duoc voi token dung.
 on:
+  # push: chi main (nhanh lam viec da chay qua pull_request -> khong chay 2 lan cho cung 1 commit, tiet kiem phut Actions)
   push:
+    branches: [main]
     paths:
       - "web/**"
       - ".github/workflows/ci.yml"
