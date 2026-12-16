@@ -30,7 +30,10 @@ CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
                tải nhạc MP3, ảnh bài slideshow, ảnh bìa, phụ đề .srt, chép link.
      Kênh      ở trang cá nhân: số liệu kênh, xuất CSV / JSON, tải 30 video mới nhất.
      Lọc       ẩn video / bình luận có từ khoá bạn đặt (không phân biệt dấu).
-     Thời gian thời gian xem mỗi ngày, nhắc khi xem quá giờ, lịch sử 200 video (chỉ lưu trên máy).
+
+KHÔNG LƯU DẤU VẾT
+- Tiện ích không đếm, không ghi lịch sử xem, thời gian xem hay đã chặn gì. Chỉ nhớ cài đặt bật / tắt.
+- Cập nhật từ bản cũ (1.3.1 trở về trước): dữ liệu bộ đếm / lịch sử / thời gian xem cũ tự xoá sạch.
 
 BẢO VỆ THÊM (bấm biểu tượng mặt nạ)
 - Tin nhắn Messenger / Instagram không báo "đã xem" (Beta, tắt sẵn): bật công tắc rồi F5.

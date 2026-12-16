@@ -109,6 +109,26 @@ function syncState() {
   });
 }
 
+// ------------------------------------------------------------------ không lưu dấu vết
+// Bản cũ (≤ 1.3.1) từng lưu bộ đếm / lần chặn gần nhất / thời gian + lịch sử xem TikTok trong chrome.storage.local.
+// Bản này không lưu gì vào local nữa -> xoá sạch dữ liệu cũ mỗi lần trình duyệt / tiện ích khởi động.
+// Cài đặt (chrome.storage.sync) giữ nguyên, chỉ bỏ 2 cài đặt cũ của bộ đếm thời gian.
+function wipeTraces() {
+  if (!chrome.storage) return;
+  if (chrome.storage.local && chrome.storage.local.clear) chrome.storage.local.clear(function () { return chrome.runtime.lastError; });
+  if (chrome.storage.sync) {
+    chrome.storage.sync.get({ tt: null }, function (v) {
+      if (chrome.runtime.lastError || !v || !v.tt || typeof v.tt !== "object") return;
+      if (!("timer" in v.tt) && !("limitMin" in v.tt)) return;
+      var tt = Object.assign({}, v.tt);
+      delete tt.timer;
+      delete tt.limitMin;
+      chrome.storage.sync.set({ tt: tt });
+    });
+  }
+}
+wipeTraces();
+
 if (chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area === "sync" && (changes.paused || changes.blockTrackers)) syncState();

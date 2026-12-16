@@ -1,4 +1,4 @@
-/* Ẩn danh – popup: công tắc tổng (tạm tắt), bật / tắt từng loại, bộ đếm + lần chặn gần nhất theo loại (lưu trên máy). */
+/* Ẩn danh – popup: công tắc tổng (tạm tắt), bật / tắt từng loại, điều khiển TikTok. Không đếm, không ghi lại gì – chỉ nhớ cài đặt. */
 /* global chrome */
 (function () {
   "use strict";
@@ -78,54 +78,5 @@
   $("ttAnon").addEventListener("click", function () {
     var h = $("ttAnon").dataset.handle;
     if (h && home) chrome.tabs.create({ url: new URL(home).origin + "/mang-xa-hoi?tiktok=" + encodeURIComponent(h) });
-  });
-
-  var TIME = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-  var NAMES = { "ig-story": "story Instagram", "fb-story": "story Facebook", "tt-story": "story TikTok", "ig-msg": "tin nhắn Instagram", "fb-msg": "tin nhắn Messenger" };
-  var REL = typeof Intl.RelativeTimeFormat === "function" ? new Intl.RelativeTimeFormat("vi", { numeric: "auto" }) : null;
-  function ago(t) {
-    var s = Math.round((t - Date.now()) / 1000);
-    if (!REL) return TIME.format(new Date(t));
-    if (s > -60) return REL.format(s, "second");
-    if (s > -3600) return REL.format(Math.round(s / 60), "minute");
-    if (s > -86400) return REL.format(Math.round(s / 3600), "hour");
-    return REL.format(Math.round(s / 86400), "day");
-  }
-  function render(v) {
-    // Lần chặn gần nhất theo từng loại -> biết loại nào đang chạy thật
-    var list = $("byRule");
-    list.textContent = "";
-    var by = v.byRule && typeof v.byRule === "object" ? v.byRule : {};
-    Object.keys(NAMES).forEach(function (k) {
-      if (!by[k]) return;
-      var li = document.createElement("li");
-      var a = document.createElement("span");
-      a.textContent = NAMES[k];
-      var b = document.createElement("span");
-      b.textContent = ago(by[k]);
-      li.appendChild(a);
-      li.appendChild(b);
-      list.appendChild(li);
-    });
-    var leaks = Number(v.leaks) || 0;
-    $("leaks").hidden = !leaks;
-    $("leaks").textContent = leaks ? "⚠️ " + leaks + " lần báo “đã xem” tin nhắn đi kèm việc khác nên không chặn được." : "";
-    $("count").textContent = (Number(v.count) || 0).toLocaleString("vi-VN");
-    $("last").textContent = v.lastAt ? "Gần nhất: " + (NAMES[v.lastRule] || "story") + " lúc " + TIME.format(new Date(v.lastAt)) : "Chưa chặn lần nào – mở 1 story để thử.";
-  }
-  function watch(v) {
-    var T = window.TDTT;
-    if (!T) return;
-    $("watch").textContent = T.fmtDuration((v.ttWatch || {})[T.dayKey(new Date())] || 0);
-  }
-  chrome.storage.local.get({ count: 0, lastAt: 0, lastRule: "", byRule: {}, leaks: 0 }, render);
-  chrome.storage.local.get({ ttWatch: {} }, watch);
-  chrome.storage.onChanged.addListener(function (_c, area) {
-    if (area !== "local") return;
-    chrome.storage.local.get({ count: 0, lastAt: 0, lastRule: "", byRule: {}, leaks: 0 }, render);
-    chrome.storage.local.get({ ttWatch: {} }, watch);
-  });
-  $("reset").addEventListener("click", function () {
-    chrome.storage.local.set({ count: 0, lastAt: 0, lastRule: "", byRule: {}, leaks: 0 });
   });
 })();
