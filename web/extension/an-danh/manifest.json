@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Ẩn danh – Website của Trọng Đại",
   "short_name": "Ẩn danh",
-  "version": "1.1.0",
-  "description": "Xem story Instagram, Facebook, TikTok không báo “đã xem”; tải video TikTok không logo. Không thu thập dữ liệu.",
+  "version": "1.2.0",
+  "description": "Xem story IG, FB, TikTok không báo “đã xem”; tải video TikTok, chỉnh tốc độ, âm thanh, phát nền. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
   "permissions": [
@@ -14,7 +14,9 @@
   "host_permissions": [
     "https://*.instagram.com/*",
     "https://*.facebook.com/*",
-    "https://*.tiktok.com/*"
+    "https://*.tiktok.com/*",
+    "https://*.tiktokcdn.com/*",
+    "https://*.tiktokcdn-us.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -50,6 +52,7 @@
         "https://www.tiktok.com/*"
       ],
       "js": [
+        "tt-core.js",
         "tiktok.js"
       ],
       "run_at": "document_idle",

@@ -1,7 +1,9 @@
 /*
  * Ẩn danh – Website của Trọng Đại · background.js (service worker).
- * Chỉ làm 1 việc: khi nút "Tải video" trên TikTok không tải được trong trang, nhờ trình quản lý tải xuống của trình duyệt
- * lưu video (từ máy chủ video của TikTok, kèm cookie của trình duyệt; rules.json thêm Referer TikTok cần).
+ *  1. "tt-download": khi nút tải trên TikTok không tải được trong trang, nhờ trình quản lý tải xuống của trình duyệt lưu file
+ *     (video / nhạc / ảnh từ máy chủ của TikTok, kèm cookie của trình duyệt; rules.json thêm Referer TikTok cần).
+ *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.
+ *  3. Tự dừng TikTok khi tab khác phát tiếng (chỉ biết tab nào "đang phát tiếng", không đọc nội dung / địa chỉ tab khác).
  * Chỉ nhận yêu cầu từ trang TikTok, chỉ tải từ tên miền TikTok. Không gửi dữ liệu đi đâu.
  */
 /* global chrome */
@@ -9,21 +11,40 @@
 
 var MEDIA_URL = /^https:\/\/(?:[a-z0-9-]+\.)*(?:tiktok\.com|tiktokcdn\.com|tiktokcdn-us\.com|tiktokv\.com)\//i;
 var FROM_TIKTOK = /^https:\/\/(?:[a-z0-9-]+\.)*tiktok\.com\//i;
+var EXT = /\.(mp4|mp3|m4a|jpe?g|png|webp)$/i;
 var watching = {};
 
 function safeName(name) {
   var base = String(name || "tiktok.mp4").replace(/[^\w.@-]+/g, "_").replace(/^[._]+/, "").slice(0, 90) || "tiktok.mp4";
-  if (!/\.mp4$/i.test(base)) base += ".mp4";
+  if (!EXT.test(base)) base += ".mp4";
   return "TikTok/" + base;
 }
 
-chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
-  if (!msg || msg.type !== "tt-download") return false;
+function fromTikTok(sender) {
   var tab = sender && sender.tab;
-  if (!tab || !FROM_TIKTOK.test(String(sender.url || tab.url || "")) || !MEDIA_URL.test(String(msg.url || ""))) {
+  return !!tab && FROM_TIKTOK.test(String(sender.url || tab.url || ""));
+}
+
+chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+  if (!msg || (msg.type !== "tt-download" && msg.type !== "tt-fetch-text")) return false;
+  if (!fromTikTok(sender) || !MEDIA_URL.test(String(msg.url || ""))) {
     reply({ ok: false });
     return false;
   }
+  if (msg.type === "tt-fetch-text") {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
+    fetch(msg.url, { credentials: "include", signal: ctrl.signal })
+      .then(function (res) {
+        if (!res.ok) throw new Error("http");
+        return res.text();
+      })
+      .then(function (text) { reply({ ok: true, text: text.slice(0, 2e6) }); })
+      .catch(function () { reply({ ok: false }); })
+      .finally(function () { clearTimeout(timer); });
+    return true;
+  }
+  var tab = sender.tab;
   chrome.downloads.download({ url: msg.url, filename: safeName(msg.filename), conflictAction: "uniquify", saveAs: false }, function (id) {
     if (chrome.runtime.lastError || typeof id !== "number") {
       reply({ ok: false });
@@ -43,3 +64,29 @@ chrome.downloads.onChanged.addListener(function (delta) {
   }
   if (delta.state.current !== "in_progress") delete watching[delta.id];
 });
+
+// ------------------------------------------------------------------ tự dừng khi tab khác phát tiếng
+// Không cần quyền "tabs": chỉ dùng cờ audible; địa chỉ chỉ thấy được ở tab TikTok (quyền máy chủ tiktok.com).
+var lastOther = null;
+
+function checkAudio() {
+  chrome.tabs.query({ audible: true }, function (tabs) {
+    if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
+    var other = tabs.some(function (t) { return !FROM_TIKTOK.test(String(t.url || "")); });
+    if (other === lastOther) return;
+    lastOther = other;
+    chrome.tabs.query({ url: "https://www.tiktok.com/*" }, function (tt) {
+      if (chrome.runtime.lastError || !Array.isArray(tt)) return;
+      tt.forEach(function (t) {
+        chrome.tabs.sendMessage(t.id, { type: "tt-other-audio", playing: other }, function () { return chrome.runtime.lastError; });
+      });
+    });
+  });
+}
+
+if (chrome.tabs && chrome.tabs.onUpdated && chrome.tabs.onRemoved) {
+  chrome.tabs.onUpdated.addListener(function (_id, change) {
+    if (change && "audible" in change) checkAudio();
+  });
+  chrome.tabs.onRemoved.addListener(checkAudio);
+}

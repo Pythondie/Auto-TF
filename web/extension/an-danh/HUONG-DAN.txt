@@ -1,6 +1,6 @@
 ẨN DANH – WEBSITE CỦA TRỌNG ĐẠI
 Xem story Instagram, Facebook, TikTok mà không gửi báo "đã xem".
-Tải video TikTok 1 chạm (bản gốc, không chèn logo).
+Tải video TikTok 1 chạm (bản gốc, không chèn logo) + bộ công cụ TikTok: tốc độ, phát nền, âm thanh, số liệu kênh.
 Hướng dẫn có hình, luôn cập nhật: https://diejj.vercel.app/an-danh
 
 CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
@@ -20,11 +20,22 @@ CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
    "Ẩn danh: đã chặn báo đã xem ...".
 8. Trên TikTok, góc dưới bên trái có nút "Tải video" (lưu video đang xem vào thư mục Tải xuống)
    và, ở trang cá nhân, nút "Xem ẩn danh" (mở hồ sơ trên web, không dùng tài khoản của bạn).
+9. Nút "⚙" cạnh nút Tải video mở bộ công cụ TikTok:
+     Phát      tốc độ 0,25-4x, phát nền, tự bật hình trong hình khi rời tab, chụp khung hình (PNG),
+               chế độ sạch (ẩn chữ / nút trên video), tự dừng khi tab khác phát tiếng, chuyển video.
+     Âm thanh  bộ cân bằng 10 dải (16 kiểu có sẵn hoặc tự chỉnh), tăng âm lượng tới 200%,
+               chống vỡ tiếng, 8D. Bật "Âm thanh nâng cao" rồi tải lại trang (F5).
+     Video     thông tin video (kích thước, bitrate, dung lượng, tỷ lệ tương tác...),
+               tải nhạc MP3, ảnh bài slideshow, ảnh bìa, phụ đề .srt, chép link.
+     Kênh      ở trang cá nhân: số liệu kênh, xuất CSV / JSON, tải 30 video mới nhất.
+     Lọc       ẩn video / bình luận có từ khoá bạn đặt (không phân biệt dấu).
+     Thời gian thời gian xem mỗi ngày, nhắc khi xem quá giờ, lịch sử 200 video (chỉ lưu trên máy).
 
 LƯU Ý
 - Chỉ dùng được trên trình duyệt máy tính. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích.
 - Bạn VẪN hiện tên nếu thả cảm xúc, trả lời hoặc nhắn tin từ story.
-- Tiện ích chỉ có quyền trên instagram.com, facebook.com và tiktok.com, thêm quyền "Tải xuống" để lưu video TikTok.
+- Tiện ích chỉ có quyền trên instagram.com, facebook.com, tiktok.com và tiktokcdn.com (máy chủ video / ảnh của TikTok),
+  thêm quyền "Tải xuống" để lưu video TikTok.
   Nó không đọc mật khẩu, không gửi dữ liệu đi đâu và không có máy chủ.
 - TikTok: tiện ích chưa chặn được "Lịch sử xem hồ sơ". Muốn không hiện khi xem hồ sơ người khác, tắt trong ứng dụng:
   Hồ sơ > Menu > Cài đặt và quyền riêng tư > Quyền riêng tư > Lượt xem hồ sơ, hoặc bấm "Xem ẩn danh".
