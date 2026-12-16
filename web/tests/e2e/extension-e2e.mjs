@@ -78,7 +78,9 @@ const check = (name, fn) => {
     console.log("ok   " + name);
   } catch (e) {
     fails.push(name);
-    console.log("FAIL " + name + "\n     " + String(e.message).split("\n").slice(0, 6).join("\n     "));
+    const msg = String(e.message).split("\n").slice(0, 6).join(" | ");
+    console.log("FAIL " + name + "\n     " + msg);
+    if (process.env.GITHUB_ACTIONS) console.log("::error::" + name + " — " + msg.slice(0, 600));
   }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -157,9 +159,11 @@ try {
 } catch (e) {
   fails.push("loi chay kiem thu: " + e.message);
   console.log("FAIL " + e.stack);
+  if (process.env.GITHUB_ACTIONS) console.log("::error::loi chay kiem thu — " + String(e.stack).split("\n").slice(0, 4).join(" | ").slice(0, 600));
 } finally {
   await browser.close().catch(() => {});
   server.close();
 }
 console.log(fails.length ? `\n${fails.length} muc loi` : "\nTat ca dat");
+if (process.env.GITHUB_ACTIONS && !fails.length) console.log("::notice::Extension e2e: tat ca dat");
 process.exit(fails.length ? 1 : 0);
