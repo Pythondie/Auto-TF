@@ -78,12 +78,22 @@
     return "";
   }
 
+  // Phản hồi của TikTok có danh sách video (để tải MP3 / ảnh, xem thông tin, số liệu kênh) – chỉ ĐỌC, không sửa
+  var TT_ITEMS = /^\/api\/(?:[a-z_]+\/)*(?:item_list|item\/detail|search\/[a-z_/]*|recommend\/[a-z_/]*|related\/[a-z_/]*|preload\/[a-z_/]*)\/?$/i;
+
+  /** Có nên đọc phản hồi này để lấy dữ liệu video không (chỉ API TikTok có danh sách video). */
+  function wantItems(host, url) {
+    if (siteOf(host) !== "tiktok") return false;
+    var path = tiktokPath(url);
+    return path !== null && TT_ITEMS.test(path.split(/[?#]/)[0]);
+  }
+
   /** Phản hồi "thành công" giả theo từng trang (để trang không báo lỗi / gửi lại). */
   function fakeBody(site) {
     return site === "tiktok" ? '{"status_code":0,"statusCode":0,"status_msg":""}' : '{"data":{},"status":"ok"}';
   }
 
-  var api = { match: match, bodyText: bodyText, siteOf: siteOf, tiktokPath: tiktokPath, fakeBody: fakeBody };
+  var api = { match: match, bodyText: bodyText, siteOf: siteOf, tiktokPath: tiktokPath, fakeBody: fakeBody, wantItems: wantItems };
   if (typeof module === "object" && module && module.exports) {
     module.exports = api; // kiểm thử (Node) – không cài hook
     return;
@@ -93,19 +103,74 @@
 
   // ------------------------------------------------------------------ cài hook trong trang
   // Mặc định BẬT ngay từ đầu (document_start) – cấu hình thật từ popup tới ngay sau qua sự kiện.
-  var cfg = { igStory: true, fbStory: true, ttStory: true, ttStats: true };
+  var cfg = { igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false };
   var host = location.hostname;
   var FAKE = fakeBody(siteOf(host));
 
   document.addEventListener("tdandanh:config", function (e) {
     try {
       var c = JSON.parse(String(e.detail || "{}"));
-      cfg = { igStory: c.igStory !== false, fbStory: c.fbStory !== false, ttStory: c.ttStory !== false, ttStats: c.ttStats !== false };
+      cfg = {
+        igStory: c.igStory !== false, fbStory: c.fbStory !== false, ttStory: c.ttStory !== false, ttStats: c.ttStats !== false,
+        ttBgPlay: c.ttBgPlay === true, ttAudio: c.ttAudio === true,
+      };
     } catch (err) { /* bỏ qua */ }
   });
 
   function blocked(rule) {
     document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: rule }));
+  }
+
+  // Gửi nguyên văn phản hồi có danh sách video sang tiktok.js (chuỗi – sự kiện giữa 2 "thế giới" chỉ chở được chuỗi)
+  function shareItems(text) {
+    if (typeof text === "string" && text.length > 20 && text.length < 4e6) {
+      document.dispatchEvent(new CustomEvent("tdandanh:items", { detail: text }));
+    }
+  }
+
+  var isTikTok = siteOf(host) === "tiktok";
+  if (isTikTok && typeof Document !== "undefined" && typeof window.addEventListener === "function") {
+    // Phát nền: trang không biết bạn đã chuyển tab / thu nhỏ -> không tự dừng video
+    var realHidden = Object.getOwnPropertyDescriptor(Document.prototype, "hidden");
+    var realState = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState");
+    if (realHidden && realState && realHidden.get && realState.get) try {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: function () { return cfg.ttBgPlay ? false : realHidden.get.call(document); },
+      });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: function () { return cfg.ttBgPlay ? "visible" : realState.get.call(document); },
+      });
+    } catch (e) { /* trình duyệt không cho -> bỏ qua */ }
+    var stopHide = function (e) {
+      // chỉ sự kiện của cả trang (không đụng blur của ô nhập liệu)
+      if (cfg.ttBgPlay && e.isTrusted && (e.target === document || e.target === window)) e.stopImmediatePropagation();
+    };
+    window.addEventListener("visibilitychange", stopHide, true);
+    window.addEventListener("blur", stopHide, true);
+    window.addEventListener("pagehide", stopHide, true);
+
+    // Âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D): video phải tải ở chế độ CORS, nếu không Web Audio chỉ ra im lặng.
+    // Chỉ khi bạn bật; video nào tải lỗi ở chế độ này thì tự tải lại bình thường (không bao giờ làm hỏng việc xem).
+    var origCreate = document.createElement;
+    if (typeof origCreate === "function") document.createElement = function (tag) {
+      var el = origCreate.apply(this, arguments);
+      try {
+        if (cfg.ttAudio && String(tag).toLowerCase() === "video") {
+          el.crossOrigin = "use-credentials"; // kèm cookie như trình phát; rules.json trả header CORS khớp
+          el.setAttribute("data-td-cors", "1");
+        }
+      } catch (e) { /* bỏ qua */ }
+      return el;
+    };
+    document.addEventListener("error", function (e) {
+      var el = e.target;
+      if (!el || el.tagName !== "VIDEO" || el.getAttribute("data-td-cors") !== "1") return;
+      el.setAttribute("data-td-cors", "0");
+      el.removeAttribute("crossorigin");
+      try { el.load(); } catch (err) { /* bỏ qua */ }
+    }, true);
   }
 
   // fetch
@@ -127,7 +192,13 @@
           // Trả "thành công" giả để trang không báo lỗi / gửi lại
           return new Response(FAKE, { status: 200, headers: { "content-type": "application/json" } });
         }
-        return origFetch.apply(self, args);
+        var p = origFetch.apply(self, args);
+        if (wantItems(host, url)) {
+          p.then(function (r) {
+            if (r && r.ok) r.clone().text().then(shareItems, function () { /* bỏ qua */ });
+          }, function () { /* lỗi mạng: trang tự xử lý */ });
+        }
+        return p;
       });
     };
   }
@@ -148,6 +219,15 @@
       if (rule) {
         blocked(rule);
         return undefined; // không gửi đi
+      }
+      if (wantItems(host, r.url)) {
+        var xhr = this;
+        xhr.addEventListener("load", function () {
+          try {
+            if (xhr.status === 200 && (xhr.responseType === "" || xhr.responseType === "text")) shareItems(xhr.responseText);
+            else if (xhr.status === 200 && xhr.responseType === "json" && xhr.response) shareItems(JSON.stringify(xhr.response));
+          } catch (e) { /* bỏ qua */ }
+        });
       }
       return origSend.apply(this, arguments);
     };

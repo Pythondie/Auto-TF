@@ -72,6 +72,11 @@ const TIKTOK = [
   { title: "Xem story TikTok ẩn danh", body: <>Khi bạn xem story trên tiktok.com, trang gửi yêu cầu <code className="font-mono">story/view</code> để ghi tên bạn vào danh sách người xem. Tiện ích chặn yêu cầu đó (và cả thống kê lượt xem video, có thể tắt trong biểu tượng mặt nạ). Thả tim, bình luận, theo dõi vẫn hoạt động bình thường.</> },
   { title: "Tải video 1 chạm, không logo", body: <>Đang xem video nào thì bấm <b>⬇ Tải video</b> ở góc dưới bên trái. File <code className="font-mono">tiktok_@tênkênh_mãvideo.mp4</code> được lưu vào thư mục <b>Tải xuống</b> (hoặc Tải xuống / TikTok). Đây là bản gốc của trình phát web, không chèn logo TikTok, tải thẳng từ máy chủ video của TikTok về máy bạn, không qua máy chủ nào khác.</> },
   { title: "Xem hồ sơ ẩn danh", body: <>Ở trang cá nhân một kênh (tiktok.com/@tên), bấm <b>🕵️ Xem ẩn danh</b>: hồ sơ và video công khai của kênh mở ở <Link href="/mang-xa-hoi" prefetch={false} className="text-accent-300 underline-offset-4 hover:underline">Tra cứu TikTok</Link> trên web này, không dùng tài khoản của bạn nên không lưu vào “Lịch sử xem hồ sơ” của họ.</> },
+  { title: "Phát video theo ý bạn", body: <>Bấm nút <b>⚙</b> (góc dưới bên trái) › <b>Phát</b>: tốc độ 0,25–4×, <b>phát nền</b> (chuyển tab / thu nhỏ vẫn phát), tự bật <b>hình trong hình</b> khi rời tab, <b>chụp khung hình</b> ra ảnh PNG, <b>chế độ sạch</b> ẩn chữ và nút trên video, tự dừng khi tab khác phát tiếng, phím ⏭ / ⏮ trên bàn phím hoặc tai nghe để chuyển video.</> },
+  { title: "Âm thanh nâng cao", body: <>Tab <b>Âm thanh</b>: bộ cân bằng 10 dải (32 Hz – 16 kHz) với 16 kiểu có sẵn (tăng bass, giọng nói rõ, podcast, đêm khuya, loa laptop…) hoặc tự chỉnh, <b>tăng âm lượng tới 200%</b>, chống vỡ tiếng khi to, âm thanh <b>8D</b>. Xử lý ngay trên máy bạn; bật xong tải lại trang (F5).</> },
+  { title: "Thông tin video, tải nhạc / ảnh / phụ đề", body: <>Tab <b>Video</b>: kích thước, khung hình/giây, mã hoá, bitrate, dung lượng, lượt xem / thích / bình luận / chia sẻ / lưu và <b>tỷ lệ tương tác</b>. Tải <b>nhạc MP3</b>, <b>ảnh của bài slideshow</b>, ảnh bìa, <b>phụ đề .srt</b> (nếu video có), chép link.</> },
+  { title: "Số liệu kênh, xuất Excel", body: <>Ở trang cá nhân, tab <b>Kênh</b>: tổng và trung vị lượt xem, tương tác trung bình, số bài / tuần, giờ và ngày hay đăng, hashtag hay dùng, video nổi bật (gấp 3 lần trung vị). <b>Xuất CSV</b> (mở bằng Excel / Google Sheets) hoặc JSON, tải 30 video mới nhất một lần.</> },
+  { title: "Lọc từ khoá, thời gian xem", body: <>Tab <b>Lọc</b>: ẩn video và bình luận có từ bạn không muốn thấy (không phân biệt dấu). Tab <b>Thời gian</b>: đếm thời gian xem mỗi ngày, nhắc khi xem quá số phút bạn đặt, lịch sử 200 video đã xem gần nhất. Tất cả chỉ lưu trên máy bạn.</> },
 ];
 
 const ERRORS = [
@@ -81,6 +86,9 @@ const ERRORS = [
   { q: "Mở trình duyệt hiện cảnh báo tắt tiện ích ở chế độ nhà phát triển", a: "Một số bản Chrome nhắc mỗi lần mở với tiện ích cài theo cách này. Bấm Giữ lại / đóng thông báo; tiện ích vẫn chạy bình thường." },
   { q: "Bấm “Tải video” trên TikTok báo không tải được", a: "Bấm vào video để mở ở trang riêng (tiktok.com/@kênh/video/…), cho video phát vài giây rồi bấm lại. Bài dạng ảnh (slideshow), video riêng tư hoặc đang phát trực tiếp chưa tải được. Nếu lần nào cũng lỗi, có thể TikTok vừa đổi cách phát: quay lại trang này tải bản mới." },
   { q: "Cập nhật lên bản mới thì trình duyệt hỏi thêm quyền", a: "Bản 1.1 thêm TikTok nên cần quyền trên tiktok.com và quyền Tải xuống (để lưu video). Đó là toàn bộ quyền mới; tiện ích vẫn không đọc mật khẩu, không gửi dữ liệu đi đâu." },
+  { q: "Bản 1.2 hỏi thêm quyền trên tiktokcdn.com", a: "tiktokcdn.com là máy chủ chứa video, nhạc, ảnh và phụ đề của chính TikTok. Tiện ích cần quyền này để tải nhạc / ảnh / phụ đề và để chụp khung hình, chỉnh âm thanh trên video. Không có quyền nào khác được thêm." },
+  { q: "Bật “Âm thanh nâng cao” thì video bị mất tiếng hoặc không phát", a: "Tải lại trang (F5) sau khi bật. Nếu vẫn lỗi, tắt công tắc này trong biểu tượng mặt nạ rồi F5: video sẽ phát như bình thường. Các tính năng khác (tốc độ, phát nền, tải video…) không cần công tắc này." },
+  { q: "Tab Video / Kênh báo chưa có số liệu", a: "Số liệu lấy từ chính dữ liệu trang TikTok đã tải về máy bạn. Cuộn sang video khác rồi quay lại, hoặc ở trang cá nhân hãy cuộn xuống danh sách video để TikTok tải thêm; tiện ích không gọi máy chủ nào khác để lấy." },
   { q: "Tiện ích bị tắt sau khi khởi động lại máy", a: "Thường do thư mục đã bị xoá hoặc di chuyển. Đặt lại thư mục vào chỗ cố định rồi làm lại bước 6." },
 ];
 
@@ -88,7 +96,7 @@ const FAQ = [
   { q: "Tiện ích có miễn phí không?", a: "Có, hoàn toàn miễn phí. Không có quảng cáo, không cần tài khoản, không có bản trả phí." },
   { q: "Có dùng được trên điện thoại không?", a: "Không. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích. Hãy xem story trên trình duyệt máy tính (instagram.com, facebook.com) khi đã cài tiện ích." },
   { q: "Người đăng story có biết mình xem không?", a: "Khi tiện ích đang bật và hiện thông báo “đã chặn”, yêu cầu báo “đã xem” của bạn không được gửi đi, nên tên bạn không có trong danh sách người xem. Nhưng nếu bạn thả cảm xúc, trả lời hoặc nhắn tin từ story thì người đăng vẫn thấy." },
-  { q: "Tiện ích có đọc mật khẩu hay tin nhắn của tôi không?", a: "Không. Tiện ích chỉ chạy trên instagram.com, facebook.com và tiktok.com, chỉ chặn đúng yêu cầu báo “đã xem”, chỉ lưu cài đặt bật / tắt và bộ đếm ngay trên máy bạn, không gửi dữ liệu đi đâu và không có máy chủ." },
+  { q: "Tiện ích có đọc mật khẩu hay tin nhắn của tôi không?", a: "Không. Tiện ích chỉ chạy trên instagram.com, facebook.com và tiktok.com, chỉ chặn đúng yêu cầu báo “đã xem”, chỉ lưu cài đặt, bộ đếm và thời gian / lịch sử xem TikTok (nếu bật) ngay trên máy bạn, không gửi dữ liệu đi đâu và không có máy chủ." },
   { q: "TikTok có giấu được việc mình xem hồ sơ không?", a: "Tiện ích chặn được báo đã xem story TikTok, nhưng chưa chặn được “Lịch sử xem hồ sơ”. Cách chắc chắn: bấm nút “Xem ẩn danh” để xem hồ sơ trên web này (không dùng tài khoản của bạn), hoặc tắt trong ứng dụng TikTok: Hồ sơ → ☰ → Cài đặt và quyền riêng tư → Quyền riêng tư → Lượt xem hồ sơ (khi tắt, bạn cũng không xem được ai đã xem mình)." },
   { q: "Video tải về có logo TikTok không? Có được dùng lại không?", a: "Không có logo: đó là bản gốc trình phát web dùng. Video vẫn thuộc bản quyền của người đăng: chỉ tải để xem lại cho riêng mình, muốn đăng lại hay dùng thương mại thì phải xin phép." },
   { q: "Vì sao không có trên Chrome Web Store?", a: "Đăng lên cửa hàng của Google phải trả phí, mà web này giữ nguyên tắc 0 đồng. Vì vậy tiện ích được phát hành trực tiếp tại trang này, kèm mã nguồn trong file tải về để ai cũng xem được." },
@@ -99,9 +107,9 @@ const FAQ = [
 const HOST_NAME = (h) => h.replace(/^https:\/\/\*\./, "").replace(/\/\*$/, "");
 // Giai thich tung quyen (doc tu manifest.json -> them quyen moi ma quen giai thich thi hien ten goc, khong giau)
 const PERM_TEXT = {
-  storage: "Lưu trữ: nhớ cài đặt bật / tắt và bộ đếm ngay trên máy bạn",
+  storage: "Lưu trữ: nhớ cài đặt, bộ đếm, thời gian và lịch sử xem TikTok ngay trên máy bạn",
   downloads: "Tải xuống: lưu video TikTok bạn bấm tải vào thư mục Tải xuống",
-  declarativeNetRequestWithHostAccess: "Sửa tiêu đề yêu cầu: chỉ thêm “Referer: tiktok.com” khi tải video TikTok (máy chủ video của TikTok bắt buộc)",
+  declarativeNetRequestWithHostAccess: "Sửa tiêu đề yêu cầu: chỉ thêm “Referer: tiktok.com” khi tải video TikTok (máy chủ video bắt buộc) và cho trang TikTok đọc được file video / phụ đề của chính TikTok (để chụp khung hình, chỉnh âm thanh, đổi phụ đề)",
 };
 
 export default function AnDanhPage() {
@@ -109,7 +117,7 @@ export default function AnDanhPage() {
     {
       "@context": "https://schema.org", "@type": "SoftwareApplication", name: manifest.name, softwareVersion: manifest.version,
       applicationCategory: "BrowserApplication",
-      featureList: ["Xem story Instagram ẩn danh", "Xem story Facebook ẩn danh", "Xem story TikTok ẩn danh", "Tải video TikTok không logo"], operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
+      featureList: ["Xem story Instagram ẩn danh", "Xem story Facebook ẩn danh", "Xem story TikTok ẩn danh", "Tải video TikTok không logo", "Tốc độ phát 0,25–4×, phát nền, hình trong hình", "Bộ cân bằng 10 dải, tăng âm lượng 200%, 8D", "Thông tin video, tải nhạc / ảnh / phụ đề", "Số liệu kênh TikTok, xuất CSV", "Lọc từ khoá, thời gian xem"], operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
       description: DESCRIPTION, url: `${SITE_URL}${PATH}`, downloadUrl: `${SITE_URL}${DOWNLOAD}`, inLanguage: "vi",
       offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
     },
@@ -149,7 +157,7 @@ export default function AnDanhPage() {
           </div>
         </div>
         <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-stone-300 marker:text-stone-500">
-          <li><b className="text-stone-100">Làm được:</b> xem story Instagram, Facebook, TikTok mà không gửi báo “đã xem”; tải video TikTok không logo; mở hồ sơ TikTok ở chế độ xem ẩn danh trên web; có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
+          <li><b className="text-stone-100">Làm được:</b> xem story Instagram, Facebook, TikTok mà không gửi báo “đã xem”; tải video TikTok không logo; mở hồ sơ TikTok ở chế độ xem ẩn danh trên web; bộ công cụ TikTok (tốc độ, phát nền, âm thanh, thông tin video, số liệu kênh, lọc từ khoá, thời gian xem); có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
           <li><b className="text-stone-100">Không làm được:</b> ẩn tên khi bạn thả cảm xúc, trả lời hay nhắn tin từ story; ẩn “Lịch sử xem hồ sơ” TikTok khi bạn mở hồ sơ bằng tài khoản của mình; chạy trên ứng dụng điện thoại; xem nội dung riêng tư mà bạn chưa được theo dõi.</li>
           <li><b className="text-stone-100">Cần biết:</b> Meta và TikTok có thể đổi cách gửi bất cứ lúc nào. Hãy coi thông báo “đã chặn” là dấu hiệu đang ẩn danh; không thấy thông báo thì đừng tin là ẩn danh, và quay lại đây tải bản mới.</li>
         </ul>
@@ -160,7 +168,7 @@ export default function AnDanhPage() {
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           {TIKTOK.map((t) => (
             <div key={t.title} className={CARD}>
-              <h3 className="flex items-center gap-2 font-medium text-stone-100"><Video className="size-4" aria-hidden="true" /> {t.title}</h3>
+              <h3 className="flex items-center gap-2 font-medium text-stone-100"><Video className="size-4 shrink-0" aria-hidden="true" /> {t.title}</h3>
               <p className="mt-1 text-sm leading-relaxed text-stone-300">{t.body}</p>
             </div>
           ))}

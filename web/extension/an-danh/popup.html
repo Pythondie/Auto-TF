@@ -27,7 +27,15 @@
     <label class="row"><span>Story TikTok</span><input type="checkbox" id="ttStory" role="switch"></label>
     <label class="row"><span>TikTok: không gửi thống kê lượt xem video</span><input type="checkbox" id="ttStats" role="switch"></label>
     <label class="row"><span>TikTok: nút “Tải video” (không logo)</span><input type="checkbox" id="ttDownload" role="switch"></label>
+    <label class="row"><span>TikTok: phát nền (chuyển tab vẫn phát)</span><input type="checkbox" id="ttBgPlay" role="switch"></label>
+    <label class="row"><span>TikTok: âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D)</span><input type="checkbox" id="ttAudio" role="switch"></label>
     <label class="row"><span>Hiện thông báo khi chặn</span><input type="checkbox" id="toast" role="switch"></label>
+  </section>
+
+  <section class="stat" aria-live="polite">
+    <strong id="watch">0 giây</strong>
+    <span>đã xem TikTok hôm nay</span>
+    <small class="muted">Tốc độ, chụp khung hình, lọc từ khoá, số liệu kênh, lịch sử xem…: bấm nút <b>⚙</b> góc dưới bên trái trang TikTok.</small>
   </section>
 
   <p class="note">Đổi cài đặt có tác dụng ngay. Mới cài xong thì tải lại (F5) tab Instagram / Facebook / TikTok đang mở.</p>
@@ -39,6 +47,7 @@
     <a id="guide" href="https://diejj.vercel.app/an-danh" target="_blank" rel="noopener">Hướng dẫn &amp; bản mới</a>
     <button type="button" id="reset">Đặt lại bộ đếm</button>
   </footer>
+  <script src="tt-core.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

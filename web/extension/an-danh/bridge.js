@@ -8,11 +8,11 @@
 /* global chrome */
 (function () {
   "use strict";
-  var DEFAULTS = { igStory: true, fbStory: true, ttStory: true, ttStats: true, toast: true };
+  var DEFAULTS = { igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false, toast: true };
   var cfg = Object.assign({}, DEFAULTS);
 
   function push() {
-    document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ igStory: cfg.igStory, fbStory: cfg.fbStory, ttStory: cfg.ttStory, ttStats: cfg.ttStats }) }));
+    document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ igStory: cfg.igStory, fbStory: cfg.fbStory, ttStory: cfg.ttStory, ttStats: cfg.ttStats, ttBgPlay: cfg.ttBgPlay, ttAudio: cfg.ttAudio }) }));
   }
 
   chrome.storage.sync.get(DEFAULTS, function (v) {

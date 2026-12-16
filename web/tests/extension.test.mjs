@@ -6,10 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import vm from "node:vm";
+import { createRequire } from "node:module";
 
 const HOOK = readFileSync(new URL("../extension/an-danh/hook.js", import.meta.url), "utf8");
 const TT = readFileSync(new URL("../extension/an-danh/tiktok.js", import.meta.url), "utf8");
 const BG = readFileSync(new URL("../extension/an-danh/background.js", import.meta.url), "utf8");
+const require = createRequire(import.meta.url);
+const core = require("../extension/an-danh/tt-core.js");
 const pack = await import("../lib/extension-pack.ts");
 
 function rules() {
@@ -92,7 +95,7 @@ test("quy tac TikTok: chan POST bao da xem story (+ thong ke luot xem neu bat), 
 });
 
 /** Gia lap trang Instagram: chay hook.js nhu content script world MAIN, tra ve cac ham goc da bi goi. */
-function fakePage(hostname) {
+function fakePage(hostname, reply = "{\"real\":true}") {
   const sent = { fetch: [], xhr: [], beacon: [] };
   const document = new EventTarget();
   class XMLHttpRequest {
@@ -100,7 +103,7 @@ function fakePage(hostname) {
     send(body) { sent.xhr.push({ url: this.url, body }); }
   }
   const window = {
-    fetch: async (input, init) => { sent.fetch.push({ input, init }); return new Response("{\"real\":true}"); },
+    fetch: async (input, init) => { sent.fetch.push({ input, init }); return new Response(reply); },
     XMLHttpRequest,
   };
   const navigator = { sendBeacon: (url, data) => { sent.beacon.push({ url, data }); return true; } };
@@ -244,11 +247,23 @@ test("dong goi: zip hop le, manifest MV3 quyen toi thieu, du file, icon PNG, tat
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.homepage_url, "https://example.vn/an-danh", "trang huong dan = web dang chay");
   assert.deepEqual(manifest.permissions, ["storage", "downloads", "declarativeNetRequestWithHostAccess"], "luu cai dat + tai video TikTok (+ Referer)");
-  assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.tiktok.com/*"]);
+  assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.tiktok.com/*", "https://*.tiktokcdn.com/*", "https://*.tiktokcdn-us.com/*"]);
   const dnr = JSON.parse(files.get("rules.json").toString("utf8"));
-  assert.deepEqual(dnr.map((r) => r.action.type), ["modifyHeaders"], "chi doi Referer, khong chan / chuyen huong gi");
+  assert.deepEqual(dnr.map((r) => r.action.type), ["modifyHeaders", "modifyHeaders", "modifyHeaders"], "chi doi tieu de, khong chan / chuyen huong gi");
   assert.deepEqual(dnr[0].condition.requestDomains, ["tiktok.com"]);
-  assert.deepEqual(dnr[0].condition.resourceTypes, ["other"], "chi yeu cau cua trinh tai xuong, khong dong vao trang");
+  assert.deepEqual(dnr[0].condition.resourceTypes, ["other"], "Referer: chi yeu cau cua trinh tai xuong, khong dong vao trang");
+  for (const r of dnr.slice(1)) {
+    // CORS cho file media cua TikTok: chi khi trang www.tiktok.com yeu cau, chi tra dung nguon tiktok (khong "*")
+    assert.deepEqual(r.condition.initiatorDomains, ["www.tiktok.com"]);
+    assert.deepEqual(r.condition.resourceTypes, ["media", "xmlhttprequest"]);
+    assert.deepEqual(r.action.responseHeaders.map((x) => [x.header, x.value]), [["Access-Control-Allow-Origin", "https://www.tiktok.com"], ["Access-Control-Allow-Credentials", "true"]]);
+    assert.ok(!r.action.requestHeaders, "khong sua yeu cau gui di");
+  }
+  assert.ok(new RegExp(dnr[2].condition.regexFilter).test("https://v16-webapp-prime.us.tiktok.com/video/tos/x"));
+  assert.ok(!new RegExp(dnr[2].condition.regexFilter).test("https://www.tiktok.com/api/item_list/"), "khong dong vao API cua trang");
+  assert.ok(!new RegExp(dnr[2].condition.regexFilter).test("https://v16.tiktok.com.evil.net/x"));
+  const tt = manifest.content_scripts.find((c) => c.js.includes("tiktok.js"));
+  assert.deepEqual(tt.js, ["tt-core.js", "tiktok.js"], "tt-core nap truoc");
   assert.ok(!JSON.stringify(manifest).includes("<all_urls>") && !/cookies|webRequest|scripting|tabs/.test(manifest.permissions.join()), "khong xin quyen rong");
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   assert.equal(a.version, manifest.version);
@@ -276,9 +291,11 @@ test("dong goi: zip hop le, manifest MV3 quyen toi thieu, du file, icon PNG, tat
   // popup chi nap file noi bo (CSP mac dinh cua MV3 cam script ngoai)
   const popup = files.get("popup.html").toString("utf8");
   assert.ok(!/<script[^>]*src="https?:/.test(popup) && !/<script>(?!<)/.test(popup), "khong script ngoai / inline");
-  // tien ich khong goi mang ra ngoai
-  for (const f of ["hook.js", "bridge.js", "popup.js", "tiktok.js", "background.js"]) {
-    assert.ok(!/https?:\/\//.test(files.get(f).toString("utf8")), `${f} khong chua dia chi mang`);
+  assert.ok(popup.indexOf('src="tt-core.js"') < popup.indexOf('src="popup.js"'), "popup nap tt-core truoc");
+  // tien ich khong goi mang ra ngoai: dia chi duy nhat duoc phep la cua chinh TikTok (link video / doi chieu tab)
+  for (const f of ["hook.js", "bridge.js", "popup.js", "tiktok.js", "tt-core.js", "background.js"]) {
+    const urls = files.get(f).toString("utf8").match(/https?:\/\/[^\s"'`)]*/g) || [];
+    for (const u of urls) assert.match(u, /^https:\/\/(?:www\.tiktok\.com\/.*)?$/, `${f}: dia chi la ${u}`);
   }
   const b = pack.buildExtension(process.cwd(), "https://example.vn/an-danh");
   assert.deepEqual(Buffer.from(a.zip), Buffer.from(b.zip), "cung ma nguon -> cung file");
@@ -289,4 +306,195 @@ test("zip / crc32: gia tri chuan", () => {
   const files = unzip(pack.zip([{ name: "tiếng việt.txt", data: new TextEncoder().encode("xin chào ".repeat(50)) }, { name: "rong.txt", data: new Uint8Array(0) }]));
   assert.equal(files.get("tiếng việt.txt").toString("utf8"), "xin chào ".repeat(50));
   assert.equal(files.get("rong.txt").length, 0);
+});
+
+// ------------------------------------------------------------------ v1.2: bo cong cu TikTok (tt-core.js + hook + background)
+
+const RAW_ITEM = {
+  id: "7428123456789012345", desc: "Mẹo nấu ăn #food #nauan", createTime: 1764300000,
+  author: { uniqueId: "bep.nha", nickname: "Bếp Nhà" },
+  video: {
+    duration: 31, width: 576, height: 1024, codecType: "h264", cover: "https://p16-sign.tiktokcdn.com/c.jpeg",
+    playAddr: "https://v16-webapp-prime.tiktok.com/video/tos/play?x=1",
+    bitrateInfo: [
+      { Bitrate: 600000, CodecType: "h264", PlayAddr: { UrlList: ["https://v16-webapp-prime.tiktok.com/video/tos/low"], Width: 576, Height: 1024, DataSize: 2300000 } },
+      { Bitrate: 1200000, CodecType: "h265_hvc1", PlayAddr: { UrlList: ["https://v16-webapp-prime.tiktok.com/video/tos/high", "javascript:alert(1)"], Width: 1080, Height: 1920, DataSize: 4600000 } },
+    ],
+    subtitleInfos: [{ Url: "https://v16-webapp.tiktok.com/sub.vtt", LanguageCodeName: "vie-VN", Format: "webvtt" }],
+  },
+  music: { playUrl: "https://sf16-ies-music.tiktokcdn.com/m.mp3", title: "nhạc nền", authorName: "Bếp Nhà" },
+  stats: { playCount: 10000, diggCount: 800, commentCount: 100, shareCount: 100, collectCount: 50 },
+  statsV2: { playCount: "12000" },
+  textExtra: [{ hashtagName: "food" }, { hashtagName: "nauan" }],
+};
+
+test("tt-core: rut gon video tu phan hoi TikTok (bitrate cao nhat, chi https, so lieu lon nhat cua stats/statsV2)", () => {
+  const it = core.compactItem(RAW_ITEM);
+  assert.equal(it.author, "bep.nha");
+  assert.deepEqual(it.video.slice(0, 2), ["https://v16-webapp-prime.tiktok.com/video/tos/high", "https://v16-webapp-prime.tiktok.com/video/tos/low"], "bitrate cao truoc");
+  assert.ok(it.video.every((u) => u.startsWith("https://")), "bo javascript:");
+  assert.equal(it.width, 1080);
+  assert.equal(it.codec, "h265_hvc1");
+  assert.equal(it.size, 4600000);
+  assert.equal(it.stats.plays, 12000);
+  assert.deepEqual(it.hashtags, ["food", "nauan"]);
+  assert.equal(it.subtitles[0].lang, "vie-VN");
+  assert.equal(it.music, "https://sf16-ies-music.tiktokcdn.com/m.mp3");
+  assert.equal(core.compactItem({ id: "abc", video: {} }), null);
+  assert.equal(core.compactItem({ id: "7428123456789012345" }), null, "khong co video / anh");
+  // tim trong cau truc long nhau, khong trung
+  const found = core.extractItems({ itemList: [RAW_ITEM, RAW_ITEM], extra: { itemInfo: { itemStruct: { ...RAW_ITEM, id: "7428123456789012346" } } } });
+  assert.deepEqual(found.map((x) => x.id), ["7428123456789012345", "7428123456789012346"]);
+  const html = `<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { "webapp.video-detail": { itemInfo: { itemStruct: RAW_ITEM } } } })}</script>`;
+  assert.equal(core.parseRehydration(html).length, 1);
+  assert.deepEqual(plain(core.parseRehydration("<script id=\"__UNIVERSAL_DATA_FOR_REHYDRATION__\">{hong</script>")), []);
+  assert.equal(core.videoLink(it), "https://www.tiktok.com/@bep.nha/video/7428123456789012345");
+  assert.equal(core.tiktokLink("xem nè https://vt.tiktok.com/ZS123abc/ hay lắm"), "https://vt.tiktok.com/ZS123abc/");
+  assert.equal(core.tiktokLink("https://tiktok.com.evil.net/x"), "");
+  assert.ok(core.sameMedia("https://a.tiktok.com/video/tos/abc/def?sig=1", "https://b.tiktok.com/video/tos/abc/def?sig=2"));
+  assert.ok(!core.sameMedia("https://a.tiktok.com/video/tos/abc", "https://a.tiktok.com/video/tos/xyz"));
+  assert.ok(!core.sameMedia("blob:x", "blob:x"));
+});
+
+test("tt-core: so lieu kenh, CSV chong cong thuc Excel, phu de VTT -> SRT", () => {
+  const mk = (id, plays, t, tags = []) => ({ ...core.compactItem({ ...RAW_ITEM, id, createTime: t, textExtra: tags.map((h) => ({ hashtagName: h })), stats: { playCount: plays, diggCount: plays / 10, commentCount: 0, shareCount: 0 }, statsV2: {} }) });
+  const list = [mk("1000001", 1000, 1764300000, ["a"]), mk("1000002", 2000, 1764386400, ["a", "b"]), mk("1000003", 30000, 1764472800)];
+  const a = core.analytics(list, new Date(0));
+  assert.equal(a.count, 3);
+  assert.equal(a.medianPlays, 2000);
+  assert.equal(a.totalPlays, 33000);
+  assert.deepEqual(a.viral.map((x) => x.id), ["1000003"], ">= 3x trung vi");
+  assert.deepEqual(plain(a.topHashtags[0]), { tag: "a", count: 2 });
+  assert.ok(Math.abs(a.avgER - 10) < 1e-9);
+  assert.equal(core.median([]), 0);
+
+  const evil = { ...list[0], desc: "=HYPERLINK(\"http://x\")", musicTitle: "a,b" };
+  const csv = core.toCSV([evil]);
+  assert.ok(csv.startsWith("\ufeffid,link,"), "BOM cho Excel");
+  assert.ok(csv.includes("\"'=HYPERLINK(\"\"http://x\"\")\""), "chan cong thuc + escape dau ngoac kep");
+  assert.ok(csv.includes(",\"a,b\""));
+
+  const vtt = "WEBVTT\n\nNOTE ghi chu\n\n1\n00:00:01.000 --> 00:00:02.500 align:start\n<c>Xin</c> chào\n\n00:01:02.05 --> 00:01:03.000\ndòng 2\n";
+  assert.equal(core.vttToSrt(vtt), "1\n00:00:01,000 --> 00:00:02,500\nXin chào\n\n2\n00:01:02,050 --> 00:01:03,000\ndòng 2\n");
+  assert.equal(core.vttToSrt("rác"), "");
+});
+
+test("tt-core: loc tu khoa khong dau, bo can bang, thoi gian xem, lich su, cai dat, ten file", () => {
+  const kw = core.parseKeywords("Giảm Cân, cá độ\n x ,giam can");
+  assert.deepEqual(plain(kw), ["giam can", "ca do"], "bo dau, bo trung, bo tu qua ngan");
+  assert.equal(core.matchKeyword("Bí quyết GIẢM CÂN thần tốc", kw), "giam can");
+  assert.equal(core.matchKeyword("Đi chơi", kw), "");
+  assert.equal(core.matchKeyword("bất kỳ", []), "");
+
+  assert.equal(core.BANDS.length, 10);
+  assert.ok(Object.keys(core.PRESETS).length >= 16);
+  for (const k of Object.keys(core.PRESETS)) assert.equal(core.PRESETS[k].g.length, 10, k);
+  assert.deepEqual(plain(core.eqGains("custom", [50, -50, "x", 3])), [12, -12, 0, 3, 0, 0, 0, 0, 0, 0], "gioi han +-12 dB");
+  assert.deepEqual(plain(core.eqGains("khong-co")), plain(core.PRESETS.flat.g));
+  assert.equal(core.preamp([0, 10, 2]), -6);
+  assert.equal(core.preamp([-3, -1]), 0);
+
+  const d = new Date(2026, 10, 28, 10);
+  let w = core.addWatch({}, 30, d);
+  w = core.addWatch(w, 45.4, d);
+  assert.deepEqual(plain(w), { "2026-11-28": 75 });
+  const old = {};
+  for (let i = 1; i <= 40; i++) old[core.dayKey(new Date(2026, 9, i))] = 1;
+  assert.equal(Object.keys(core.addWatch(old, 1, d, 30)).length, 30, "giu 30 ngay");
+  assert.equal(core.fmtDuration(42), "42 giây");
+  assert.equal(core.fmtDuration(3900), "1 giờ 5 phút");
+  assert.equal(core.fmtCount(1234), "1.234");
+  assert.equal(core.fmtCount(1250000), "1,3 Tr");
+  let h = [];
+  for (let i = 0; i < 205; i++) h = core.pushHistory(h, { id: String(1000000 + i) });
+  h = core.pushHistory(h, { id: "1000100" });
+  assert.equal(h.length, 200);
+  assert.equal(h[0].id, "1000100");
+  assert.equal(h.filter((x) => x.id === "1000100").length, 1, "khong trung");
+  assert.equal(core.pushHistory(h, { id: "../x" }), h);
+
+  const s = core.normSettings({ speed: 9, eq: "<script>", boost: "999", kwVideo: 5, limitMin: -3, eqCustom: [99] });
+  assert.equal(s.speed, 4);
+  assert.equal(s.eq, "flat");
+  assert.equal(s.boost, 200);
+  assert.equal(s.kwVideo, "");
+  assert.equal(s.limitMin, 0);
+  assert.equal(s.eqCustom[0], 12);
+  assert.equal(s.limiter, true, "mac dinh bat chong vo tieng");
+  assert.deepEqual(plain(core.normSettings(null)), plain(core.DEFAULT_TT));
+  assert.equal(core.assetName("bep.nha", "7428123456789012345", "mp3", "nhac"), "tiktok_@bep.nha_7428123456789012345_nhac.mp3");
+  assert.equal(core.assetName("../..", "x", "exe"), "tiktok_video.bin", "khong ky tu duong dan / duoi la");
+});
+
+test("tiktok.js: chon video hien tai (ke ca blob:), ma video tu duong dan", () => {
+  const mod = { exports: {} };
+  vm.runInNewContext(TT, { module: mod });
+  const t = mod.exports;
+  assert.equal(t.currentIndex([{ src: "blob:x", paused: false, area: 100 }, { src: "https://a", paused: true, area: 900 }]), 0);
+  assert.equal(t.currentIndex([{ src: "", paused: false, area: 0 }]), -1);
+  assert.equal(t.pageVideoId("/@a/video/7428123456789012345"), "7428123456789012345");
+  assert.equal(t.pageVideoId("/@a/photo/7428123456789012345?lang=vi"), "7428123456789012345");
+  assert.equal(t.pageVideoId("/@a"), "");
+});
+
+test("hook tren TikTok: chuyen phan hoi danh sach video sang tiktok.js (chi doc, khong sua), API khac / trang khac khong", async () => {
+  const body = JSON.stringify({ itemList: [RAW_ITEM] });
+  const page = fakePage(TK, body);
+  const got = [];
+  page.document.addEventListener("tdandanh:items", (e) => got.push(e.detail));
+  const r = await page.window.fetch("/api/post/item_list/?aid=1988&secUid=x");
+  assert.equal(await r.text(), body, "trang van nhan nguyen phan hoi");
+  await page.window.fetch("/api/comment/list/?aid=1988");
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal(got.length, 1);
+  assert.equal(core.extractItems(JSON.parse(got[0]))[0].id, RAW_ITEM.id);
+  const { wantItems } = rules();
+  for (const u of ["/api/item/detail/?itemId=1", "/api/recommend/item_list/?a=1", "/api/search/general/full/?q=a", "https://www.tiktok.com/api/related/item_list/"]) assert.ok(wantItems(TK, u), u);
+  for (const u of ["/api/comment/list/", "/api/user/detail/", "https://evil.com/api/item_list/"]) assert.ok(!wantItems(TK, u), u);
+  assert.ok(!wantItems(IG, "/api/item_list/"), "chi TikTok");
+  const ig = fakePage(IG, body);
+  const none = [];
+  ig.document.addEventListener("tdandanh:items", (e) => none.push(e));
+  await ig.window.fetch("/api/item_list/");
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal(none.length, 0);
+});
+
+test("background.js v1.2: doc phu de chi tu TikTok, ten file nhac / anh, bao TikTok khi tab khac phat tieng", async () => {
+  let onMessage, onUpdated;
+  const calls = [], sent = [], fetched = [];
+  let audible = [];
+  const chrome = {
+    runtime: { onMessage: { addListener: (f) => { onMessage = f; } }, lastError: undefined },
+    downloads: { download: (opts, cb) => { calls.push(opts); cb(calls.length); }, onChanged: { addListener() {} } },
+    tabs: {
+      sendMessage: (id, msg) => sent.push([id, msg]),
+      onUpdated: { addListener: (f) => { onUpdated = f; } },
+      onRemoved: { addListener() {} },
+      query: (q, cb) => cb(q.audible ? audible : [{ id: 7, url: "https://www.tiktok.com/foryou" }]),
+    },
+  };
+  const fetch = async (url) => { fetched.push(url); return new Response("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nhi"); };
+  vm.runInNewContext(BG, { chrome, fetch, AbortController, setTimeout, clearTimeout });
+  const ask = (msg, sender) => new Promise((resolve) => {
+    const sync = onMessage(msg, sender, resolve);
+    if (sync === false) setTimeout(() => resolve(undefined), 10);
+  });
+  const tab = { tab: { id: 7, url: "https://www.tiktok.com/@a/video/1" }, url: "https://www.tiktok.com/@a/video/1" };
+  const ok = await ask({ type: "tt-fetch-text", url: "https://v16-webapp.tiktok.com/sub.vtt" }, tab);
+  assert.equal(ok.ok, true);
+  assert.match(ok.text, /-->/);
+  assert.deepEqual(plain(await ask({ type: "tt-fetch-text", url: "https://evil.com/a.vtt" }, tab)), { ok: false });
+  assert.deepEqual(plain(await ask({ type: "tt-fetch-text", url: "https://v16-webapp.tiktok.com/sub.vtt" }, { tab: { id: 1, url: "https://evil.com/" }, url: "https://evil.com/" })), { ok: false });
+  assert.equal(fetched.length, 1);
+  await ask({ type: "tt-download", url: "https://sf16-ies-music.tiktokcdn.com/m.mp3", filename: "tiktok_@a_1_nhac.mp3" }, tab);
+  await ask({ type: "tt-download", url: "https://p16-sign.tiktokcdn.com/a.webp", filename: "x.exe" }, tab);
+  assert.deepEqual(calls.map((c) => c.filename), ["TikTok/tiktok_@a_1_nhac.mp3", "TikTok/x.exe.mp4"], "chi duoi media an toan");
+
+  audible = [{ id: 3 }]; // tab khac (khong thay dia chi) dang phat tieng
+  onUpdated(3, { audible: true });
+  audible = [{ id: 7, url: "https://www.tiktok.com/foryou" }]; // chi TikTok phat
+  onUpdated(3, { audible: false });
+  onUpdated(3, { title: "x" }); // khong lien quan
+  assert.deepEqual(plain(sent), [[7, { type: "tt-other-audio", playing: true }], [7, { type: "tt-other-audio", playing: false }]]);
 });
