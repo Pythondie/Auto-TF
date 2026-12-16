@@ -60,7 +60,7 @@ const STEPS = [
   },
   {
     title: "Ghim lên thanh công cụ",
-    body: <>Bấm biểu tượng <b>mảnh ghép</b> 🧩 cạnh ô địa chỉ, rồi bấm <b>ghim</b> 📌 cạnh “Ẩn danh”. Biểu tượng mặt nạ sẽ hiện trên thanh công cụ. Bấm vào đó để bật / tắt và xem số lần đã chặn.</>,
+    body: <>Bấm biểu tượng <b>mảnh ghép</b> 🧩 cạnh ô địa chỉ, rồi bấm <b>ghim</b> 📌 cạnh “Ẩn danh”. Biểu tượng mặt nạ sẽ hiện trên thanh công cụ. Bấm vào đó để bật / tắt từng loại.</>,
   },
   {
     title: "Tải lại Instagram / Facebook / TikTok và thử",

@@ -2,7 +2,7 @@
  * Ẩn danh – Website của Trọng Đại · tt-core.js: hàm thuần dùng chung cho các tính năng TikTok (có kiểm thử).
  * Chạy trong content script (ISOLATED), service worker (importScripts) và Node (kiểm thử).
  *  - Rút gọn dữ liệu video từ phản hồi của chính trang TikTok (không gọi máy chủ nào khác).
- *  - Số liệu kênh, xuất CSV, đổi phụ đề WebVTT -> SRT, bộ lọc từ khoá, bộ cân bằng âm 10 dải, thống kê thời gian xem.
+ *  - Số liệu kênh, xuất CSV, đổi phụ đề WebVTT -> SRT, bộ lọc từ khoá, bộ cân bằng âm 10 dải (không lưu gì).
  */
 (function (root) {
   "use strict";
