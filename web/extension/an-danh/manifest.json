@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ẩn danh – Website của Trọng Đại",
   "short_name": "Ẩn danh",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Xem story, tin nhắn IG, FB, TikTok không báo “đã xem”; link sạch, chặn theo dõi; công cụ TikTok. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
