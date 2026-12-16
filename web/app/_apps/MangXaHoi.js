@@ -211,10 +211,19 @@ function Field({ id, label, value, onChange, placeholder, button, busy, inputMod
   );
 }
 
-function AccountTab({ onOpenPost }) {
-  const [platform, setPlatform] = useStoredState("social.platform", "tiktok");
-  const [value, setValue] = useState("");
+function AccountTab({ onOpenPost, initial }) {
+  const [storedPlatform, setPlatform] = useStoredState("social.platform", "tiktok");
+  // Link /mang-xa-hoi?tiktok=ten (vd. tu nut "Xem ẩn danh" cua tien ich): dien san + tra luon 1 lan
+  const [override, setOverride] = useState(initial ? initial.platform : null);
+  const platform = override || storedPlatform;
+  const [value, setValue] = useState(initial ? `@${initial.value}` : "");
   const [state, run, reset] = useSocial();
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!initial || autoRan.current) return;
+    autoRan.current = true;
+    run({ action: "account", platform: initial.platform, value: initial.value });
+  }, [initial, run]);
   const [reels, runReels, resetReels] = useSocial();
   const [view, setView] = useState("posts");
   const submit = (e) => {
@@ -233,7 +242,7 @@ function AccountTab({ onOpenPost }) {
     <div className="flex min-w-0 flex-col gap-3">
       <Panel>
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-2">
-          <Segmented label="Nền tảng" value={platform} onChange={(v) => { setPlatform(v); reset(); resetReels(); }} options={PLATFORMS} />
+          <Segmented label="Nền tảng" value={platform} onChange={(v) => { setOverride(null); setPlatform(v); reset(); resetReels(); }} options={PLATFORMS} />
           <Field id="social-account" label={`Tên tài khoản ${NAME[platform] || ""} hoặc link trang cá nhân`} value={value} onChange={setValue} placeholder={platform === "instagram" ? "VD: @netflix" : "VD: @nasa"} button="Xem" busy={state.status === "loading"} />
         </form>
       </Panel>
@@ -381,8 +390,12 @@ function SearchTab({ onOpenPost }) {
   );
 }
 
-export default function MangXaHoi() {
-  const [tab, setTab] = useStoredState("social.tab", "account");
+/** initialAccount: { platform: "tiktok" | "instagram", value: "ten" } – chi trang /mang-xa-hoi truyen (tu ?tiktok= / ?instagram=). */
+export default function MangXaHoi({ initialAccount = null }) {
+  const [storedTab, setStoredTab] = useStoredState("social.tab", "account");
+  const [tabTouched, setTabTouched] = useState(false);
+  const tab = initialAccount && !tabTouched ? "account" : storedTab;
+  const setTab = useCallback((v) => { setTabTouched(true); setStoredTab(v); }, [setStoredTab]);
   const [enabled, setEnabled] = useState(null);
   const [openReq, setOpenReq] = useState({ url: "", n: 0 });
   useEffect(() => {
@@ -409,7 +422,7 @@ export default function MangXaHoi() {
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
             {/* Giu ca 3 tab trong cay (an bang hidden) -> chuyen tab khong mat ket qua dang xem */}
-            <div hidden={mode !== "account"}><AccountTab onOpenPost={openPost} /></div>
+            <div hidden={mode !== "account"}><AccountTab onOpenPost={openPost} initial={initialAccount} /></div>
             <div hidden={mode !== "post"}><PostTab key={openReq.n} initial={openReq.url} /></div>
             <div hidden={mode !== "search"}><SearchTab onOpenPost={openPost} /></div>
             <p className="px-1 text-[11px] leading-relaxed text-stone-500">
@@ -418,7 +431,7 @@ export default function MangXaHoi() {
             </p>
             <p className="px-1 text-[11px] leading-relaxed text-stone-500">
               🕵️ Xem trên đây là ẩn danh (không dùng tài khoản của bạn). Nút “Mở” sang TikTok / Instagram thì có thể tính là bạn xem nếu đang đăng nhập.
-              Muốn xem story Instagram / Facebook ẩn danh:{" "}
+              Muốn xem story Instagram / Facebook / TikTok ẩn danh hoặc tải video TikTok không logo:{" "}
               <Link href="/an-danh" prefetch={false} className="text-accent-300 underline-offset-2 hover:underline">tải tiện ích Ẩn danh</Link>.
             </p>
           </div>

@@ -2,31 +2,82 @@
   "manifest_version": 3,
   "name": "Ẩn danh – Website của Trọng Đại",
   "short_name": "Ẩn danh",
-  "version": "1.0.0",
-  "description": "Xem story Instagram và Facebook mà không gửi báo “đã xem”. Không thu thập dữ liệu, không có máy chủ.",
+  "version": "1.1.0",
+  "description": "Xem story Instagram, Facebook, TikTok không báo “đã xem”; tải video TikTok không logo. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
-  "permissions": ["storage"],
-  "host_permissions": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
+  "permissions": [
+    "storage",
+    "downloads",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://*.instagram.com/*",
+    "https://*.facebook.com/*",
+    "https://*.tiktok.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
-      "js": ["hook.js"],
+      "matches": [
+        "https://*.instagram.com/*",
+        "https://*.facebook.com/*",
+        "https://www.tiktok.com/*"
+      ],
+      "js": [
+        "hook.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": false
     },
     {
-      "matches": ["https://*.instagram.com/*", "https://*.facebook.com/*"],
-      "js": ["bridge.js"],
+      "matches": [
+        "https://*.instagram.com/*",
+        "https://*.facebook.com/*",
+        "https://www.tiktok.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
       "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/*"
+      ],
+      "js": [
+        "tiktok.js"
+      ],
+      "run_at": "document_idle",
       "all_frames": false
     }
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "tiktok_referer",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
   "action": {
     "default_title": "Ẩn danh",
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
   },
-  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
 }
