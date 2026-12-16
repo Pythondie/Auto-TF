@@ -2,8 +2,8 @@
  * Ẩn danh – Website của Trọng Đại · bridge.js (world ISOLATED, document_start; Instagram / Facebook / TikTok).
  * Cầu nối giữa cài đặt trong popup (chrome.storage) và hook.js chạy trong trang:
  *  - gửi cấu hình bật / tắt cho hook.js (cả khi bạn đổi trong popup lúc đang mở trang);
- *  - mỗi lần hook.js chặn 1 yêu cầu "đã xem": tăng bộ đếm (lưu trên máy) + hiện thông báo nhỏ (nếu bật).
- * Không gửi gì ra ngoài.
+ *  - mỗi lần hook.js chặn 1 yêu cầu "đã xem": hiện thông báo nhỏ (nếu bật) rồi tự biến mất.
+ * Ẩn danh đúng nghĩa: KHÔNG đếm, KHÔNG ghi lại đã chặn gì / lúc nào – chỉ nhớ cài đặt. Không gửi gì ra ngoài.
  */
 /* global chrome */
 (function () {
@@ -61,20 +61,12 @@
       return;
     }
     if (!NAMES[rule]) return;
-    chrome.storage.local.get({ count: 0, byRule: {} }, function (v) {
-      var by = v.byRule && typeof v.byRule === "object" ? v.byRule : {};
-      by[rule] = Date.now();
-      chrome.storage.local.set({ count: (Number(v.count) || 0) + 1, lastAt: Date.now(), lastRule: rule, byRule: by });
-    });
     if (cfg.toast) toast("🕵️ Ẩn danh: đã chặn báo “đã xem” " + NAMES[rule]);
   });
 
   // Báo "đã xem" tin nhắn nằm lẫn trong 1 gói với việc khác -> không chặn (kẻo hỏng Messenger) nhưng nói thật cho bạn biết
   document.addEventListener("tdandanh:leak", function (e) {
     var site = e.detail === "instagram" ? "Instagram" : "Messenger";
-    chrome.storage.local.get({ leaks: 0 }, function (v) {
-      chrome.storage.local.set({ leaks: (Number(v.leaks) || 0) + 1, leakAt: Date.now() });
-    });
     lastToast = 0;
     toast("⚠️ Ẩn danh: 1 báo “đã xem” tin nhắn " + site + " đi kèm việc khác nên KHÔNG chặn được – người gửi có thể thấy");
   });

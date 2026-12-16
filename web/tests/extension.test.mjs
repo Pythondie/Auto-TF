@@ -407,31 +407,19 @@ test("tt-core: loc tu khoa khong dau, bo can bang, thoi gian xem, lich su, cai d
   assert.equal(core.preamp([0, 10, 2]), -6);
   assert.equal(core.preamp([-3, -1]), 0);
 
-  const d = new Date(2026, 10, 28, 10);
-  let w = core.addWatch({}, 30, d);
-  w = core.addWatch(w, 45.4, d);
-  assert.deepEqual(plain(w), { "2026-11-28": 75 });
-  const old = {};
-  for (let i = 1; i <= 40; i++) old[core.dayKey(new Date(2026, 9, i))] = 1;
-  assert.equal(Object.keys(core.addWatch(old, 1, d, 30)).length, 30, "giu 30 ngay");
+  assert.equal(core.dayKey(new Date(2026, 10, 8, 10)), "2026-11-08");
+  assert.equal(core.addWatch, undefined, "khong dem thoi gian xem");
+  assert.equal(core.pushHistory, undefined, "khong ghi lich su xem");
   assert.equal(core.fmtDuration(42), "42 giây");
   assert.equal(core.fmtDuration(3900), "1 giờ 5 phút");
   assert.equal(core.fmtCount(1234), "1.234");
   assert.equal(core.fmtCount(1250000), "1,3 Tr");
-  let h = [];
-  for (let i = 0; i < 205; i++) h = core.pushHistory(h, { id: String(1000000 + i) });
-  h = core.pushHistory(h, { id: "1000100" });
-  assert.equal(h.length, 200);
-  assert.equal(h[0].id, "1000100");
-  assert.equal(h.filter((x) => x.id === "1000100").length, 1, "khong trung");
-  assert.equal(core.pushHistory(h, { id: "../x" }), h);
-
-  const s = core.normSettings({ speed: 9, eq: "<script>", boost: "999", kwVideo: 5, limitMin: -3, eqCustom: [99] });
+  const s = core.normSettings({ speed: 9, eq: "<script>", boost: "999", kwVideo: 5, timer: true, limitMin: 30, eqCustom: [99] });
   assert.equal(s.speed, 4);
   assert.equal(s.eq, "flat");
   assert.equal(s.boost, 200);
   assert.equal(s.kwVideo, "");
-  assert.equal(s.limitMin, 0);
+  assert.equal("timer" in s || "limitMin" in s, false, "bo cai dat dem thoi gian cu");
   assert.equal(s.eqCustom[0], 12);
   assert.equal(s.limiter, true, "mac dinh bat chong vo tieng");
   assert.deepEqual(plain(core.normSettings(null)), plain(core.DEFAULT_TT));
@@ -693,4 +681,36 @@ test("popup v1.3.1: moi cong tac co o tuong ung; nut Tai video / Cong cu trong p
   assert.deepEqual(m.commands["tt-tools"].suggested_key, { default: "Alt+Shift+T" });
   assert.ok(Object.keys(m.commands).length <= 4, "Chrome cho toi da 4 phim tat goi y");
   assert.match(TT, /cfg\.ttButtons && cfg\.ttDownload/, "nut Tai video noi chi hien khi bat ttButtons");
+});
+
+test("khong luu dau vet: khong file nao ghi chrome.storage.local; khong tab Thoi gian / lich su; popup khong bo dem", () => {
+  const dir = new URL("../extension/an-danh/", import.meta.url);
+  for (const f of ["bridge.js", "hook.js", "tiktok.js", "tt-core.js", "popup.js", "background.js"]) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    assert.doesNotMatch(src, /storage\.local\.(set|get)\b/, f + " khong doc / ghi storage.local");
+    assert.doesNotMatch(src, /ttWatch|ttHistory|byRule|leakAt/, f);
+  }
+  const tt = readFileSync(new URL("tiktok.js", dir), "utf8");
+  assert.doesNotMatch(tt, /\["time", "Thời gian"\]|renderTime|tickWatch/);
+  const html = readFileSync(new URL("popup.html", dir), "utf8");
+  assert.doesNotMatch(html, /id="(count|byRule|leaks|watch|reset)"/);
+  assert.match(html, /Không lưu dấu vết/);
+});
+
+test("background: khoi dong -> xoa sach du lieu cu trong storage.local, bo cai dat timer / limitMin, giu cai dat khac", () => {
+  let cleared = 0;
+  const sync = { tt: { speed: 2, timer: true, limitMin: 30 } };
+  const chrome = {
+    runtime: { onMessage: { addListener() {} }, onStartup: { addListener() {} }, onInstalled: { addListener() {} }, lastError: undefined },
+    downloads: { onChanged: { addListener() {} } },
+    tabs: { onUpdated: { addListener() {} }, onRemoved: { addListener() {} } },
+    storage: {
+      local: { clear: (cb) => { cleared++; cb && cb(); } },
+      sync: { get: (d, cb) => cb({ ...d, ...sync }), set: (o) => Object.assign(sync, o) },
+      onChanged: { addListener() {} },
+    },
+  };
+  vm.runInNewContext(BG, { chrome });
+  assert.equal(cleared, 1);
+  assert.deepEqual(plain(sync.tt), { speed: 2 });
 });

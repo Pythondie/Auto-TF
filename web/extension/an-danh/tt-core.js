@@ -164,7 +164,7 @@
   var DEFAULT_TT = {
     speed: 1, pip: false, clean: false, autoPause: false,
     eq: "flat", eqCustom: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], boost: 100, limiter: true, d8: false,
-    kwVideo: "", kwComment: "", timer: true, limitMin: 0,
+    kwVideo: "", kwComment: "",
   };
 
   /** Chuẩn hoá cài đặt (dữ liệu cũ / sai kiểu -> mặc định; giới hạn khoảng an toàn). */
@@ -183,8 +183,6 @@
     o.d8 = r.d8 === true;
     o.kwVideo = typeof r.kwVideo === "string" ? r.kwVideo.slice(0, 2000) : "";
     o.kwComment = typeof r.kwComment === "string" ? r.kwComment.slice(0, 2000) : "";
-    o.timer = r.timer !== false;
-    o.limitMin = Math.round(clamp(r.limitMin, 0, 1440, 0));
     return o;
   }
 
@@ -352,21 +350,11 @@
     return mx > 0 ? -Math.round(mx * 6) / 10 : 0;
   }
 
-  // ------------------------------------------------------------------ thống kê thời gian xem
+  // ------------------------------------------------------------------ định dạng (không lưu gì)
 
   function dayKey(d) {
     var p = function (n) { return (n < 10 ? "0" : "") + n; };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
-  }
-
-  /** Cộng giây xem vào ngày hiện tại, giữ tối đa `keep` ngày gần nhất. Trả bản mới (không sửa bản cũ). */
-  function addWatch(stats, seconds, now, keep) {
-    var out = {};
-    var key = dayKey(now instanceof Date ? now : new Date());
-    var keys = Object.keys(stats || {}).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().reverse().slice(0, (keep || 30) - 1);
-    keys.forEach(function (k) { out[k] = num(stats[k]); });
-    out[key] = num((stats || {})[key]) + Math.max(0, Math.round(seconds));
-    return out;
   }
 
   /** "1 giờ 5 phút" / "12 phút" / "40 giây". */
@@ -388,20 +376,13 @@
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   }
 
-  /** Thêm 1 video vào lịch sử xem (mới nhất đầu, không trùng, tối đa `max`). */
-  function pushHistory(list, entry, max) {
-    if (!entry || !isId(entry.id)) return list || [];
-    var out = [entry].concat((list || []).filter(function (x) { return x && x.id !== entry.id; }));
-    return out.slice(0, max || 200);
-  }
-
   var api = {
     compactItem: compactItem, extractItems: extractItems, parseRehydration: parseRehydration, tiktokLink: tiktokLink,
     videoLink: videoLink, sameMedia: sameMedia, assetName: assetName, SPEEDS: SPEEDS, DEFAULT_TT: DEFAULT_TT, normSettings: normSettings,
     median: median, er: er, analytics: analytics, toCSV: toCSV, vttToSrt: vttToSrt,
     parseKeywords: parseKeywords, matchKeyword: matchKeyword, fold: fold,
     BANDS: BANDS, PRESETS: PRESETS, eqGains: eqGains, preamp: preamp,
-    dayKey: dayKey, addWatch: addWatch, fmtDuration: fmtDuration, fmtCount: fmtCount, pushHistory: pushHistory,
+    dayKey: dayKey, fmtDuration: fmtDuration, fmtCount: fmtCount,
   };
   if (typeof module === "object" && module && module.exports) module.exports = api;
   else root.TDTT = api;

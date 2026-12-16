@@ -4,8 +4,6 @@ body { margin: 0; width: 300px; padding: 14px; background: #000; color: #fff; fo
 header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 h1 { margin: 0; font-size: 16px; font-weight: 600; }
 .muted { margin: 0; color: #a8a29e; font-size: 11px; }
-.stat { display: flex; flex-direction: column; padding: 10px 12px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(255,255,255,.04); }
-.stat strong { font: 600 24px/1.1 "JetBrains Mono", ui-monospace, monospace; }
 section { margin-bottom: 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 2px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: pointer; }
 .row input { width: 34px; height: 20px; appearance: none; border-radius: 999px; background: #44403c; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
@@ -22,9 +20,6 @@ button:hover { color: #fff; }
 .master span { display: flex; flex-direction: column; gap: 2px; }
 .master.off { border-color: #b91c1c; background: rgba(185,28,28,.15); }
 .beta { font-style: normal; font-size: 10px; padding: 1px 5px; border-radius: 999px; background: #44403c; color: #fde68a; }
-.rules { margin: 6px 0 0; padding: 0; list-style: none; font-size: 11px; color: #a8a29e; }
-.rules li { display: flex; justify-content: space-between; gap: 8px; }
-.warn { margin-top: 6px; color: #fca5a5; font-size: 11px; }
 .tt { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(255,255,255,.04); }
 .tt[hidden] { display: none; }
 .tt p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -35,3 +30,4 @@ button.big:disabled { opacity: .45; cursor: not-allowed; }
 button.big.wide { width: 100%; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); }
 button.big.wide:hover { color: #fff; background: rgba(255,255,255,.08); }
 button.big:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.trace { margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(22,163,74,.45); border-radius: 12px; background: rgba(22,163,74,.08); color: #d6d3d1; font-size: 11px; }

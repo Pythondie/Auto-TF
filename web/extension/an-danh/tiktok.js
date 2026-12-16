@@ -6,7 +6,8 @@
  *  - "🕵️ Xem ẩn danh" trên trang cá nhân: mở hồ sơ đó ở trang Tra cứu TikTok của website (không dùng tài khoản của bạn).
  *  - "⚙ Công cụ": tốc độ 0,25–4×, phát nền, hình trong hình, chụp khung hình, chế độ sạch, bộ cân bằng 10 dải + tăng âm
  *    lượng 200% + chống vỡ tiếng + 8D, lọc từ khoá (video + bình luận), thông tin video, tải nhạc / ảnh / phụ đề .srt,
- *    số liệu kênh + xuất CSV / JSON, thời gian xem + lịch sử xem (lưu trên máy), tự dừng khi tab khác phát tiếng.
+ *    số liệu kênh + xuất CSV / JSON, tự dừng khi tab khác phát tiếng.
+ *  Ẩn danh đúng nghĩa: KHÔNG đếm thời gian xem, KHÔNG ghi lịch sử xem, KHÔNG lưu bộ đếm nào – chỉ nhớ cài đặt.
  * Dữ liệu video lấy từ chính phản hồi trang TikTok đã tải (hook.js chuyển sang) – không gọi máy chủ nào khác.
  * Không đọc tin nhắn / mật khẩu, không gửi dữ liệu đi đâu.
  */
@@ -334,7 +335,7 @@
     toastEl = h("div", { class: "t", role: "status", hidden: true });
     body = h("div", { class: "b" });
     var tabs = h("div", { class: "tabs", role: "tablist" });
-    [["play", "Phát"], ["audio", "Âm thanh"], ["video", "Video"], ["channel", "Kênh"], ["filter", "Lọc"], ["time", "Thời gian"]].forEach(function (t) {
+    [["play", "Phát"], ["audio", "Âm thanh"], ["video", "Video"], ["channel", "Kênh"], ["filter", "Lọc"]].forEach(function (t) {
       tabs.appendChild(h("button", { type: "button", role: "tab", "data-tab": t[0], text: t[1], onclick: function () { tab = t[0]; render(true); } }));
     });
     panel = h("div", { class: "p", role: "dialog", "aria-label": "Công cụ TikTok", hidden: true }, [
@@ -396,7 +397,7 @@
     var typing = root.activeElement && root.activeElement.closest && root.activeElement.closest(".b");
     if (typing && !force) return; // đang gõ / kéo trong bảng -> không vẽ lại kẻo mất chữ
     body.textContent = "";
-    var fn = { play: renderPlay, audio: renderAudio, video: renderVideo, channel: renderChannel, filter: renderFilter, time: renderTime }[tab];
+    var fn = { play: renderPlay, audio: renderAudio, video: renderVideo, channel: renderChannel, filter: renderFilter }[tab];
     (fn || renderPlay)().forEach(function (n) { if (n) body.appendChild(n); });
   }
 
@@ -560,37 +561,8 @@
         kc.blur();
         toast("Đã lưu bộ lọc (" + T.parseKeywords(kv.value).length + " từ cho video, " + T.parseKeywords(kc.value).length + " từ cho bình luận).");
       })]),
-      h("p", { class: "m", text: "Không phân biệt dấu / hoa thường. Đã ẩn trên trang này: " + hiddenCount.video + " video, " + hiddenCount.comment + " bình luận." }),
+      h("p", { class: "m", text: "Không phân biệt dấu / hoa thường. Chỉ ẩn trên màn hình, không đếm, không ghi lại." }),
     ];
-  }
-
-  // ---- tab Thời gian
-  function renderTime() {
-    var out = [check("Đếm thời gian xem", cfg.tt.timer, function (v) { setTT("timer", v); })];
-    var today = (watchStats[T.dayKey(new Date())] || 0) + pendingSec;
-    var week = 0;
-    for (var i = 0; i < 7; i++) week += watchStats[T.dayKey(new Date(Date.now() - i * 864e5))] || 0;
-    week += pendingSec;
-    out.push(dl([["Hôm nay", T.fmtDuration(today)], ["7 ngày", T.fmtDuration(week)]]));
-    out.push(h("label", { class: "c" }, [h("span", { text: "Nhắc khi xem quá (phút/ngày, 0 = tắt)" }), h("input", {
-      type: "number", min: "0", max: "1440", step: "5", value: String(cfg.tt.limitMin), style: "width:80px",
-      onchange: function (e) { setTT("limitMin", Number(e.target.value)); },
-    })]));
-    out.push(h("h3", { text: "Lịch sử xem (" + history.length + "/200, lưu trên máy)" }));
-    if (history.length) {
-      out.push(h("ol", {}, history.slice(0, 15).map(function (x) {
-        return h("li", {}, [h("a", { href: T.videoLink(x), text: (x.author ? "@" + x.author + ": " : "") + (x.desc || x.id).slice(0, 50) })]);
-      })));
-    } else out.push(h("p", { class: "m", text: "Chưa có. Video xem trên 3 giây sẽ được ghi lại." }));
-    out.push(h("div", { class: "row" }, [
-      btn("Xuất lịch sử", function () { saveText(JSON.stringify(history, null, 2), "tiktok_lich-su_" + T.dayKey(new Date()) + ".json", "application/json"); }, !history.length),
-      btn("Xoá lịch sử", function () {
-        history = [];
-        chrome.storage.local.set({ ttHistory: [] });
-        render(true);
-      }, !history.length),
-    ]));
-    return out;
   }
 
   // ------------------------------------------------------------------ hành động
@@ -938,7 +910,6 @@
 
   // ------------------------------------------------------------------ bộ lọc từ khoá
 
-  var hiddenCount = { video: 0, comment: 0 };
   var VIDEO_BOX = "[data-e2e='recommend-list-item-container'],[class*='DivItemContainer'],[data-e2e='user-post-item'],[data-e2e='search_top-item'],[data-e2e='search_video-item']";
   var COMMENT_BOX = "[class*='DivCommentItemContainer'],[class*='DivCommentObjectWrapper']";
 
@@ -948,10 +919,8 @@
     var marked = document.querySelectorAll("[data-td-hide='1']");
     if (!kv.length && !kc.length) {
       for (var m = 0; m < marked.length; m++) marked[m].removeAttribute("data-td-hide");
-      hiddenCount = { video: 0, comment: 0 };
       return;
     }
-    var count = { video: 0, comment: 0 };
     var cur = current();
     var skip = false;
     var scan = function (sel, kws, kind) {
@@ -968,70 +937,13 @@
             }
             el.setAttribute("data-td-hide", "1");
           }
-          count[kind]++;
         } else if (el.getAttribute("data-td-hide") === "1") el.removeAttribute("data-td-hide");
       }
     };
     scan(VIDEO_BOX, kv, "video");
     scan(COMMENT_BOX, kc, "comment");
-    hiddenCount = count;
     if (skip) go(1);
   }
-
-  // ------------------------------------------------------------------ thời gian xem + lịch sử (chrome.storage.local, trên máy)
-
-  var watchStats = {};
-  var history = [];
-  var pendingSec = 0;
-  var lastFlush = Date.now();
-  var curId = "";
-  var curSec = 0;
-  var curLogged = false;
-  var lastRemind = 0;
-
-  chrome.storage.local.get({ ttWatch: {}, ttHistory: [] }, function (v) {
-    watchStats = v.ttWatch && typeof v.ttWatch === "object" ? v.ttWatch : {};
-    history = Array.isArray(v.ttHistory) ? v.ttHistory : [];
-  });
-
-  function flushWatch(force) {
-    if (!pendingSec && !force) return;
-    var add = pendingSec;
-    pendingSec = 0;
-    lastFlush = Date.now();
-    watchStats = T.addWatch(watchStats, add, new Date(), 30);
-    chrome.storage.local.set({ ttWatch: watchStats, ttHistory: history });
-  }
-
-  function tickWatch() {
-    if (!cfg.tt.timer) return;
-    var v = current();
-    if (!v || v.paused || v.el.ended || v.el.readyState < 3) return;
-    if (document.visibilityState !== "visible" && !cfg.ttBgPlay) return;
-    pendingSec++;
-    var it = itemFor(v);
-    var id = it ? it.id : identify(location.pathname, linksNear(v.el)).id || pageVideoId(location.pathname);
-    if (id !== curId) {
-      curId = id;
-      curSec = 0;
-      curLogged = false;
-    }
-    curSec++;
-    if (id && !curLogged && curSec >= 3) {
-      curLogged = true;
-      history = T.pushHistory(history, { id: id, author: it ? it.author : "", desc: it ? it.desc.slice(0, 120) : "", at: Date.now() }, 200);
-    }
-    if (Date.now() - lastFlush > 15000) flushWatch();
-    var limit = cfg.tt.limitMin * 60;
-    if (limit > 0 && Date.now() - lastRemind > 600000) {
-      var today = (watchStats[T.dayKey(new Date())] || 0) + pendingSec;
-      if (today >= limit) {
-        lastRemind = Date.now();
-        toast("⏰ Hôm nay bạn đã xem TikTok " + T.fmtDuration(today) + " (mức đặt: " + cfg.tt.limitMin + " phút). Nghỉ mắt chút nhé!", 9000);
-      }
-    }
-  }
-  window.addEventListener("pagehide", function () { flushWatch(); });
 
   // ------------------------------------------------------------------ tự dừng khi tab khác phát tiếng
 
@@ -1105,11 +1017,10 @@
   }, 500);
   setInterval(function () {
     refresh();
-    tickWatch();
     runFilter();
   }, 1000);
   setInterval(function () {
-    if (tab === "video" || tab === "channel" || tab === "time") render();
+    if (tab === "video" || tab === "channel") render();
   }, 3000);
 
   chrome.storage.sync.get({ ttDownload: true, ttButtons: false, ttAudio: false, ttBgPlay: false, tt: {} }, function (v) {
