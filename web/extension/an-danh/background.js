@@ -4,6 +4,7 @@
  *     (video / nhạc / ảnh từ máy chủ của TikTok, kèm cookie của trình duyệt; rules.json thêm Referer TikTok cần).
  *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.
  *  3. Tự dừng TikTok khi tab khác phát tiếng (chỉ biết tab nào "đang phát tiếng", không đọc nội dung / địa chỉ tab khác).
+ *  4. Phím tắt Alt+Shift+A tạm tắt / bật lại Ẩn danh (biểu tượng hiện "TẮT"); bật / tắt bộ chặn theo dõi (trackers.json).
  * Chỉ nhận yêu cầu từ trang TikTok, chỉ tải từ tên miền TikTok. Không gửi dữ liệu đi đâu.
  */
 /* global chrome */
@@ -89,4 +90,36 @@ if (chrome.tabs && chrome.tabs.onUpdated && chrome.tabs.onRemoved) {
     if (change && "audible" in change) checkAudio();
   });
   chrome.tabs.onRemoved.addListener(checkAudio);
+}
+
+// ------------------------------------------------------------------ tạm tắt (phím tắt Alt+Shift+A) + chặn theo dõi
+// Biểu tượng hiện chữ "TẮT" khi đang tạm tắt -> luôn biết mình có đang ẩn danh hay không.
+function syncState() {
+  chrome.storage.sync.get({ paused: false, blockTrackers: false }, function (v) {
+    if (chrome.runtime.lastError) return;
+    if (chrome.action && chrome.action.setBadgeText) {
+      chrome.action.setBadgeText({ text: v.paused ? "TẮT" : "" });
+      if (chrome.action.setBadgeBackgroundColor) chrome.action.setBadgeBackgroundColor({ color: "#b91c1c" });
+    }
+    var dnr = chrome.declarativeNetRequest;
+    if (dnr && dnr.updateEnabledRulesets) {
+      var on = v.blockTrackers === true && v.paused !== true;
+      dnr.updateEnabledRulesets(on ? { enableRulesetIds: ["trackers"] } : { disableRulesetIds: ["trackers"] }, function () { return chrome.runtime.lastError; });
+    }
+  });
+}
+
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener(function (changes, area) {
+    if (area === "sync" && (changes.paused || changes.blockTrackers)) syncState();
+  });
+  if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(syncState);
+  if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(syncState);
+}
+
+if (chrome.commands && chrome.commands.onCommand) {
+  chrome.commands.onCommand.addListener(function (cmd) {
+    if (cmd !== "toggle-anon") return;
+    chrome.storage.sync.get({ paused: false }, function (v) { chrome.storage.sync.set({ paused: !v.paused }); });
+  });
 }

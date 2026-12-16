@@ -18,3 +18,10 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 a { color: #93c5fd; }
 button { background: transparent; color: #a8a29e; border: 1px solid rgba(255,255,255,.15); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 button:hover { color: #fff; }
+.master { margin-bottom: 10px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; }
+.master span { display: flex; flex-direction: column; gap: 2px; }
+.master.off { border-color: #b91c1c; background: rgba(185,28,28,.15); }
+.beta { font-style: normal; font-size: 10px; padding: 1px 5px; border-radius: 999px; background: #44403c; color: #fde68a; }
+.rules { margin: 6px 0 0; padding: 0; list-style: none; font-size: 11px; color: #a8a29e; }
+.rules li { display: flex; justify-content: space-between; gap: 8px; }
+.warn { margin-top: 6px; color: #fca5a5; font-size: 11px; }

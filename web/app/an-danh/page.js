@@ -3,7 +3,7 @@
 // Noi dung that render tu may chu (khong can JS). Phien ban / quyen doc thang tu manifest.json (khong ghi tay -> khong lech).
 // File tai ve: /tai-ve/an-danh-trongdai.zip (dong goi luc build tu web/extension/an-danh).
 import Link from "next/link";
-import { Download, EyeOff, ShieldCheck, Video } from "lucide-react";
+import { Download, EyeOff, Lock, ShieldCheck, Video } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import { Faq } from "../_components/tools/ToolPage";
@@ -68,6 +68,14 @@ const STEPS = [
   },
 ];
 
+// Bảo vệ thêm (v1.3). Tin nhắn ghi rõ Beta + giới hạn mã hoá đầu cuối: không hứa điều chưa kiểm chứng.
+const PRIVACY = [
+  { title: "Tin nhắn không báo “đã xem” (Beta)", body: <>Bật trong biểu tượng mặt nạ: mở tin nhắn trên <b>messenger.com</b>, <b>facebook.com</b> hoặc <b>instagram.com</b> mà không gửi báo “đã xem” (và “đang nhập” nếu trang gửi theo cách tiện ích nhận ra). Tiện ích chỉ giữ lại gói tin <b>chỉ</b> chứa báo đã xem; gói nào lẫn với việc khác thì vẫn gửi để Messenger không bị hỏng, và báo cho bạn biết. <b>Chưa chặn được</b> ở cuộc trò chuyện mã hoá đầu cuối (có biểu tượng ổ khoá).</> },
+  { title: "Hỏi lại trước khi lộ tên", body: <>Đang xem story ẩn danh mà lỡ tay thả tim, thả cảm xúc hay gửi trả lời thì người đăng sẽ thấy tên bạn. Tiện ích hỏi lại trước khi gửi; bấm <b>Huỷ</b> là không có gì được gửi đi.</> },
+  { title: "Link sạch", body: <>Bấm link trên Facebook / Instagram sẽ mở thẳng trang đích, không đi vòng qua <code className="font-mono">l.facebook.com</code> để bị ghi lại. Mã theo dõi (<code className="font-mono">fbclid</code>, <code className="font-mono">igsh</code>, <code className="font-mono">_t</code>, <code className="font-mono">_r</code>, <code className="font-mono">utm_…</code>) được bỏ khi bấm và khi sao chép link, nên người nhận không biết link đến từ tài khoản nào.</> },
+  { title: "Tạm tắt 1 phím, chặn theo dõi", body: <>Nhấn <b>Alt+Shift+A</b> (hoặc công tắc tổng trong biểu tượng mặt nạ) để tạm tắt / bật lại. Khi đang tắt, biểu tượng hiện chữ <b>TẮT</b>, nên lúc nào bạn cũng biết mình có đang ẩn danh hay không. Tuỳ chọn <b>Chặn gửi dữ liệu theo dõi hành vi</b> (Beta) chặn các địa chỉ ghi nhật ký hành vi của TikTok, Facebook, Instagram.</> },
+];
+
 const TIKTOK = [
   { title: "Xem story TikTok ẩn danh", body: <>Khi bạn xem story trên tiktok.com, trang gửi yêu cầu <code className="font-mono">story/view</code> để ghi tên bạn vào danh sách người xem. Tiện ích chặn yêu cầu đó (và cả thống kê lượt xem video, có thể tắt trong biểu tượng mặt nạ). Thả tim, bình luận, theo dõi vẫn hoạt động bình thường.</> },
   { title: "Tải video 1 chạm, không logo", body: <>Đang xem video nào thì bấm <b>⬇ Tải video</b> ở góc dưới bên trái. File <code className="font-mono">tiktok_@tênkênh_mãvideo.mp4</code> được lưu vào thư mục <b>Tải xuống</b> (hoặc Tải xuống / TikTok). Đây là bản gốc của trình phát web, không chèn logo TikTok, tải thẳng từ máy chủ video của TikTok về máy bạn, không qua máy chủ nào khác.</> },
@@ -86,13 +94,16 @@ const ERRORS = [
   { q: "Mở trình duyệt hiện cảnh báo tắt tiện ích ở chế độ nhà phát triển", a: "Một số bản Chrome nhắc mỗi lần mở với tiện ích cài theo cách này. Bấm Giữ lại / đóng thông báo; tiện ích vẫn chạy bình thường." },
   { q: "Bấm “Tải video” trên TikTok báo không tải được", a: "Bấm vào video để mở ở trang riêng (tiktok.com/@kênh/video/…), cho video phát vài giây rồi bấm lại. Bài dạng ảnh (slideshow), video riêng tư hoặc đang phát trực tiếp chưa tải được. Nếu lần nào cũng lỗi, có thể TikTok vừa đổi cách phát: quay lại trang này tải bản mới." },
   { q: "Cập nhật lên bản mới thì trình duyệt hỏi thêm quyền", a: "Bản 1.1 thêm TikTok nên cần quyền trên tiktok.com và quyền Tải xuống (để lưu video). Đó là toàn bộ quyền mới; tiện ích vẫn không đọc mật khẩu, không gửi dữ liệu đi đâu." },
-  { q: "Bản 1.2 hỏi thêm quyền trên tiktokcdn.com", a: "tiktokcdn.com là máy chủ chứa video, nhạc, ảnh và phụ đề của chính TikTok. Tiện ích cần quyền này để tải nhạc / ảnh / phụ đề và để chụp khung hình, chỉnh âm thanh trên video. Không có quyền nào khác được thêm." },
+  { q: "Bản mới hỏi thêm quyền trên tiktokcdn.com, tiktokv.com, messenger.com", a: "Bản 1.2 thêm tiktokcdn.com, máy chủ chứa video, nhạc, ảnh, phụ đề của TikTok, để tải nhạc / ảnh / phụ đề, chụp khung hình và chỉnh âm thanh. Bản 1.3 thêm messenger.com để chặn báo “đã xem” tin nhắn, và tiktokv.com để chặn gửi dữ liệu theo dõi của TikTok (chỉ khi bạn bật). Tất cả đều là tên miền của chính Meta / TikTok; tiện ích vẫn không gửi dữ liệu đi đâu." },
   { q: "Bật “Âm thanh nâng cao” thì video bị mất tiếng hoặc không phát", a: "Tải lại trang (F5) sau khi bật. Nếu vẫn lỗi, tắt công tắc này trong biểu tượng mặt nạ rồi F5: video sẽ phát như bình thường. Các tính năng khác (tốc độ, phát nền, tải video…) không cần công tắc này." },
   { q: "Tab Video / Kênh báo chưa có số liệu", a: "Số liệu lấy từ chính dữ liệu trang TikTok đã tải về máy bạn. Cuộn sang video khác rồi quay lại, hoặc ở trang cá nhân hãy cuộn xuống danh sách video để TikTok tải thêm; tiện ích không gọi máy chủ nào khác để lấy." },
+  { q: "Bật “Tin nhắn không báo đã xem” thì Messenger / Instagram lỗi, không tải tin mới", a: "Tắt công tắc tin nhắn (Beta) trong biểu tượng mặt nạ rồi tải lại trang (F5). Cách Meta gửi tin nhắn thay đổi thường xuyên; hãy quay lại trang này tải bản mới." },
+  { q: "Biểu tượng mặt nạ hiện chữ “TẮT”", a: "Ẩn danh đang tạm tắt (có thể bạn lỡ nhấn Alt+Shift+A). Nhấn lại Alt+Shift+A hoặc bật công tắc tổng trong biểu tượng mặt nạ." },
   { q: "Tiện ích bị tắt sau khi khởi động lại máy", a: "Thường do thư mục đã bị xoá hoặc di chuyển. Đặt lại thư mục vào chỗ cố định rồi làm lại bước 6." },
 ];
 
 const FAQ = [
+  { q: "Có xem tin nhắn mà không hiện “đã xem” được không?", a: "Có, ở dạng Beta (tắt sẵn, bật trong biểu tượng mặt nạ) cho cuộc trò chuyện thường và nhóm trên messenger.com, facebook.com, instagram.com. Cuộc trò chuyện mã hoá đầu cuối (có ổ khoá) gửi báo đã xem ở dạng mã hoá nên tiện ích chưa chặn được. Bạn trả lời tin nhắn thì người kia vẫn biết bạn đã đọc. Muốn chắc chắn, hãy xem bộ đếm “tin nhắn Messenger” trong biểu tượng mặt nạ có tăng không." },
   { q: "Tiện ích có miễn phí không?", a: "Có, hoàn toàn miễn phí. Không có quảng cáo, không cần tài khoản, không có bản trả phí." },
   { q: "Có dùng được trên điện thoại không?", a: "Không. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích. Hãy xem story trên trình duyệt máy tính (instagram.com, facebook.com) khi đã cài tiện ích." },
   { q: "Người đăng story có biết mình xem không?", a: "Khi tiện ích đang bật và hiện thông báo “đã chặn”, yêu cầu báo “đã xem” của bạn không được gửi đi, nên tên bạn không có trong danh sách người xem. Nhưng nếu bạn thả cảm xúc, trả lời hoặc nhắn tin từ story thì người đăng vẫn thấy." },
@@ -117,7 +128,7 @@ export default function AnDanhPage() {
     {
       "@context": "https://schema.org", "@type": "SoftwareApplication", name: manifest.name, softwareVersion: manifest.version,
       applicationCategory: "BrowserApplication",
-      featureList: ["Xem story Instagram ẩn danh", "Xem story Facebook ẩn danh", "Xem story TikTok ẩn danh", "Tải video TikTok không logo", "Tốc độ phát 0,25–4×, phát nền, hình trong hình", "Bộ cân bằng 10 dải, tăng âm lượng 200%, 8D", "Thông tin video, tải nhạc / ảnh / phụ đề", "Số liệu kênh TikTok, xuất CSV", "Lọc từ khoá, thời gian xem"], operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
+      featureList: ["Xem story Instagram ẩn danh", "Xem story Facebook ẩn danh", "Xem story TikTok ẩn danh", "Tải video TikTok không logo", "Tốc độ phát 0,25–4×, phát nền, hình trong hình", "Bộ cân bằng 10 dải, tăng âm lượng 200%, 8D", "Thông tin video, tải nhạc / ảnh / phụ đề", "Số liệu kênh TikTok, xuất CSV", "Lọc từ khoá, thời gian xem", "Tin nhắn Messenger / Instagram không báo đã xem (Beta)", "Hỏi lại trước khi thả cảm xúc story", "Link sạch, bỏ mã theo dõi", "Chặn theo dõi hành vi"], operatingSystem: "Windows, macOS, Linux (Chrome, Cốc Cốc, Edge, Brave, Opera)",
       description: DESCRIPTION, url: `${SITE_URL}${PATH}`, downloadUrl: `${SITE_URL}${DOWNLOAD}`, inLanguage: "vi",
       offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
     },
@@ -157,10 +168,22 @@ export default function AnDanhPage() {
           </div>
         </div>
         <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-stone-300 marker:text-stone-500">
-          <li><b className="text-stone-100">Làm được:</b> xem story Instagram, Facebook, TikTok mà không gửi báo “đã xem”; tải video TikTok không logo; mở hồ sơ TikTok ở chế độ xem ẩn danh trên web; bộ công cụ TikTok (tốc độ, phát nền, âm thanh, thông tin video, số liệu kênh, lọc từ khoá, thời gian xem); có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
+          <li><b className="text-stone-100">Làm được:</b> xem story Instagram, Facebook, TikTok mà không gửi báo “đã xem”; xem tin nhắn không báo “đã xem” (Beta, trừ cuộc trò chuyện mã hoá đầu cuối); hỏi lại trước khi lỡ thả cảm xúc story; link sạch; tạm tắt bằng 1 phím; tải video TikTok không logo; mở hồ sơ TikTok ở chế độ xem ẩn danh trên web; bộ công cụ TikTok (tốc độ, phát nền, âm thanh, thông tin video, số liệu kênh, lọc từ khoá, thời gian xem); có công tắc riêng cho từng loại và bộ đếm số lần đã chặn.</li>
           <li><b className="text-stone-100">Không làm được:</b> ẩn tên khi bạn thả cảm xúc, trả lời hay nhắn tin từ story; ẩn “Lịch sử xem hồ sơ” TikTok khi bạn mở hồ sơ bằng tài khoản của mình; chạy trên ứng dụng điện thoại; xem nội dung riêng tư mà bạn chưa được theo dõi.</li>
           <li><b className="text-stone-100">Cần biết:</b> Meta và TikTok có thể đổi cách gửi bất cứ lúc nào. Hãy coi thông báo “đã chặn” là dấu hiệu đang ẩn danh; không thấy thông báo thì đừng tin là ẩn danh, và quay lại đây tải bản mới.</li>
         </ul>
+      </section>
+
+      <section className="mt-12" aria-labelledby="bao-ve-h">
+        <h2 id="bao-ve-h" className={H2}>Tin nhắn và bảo vệ thêm</h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {PRIVACY.map((t) => (
+            <div key={t.title} className={CARD}>
+              <h3 className="flex items-center gap-2 font-medium text-stone-100"><Lock className="size-4 shrink-0" aria-hidden="true" /> {t.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-stone-300">{t.body}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="mt-12" aria-labelledby="tiktok-h">

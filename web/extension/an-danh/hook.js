@@ -1,9 +1,12 @@
 /*
- * Ẩn danh – Website của Trọng Đại · hook.js (chạy TRONG trang Instagram / Facebook / TikTok, world MAIN, document_start).
+ * Ẩn danh – Website của Trọng Đại · hook.js (chạy TRONG trang Instagram / Facebook / Messenger / TikTok, world MAIN,
+ * document_start).
  *
- * Cách hoạt động: khi bạn xem story, trang web gửi thêm 1 yêu cầu riêng lên máy chủ để báo "tài khoản này đã xem".
- * Tệp này bọc fetch / XMLHttpRequest / sendBeacon của trang: yêu cầu nào là "báo đã xem story" thì KHÔNG gửi đi
- * (story vẫn tải và xem bình thường). Mọi yêu cầu khác đi qua nguyên vẹn.
+ * Cách hoạt động: khi bạn xem story / mở tin nhắn, trang web gửi thêm 1 yêu cầu riêng lên máy chủ để báo "đã xem".
+ * Tệp này bọc fetch / XMLHttpRequest / sendBeacon / WebSocket của trang: yêu cầu nào CHỈ là "báo đã xem" thì KHÔNG gửi
+ * đi (nội dung vẫn tải và xem bình thường). Mọi yêu cầu khác đi qua nguyên vẹn. Thêm:
+ *  - hỏi lại trước khi thả cảm xúc / trả lời story (việc đó làm lộ tên bạn);
+ *  - bỏ mã theo dõi khỏi link (fbclid, igsh, _t, _r…) khi bấm / sao chép, mở thẳng link ngoài không qua l.facebook.com.
  * Không đọc, không lưu, không gửi dữ liệu của bạn đi đâu cả – tiện ích không có máy chủ.
  */
 (function () {
@@ -21,10 +24,20 @@
   var TT_STORY = /\/(?:tiktok\/(?:v1\/)?story\/view|api\/(?:[^/?#]+\/)?story\/(?:view|sec))(?:[/?#]|$)/i;
   var TT_STATS = /\/(?:aweme\/v1\/aweme\/stats|api\/item\/stats)(?:[/?#]|$)/i;
 
+  // Tin nhắn (Beta). Facebook / Messenger: tác vụ Lightspeed 21 (mang last_read_watermark_ts), 72, 235 chỉ gửi khi mở
+  // cuộc trò chuyện CHƯA đọc (đo thực tế 09/2026). Instagram: chưa có số đo -> chỉ nhận theo trường last_read_watermark_ts.
+  var READ_LABELS = ["21", "72", "235"];
+  var DM_URL = /\/api\/v1\/direct_v2\/threads\/[^/?#]+\/items\/[^/?#]+\/seen(?:[/?#]|$)|\/ajax\/mercury\/(?:change_read_status|mark_seen)\.php/;
+  var DM_BODY = /Mark[A-Za-z0-9]*(?:Read|Seen)[A-Za-z0-9]*Mutation|MarkThreadAsRead|markThreadRead|[A-Za-z0-9]*Typing(?:Indicator)?[A-Za-z0-9]*Mutation/;
+  // Thả cảm xúc / trả lời story (lộ tên) -> hỏi lại. Chỉ mutation có chữ Story/Stories + Like/React/Reply/Lwr/Emoji.
+  var REACT_BODY = /Stor(?:y|ies)[A-Za-z0-9]*(?:Like|Reaction|React|Reply|Lwr|Emoji)[A-Za-z0-9]*Mutation/i;
+  var REACT_URL = /\/api\/v1\/(?:direct_v2\/threads\/broadcast\/(?:reel_share|reel_react|story_reaction)|story_interactions\/send_story_like)(?:[/?#]|$)/;
+
   function siteOf(host) {
     host = String(host || "").toLowerCase();
     if (host === "instagram.com" || /\.instagram\.com$/.test(host)) return "instagram";
     if (host === "facebook.com" || /\.facebook\.com$/.test(host)) return "facebook";
+    if (host === "messenger.com" || /\.messenger\.com$/.test(host)) return "facebook";
     if (host === "tiktok.com" || /\.tiktok\.com$/.test(host)) return "tiktok";
     return null;
   }
@@ -50,6 +63,8 @@
     var b = String(body || "").slice(0, MAX_BODY);
     if (site === "instagram" && cfg.igStory !== false && (IG_BODY.test(b) || IG_URL.test(u))) return "ig-story";
     if (site === "facebook" && cfg.fbStory !== false && FB_BODY.test(b)) return "fb-story";
+    if (site === "instagram" && cfg.igDm === true && (DM_URL.test(u) || DM_BODY.test(b))) return "ig-msg";
+    if (site === "facebook" && cfg.fbDm === true && (DM_URL.test(u) || DM_BODY.test(b))) return "fb-msg";
     if (site === "tiktok" && String(method || "GET").toUpperCase() === "POST") {
       var path = tiktokPath(u);
       if (path === null) return null;
@@ -78,6 +93,104 @@
     return "";
   }
 
+  /** Yêu cầu thả cảm xúc / trả lời story (sẽ lộ tên) -> "ig-react" | "fb-react" | null. cfg.guardReact (thiếu = bật). */
+  function reactGuard(host, url, body, cfg) {
+    if (cfg && cfg.guardReact === false) return null;
+    var site = siteOf(host);
+    if (site !== "instagram" && site !== "facebook") return null;
+    var b = String(body || "").slice(0, MAX_BODY);
+    if (/SeenMutation|UpdateSeenState/.test(b)) return null;
+    if (REACT_BODY.test(b) || (site === "instagram" && REACT_URL.test(String(url || "")))) return site === "instagram" ? "ig-react" : "fb-react";
+    return null;
+  }
+
+  /** JSON nằm cuối 1 khung WebSocket (sau phần đầu nhị phân MQTT / gateway – độ dài không cố định -> dò, không nhảy cóc). */
+  function frameJson(text) {
+    var t = String(text || "");
+    var i = t.indexOf("{\"");
+    for (var n = 0; i >= 0 && n < 8; n++) {
+      try {
+        var o = JSON.parse(t.slice(i));
+        if (o && typeof o === "object") return o;
+      } catch (e) { /* chưa phải chỗ bắt đầu */ }
+      i = t.indexOf("{\"", i + 1);
+    }
+    return null;
+  }
+
+  /** Danh sách tác vụ Lightspeed: { payload: "{epoch_id, tasks:[...]}" } hoặc 1 tác vụ { payload: "{label, payload}" }. */
+  function lsTasks(o) {
+    var inner = o;
+    if (o && typeof o.payload === "string") {
+      try { inner = JSON.parse(o.payload); } catch (e) { return null; }
+    }
+    if (!inner || typeof inner !== "object") return null;
+    if (Array.isArray(inner.tasks)) return inner.tasks;
+    if (inner.label !== undefined && inner.label !== null) return [inner];
+    return null;
+  }
+
+  function signalTask(t, site) {
+    if (!t || typeof t !== "object") return false;
+    var p = typeof t.payload === "string" ? t.payload : JSON.stringify(t.payload || {});
+    if (/"last_read_watermark_ts"|"is_typing"\s*:\s*(?:1|true)/.test(p)) return true;
+    return site === "facebook" && READ_LABELS.indexOf(String(t.label)) >= 0;
+  }
+
+  /**
+   * Khung WebSocket có phải "báo đã xem / đang nhập" tin nhắn không -> "drop" (cả khung chỉ toàn tác vụ đó: chặn),
+   * "leak" (lẫn với tác vụ khác: KHÔNG chặn để không hỏng Messenger, nhưng báo cho bạn biết), null.
+   */
+  function wsVerdict(host, text, cfg) {
+    cfg = cfg || {};
+    var site = siteOf(host);
+    if (!(site === "facebook" && cfg.fbDm === true) && !(site === "instagram" && cfg.igDm === true)) return null;
+    var t = String(text || "");
+    if (t.indexOf("label") < 0 && t.indexOf("watermark") < 0) return null;
+    var tasks = lsTasks(frameJson(t));
+    if (!tasks || !tasks.length) return null;
+    var hits = tasks.filter(function (x) { return signalTask(x, site); }).length;
+    if (!hits) return null;
+    return hits === tasks.length ? "drop" : "leak";
+  }
+
+  // ------------------------------------------------------------------ link sạch (bỏ mã theo dõi)
+
+  var PLATFORM = /(?:^|\.)(?:facebook\.com|fb\.watch|fb\.me|messenger\.com|instagram\.com|tiktok\.com)$/i;
+  var TRACK_ANY = /^(?:fbclid|igsh|igshid|mibextid|utm_[a-z_]+)$/i;
+  var TRACK_PLATFORM = /^(?:__cft__.*|__tn__|__xts__.*|_t|_r|is_from_webapp|sender_device|sender_web_id|share_app_id|share_link_id|share_item_id|share_source|share_url|u_code|tt_from|checksum|sec_user_id|social_share_type|timestamp|web_id|user_id|si|ref|refsrc|hrc|_rdr|eav|paipv|rdid|comment_tracking|acontext|sfnsn)$/i;
+
+  /** Link sạch: mở thẳng đích của l.facebook.com/l.php?u=, l.instagram.com/?u=; bỏ mã theo dõi. Sai / không đổi -> nguyên. */
+  function cleanUrl(raw, depth) {
+    var s = String(raw || "");
+    var u;
+    try { u = new URL(s); } catch (e) { return s; }
+    if (!/^https?:$/.test(u.protocol)) return s;
+    var h = u.hostname.toLowerCase();
+    if ((/^(?:l|lm)\.(?:facebook|messenger)\.com$/.test(h) && u.pathname === "/l.php") || h === "l.instagram.com") {
+      var target = u.searchParams.get("u");
+      if (target && /^https?:\/\//i.test(target) && (depth || 0) < 2) return cleanUrl(target, (depth || 0) + 1);
+      return s;
+    }
+    var platform = PLATFORM.test(h);
+    var keys = [];
+    u.searchParams.forEach(function (_v, k) { if (keys.indexOf(k) < 0) keys.push(k); });
+    var drop = keys.filter(function (k) { return TRACK_ANY.test(k) || (platform && TRACK_PLATFORM.test(k)); });
+    if (!drop.length) return s;
+    drop.forEach(function (k) { u.searchParams.delete(k); });
+    return u.toString().replace(/\?(?=#|$)/, "");
+  }
+
+  /** Đoạn chữ chỉ gồm 1 link mạng xã hội -> link sạch; còn lại giữ nguyên (không đụng chữ bạn tự sao chép). */
+  function cleanCopied(text) {
+    var t = String(text || "");
+    var trimmed = t.trim();
+    if (!/^https?:\/\/\S+$/i.test(trimmed) || trimmed.length > 2000) return t;
+    var host = "";
+    try { host = new URL(trimmed).hostname; } catch (e) { return t; }
+    return PLATFORM.test(host) || /^l\.instagram\.com$/i.test(host) ? cleanUrl(trimmed) : t;
+  }
+
   // Phản hồi của TikTok có danh sách video (để tải MP3 / ảnh, xem thông tin, số liệu kênh) – chỉ ĐỌC, không sửa
   var TT_ITEMS = /^\/api\/(?:[a-z_]+\/)*(?:item_list|item\/detail|search\/[a-z_/]*|recommend\/[a-z_/]*|related\/[a-z_/]*|preload\/[a-z_/]*)\/?$/i;
 
@@ -93,7 +206,10 @@
     return site === "tiktok" ? '{"status_code":0,"statusCode":0,"status_msg":""}' : '{"data":{},"status":"ok"}';
   }
 
-  var api = { match: match, bodyText: bodyText, siteOf: siteOf, tiktokPath: tiktokPath, fakeBody: fakeBody, wantItems: wantItems };
+  var api = {
+    match: match, bodyText: bodyText, siteOf: siteOf, tiktokPath: tiktokPath, fakeBody: fakeBody, wantItems: wantItems,
+    reactGuard: reactGuard, frameJson: frameJson, lsTasks: lsTasks, wsVerdict: wsVerdict, cleanUrl: cleanUrl, cleanCopied: cleanCopied,
+  };
   if (typeof module === "object" && module && module.exports) {
     module.exports = api; // kiểm thử (Node) – không cài hook
     return;
@@ -103,7 +219,10 @@
 
   // ------------------------------------------------------------------ cài hook trong trang
   // Mặc định BẬT ngay từ đầu (document_start) – cấu hình thật từ popup tới ngay sau qua sự kiện.
-  var cfg = { igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false };
+  var cfg = {
+    igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false,
+    igDm: false, fbDm: false, guardReact: true, cleanLinks: true,
+  };
   var host = location.hostname;
   var FAKE = fakeBody(siteOf(host));
 
@@ -113,12 +232,26 @@
       cfg = {
         igStory: c.igStory !== false, fbStory: c.fbStory !== false, ttStory: c.ttStory !== false, ttStats: c.ttStats !== false,
         ttBgPlay: c.ttBgPlay === true, ttAudio: c.ttAudio === true,
+        igDm: c.igDm === true, fbDm: c.fbDm === true, guardReact: c.guardReact !== false, cleanLinks: c.cleanLinks !== false,
       };
     } catch (err) { /* bỏ qua */ }
   });
 
   function blocked(rule) {
     document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: rule }));
+  }
+
+  // Hỏi lại trước khi thả cảm xúc / trả lời story. Đồng ý 1 lần -> 30 giây sau không hỏi nữa (1 thao tác gửi vài yêu cầu).
+  var allowUntil = 0;
+  function confirmReact(url, body) {
+    if (!reactGuard(host, url, body, cfg) || Date.now() < allowUntil) return true;
+    var ok = true;
+    try {
+      ok = window.confirm("Ẩn danh: thả cảm xúc / trả lời story sẽ cho người đăng THẤY TÊN bạn (kể cả khi đang xem ẩn danh).\n\nVẫn gửi?");
+    } catch (e) { ok = true; }
+    if (ok) allowUntil = Date.now() + 30000;
+    else document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: "react-cancel" }));
+    return ok;
   }
 
   // Gửi nguyên văn phản hồi có danh sách video sang tiktok.js (chuỗi – sự kiện giữa 2 "thế giới" chỉ chở được chuỗi)
@@ -187,6 +320,8 @@
         : Promise.resolve("");
       return body.then(function (text) {
         var rule = match(host, url, text, cfg, method);
+        if (!rule && !confirmReact(url, text)) rule = "react-cancel";
+        if (rule === "react-cancel") return new Response(FAKE, { status: 200, headers: { "content-type": "application/json" } });
         if (rule) {
           blocked(rule);
           // Trả "thành công" giả để trang không báo lỗi / gửi lại
@@ -215,7 +350,9 @@
     };
     XHR.send = function (body) {
       var r = reqs.get(this) || {};
-      var rule = match(host, r.url, bodyText(body), cfg, r.method);
+      var text = bodyText(body);
+      var rule = match(host, r.url, text, cfg, r.method);
+      if (!rule && !confirmReact(r.url, text)) return undefined; // bạn chọn không gửi
       if (rule) {
         blocked(rule);
         return undefined; // không gửi đi
@@ -244,6 +381,56 @@
       }
       return origBeacon(url, data);
     };
+  }
+
+  // WebSocket (tin nhắn Messenger / Instagram – Beta): chỉ chặn khung CHỈ chứa "đã xem" / "đang nhập"
+  var WS = window.WebSocket && window.WebSocket.prototype;
+  if (WS && typeof WS.send === "function" && siteOf(host) !== "tiktok") {
+    var origWsSend = WS.send;
+    var decoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8") : null;
+    WS.send = function (data) {
+      try {
+        if (cfg.fbDm || cfg.igDm) {
+          var text = typeof data === "string" ? data
+            : decoder && (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) && data.byteLength < 65536 ? decoder.decode(data) : "";
+          var v = text ? wsVerdict(host, text, cfg) : null;
+          if (v === "drop") {
+            blocked(siteOf(host) === "instagram" ? "ig-msg" : "fb-msg");
+            return undefined;
+          }
+          if (v === "leak") document.dispatchEvent(new CustomEvent("tdandanh:leak", { detail: siteOf(host) }));
+        }
+      } catch (e) { /* lỗi đọc khung -> gửi bình thường */ }
+      return origWsSend.apply(this, arguments);
+    };
+  }
+
+  // Link sạch: bấm link -> bỏ mã theo dõi / mở thẳng link ngoài; sao chép link -> bản sạch
+  if (typeof window.addEventListener === "function") {
+    var fixLink = function (e) {
+      if (!cfg.cleanLinks) return;
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a) return;
+      var clean = cleanUrl(a.href);
+      if (clean !== a.href) a.setAttribute("href", clean);
+    };
+    ["mousedown", "click", "auxclick", "contextmenu", "focusin"].forEach(function (ev) { window.addEventListener(ev, fixLink, true); });
+    document.addEventListener("copy", function (e) {
+      if (!cfg.cleanLinks || !e.clipboardData || !window.getSelection) return;
+      var sel = String(window.getSelection() || "");
+      var clean = cleanCopied(sel);
+      if (clean !== sel) {
+        e.clipboardData.setData("text/plain", clean);
+        e.preventDefault();
+      }
+    }, true);
+  }
+  var clip = navigator.clipboard;
+  if (clip && typeof clip.writeText === "function") {
+    var origWrite = clip.writeText.bind(clip);
+    try {
+      clip.writeText = function (text) { return origWrite(cfg.cleanLinks ? cleanCopied(text) : text); };
+    } catch (e) { /* bỏ qua */ }
   }
 
   document.dispatchEvent(new CustomEvent("tdandanh:ready"));

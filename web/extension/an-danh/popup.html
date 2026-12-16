@@ -15,15 +15,24 @@
     </div>
   </header>
 
+  <label class="row master"><span><b id="masterText">Ẩn danh đang BẬT</b><small class="muted">Phím tắt Alt+Shift+A để tạm tắt / bật lại</small></span><input type="checkbox" id="anonOn" role="switch"></label>
+
   <section class="stat" aria-live="polite">
     <strong id="count">0</strong>
     <span>lần đã chặn báo “đã xem”</span>
     <small id="last" class="muted"></small>
+    <ul id="byRule" class="rules"></ul>
+    <small id="leaks" class="warn" hidden></small>
   </section>
 
   <section>
     <label class="row"><span>Story Instagram</span><input type="checkbox" id="igStory" role="switch"></label>
     <label class="row"><span>Story Facebook</span><input type="checkbox" id="fbStory" role="switch"></label>
+    <label class="row"><span>Tin nhắn Messenger: không báo “đã xem” <em class="beta">Beta</em></span><input type="checkbox" id="fbDm" role="switch"></label>
+    <label class="row"><span>Tin nhắn Instagram: không báo “đã xem” <em class="beta">Beta</em></span><input type="checkbox" id="igDm" role="switch"></label>
+    <label class="row"><span>Hỏi lại trước khi thả cảm xúc / trả lời story</span><input type="checkbox" id="guardReact" role="switch"></label>
+    <label class="row"><span>Link sạch: bỏ mã theo dõi khi bấm / sao chép</span><input type="checkbox" id="cleanLinks" role="switch"></label>
+    <label class="row"><span>Chặn gửi dữ liệu theo dõi hành vi <em class="beta">Beta</em></span><input type="checkbox" id="blockTrackers" role="switch"></label>
     <label class="row"><span>Story TikTok</span><input type="checkbox" id="ttStory" role="switch"></label>
     <label class="row"><span>TikTok: không gửi thống kê lượt xem video</span><input type="checkbox" id="ttStats" role="switch"></label>
     <label class="row"><span>TikTok: nút “Tải video” (không logo)</span><input type="checkbox" id="ttDownload" role="switch"></label>
@@ -40,6 +49,7 @@
 
   <p class="note">Đổi cài đặt có tác dụng ngay. Mới cài xong thì tải lại (F5) tab Instagram / Facebook / TikTok đang mở.</p>
   <p class="note">Bạn vẫn hiện tên nếu <b>thả cảm xúc, trả lời</b> hoặc <b>nhắn tin</b> từ story.</p>
+  <p class="note">Tin nhắn (Beta): chặn được ở cuộc trò chuyện thường và nhóm; cuộc trò chuyện <b>mã hoá đầu cuối</b> (có ổ khoá) chưa chặn được. Messenger lỗi thì tắt công tắc này.</p>
 
   <p class="note">Xem hồ sơ, video TikTok / Instagram không cần đăng nhập: <a id="lookup" href="https://diejj.vercel.app/mang-xa-hoi" target="_blank" rel="noopener">Tra cứu ẩn danh trên web</a>.</p>
 
