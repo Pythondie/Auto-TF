@@ -26,16 +26,22 @@
   $("anonOn").addEventListener("change", function () { chrome.storage.sync.set({ paused: !$("anonOn").checked }); });
   chrome.storage.onChanged.addListener(function (c, area) { if (area === "sync" && c.paused) master(c.paused.newValue === true); });
 
-  chrome.storage.sync.get(DEFAULTS, function (v) {
-    KEYS.forEach(function (k) {
-      var el = $(k);
-      el.checked = DEFAULTS[k] ? v[k] !== false : v[k] === true;
-      el.addEventListener("change", function () {
-        var patch = {};
-        patch[k] = el.checked;
-        chrome.storage.sync.set(patch);
-      });
+  function show(k, value) {
+    var el = $(k);
+    if (el) el.checked = DEFAULTS[k] ? value !== false : value === true;
+  }
+  KEYS.forEach(function (k) {
+    $(k).addEventListener("change", function () {
+      var patch = {};
+      patch[k] = $(k).checked;
+      chrome.storage.sync.set(patch);
     });
+  });
+  chrome.storage.sync.get(DEFAULTS, function (v) { KEYS.forEach(function (k) { show(k, v[k]); }); });
+  // Đổi ở nơi khác (popup khác, máy khác cùng tài khoản đồng bộ) -> công tắc cập nhật ngay
+  chrome.storage.onChanged.addListener(function (c, area) {
+    if (area !== "sync") return;
+    KEYS.forEach(function (k) { if (c[k]) show(k, c[k].newValue); });
   });
 
   // Tab TikTok đang mở -> nút Tải video / Công cụ ngay trong popup (không chèn nút nổi lên trang)
