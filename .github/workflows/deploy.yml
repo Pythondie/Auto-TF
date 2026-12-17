@@ -629,6 +629,16 @@ jobs:
                    -H "Sec-Fetch-Site: same-origin" "$site/api/tarot?kind=iching")
           if [ "$code" = 200 ] && ! jq -e '.quota.limit == 3 and (.quota.remaining | type == "number")' iching.json >/dev/null 2>&1; then code="200-$(head -c 80 iching.json)"; fi
           [ "$code" = 200 ] && ok+=("Kinh Dich khach (luot rieng): con $(jq -r '.quota.remaining' iching.json)/3 luot AI hom nay") || soft "/api/tarot?kind=iching han ngach khach" 200 "$code"
+          # Chat AI: han ngach rieng 15 + so model (5 = co TOKNS_API_KEY tren runtime, 1 = chi "Tu dong") - khong ton luot AI
+          code=$(curl -s -o chat.json -w '%{http_code}' -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" \
+                   -H "Sec-Fetch-Site: same-origin" "$site/api/tarot?kind=chat")
+          if [ "$code" = 200 ] && ! jq -e '.quota.limit == 15 and (.models | type == "array")' chat.json >/dev/null 2>&1; then code="200-$(head -c 80 chat.json)"; fi
+          if [ "$code" = 200 ]; then
+            n_models=$(jq -r '.models | length' chat.json)
+            ok+=("Chat AI: $n_models model, AI $(jq -r 'if .ai then "bat" else "tat" end' chat.json)$([ "$n_models" -gt 1 ] && echo ' (Tokns da cau hinh)' || echo ' (chua co TOKNS_API_KEY tren runtime)')")
+          else
+            soft "/api/tarot?kind=chat han ngach khach" 200 "$code"
+          fi
 
           # Anh nen toi gian (qua /_next/image tu wallpaperaccess.com): moi anh phai tra ve anh WebP
           if [ -f lib/wallpapers.js ]; then
