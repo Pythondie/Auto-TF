@@ -64,7 +64,7 @@ const FAQ = (f) => [
   { q: "Có mất phí không?", a: "Không. Mọi tiện ích miễn phí, không cần tài khoản. Tính năng AI có lượt dùng mỗi ngày; tài khoản Telegram được admin duyệt dùng AI không giới hạn và lưu dữ liệu lên Cloud. Nếu muốn, bạn có thể quyên góp tự nguyện." },
   { q: "Có phải cài đặt gì không?", a: "Không. Mở bằng Chrome, Edge, Safari hay Firefox trên máy tính hoặc điện thoại. Muốn nhanh hơn, bấm \"Cài đặt\" để thêm ra màn hình chính như một ứng dụng – dùng được cả khi mất mạng." },
   { q: "Dữ liệu của tôi lưu ở đâu?", a: "Ghi chú, việc cần làm, nhật ký, lịch sử xem bói… lưu ngay trong trình duyệt của bạn. Chỉ khi tài khoản được duyệt mới đồng bộ lên máy chủ." },
-  { q: "Lượt AI tính thế nào?", a: "Mỗi loại (Tarot, Kinh Dịch, giải mộng, hợp tuổi, xem ngày) có 3 lượt miễn phí mỗi ngày, AI Viết có 10 lượt; đặt lại lúc 0 giờ. AI lỗi thì không trừ lượt." },
+  { q: "Lượt AI tính thế nào?", a: "Mỗi loại (Tarot, Kinh Dịch, giải mộng, hợp tuổi, xem ngày) có 3 lượt miễn phí mỗi ngày, AI Viết có 10 lượt, Chat AI có 15 tin nhắn; đặt lại lúc 0 giờ. AI lỗi thì không trừ lượt." },
   { q: "Máy Android trên mây là gì?", a: `Một chiếc Android 14 thật chạy trên máy chủ, điều khiển ngay trong cửa sổ trình duyệt; mỗi phiên tối đa ${f.minutes} phút và xoá sạch khi kết thúc. Chỉ mở cho người được cấp quyền.` },
 ];
 
