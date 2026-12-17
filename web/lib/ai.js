@@ -1,6 +1,8 @@
 // Lop AI hop nhat phia server - CHI server (import "server-only"; CI quet "leak canary" trong bundle client).
 //
-// Thu tu:  Gemini KEY1 -> KEY2 -> KEY3 -> KEY4  ->  OpenRouter (OPENROUTER_API_KEY)  ->  [nguoi goi: suy luan co ban]
+// Thu tu:  Tokns (TOKNS_API_KEY)  ->  Gemini KEY1 -> KEY2 -> KEY3 -> KEY4  ->  OpenRouter (OPENROUTER_API_KEY)  ->  [nguoi goi: suy luan co ban]
+//  - Tokns (lib/tokns: goi Free 600 luot / ngay, 4 model mien phi) chay TRUOC trong ngan sach rieng, luon chua phan
+//    thoi gian cho Gemini / OpenRouter. Het luot ngay / key sai -> Tokns tam nghi, cac lan sau vao thang Gemini.
 //  - Moi key Gemini loi 404 (sai duong dan / model), 429 (het quota / gioi han), 401 / 403 (key sai / het han / bi chan),
 //    5xx, loi mang hoac qua thoi gian -> chuyen NGAY sang key ke tiep. Model 404 -> key sau dung model du phong ke tiep.
 //  - Het key Gemini (hoac khong co key nao) -> OpenRouter (lib/openrouter: chuan hoa endpoint + chuoi model du phong).
@@ -8,6 +10,7 @@
 //    (vd. "KEY1 lỗi 429 → KEY2 lỗi 401 → OPENROUTER_API_KEY lỗi 404"), KHONG BAO GIO chua gia tri key.
 //
 // Bien moi truong (server, khong NEXT_PUBLIC_):
+//   TOKNS_API_KEY, TOKNS_MODEL, TOKNS_API_URL - xem lib/tokns.js.
 //   KEY1..KEY4                Gemini API key (Google AI Studio). Trong -> bo qua.
 //   GEMINI_MODEL              model Gemini (mac dinh gemini-flash-lite-latest), GEMINI_FALLBACK_MODELS (tuy chon).
 //   GEMINI_API_URL            endpoint khac (tuy chon, vd. proxy / server gia lap).
@@ -16,6 +19,7 @@ import "server-only";
 import { AiError } from "./ai-core";
 import { GEMINI_KEY_NAMES, callGemini, geminiKeys, geminiModelChain } from "./gemini";
 import { chatWithInfo, openrouterConfigured, openrouterDiagnostics } from "./openrouter";
+import { toknsChat, toknsConfigured, toknsDiagnostics } from "./tokns";
 
 export { AiError };
 export { parseJsonObject } from "./ai-core";
@@ -23,9 +27,11 @@ export { parseJsonObject } from "./ai-core";
 const GEMINI_ATTEMPT_MS = 9_000; // tran moi lan goi 1 key Gemini
 const OPENROUTER_RESERVE_MS = 7_000; // giu lai cho OpenRouter khi Gemini cham
 const MIN_ATTEMPT_MS = 2_500;
+const TOKNS_ATTEMPT_MS = 14_000; // tran cho Tokns (gom do catalog + toi da 2 model)
+const FALLBACK_RESERVE_MS = 9_000; // giu lai cho Gemini / OpenRouter khi Tokns cham
 
-/** Co it nhat 1 nha cung cap AI (KEY1..KEY4 hoac OPENROUTER_API_KEY). */
-export const aiConfigured = () => geminiKeys().length > 0 || openrouterConfigured();
+/** Co it nhat 1 nha cung cap AI (TOKNS_API_KEY, KEY1..KEY4 hoac OPENROUTER_API_KEY). */
+export const aiConfigured = () => toknsConfigured() || geminiKeys().length > 0 || openrouterConfigured();
 
 const STATUS_TEXT = {
   ai_timeout: "quá thời gian",
@@ -51,7 +57,11 @@ export function attemptsSummary(attempts) {
 
 function hintFor(attempts, { orHint, gemini, openrouter }) {
   const gIssue = (code) => attempts.some((a) => a.provider === "gemini" && a.code === code);
+  const tIssue = (code) => attempts.some((a) => a.provider === "tokns" && a.code === code);
   const tips = [];
+  if (tIssue("ai_auth")) tips.push("TOKNS_API_KEY bị từ chối (401/403) – tạo key mới tại tokns.in/dashboard (tài khoản phải xác minh để dùng model miễn phí)");
+  if (tIssue("ai_rate_limited")) tips.push("Tokns hết lượt hôm nay / quá nhịp (429) – tự thử lại sau, trong lúc đó dùng Gemini / OpenRouter");
+  if (tIssue("ai_model_not_found")) tips.push("model Tokns không có (404) – đặt TOKNS_MODEL theo ID trong tokns.in → Mẫu");
   if (gIssue("ai_auth")) tips.push("key Gemini bị từ chối (401/403) – tạo key mới tại aistudio.google.com/apikey rồi cập nhật secret tương ứng");
   if (gIssue("ai_rate_limited")) tips.push("key Gemini hết quota / giới hạn lượt (429) – thử lại sau hoặc thêm key ở KEY2..KEY4");
   if (gIssue("ai_model_not_found")) tips.push("model Gemini không tồn tại (404) – đặt GEMINI_MODEL, vd. gemini-flash-latest");
@@ -67,21 +77,40 @@ function hintFor(attempts, { orHint, gemini, openrouter }) {
  * Goi AI theo chuoi KEY1..KEY4 (Gemini) -> OPENROUTER_API_KEY. Tra { content, provider, key, model, attempts }.
  * @param {{ messages: object[], model?: string, temperature?: number, maxTokens?: number, json?: boolean,
  *   search?: boolean, timeoutMs?: number, fetchImpl?: typeof fetch }} opts model = model OpenRouter rieng cua tinh nang (vd. AFFILIATE_AI_MODEL);
- *   search = Gemini duoc tra Google Search (grounding); OpenRouter du phong khong co search;
+ *   toknsModel = model Tokns nguoi dung chon ("gpt" | "claude" | "deepseek" | "glm" - xem lib/tokns FREE_MODELS);
+ *   search = Gemini duoc tra Google Search (grounding) -> Gemini / OpenRouter chay truoc, Tokns cuoi; OpenRouter khong co search;
  *   timeoutMs = TONG ngan sach thoi gian cho moi lan thu.
  */
-export async function aiChat({ messages, model, temperature = 0.3, maxTokens = 400, json = false, search = false, timeoutMs = 20_000, fetchImpl = fetch }) {
+export async function aiChat({ messages, model, toknsModel = "", temperature = 0.3, maxTokens = 400, json = false, search = false, timeoutMs = 20_000, fetchImpl = fetch }) {
   const started = Date.now();
   const left = () => timeoutMs - (Date.now() - started);
   const keys = geminiKeys();
   const hasOr = openrouterConfigured();
-  if (!keys.length && !hasOr) {
+  const hasTokns = toknsConfigured();
+  if (!keys.length && !hasOr && !hasTokns) {
     throw new AiError("Chưa cấu hình AI trên server", "ai_not_configured", {
-      hint: "Thêm secret KEY1 (Gemini, aistudio.google.com/apikey) – có thể thêm KEY2..KEY4 và OPENROUTER_API_KEY làm dự phòng.",
+      hint: "Thêm secret TOKNS_API_KEY (tokns.in, gói Free) hoặc KEY1 (Gemini, aistudio.google.com/apikey) – có thể thêm KEY2..KEY4 và OPENROUTER_API_KEY làm dự phòng.",
     });
   }
   const attempts = [];
   let last = null;
+
+  // ---- Tokns (truoc tien). search=true (can Google Search grounding) -> de Gemini lam truoc, Tokns khong co search
+  const fallback = keys.length > 0 || hasOr;
+  if (hasTokns && !search) {
+    const budget = Math.min(TOKNS_ATTEMPT_MS, left() - (fallback ? FALLBACK_RESERVE_MS : 0));
+    if (budget >= MIN_ATTEMPT_MS) {
+      try {
+        const r = await toknsChat({ messages, prefer: toknsModel, temperature, maxTokens, json, timeoutMs: budget, fetchImpl });
+        attempts.push(...r.attempts);
+        return { content: r.content, provider: "tokns", key: "TOKNS_API_KEY", model: r.model, attempts };
+      } catch (err) {
+        const e = err instanceof AiError ? err : new AiError("Tokns lỗi", "ai_error");
+        attempts.push(...(e.attempts?.length ? e.attempts : [{ provider: "tokns", key: "TOKNS_API_KEY", model: "", status: e.status || 0, code: e.code }]));
+        last = e;
+      }
+    }
+  }
 
   // ---- Gemini: KEY1 -> KEY4
   const { models } = geminiModelChain();
@@ -119,8 +148,21 @@ export async function aiChat({ messages, model, temperature = 0.3, maxTokens = 4
     }
   }
 
+  // ---- search=true: Gemini / OpenRouter deu loi -> moi toi Tokns (khong co search nhung van tra loi duoc)
+  if (hasTokns && search && left() >= MIN_ATTEMPT_MS) {
+    try {
+      const r = await toknsChat({ messages, prefer: toknsModel, temperature, maxTokens, json, timeoutMs: left(), fetchImpl });
+      attempts.push(...r.attempts);
+      return { content: r.content, provider: "tokns", key: "TOKNS_API_KEY", model: r.model, attempts };
+    } catch (err) {
+      const e = err instanceof AiError ? err : new AiError("Tokns lỗi", "ai_error");
+      attempts.push(...(e.attempts?.length ? e.attempts : [{ provider: "tokns", key: "TOKNS_API_KEY", model: "", status: e.status || 0, code: e.code }]));
+      last = e;
+    }
+  }
+
   const err = new AiError(
-    keys.length && hasOr ? "Mọi key AI đều lỗi: Gemini + OpenRouter" : keys.length ? "Mọi key Gemini đều lỗi" : last?.message || "OpenRouter lỗi",
+    keys.length && hasOr ? "Mọi key AI đều lỗi: Gemini + OpenRouter" : keys.length ? "Mọi key Gemini đều lỗi" : hasOr ? last?.message || "OpenRouter lỗi" : last?.message || "Tokns lỗi",
     last?.code || "ai_error",
     { status: last?.status || 0, attempts },
   );
@@ -140,20 +182,26 @@ export function aiDiagnostics(...preferred) {
   const names = new Set(keys.map((k) => k.name));
   const or = openrouterDiagnostics(...preferred);
   const gm = geminiModelChain();
+  const tk = toknsDiagnostics();
   const issues = [];
-  if (!keys.length && !or.configured) {
-    issues.push("Chưa có KEY1..KEY4 (Gemini) lẫn OPENROUTER_API_KEY trên server (GitHub Secrets → deploy) – AI đang tắt, nút chỉ điền từ link / văn bản dán.");
+  if (!keys.length && !or.configured && !tk.configured) {
+    issues.push("Chưa có TOKNS_API_KEY, KEY1..KEY4 (Gemini) lẫn OPENROUTER_API_KEY trên server (GitHub Secrets → deploy) – AI đang tắt, nút chỉ điền từ link / văn bản dán.");
+  } else if (!keys.length && !or.configured) {
+    issues.push("Chưa có KEY1..KEY4 (Gemini) lẫn OPENROUTER_API_KEY – chỉ có Tokns, không có dự phòng khi Tokns hết lượt.");
   } else if (!keys.length) {
-    issues.push("Chưa có KEY1..KEY4 (Gemini) – đang dùng OPENROUTER_API_KEY trực tiếp.");
+    issues.push(tk.configured ? "Chưa có KEY1..KEY4 (Gemini) – Tokns lỗi thì dùng OPENROUTER_API_KEY." : "Chưa có KEY1..KEY4 (Gemini) – đang dùng OPENROUTER_API_KEY trực tiếp.");
   } else if (!or.configured) {
     issues.push("Chưa có OPENROUTER_API_KEY – không có dự phòng khi mọi key Gemini lỗi.");
   }
+  if (!tk.configured) issues.push("Chưa có TOKNS_API_KEY (tokns.in, gói Free 600 lượt / ngày) – AI bắt đầu từ Gemini.");
+  else if (tk.paused) issues.push(`Tokns đang tạm nghỉ (${tk.paused === "ai_auth" ? "key bị từ chối" : tk.paused === "ai_credit" ? "hết credit" : "hết lượt / quá nhịp"}) – tạm dùng Gemini / OpenRouter.`);
   for (const n of GEMINI_KEY_NAMES) if (String(process.env[n] || "").trim() && !names.has(n)) issues.push(`${n} trùng giá trị với key trước – bị bỏ qua, hãy dùng key khác (project khác) để tăng quota.`);
   for (const k of keys) if (!/^AIza/.test(k.value)) issues.push(`${k.name} không giống key Gemini (thường bắt đầu bằng AIza) – kiểm tra lại secret.`);
   issues.push(...gm.issues, ...or.issues);
   return {
-    configured: keys.length > 0 || or.configured,
-    order: [...GEMINI_KEY_NAMES.filter((n) => names.has(n)), ...(or.configured ? ["OPENROUTER_API_KEY"] : [])],
+    configured: tk.configured || keys.length > 0 || or.configured,
+    order: [...(tk.configured ? ["TOKNS_API_KEY"] : []), ...GEMINI_KEY_NAMES.filter((n) => names.has(n)), ...(or.configured ? ["OPENROUTER_API_KEY"] : [])],
+    tokns: tk,
     gemini: { keys: Object.fromEntries(GEMINI_KEY_NAMES.map((n) => [n, names.has(n)])), models: gm.models },
     openrouter: { configured: or.configured, endpoint: or.endpoint, endpointSource: or.endpointSource, models: or.models },
     issues,

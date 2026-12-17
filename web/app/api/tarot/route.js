@@ -1,7 +1,8 @@
 // POST /api/tarot { question?, spread, cards: [{ id, reversed }], humor? } -> AI luan giai trai bai Tarot (cong khai + CSRF).
 // POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (luot rieng).
-// POST /api/tarot { kind: "dream" | "match" | "day" | "write", ... } -> Giai mong / Hop tuoi / Xem ngay / AI viet (lib/reading-kind).
-// GET  /api/tarot[?kind=...] -> { quota } so luot AI con lai hom nay cua loai do.
+// POST /api/tarot { kind: "dream" | "match" | "day" | "write" | "chat", ... } -> Giai mong / Hop tuoi / Xem ngay / AI viet /
+//      Chat AI (lib/reading-kind; chat: lich su do client gui, model Tokns chon trong danh sach cho phep).
+// GET  /api/tarot[?kind=...] -> { quota } so luot AI con lai hom nay cua loai do (kind=chat: kem { models, ai }).
 // Han ngach (lib/tarot-quota): moi loai dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay (AI viet 10)
 // (00:00 gio VN), thanh vien da duyet + admin khong gioi han.
 // humor (mac dinh true): AI chen tu long / meme dang hot cua gioi tre (lib/trend-slang, lam moi nen 6 gio / lan).
@@ -16,6 +17,8 @@ import { aiConfigured } from "@/lib/ai";
 import { TarotInputError } from "@/lib/tarot-ai";
 import { readingKind } from "@/lib/reading-kind";
 import { getTrends, pickSlang } from "@/lib/trend-slang";
+import { CHAT_MODELS } from "@/lib/chat-ai";
+import { toknsConfigured } from "@/lib/tokns";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -55,7 +58,9 @@ export async function GET(request) {
     console.error(`[tarot] quota: ${err?.message || err}`);
     quota = { unlimited: false, limit: kindLimit(kind), remaining: null };
   }
-  return withDevice(json({ quota }), newDevice);
+  // Chat AI: danh sach model (chi ten cong khai) + AI co bat khong - khong lo bien / key
+  const extra = kind === "chat" ? { models: toknsConfigured() ? CHAT_MODELS : CHAT_MODELS.slice(0, 1), ai: aiConfigured() } : {};
+  return withDevice(json({ quota, ...extra }), newDevice);
 }
 
 export async function POST(request) {
@@ -84,7 +89,7 @@ export async function POST(request) {
 
   const { access, keys, newDevice } = await quotaContext(request, kind);
   // Chong spam theo nhip (moi instance): thanh vien da duyet / admin khong gioi han theo ngay nhung van co tran nhip cao hon
-  const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? 20 : kind === "write" ? 12 : 6, 10 * 60_000);
+  const byIp = throttle(`${kind}:${clientIp(request)}`, unlimited(access) ? (kind === "chat" ? 40 : 20) : kind === "write" || kind === "chat" ? 12 : 6, 10 * 60_000);
   if (!byIp.ok) {
     return json({ error: reader.busy(Math.ceil(byIp.retryAfter / 60)), code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });
   }

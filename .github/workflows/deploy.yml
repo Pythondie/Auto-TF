@@ -88,6 +88,7 @@ jobs:
           TMDB_API_KEY: leak-canary-tmdb-2c8f
           MONID_API_KEY: monid_live_leak-canary-monid-6a1c
           OPENROUTER_API_KEY: leak-canary-openrouter-8e4b
+          TOKNS_API_KEY: leak-canary-tokns-2f9d
           KEY1: leak-canary-gemini-key1-1a2b
           KEY2: leak-canary-gemini-key2-3c4d
           KEY3: leak-canary-gemini-key3-5e6f
@@ -276,6 +277,10 @@ jobs:
           OPENROUTER_FALLBACK_MODELS: ${{ vars.OPENROUTER_FALLBACK_MODELS }}
           OPENROUTER_API_URL: ${{ vars.OPENROUTER_API_URL }}
           AFFILIATE_AI_MODEL: ${{ vars.AFFILIATE_AI_MODEL }}
+          # AI dau tien: Tokns (tokns.in, goi Free 600 luot / ngay) -> Gemini KEY1..KEY4 -> OpenRouter (lib/ai.js)
+          TOKNS_API_KEY: ${{ secrets.TOKNS_API_KEY }}
+          TOKNS_MODEL: ${{ vars.TOKNS_MODEL }}
+          TOKNS_API_URL: ${{ vars.TOKNS_API_URL }}
           # AI chinh: Gemini (Google AI Studio) - thu lan luot KEY1 -> KEY4, roi moi toi OPENROUTER_API_KEY (lib/ai.js)
           KEY1: ${{ secrets.KEY1 }}
           KEY2: ${{ secrets.KEY2 }}
@@ -324,7 +329,7 @@ jobs:
           runtime_env=(); missing=(); optional_missing=()
           vip_missing=(); ai_missing=()
           for name in GH_PAT TELEGRAM_BOT_TOKEN ADMIN_TELEGRAM_ID ADMIN_CHAT_ID GH_REPO SITE_URL UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN TMDB_API_KEY MONID_API_KEY MONID_ENABLED \
-                      KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
+                      TOKNS_API_KEY TOKNS_MODEL TOKNS_API_URL KEY1 KEY2 KEY3 KEY4 GEMINI_MODEL GEMINI_FALLBACK_MODELS \
                       OPENROUTER_API_KEY OPENROUTER_MODEL OPENROUTER_FALLBACK_MODELS OPENROUTER_API_URL AFFILIATE_AI_MODEL BANK_ACCOUNT_NO BANK_ACCOUNT_NAME BANK_ID PHONE_ACCESS_CODE TELEGRAM_WEBHOOK_SECRET CRON_SECRET SESSION_SECRET \
                       INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5 \
                       INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
@@ -347,6 +352,10 @@ jobs:
               :  # chi co khi buoc "Dua APK len web" da dat file APK vao public/tai-ve (xem canh bao o buoc do)
             elif [[ "$name" == INSTABOX_* ]]; then
               :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
+            elif [[ "$name" == TOKNS_MODEL || "$name" == TOKNS_API_URL ]]; then
+              :  # tuy chon: model tu do qua /v1/models, endpoint mac dinh api.tokns.in
+            elif [[ "$name" == TOKNS_API_KEY ]]; then
+              ai_missing+=("TOKNS_API_KEY (tokns.in, goi Free)")
             elif [[ "$name" == KEY[234] || "$name" == GEMINI_* || "$name" == AFFILIATE_AI_MODEL || "$name" == OPENROUTER_MODEL || "$name" == OPENROUTER_FALLBACK_MODELS || "$name" == OPENROUTER_API_URL ]]; then
               :  # tuy chon: key Gemini du phong / model (mac dinh gemini-flash-lite-latest, openrouter/free) / endpoint
             elif [[ "$name" == KEY1 ]]; then
@@ -387,7 +396,7 @@ jobs:
             annotate notice "Quyen gop chua co tai khoan" "Chua co ${vip_missing[*]} (GitHub Secrets hoac Variables) -> /quyen-gop chi hien loi cam on, khong co ma QR."
           fi
           if [ ${#ai_missing[@]} -gt 0 ]; then
-            annotate notice "AI chua du key" "Chua co secret: ${ai_missing[*]}. Thu tu goi AI: KEY1 -> KEY2 -> KEY3 -> KEY4 (Gemini, aistudio.google.com/apikey) -> OPENROUTER_API_KEY (openrouter.ai/keys) -> goi y co ban. Thieu het -> Daily Quote dung quote mac dinh, Tu dien bang AI chi doc link / van ban dan."
+            annotate notice "AI chua du key" "Chua co secret: ${ai_missing[*]}. Thu tu goi AI: TOKNS_API_KEY (tokns.in) -> KEY1 -> KEY2 -> KEY3 -> KEY4 (Gemini, aistudio.google.com/apikey) -> OPENROUTER_API_KEY (openrouter.ai/keys) -> goi y co ban. Thieu het -> Daily Quote dung quote mac dinh, Tu dien bang AI chi doc link / van ban dan."
           fi
           if [ ${#optional_missing[@]} -gt 0 ]; then
             annotate notice "Rate limit dung bo nho tam" "Chua co ${optional_missing[*]} -> rate limit theo tung instance. Them Upstash Redis de dung chung."

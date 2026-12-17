@@ -1,5 +1,5 @@
 // Han ngach AI theo loai (Tarot, Kinh Dich, Giai mong, Hop tuoi, Xem ngay, AI viet dem RIENG): khach / thanh vien
-// cho duyet 3 luot moi ngay MOI LOAI (AI viet 10)
+// cho duyet 3 luot moi ngay MOI LOAI (AI viet 10, Chat AI 15)
 // (reset 00:00 gio Viet Nam),
 // thanh vien DA DUOC ADMIN DUYET + admin khong gioi han (gan voi tai khoan -> thu hoi duoc). CHI chay phia server.
 //
@@ -19,11 +19,14 @@ export const IP_PER_DAY = 20;
 export const DEVICE_COOKIE = "atf_tid";
 /**
  * Loai luot (moi loai dem rieng): tarot (khoa khong tien to - giu nguyen so dem cu) | iching "kd:" | dream (giai mong)
- * "gm:" | match (hop tuoi) "ht:" | day (xem ngay) "nt:" | write (AI viet: caption / tom tat / dich) "vt:".
+ * "gm:" | match (hop tuoi) "ht:" | day (xem ngay) "nt:" | write (AI viet: caption / tom tat / dich) "vt:" | chat (Chat AI) "ch:".
  */
-export const QUOTA_KINDS = { tarot: "", iching: "kd:", dream: "gm:", match: "ht:", day: "nt:", write: "vt:" };
-/** Luot mien phi moi ngay theo loai (mac dinh FREE_PER_DAY). AI viet ngan + hay dung -> nhieu luot hon. */
-export const KIND_LIMITS = { write: 10 };
+export const QUOTA_KINDS = { tarot: "", iching: "kd:", dream: "gm:", match: "ht:", day: "nt:", write: "vt:", chat: "ch:" };
+/**
+ * Luot mien phi moi ngay theo loai (mac dinh FREE_PER_DAY). AI viet ngan + hay dung -> nhieu luot hon.
+ * Chat AI: moi tin nhan 1 luot; 15 / ngay giu tong luot duoi tran Tokns Free (600 / ngay) khi nhieu khach.
+ */
+export const KIND_LIMITS = { write: 10, chat: 15 };
 export const quotaKind = (v) => (Object.hasOwn(QUOTA_KINDS, v) ? v : "tarot");
 export const kindLimit = (kind) => KIND_LIMITS[quotaKind(kind)] ?? FREE_PER_DAY;
 const DEVICE_RE = /^[A-Za-z0-9_-]{16,32}$/;
