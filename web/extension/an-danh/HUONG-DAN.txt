@@ -15,9 +15,9 @@ CÀI ĐẶT (Chrome, Cốc Cốc, Edge, Brave, Opera trên MÁY TÍNH)
      Opera:   opera://extensions
 4. Bật "Chế độ dành cho nhà phát triển" (Developer mode), thường nằm ở góc trên bên phải.
 5. Bấm "Tải tiện ích đã giải nén" (Load unpacked), rồi chọn thư mục ở bước 2 (thư mục có manifest.json bên trong).
-6. Bấm biểu tượng mảnh ghép trên thanh công cụ, rồi bấm ghim cạnh "Ẩn danh".
+6. Bấm biểu tượng mảnh ghép trên thanh công cụ, rồi bấm ghim cạnh "Diejj134".
 7. Tải lại (F5) tab Instagram / Facebook / TikTok đang mở. Khi xem story, góc dưới sẽ hiện
-   "Ẩn danh: đã chặn báo đã xem ...".
+   "Diejj134: đã chặn báo đã xem ...".
 8. Trên TikTok, bấm biểu tượng mặt nạ trên thanh công cụ: có nút "Tải video" (lưu video đang xem vào thư mục
    Tải xuống) và, ở trang cá nhân, nút "Xem ẩn danh" (mở hồ sơ trên web, không dùng tài khoản của bạn).
    Tiện ích không chèn nút nào lên trang (muốn có nút nổi thì bật "hiện nút nổi trên trang").
@@ -40,7 +40,7 @@ BẢO VỆ THÊM (bấm biểu tượng mặt nạ)
   Chưa chặn được ở cuộc trò chuyện mã hoá đầu cuối (có ổ khoá). Messenger lỗi thì tắt lại.
 - Hỏi lại trước khi thả cảm xúc / trả lời story (việc đó làm lộ tên bạn).
 - Link sạch: bấm link mở thẳng trang đích, sao chép link tự bỏ mã theo dõi (fbclid, igsh, _t, _r...).
-- Alt+Shift+A: tạm tắt / bật lại Ẩn danh. Khi tắt, biểu tượng hiện chữ "TẮT".
+- Alt+Shift+A: tạm tắt / bật lại Diejj134. Khi tắt, biểu tượng hiện chữ "TẮT".
 - Chặn gửi dữ liệu theo dõi hành vi (Beta, tắt sẵn).
 
 LƯU Ý

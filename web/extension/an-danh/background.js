@@ -1,5 +1,5 @@
 /*
- * Ẩn danh – Website của Trọng Đại · background.js (service worker).
+ * Diejj134 (Ẩn danh – Website của Trọng Đại) · background.js (service worker).
  *  1. "tt-download": khi nút tải trên TikTok không tải được trong trang, nhờ trình quản lý tải xuống của trình duyệt lưu file
  *     (video / nhạc / ảnh từ máy chủ của TikTok, kèm cookie của trình duyệt; rules.json thêm Referer TikTok cần).
  *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.

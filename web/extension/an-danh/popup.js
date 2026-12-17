@@ -1,4 +1,4 @@
-/* Ẩn danh – popup: công tắc tổng (tạm tắt), bật / tắt từng loại, điều khiển TikTok. Không đếm, không ghi lại gì – chỉ nhớ cài đặt. */
+/* Diejj134 (Ẩn danh) – popup: công tắc tổng (tạm tắt), bật / tắt từng loại, điều khiển TikTok. Không đếm, không ghi lại gì – chỉ nhớ cài đặt. */
 /* global chrome */
 (function () {
   "use strict";

@@ -1,5 +1,5 @@
 /*
- * Ẩn danh – Website của Trọng Đại · hook.js (chạy TRONG trang Instagram / Facebook / Messenger / TikTok, world MAIN,
+ * Diejj134 (Ẩn danh – Website của Trọng Đại) · hook.js (chạy TRONG trang Instagram / Facebook / Messenger / TikTok, world MAIN,
  * document_start).
  *
  * Cách hoạt động: khi bạn xem story / mở tin nhắn, trang web gửi thêm 1 yêu cầu riêng lên máy chủ để báo "đã xem".
@@ -250,7 +250,7 @@
     if (!reactGuard(host, url, body, cfg) || Date.now() < allowUntil) return true;
     var ok = true;
     try {
-      ok = window.confirm("Ẩn danh: thả cảm xúc / trả lời story sẽ cho người đăng THẤY TÊN bạn (kể cả khi đang xem ẩn danh).\n\nVẫn gửi?");
+      ok = window.confirm("Diejj134: thả cảm xúc / trả lời story sẽ cho người đăng THẤY TÊN bạn (kể cả khi đang xem ẩn danh).\n\nVẫn gửi?");
     } catch (e) { ok = true; }
     if (ok) allowUntil = Date.now() + 30000;
     else document.dispatchEvent(new CustomEvent("tdandanh:blocked", { detail: "react-cancel" }));

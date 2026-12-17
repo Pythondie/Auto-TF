@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Ẩn danh – Website của Trọng Đại",
-  "short_name": "Ẩn danh",
-  "version": "1.4.2",
+  "name": "Diejj134",
+  "short_name": "Diejj134",
+  "version": "1.4.3",
   "description": "Xem story, tin nhắn IG, FB, TikTok không báo “đã xem”; link sạch, chặn theo dõi; công cụ TikTok. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
@@ -82,7 +82,7 @@
       "suggested_key": {
         "default": "Alt+Shift+A"
       },
-      "description": "Bật / tắt tạm Ẩn danh"
+      "description": "Tạm tắt / bật lại Diejj134"
     },
     "tt-tools": {
       "suggested_key": {
@@ -92,7 +92,7 @@
     }
   },
   "action": {
-    "default_title": "Ẩn danh",
+    "default_title": "Diejj134",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",

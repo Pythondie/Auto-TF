@@ -83,10 +83,10 @@ export default async function MangXaHoiPage({ searchParams }) {
       <section className="mt-10 max-w-3xl" aria-labelledby="story-h">
         <h2 id="story-h" className={H2}>Xem story ẩn danh</h2>
         <p className="mt-3 text-base leading-relaxed text-stone-300">
-          Dữ liệu công khai không có story. Muốn xem story Instagram / Facebook / TikTok mà người đăng không thấy tên bạn, hoặc tải video TikTok 1 chạm không logo, hãy cài tiện ích trình duyệt <b className="text-stone-100">Ẩn danh</b> (miễn phí, cho Chrome, Cốc Cốc, Edge trên máy tính).
+          Dữ liệu công khai không có story. Muốn xem story Instagram / Facebook / TikTok mà người đăng không thấy tên bạn, hoặc tải video TikTok 1 chạm không logo, hãy cài tiện ích trình duyệt <b className="text-stone-100">Diejj134</b> (miễn phí, cho Chrome, Cốc Cốc, Edge trên máy tính).
         </p>
         <Link href="/an-danh" prefetch={false} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-stone-100 hover:bg-white/[0.07]">
-          <EyeOff className="size-4" aria-hidden="true" /> Tải tiện ích Ẩn danh + hướng dẫn cài
+          <EyeOff className="size-4" aria-hidden="true" /> Tải tiện ích Diejj134 + hướng dẫn cài
         </Link>
       </section>
     </GuidePage>

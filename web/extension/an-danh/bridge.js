@@ -1,5 +1,5 @@
 /*
- * Ẩn danh – Website của Trọng Đại · bridge.js (world ISOLATED, document_start; Instagram / Facebook / TikTok).
+ * Diejj134 (Ẩn danh – Website của Trọng Đại) · bridge.js (world ISOLATED, document_start; Instagram / Facebook / TikTok).
  * Cầu nối giữa cài đặt trong popup (chrome.storage) và hook.js chạy trong trang:
  *  - gửi cấu hình bật / tắt cho hook.js (cả khi bạn đổi trong popup lúc đang mở trang);
  *  - khi hook.js chặn báo "đã xem" STORY: hiện thông báo nhỏ vài giây (nếu bật) rồi tự biến mất. Tin nhắn: âm thầm.
@@ -66,6 +66,6 @@
 
   document.addEventListener("tdandanh:blocked", function (e) {
     var name = STORY[String(e.detail || "")];
-    if (name && cfg.toast !== false && !cfg.paused) toast("🕵️ Ẩn danh: đã chặn báo “đã xem” " + name);
+    if (name && cfg.toast !== false && !cfg.paused) toast("🕵️ Diejj134: đã chặn báo “đã xem” " + name);
   });
 })();

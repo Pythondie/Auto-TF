@@ -1,5 +1,5 @@
 /*
- * Ẩn danh (Android) · app.js – nạp NGAY SAU hook.js (cùng 1 đoạn mã, chạy trong trang trước mọi mã của Instagram /
+ * Diejj134 (Android, Ẩn danh) · app.js – nạp NGAY SAU hook.js (cùng 1 đoạn mã, chạy trong trang trước mọi mã của Instagram /
  * Facebook / TikTok). Thay cho bridge.js của bản máy tính:
  *  - gửi cài đặt cho hook.js (ứng dụng thay chỗ đánh dấu ở dòng "var cfg" bằng JSON cài đặt hiện tại);
  *  - xem STORY ẩn danh -> thông báo nhỏ vài giây rồi tự biến mất. Tin nhắn, thống kê… chặn âm thầm.
@@ -47,6 +47,6 @@
 
   document.addEventListener("tdandanh:blocked", function (e) {
     var name = STORY[String(e.detail || "")];
-    if (name && cfg.toast !== false) toast("🕵️ Ẩn danh: đã chặn báo “đã xem” " + name);
+    if (name && cfg.toast !== false) toast("🕵️ Diejj134: đã chặn báo “đã xem” " + name);
   });
 })();
