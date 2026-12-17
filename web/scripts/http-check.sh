@@ -223,6 +223,22 @@ for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eu
 done
 for p in /gia-vang/vang-khong-co /ty-gia/xyz /ty-gia/usd/ngan-hang-gia /lai-suat/vcb /lai-suat/agribank/7-thang; do page "$p" 404; done
 
+# App Android: /an-danh co nut tai APK -> file phai ton tai, dung loai, dung SHA-256 in tren trang (khong co nut = chua phat hanh, bo qua)
+page /an-danh 200
+apk_path=$(grep -o 'href="/tai-ve/[A-Za-z0-9._-]*\.apk"' "$TMP/body" | head -1 | sed 's/^href="//; s/"$//')
+if [ -n "$apk_path" ]; then
+  want_sha=$(grep -o '[0-9a-f]\{64\}' "$TMP/body" | head -1)
+  code=$(fetch -o "$TMP/app.apk" -D "$TMP/apkh" -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 60 "$BASE$apk_path")
+  ctype=$(grep -i '^content-type:' "$TMP/apkh" | head -1 | cut -d' ' -f2- | tr -d '\r')
+  got_sha=$(sha256sum "$TMP/app.apk" 2>/dev/null | cut -d' ' -f1)
+  if [ "$code" != 200 ]; then record 1 "GET $apk_path" "HTTP $code"
+  elif [[ "$ctype" != application/vnd.android.package-archive* ]]; then record 1 "GET $apk_path" "Content-Type: $ctype"
+  elif [ "$got_sha" != "$want_sha" ]; then record 1 "GET $apk_path" "SHA-256 $got_sha khác trang ($want_sha)"
+  else record 0 "GET $apk_path" "200 · $(stat -c %s "$TMP/app.apk") byte · SHA-256 khớp trang"; fi
+else
+  record 0 "APK Android" "chưa phát hành (trang không có nút tải) – bỏ qua"
+fi
+
 echo "== Kết quả: $pass đạt · $fail lỗi"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
