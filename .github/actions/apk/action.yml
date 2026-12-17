@@ -12,6 +12,12 @@ outputs:
   sha256:
     description: SHA-256 chứng chỉ ký
     value: ${{ steps.key.outputs.sha256 }}
+  apk-sha256:
+    description: SHA-256 của file APK
+    value: ${{ steps.out.outputs.apk_sha256 }}
+  bytes:
+    description: Dung lượng APK (byte)
+    value: ${{ steps.out.outputs.bytes }}
 runs:
   using: composite
   steps:
@@ -46,7 +52,8 @@ runs:
       shell: bash
       run: gradle -p android --no-daemon --stacktrace assembleRelease
 
-    - name: Kiểm tra chữ ký + gom file
+    - name: Kiểm tra chữ ký, nội dung + gom file
+      id: out
       shell: bash
       env:
         SIGNED: ${{ steps.key.outputs.signed }}
@@ -63,13 +70,24 @@ runs:
         if grep "uses-permission" badging.txt | grep -v "android.permission.INTERNET" | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
           echo "::error::APK xin quyền ngoài INTERNET"; exit 1
         fi
+        # Mã ẩn danh phải nằm trong APK, hook.js đúng y bản của tiện ích máy tính
+        unzip -l "$apk" > list.txt
+        for f in assets/hook.js assets/app.js classes.dex AndroidManifest.xml; do
+          grep -q " $f$" list.txt || { echo "::error::APK thiếu $f"; exit 1; }
+        done
+        unzip -p "$apk" assets/hook.js | cmp - web/extension/an-danh/hook.js || { echo "::error::hook.js trong APK khác bản tiện ích"; exit 1; }
+        unzip -p "$apk" assets/app.js | grep -q "__TD_CFG__" || { echo "::error::app.js thiếu chỗ chèn cài đặt"; exit 1; }
         mkdir -p apk-out
         cp "$apk" "apk-out/$file"
         size=$(stat -c %s "apk-out/$file")
+        apk_sha=$(sha256sum "apk-out/$file" | cut -d' ' -f1)
+        echo "apk_sha256=$apk_sha" >> "$GITHUB_OUTPUT"
+        echo "bytes=$size" >> "$GITHUB_OUTPUT"
         kind="TẠM (không phát hành)"; [ "$SIGNED" = true ] && kind="thật"
         {
           echo "### APK Ẩn danh v$ver"
           echo "- File: \`$file\` · $((size / 1024)) KB · ký bằng khoá $kind"
           echo "- SHA-256 chứng chỉ: \`$SHA\`"
+          echo "- SHA-256 file: \`$apk_sha\`"
         } >> "$GITHUB_STEP_SUMMARY"
         echo "::notice title=APK Ẩn danh v$ver::$((size / 1024)) KB · khoá $kind · cert $SHA"

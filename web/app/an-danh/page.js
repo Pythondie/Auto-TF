@@ -2,8 +2,9 @@
 // TikTok 1 cham khong logo) + huong dan cai chi tiet.
 // Noi dung that render tu may chu (khong can JS). Phien ban / quyen doc thang tu manifest.json (khong ghi tay -> khong lech).
 // File tai ve: /tai-ve/an-danh-trongdai.zip (dong goi luc build tu web/extension/an-danh).
+// App Android (#android): chi hien nut tai khi deploy da dat APK that vao public/tai-ve (lib/apk-release.js).
 import Link from "next/link";
-import { Download, EyeOff, Lock, ShieldCheck, Video } from "lucide-react";
+import { Download, EyeOff, Lock, ShieldCheck, Smartphone, Video } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import { Faq } from "../_components/tools/ToolPage";
@@ -12,6 +13,7 @@ import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { faqLd } from "@/lib/tools/ld";
 import { ZIP_NAME } from "@/lib/extension-pack";
 import manifest from "@/extension/an-danh/manifest.json";
+import { APK_VERSION, apkRelease, colonHex, formatBytes } from "@/lib/apk-release";
 import CopyText from "./CopyText";
 
 const PATH = "/an-danh";
@@ -115,6 +117,25 @@ const FAQ = [
   { q: "Gỡ tiện ích thế nào?", a: "Vào trang quản lý tiện ích, bấm Xoá (Remove) trên thẻ Ẩn danh, rồi xoá thư mục an-danh-trongdai nếu muốn." },
 ];
 
+// App Android: trình duyệt riêng, dùng đúng hook.js của tiện ích. Ghi rõ Beta + giới hạn (không hứa điều chưa kiểm chứng).
+const ANDROID_STEPS = [
+  { title: "Tải file APK", body: <>Mở trang này bằng <b>Chrome trên điện thoại</b> rồi bấm <b>Tải app Android</b>. Nếu Chrome hỏi “File này có thể gây hại”, bấm <b>Vẫn tải xuống</b>. Cảnh báo này hiện với mọi file APK không tải từ Google Play.</> },
+  { title: "Mở file vừa tải", body: <>Bấm <b>Mở</b> ở thông báo tải xong. Nếu lỡ tắt thông báo, mở ứng dụng <b>Files</b> (Tệp) › <b>Tải xuống</b> rồi bấm vào file.</> },
+  { title: "Cho phép cài từ nguồn này", body: <>Lần đầu, Android báo không cho cài ứng dụng không rõ nguồn gốc. Bấm <b>Cài đặt</b> › bật <b>Cho phép từ nguồn này</b> (cho Chrome hoặc Files) › bấm quay lại. Chỉ cần làm một lần.</> },
+  { title: "Cài đặt", body: <>Bấm <b>Cài đặt</b>. Nếu <b>Google Play Protect</b> báo “Ứng dụng chưa được xác minh” hay “Không an toàn”, bấm <b>Thông tin chi tiết</b> › <b>Vẫn cài đặt</b>. Play Protect cảnh báo vì app không có trên Google Play. App chỉ xin đúng một quyền là <b>Internet</b>.</> },
+  { title: "Đăng nhập trong app", body: <>Mở app <b>Ẩn danh</b>, chọn <b>Instagram</b>, <b>Facebook</b> hoặc <b>TikTok</b> ở thanh dưới cùng rồi đăng nhập như trên web. Lần đầu, Meta có thể coi đây là thiết bị mới và gửi mã xác minh qua email hoặc số điện thoại.</> },
+  { title: "Thử", body: <>Mở một story: cuối màn hình hiện <b>“🕵️ Ẩn danh: đã chặn báo “đã xem” story…”</b> trong vài giây. Nút <b>⚙</b> ở góc dưới để bật / tắt từng loại, <b>tạm tắt</b> toàn bộ, hoặc <b>Đăng xuất & xoá</b> sạch dữ liệu duyệt.</> },
+];
+
+const ANDROID_FAQ = [
+  { q: "App Android khác tiện ích máy tính thế nào?", a: "App là trình duyệt riêng mở Instagram, Facebook, TikTok bản web (giao diện giống khi mở bằng Chrome trên điện thoại) và dùng đúng bộ chặn của tiện ích: story không báo “đã xem”, tin nhắn (Beta, tắt sẵn), hỏi lại trước khi thả cảm xúc, link sạch, chặn theo dõi (Beta). Chưa có tải video TikTok và bảng ⚙ Công cụ TikTok." },
+  { q: "Có ẩn danh được trong app Instagram / Facebook / TikTok chính thức không?", a: "Không. Android không cho ứng dụng khác can thiệp vào app chính thức, nên chỉ những gì bạn xem trong app Ẩn danh mới được ẩn. Vì vậy, link nào đòi mở app chính thức sẽ bị chặn lại để bạn không lỡ tay mất ẩn danh." },
+  { q: "Đăng nhập trong app có an toàn không?", a: "Bạn đăng nhập thẳng vào trang của Instagram, Facebook, TikTok bên trong app, giống đăng nhập bằng trình duyệt. App không đọc mật khẩu, không có máy chủ, không gửi gì đi đâu. App không đếm, không ghi lịch sử xem, chỉ nhớ cài đặt bật / tắt. Muốn xoá hết, bấm ⚙ › Đăng xuất & xoá." },
+  { q: "Không đăng nhập được, hoặc Meta bắt xác minh liên tục", a: "Meta đôi khi hạn chế đăng nhập trong app không phải của họ. Thử xác minh bằng mã gửi về email / điện thoại, hoặc đăng nhập lại sau vài giờ. Nếu bị chặn hẳn, hãy dùng tiện ích trên máy tính và báo lỗi để mình sửa." },
+  { q: "Máy báo “Ứng dụng bị chặn” hoặc không cho cài", a: "Một số máy (máy công ty, máy cho trẻ em, hoặc khi Google siết cài app ngoài Play) không cho cài APK. Kiểm tra đã bật “Cho phép từ nguồn này” ở bước 3. Nếu vẫn bị chặn thì máy đó chưa cài được, hãy dùng tiện ích trên máy tính." },
+  { q: "Cập nhật app thế nào?", a: "Tải file APK mới từ trang này và cài đè lên bản cũ, không cần gỡ. Mọi bản đều ký cùng một khoá nên vẫn giữ đăng nhập và cài đặt. Nếu máy báo “xung đột gói”, có thể bạn đang có bản không tải từ trang này: gỡ bản đó rồi cài lại." },
+];
+
 const HOST_NAME = (h) => h.replace(/^https:\/\/\*\./, "").replace(/\/\*$/, "");
 // Giai thich tung quyen (doc tu manifest.json -> them quyen moi ma quen giai thich thi hien ten goc, khong giau)
 const PERM_TEXT = {
@@ -132,8 +153,16 @@ export default function AnDanhPage() {
       description: DESCRIPTION, url: `${SITE_URL}${PATH}`, downloadUrl: `${SITE_URL}${DOWNLOAD}`, inLanguage: "vi",
       offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
     },
-    faqLd([...FAQ, ...ERRORS]),
+    faqLd([...FAQ, ...ERRORS, ...ANDROID_FAQ]),
   ];
+  const apk = apkRelease();
+  if (apk) {
+    ld.splice(1, 0, {
+      "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Ẩn danh cho Android", softwareVersion: apk.version,
+      applicationCategory: "BrowserApplication", operatingSystem: "Android 7 trở lên", url: `${SITE_URL}${PATH}#android`,
+      downloadUrl: `${SITE_URL}${apk.url}`, inLanguage: "vi", offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
+    });
+  }
   return (
     <CinemaShell kicker={`${SITE_NAME} · Tiện ích trình duyệt`} title="Xem story ẩn danh" serif>
       <JsonLd data={ld} />
@@ -148,6 +177,9 @@ export default function AnDanhPage() {
           </a>
           <span className="font-mono text-xs text-stone-400">Phiên bản {manifest.version} · Chrome, Cốc Cốc, Edge, Brave, Opera trên máy tính</span>
         </div>
+        <p className="mt-3 text-sm text-stone-400">
+          Dùng điện thoại Android? <a href="#android" className="text-accent-300 underline underline-offset-4">{apk ? "Tải app Ẩn danh cho Android (Beta)" : "Xem app Ẩn danh cho Android (Beta)"}</a>.
+        </p>
       </div>
 
       <section className="mt-12" aria-labelledby="cach-h">
@@ -232,6 +264,60 @@ export default function AnDanhPage() {
           </table>
         </div>
         <p className="mt-3 max-w-3xl text-xs text-stone-500">Tên nút có thể hơi khác tuỳ phiên bản và ngôn ngữ của trình duyệt. Firefox và Safari hiện chưa hỗ trợ.</p>
+      </section>
+
+      <section id="android" className="mt-12 scroll-mt-20" aria-labelledby="android-h">
+        <h2 id="android-h" className={H2}>App Android (Beta)</h2>
+        <div className="mt-3 max-w-3xl">
+          <p className="text-sm leading-relaxed text-stone-300">
+            Trên điện thoại, cài app <b className="text-stone-100">Ẩn danh</b>: một trình duyệt riêng để mở Instagram, Facebook, TikTok, dùng <b className="text-stone-100">đúng bộ chặn của tiện ích máy tính</b>. Xem story không báo “đã xem”, đăng nhập ngay trong app. Không đếm, không lưu lịch sử, không gửi dữ liệu đi đâu.
+          </p>
+          {apk ? (
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a href={apk.url} download className={buttonClass({ variant: "primary" })} data-testid="an-danh-apk">
+                <Smartphone className="size-4" aria-hidden="true" /> Tải app Android (.apk)
+              </a>
+              <span className="font-mono text-xs text-stone-400">Phiên bản {apk.version}{apk.bytes ? ` · ${formatBytes(apk.bytes)}` : ""} · Android 7 trở lên</span>
+            </div>
+          ) : (
+            <p className={`${CARD} mt-5 text-sm text-stone-300`} data-testid="an-danh-apk-pending">
+              Bản Android {APK_VERSION} đang được chuẩn bị phát hành. Quay lại trang này sau ít hôm. Trong lúc chờ, bạn dùng tiện ích trên máy tính ở trên.
+            </p>
+          )}
+          <p className="mt-3 text-xs leading-relaxed text-stone-500">
+            Không có trên Google Play (đăng lên phải trả phí, web này giữ nguyên tắc 0 đồng), nên bạn tải file APK từ trang này. Beta: chưa thử trên nhiều dòng máy, Meta có thể bắt xác minh khi đăng nhập. Gặp lỗi thì báo lại để mình sửa.
+          </p>
+        </div>
+
+        <ol className="mt-6 max-w-3xl space-y-4">
+          {ANDROID_STEPS.map((s, i) => (
+            <li key={s.title} className="flex gap-3">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-white/15 font-mono text-sm text-stone-100">{i + 1}</span>
+              <div className="min-w-0">
+                <h3 className="font-medium text-stone-100">{s.title}</h3>
+                <p className="mt-0.5 text-sm leading-relaxed text-stone-300">{s.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {apk ? (
+          <details className={`${CARD} mt-6 max-w-3xl text-xs text-stone-400`}>
+            <summary className="cursor-pointer text-sm text-stone-300">Kiểm tra file (dành cho người rành kỹ thuật)</summary>
+            <p className="mt-2">SHA-256 của file APK:</p>
+            <p className="mt-1 break-all font-mono text-stone-300">{apk.sha256}</p>
+            {apk.cert ? (
+              <>
+                <p className="mt-3">Chứng chỉ ký (SHA-256), bản nào cũng giống nhau:</p>
+                <p className="mt-1 break-all font-mono text-stone-300">{colonHex(apk.cert)}</p>
+              </>
+            ) : null}
+          </details>
+        ) : null}
+
+        <div className="mt-6 max-w-3xl">
+          <Faq items={ANDROID_FAQ} />
+        </div>
       </section>
 
       <section className="mt-12" aria-labelledby="loi-h">

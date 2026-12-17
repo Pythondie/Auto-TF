@@ -23,3 +23,6 @@ lighthouse-report*
 .arena-shots/
 web/public/__test/
 web/.lint-cache
+
+# APK Ẩn danh: deploy.yml build + dat vao luc deploy, KHONG commit
+web/public/tai-ve/*.apk

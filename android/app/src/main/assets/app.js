@@ -1,7 +1,7 @@
 /*
  * Ẩn danh (Android) · app.js – nạp NGAY SAU hook.js (cùng 1 đoạn mã, chạy trong trang trước mọi mã của Instagram /
  * Facebook / TikTok). Thay cho bridge.js của bản máy tính:
- *  - gửi cài đặt (ứng dụng thay __TD_CFG__ bằng JSON cài đặt hiện tại) cho hook.js;
+ *  - gửi cài đặt cho hook.js (ứng dụng thay chỗ đánh dấu ở dòng "var cfg" bằng JSON cài đặt hiện tại);
  *  - xem STORY ẩn danh -> thông báo nhỏ vài giây rồi tự biến mất. Tin nhắn, thống kê… chặn âm thầm.
  * Không đếm, không lưu, không gửi gì ra ngoài. Không có cầu nối JavaScript ↔ ứng dụng (trang không gọi được ứng dụng).
  */
