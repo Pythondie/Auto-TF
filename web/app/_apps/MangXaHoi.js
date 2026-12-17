@@ -432,7 +432,7 @@ export default function MangXaHoi({ initialAccount = null }) {
             <p className="px-1 text-[11px] leading-relaxed text-stone-500">
               🕵️ Xem trên đây là ẩn danh (không dùng tài khoản của bạn). Nút “Mở” sang TikTok / Instagram thì có thể tính là bạn xem nếu đang đăng nhập.
               Muốn xem story Instagram / Facebook / TikTok ẩn danh hoặc tải video TikTok không logo:{" "}
-              <Link href="/an-danh" prefetch={false} className="text-accent-300 underline-offset-2 hover:underline">tải tiện ích Ẩn danh</Link>.
+              <Link href="/an-danh" prefetch={false} className="text-accent-300 underline-offset-2 hover:underline">tải tiện ích Diejj134</Link>.
             </p>
           </div>
         )}

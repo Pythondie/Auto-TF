@@ -1,5 +1,5 @@
 /*
- * Ẩn danh – Website của Trọng Đại · tiktok.js (world ISOLATED, chỉ trên www.tiktok.com; dùng hàm của tt-core.js).
+ * Diejj134 (Ẩn danh – Website của Trọng Đại) · tiktok.js (world ISOLATED, chỉ trên www.tiktok.com; dùng hàm của tt-core.js).
  *  Điều khiển từ biểu tượng tiện ích trên thanh công cụ (popup) hoặc phím tắt Alt+Shift+T – không chèn nút nổi lên trang
  *  (bật lại nút nổi trong popup nếu muốn).
  *  - "⬇ Tải video": lưu video đang xem (bản gốc của trình phát web, không chèn logo) – tải thẳng từ máy chủ TikTok về máy.

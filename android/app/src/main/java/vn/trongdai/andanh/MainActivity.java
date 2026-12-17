@@ -50,7 +50,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Ẩn danh (Android): trình duyệt riêng cho Instagram / Facebook / TikTok bản web. Nạp hook.js (cùng mã với tiện ích máy
+ * Diejj134 (Android, Ẩn danh): trình duyệt riêng cho Instagram / Facebook / TikTok bản web. Nạp hook.js (cùng mã với tiện ích máy
  * tính) vào trang TRƯỚC mọi mã của trang -> yêu cầu "báo đã xem" story / tin nhắn không được gửi đi.
  * Không đếm, không lưu lịch sử, không gửi dữ liệu đi đâu. Chỉ nhớ cài đặt bật / tắt (SharedPreferences).
  * Không mở ứng dụng Instagram / Facebook / TikTok chính thức (mở ra là mất ẩn danh).
@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
             bar.addView(tabs[i], new LinearLayout.LayoutParams(0, dp(52), 1f));
         }
         gear = barButton("⚙");
-        gear.setContentDescription("Cài đặt Ẩn danh");
+        gear.setContentDescription("Cài đặt Diejj134");
         gear.setOnClickListener(v -> settings());
         bar.addView(gear, new LinearLayout.LayoutParams(dp(64), dp(52)));
         root.addView(bar);
@@ -384,7 +384,7 @@ public class MainActivity extends Activity {
             checked[i + 1] = prefs.getBoolean(KEYS[i], DEFAULTS[i]);
         }
         new AlertDialog.Builder(this)
-            .setTitle("Ẩn danh v" + version() + (docStart ? "" : " · WebView cũ, nên cập nhật"))
+            .setTitle("Diejj134 v" + version() + (docStart ? "" : " · WebView cũ, nên cập nhật"))
             .setMultiChoiceItems(items, checked, (d, which, on) -> checked[which] = on)
             .setPositiveButton("Xong", (d, w) -> {
                 SharedPreferences.Editor e = prefs.edit().putBoolean("paused", checked[0]);

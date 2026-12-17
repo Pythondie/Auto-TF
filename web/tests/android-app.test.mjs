@@ -172,3 +172,15 @@ test("apkRelease: chi coi la da phat hanh khi co SHA-256 hop le; dinh dang dung 
   assert.equal(formatBytes(0), "");
   assert.equal(colonHex("0a1b"), "0A:1B");
 });
+
+test("ten san pham: tien ich + app Android deu la Diejj134; chung chi ky KHONG doi (doi = ban cu khong cap nhat duoc)", () => {
+  const ext = JSON.parse(read("../extension/an-danh/manifest.json"));
+  assert.equal(ext.name, "Diejj134");
+  assert.equal(ext.action.default_title, "Diejj134");
+  assert.match(read("../../android/app/src/main/res/values/strings.xml"), /<string name="app_name">Diejj134<\/string>/);
+  assert.match(read("../extension/an-danh/bridge.js"), /🕵️ Diejj134: đã chặn/);
+  assert.match(APP, /🕵️ Diejj134: đã chặn/);
+  assert.match(GRADLE, /applicationId "vn\.trongdai\.andanh"/, "ma goi giu nguyen");
+  const keygen = read("../../android/tools/keygen.py");
+  assert.ok(keygen.includes('"An danh - Website cua Trong Dai"') && keygen.includes("serial_number(1)"), "ten / serial chung chi giu nguyen");
+});

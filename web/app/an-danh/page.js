@@ -18,7 +18,7 @@ import CopyText from "./CopyText";
 
 const PATH = "/an-danh";
 const DOWNLOAD = `/tai-ve/${ZIP_NAME}`;
-const DESCRIPTION = "Tải tiện ích Ẩn danh cho Chrome, Cốc Cốc, Edge: xem story Instagram, Facebook, TikTok không gửi báo “đã xem”, tải video TikTok 1 chạm không logo. Miễn phí, kèm hướng dẫn cài từng bước.";
+const DESCRIPTION = "Tải tiện ích Diejj134 cho Chrome, Cốc Cốc, Edge: xem story Instagram, Facebook, TikTok không gửi báo “đã xem”, tải video TikTok 1 chạm không logo. Miễn phí, kèm hướng dẫn cài từng bước.";
 
 export const metadata = pageMeta({ title: "Xem story ẩn danh, tải video TikTok – tiện ích", description: DESCRIPTION, path: PATH, dash: true });
 // CSP nonce -> render theo request
@@ -62,11 +62,11 @@ const STEPS = [
   },
   {
     title: "Ghim lên thanh công cụ",
-    body: <>Bấm biểu tượng <b>mảnh ghép</b> 🧩 cạnh ô địa chỉ, rồi bấm <b>ghim</b> 📌 cạnh “Ẩn danh”. Biểu tượng mặt nạ sẽ hiện trên thanh công cụ. Bấm vào đó để bật / tắt từng loại.</>,
+    body: <>Bấm biểu tượng <b>mảnh ghép</b> 🧩 cạnh ô địa chỉ, rồi bấm <b>ghim</b> 📌 cạnh “Diejj134”. Biểu tượng mặt nạ sẽ hiện trên thanh công cụ. Bấm vào đó để bật / tắt từng loại.</>,
   },
   {
     title: "Tải lại Instagram / Facebook / TikTok và thử",
-    body: <>Tab Instagram, Facebook hay TikTok nào đang mở thì nhấn <b>F5</b> để tải lại. Mở một story bất kỳ: góc dưới màn hình hiện <b>“🕵️ Ẩn danh: đã chặn báo ‘đã xem’ story…”</b> rồi tự biến mất. Vậy là đã chạy (tiện ích không đếm, không ghi lại gì). Trên TikTok, bấm biểu tượng mặt nạ sẽ thấy nút <b>⬇ Tải video</b> và <b>⚙ Công cụ</b>.</>,
+    body: <>Tab Instagram, Facebook hay TikTok nào đang mở thì nhấn <b>F5</b> để tải lại. Mở một story bất kỳ: góc dưới màn hình hiện <b>“🕵️ Diejj134: đã chặn báo ‘đã xem’ story…”</b> rồi tự biến mất. Vậy là đã chạy (tiện ích không đếm, không ghi lại gì). Trên TikTok, bấm biểu tượng mặt nạ sẽ thấy nút <b>⬇ Tải video</b> và <b>⚙ Công cụ</b>.</>,
   },
 ];
 
@@ -100,7 +100,7 @@ const ERRORS = [
   { q: "Bật “Âm thanh nâng cao” thì video bị mất tiếng hoặc không phát", a: "Tải lại trang (F5) sau khi bật. Nếu vẫn lỗi, tắt công tắc này trong biểu tượng mặt nạ rồi F5: video sẽ phát như bình thường. Các tính năng khác (tốc độ, phát nền, tải video…) không cần công tắc này." },
   { q: "Tab Video / Kênh báo chưa có số liệu", a: "Số liệu lấy từ chính dữ liệu trang TikTok đã tải về máy bạn. Cuộn sang video khác rồi quay lại, hoặc ở trang cá nhân hãy cuộn xuống danh sách video để TikTok tải thêm; tiện ích không gọi máy chủ nào khác để lấy." },
   { q: "Bật “Tin nhắn không báo đã xem” thì Messenger / Instagram lỗi, không tải tin mới", a: "Tắt công tắc tin nhắn (Beta) trong biểu tượng mặt nạ rồi tải lại trang (F5). Cách Meta gửi tin nhắn thay đổi thường xuyên; hãy quay lại trang này tải bản mới." },
-  { q: "Biểu tượng mặt nạ hiện chữ “TẮT”", a: "Ẩn danh đang tạm tắt (có thể bạn lỡ nhấn Alt+Shift+A). Nhấn lại Alt+Shift+A hoặc bật công tắc tổng trong biểu tượng mặt nạ." },
+  { q: "Biểu tượng mặt nạ hiện chữ “TẮT”", a: "Diejj134 đang tạm tắt chế độ ẩn danh (có thể bạn lỡ nhấn Alt+Shift+A). Nhấn lại Alt+Shift+A hoặc bật công tắc tổng trong biểu tượng mặt nạ." },
   { q: "Tiện ích bị tắt sau khi khởi động lại máy", a: "Thường do thư mục đã bị xoá hoặc di chuyển. Đặt lại thư mục vào chỗ cố định rồi làm lại bước 6." },
 ];
 
@@ -113,8 +113,8 @@ const FAQ = [
   { q: "TikTok có giấu được việc mình xem hồ sơ không?", a: "Tiện ích chặn được báo đã xem story TikTok, nhưng chưa chặn được “Lịch sử xem hồ sơ”. Cách chắc chắn: bấm nút “Xem ẩn danh” để xem hồ sơ trên web này (không dùng tài khoản của bạn), hoặc tắt trong ứng dụng TikTok: Hồ sơ → ☰ → Cài đặt và quyền riêng tư → Quyền riêng tư → Lượt xem hồ sơ (khi tắt, bạn cũng không xem được ai đã xem mình)." },
   { q: "Video tải về có logo TikTok không? Có được dùng lại không?", a: "Không có logo: đó là bản gốc trình phát web dùng. Video vẫn thuộc bản quyền của người đăng: chỉ tải để xem lại cho riêng mình, muốn đăng lại hay dùng thương mại thì phải xin phép." },
   { q: "Vì sao không có trên Chrome Web Store?", a: "Đăng lên cửa hàng của Google phải trả phí, mà web này giữ nguyên tắc 0 đồng. Vì vậy tiện ích được phát hành trực tiếp tại trang này, kèm mã nguồn trong file tải về để ai cũng xem được." },
-  { q: "Cập nhật bản mới thế nào?", a: "Tải file mới từ trang này, giải nén và chép đè vào thư mục cũ, rồi vào trang quản lý tiện ích bấm nút tải lại (mũi tên vòng) trên thẻ Ẩn danh. Cài đặt vẫn giữ nguyên." },
-  { q: "Gỡ tiện ích thế nào?", a: "Vào trang quản lý tiện ích, bấm Xoá (Remove) trên thẻ Ẩn danh, rồi xoá thư mục an-danh-trongdai nếu muốn." },
+  { q: "Cập nhật bản mới thế nào?", a: "Tải file mới từ trang này, giải nén và chép đè vào thư mục cũ, rồi vào trang quản lý tiện ích bấm nút tải lại (mũi tên vòng) trên thẻ Diejj134. Cài đặt vẫn giữ nguyên." },
+  { q: "Gỡ tiện ích thế nào?", a: "Vào trang quản lý tiện ích, bấm Xoá (Remove) trên thẻ Diejj134, rồi xoá thư mục an-danh-trongdai nếu muốn." },
 ];
 
 // App Android: trình duyệt riêng, dùng đúng hook.js của tiện ích. Ghi rõ Beta + giới hạn (không hứa điều chưa kiểm chứng).
@@ -123,13 +123,13 @@ const ANDROID_STEPS = [
   { title: "Mở file vừa tải", body: <>Bấm <b>Mở</b> ở thông báo tải xong. Nếu lỡ tắt thông báo, mở ứng dụng <b>Files</b> (Tệp) › <b>Tải xuống</b> rồi bấm vào file.</> },
   { title: "Cho phép cài từ nguồn này", body: <>Lần đầu, Android báo không cho cài ứng dụng không rõ nguồn gốc. Bấm <b>Cài đặt</b> › bật <b>Cho phép từ nguồn này</b> (cho Chrome hoặc Files) › bấm quay lại. Chỉ cần làm một lần.</> },
   { title: "Cài đặt", body: <>Bấm <b>Cài đặt</b>. Nếu <b>Google Play Protect</b> báo “Ứng dụng chưa được xác minh” hay “Không an toàn”, bấm <b>Thông tin chi tiết</b> › <b>Vẫn cài đặt</b>. Play Protect cảnh báo vì app không có trên Google Play. App chỉ xin đúng một quyền là <b>Internet</b>.</> },
-  { title: "Đăng nhập trong app", body: <>Mở app <b>Ẩn danh</b>, chọn <b>Instagram</b>, <b>Facebook</b> hoặc <b>TikTok</b> ở thanh dưới cùng rồi đăng nhập như trên web. Lần đầu, Meta có thể coi đây là thiết bị mới và gửi mã xác minh qua email hoặc số điện thoại.</> },
-  { title: "Thử", body: <>Mở một story: cuối màn hình hiện <b>“🕵️ Ẩn danh: đã chặn báo “đã xem” story…”</b> trong vài giây. Nút <b>⚙</b> ở góc dưới để bật / tắt từng loại, <b>tạm tắt</b> toàn bộ, hoặc <b>Đăng xuất & xoá</b> sạch dữ liệu duyệt.</> },
+  { title: "Đăng nhập trong app", body: <>Mở app <b>Diejj134</b>, chọn <b>Instagram</b>, <b>Facebook</b> hoặc <b>TikTok</b> ở thanh dưới cùng rồi đăng nhập như trên web. Lần đầu, Meta có thể coi đây là thiết bị mới và gửi mã xác minh qua email hoặc số điện thoại.</> },
+  { title: "Thử", body: <>Mở một story: cuối màn hình hiện <b>“🕵️ Diejj134: đã chặn báo “đã xem” story…”</b> trong vài giây. Nút <b>⚙</b> ở góc dưới để bật / tắt từng loại, <b>tạm tắt</b> toàn bộ, hoặc <b>Đăng xuất & xoá</b> sạch dữ liệu duyệt.</> },
 ];
 
 const ANDROID_FAQ = [
   { q: "App Android khác tiện ích máy tính thế nào?", a: "App là trình duyệt riêng mở Instagram, Facebook, TikTok bản web (giao diện giống khi mở bằng Chrome trên điện thoại) và dùng đúng bộ chặn của tiện ích: story không báo “đã xem”, tin nhắn (Beta, tắt sẵn), hỏi lại trước khi thả cảm xúc, link sạch, chặn theo dõi (Beta). Chưa có tải video TikTok và bảng ⚙ Công cụ TikTok." },
-  { q: "Có ẩn danh được trong app Instagram / Facebook / TikTok chính thức không?", a: "Không. Android không cho ứng dụng khác can thiệp vào app chính thức, nên chỉ những gì bạn xem trong app Ẩn danh mới được ẩn. Vì vậy, link nào đòi mở app chính thức sẽ bị chặn lại để bạn không lỡ tay mất ẩn danh." },
+  { q: "Có ẩn danh được trong app Instagram / Facebook / TikTok chính thức không?", a: "Không. Android không cho ứng dụng khác can thiệp vào app chính thức, nên chỉ những gì bạn xem trong app Diejj134 mới được ẩn. Vì vậy, link nào đòi mở app chính thức sẽ bị chặn lại để bạn không lỡ tay mất ẩn danh." },
   { q: "Đăng nhập trong app có an toàn không?", a: "Bạn đăng nhập thẳng vào trang của Instagram, Facebook, TikTok bên trong app, giống đăng nhập bằng trình duyệt. App không đọc mật khẩu, không có máy chủ, không gửi gì đi đâu. App không đếm, không ghi lịch sử xem, chỉ nhớ cài đặt bật / tắt. Muốn xoá hết, bấm ⚙ › Đăng xuất & xoá." },
   { q: "Không đăng nhập được, hoặc Meta bắt xác minh liên tục", a: "Meta đôi khi hạn chế đăng nhập trong app không phải của họ. Thử xác minh bằng mã gửi về email / điện thoại, hoặc đăng nhập lại sau vài giờ. Nếu bị chặn hẳn, hãy dùng tiện ích trên máy tính và báo lỗi để mình sửa." },
   { q: "Máy báo “Ứng dụng bị chặn” hoặc không cho cài", a: "Một số máy (máy công ty, máy cho trẻ em, hoặc khi Google siết cài app ngoài Play) không cho cài APK. Kiểm tra đã bật “Cho phép từ nguồn này” ở bước 3. Nếu vẫn bị chặn thì máy đó chưa cài được, hãy dùng tiện ích trên máy tính." },
@@ -158,7 +158,7 @@ export default function AnDanhPage() {
   const apk = apkRelease();
   if (apk) {
     ld.splice(1, 0, {
-      "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Ẩn danh cho Android", softwareVersion: apk.version,
+      "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Diejj134 cho Android", softwareVersion: apk.version,
       applicationCategory: "BrowserApplication", operatingSystem: "Android 7 trở lên", url: `${SITE_URL}${PATH}#android`,
       downloadUrl: `${SITE_URL}${apk.url}`, inLanguage: "vi", offers: { "@type": "Offer", price: "0", priceCurrency: "VND" },
     });
@@ -169,7 +169,7 @@ export default function AnDanhPage() {
 
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300">
-          Tiện ích <b className="text-stone-100">Ẩn danh</b> giúp bạn xem story Instagram, Facebook và TikTok trên máy tính <b className="text-stone-100">mà người đăng không thấy tên bạn</b> trong danh sách người xem, và <b className="text-stone-100">tải video TikTok 1 chạm, không logo</b>. Miễn phí, không cần tài khoản, không thu thập dữ liệu.
+          Tiện ích <b className="text-stone-100">Diejj134</b> giúp bạn xem story Instagram, Facebook và TikTok trên máy tính <b className="text-stone-100">mà người đăng không thấy tên bạn</b> trong danh sách người xem, và <b className="text-stone-100">tải video TikTok 1 chạm, không logo</b>. Miễn phí, không cần tài khoản, không thu thập dữ liệu.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a href={DOWNLOAD} download className={buttonClass({ variant: "primary" })} data-testid="an-danh-download">
@@ -178,7 +178,7 @@ export default function AnDanhPage() {
           <span className="font-mono text-xs text-stone-400">Phiên bản {manifest.version} · Chrome, Cốc Cốc, Edge, Brave, Opera trên máy tính</span>
         </div>
         <p className="mt-3 text-sm text-stone-400">
-          Dùng điện thoại Android? <a href="#android" className="text-accent-300 underline underline-offset-4">{apk ? "Tải app Ẩn danh cho Android (Beta)" : "Xem app Ẩn danh cho Android (Beta)"}</a>.
+          Dùng điện thoại Android? <a href="#android" className="text-accent-300 underline underline-offset-4">{apk ? "Tải app Diejj134 cho Android (Beta)" : "Xem app Diejj134 cho Android (Beta)"}</a>.
         </p>
       </div>
 
@@ -270,7 +270,7 @@ export default function AnDanhPage() {
         <h2 id="android-h" className={H2}>App Android (Beta)</h2>
         <div className="mt-3 max-w-3xl">
           <p className="text-sm leading-relaxed text-stone-300">
-            Trên điện thoại, cài app <b className="text-stone-100">Ẩn danh</b>: một trình duyệt riêng để mở Instagram, Facebook, TikTok, dùng <b className="text-stone-100">đúng bộ chặn của tiện ích máy tính</b>. Xem story không báo “đã xem”, đăng nhập ngay trong app. Không đếm, không lưu lịch sử, không gửi dữ liệu đi đâu.
+            Trên điện thoại, cài app <b className="text-stone-100">Diejj134</b>: một trình duyệt riêng để mở Instagram, Facebook, TikTok, dùng <b className="text-stone-100">đúng bộ chặn của tiện ích máy tính</b>. Xem story không báo “đã xem”, đăng nhập ngay trong app. Không đếm, không lưu lịch sử, không gửi dữ liệu đi đâu.
           </p>
           {apk ? (
             <div className="mt-5 flex flex-wrap items-center gap-3">
