@@ -162,6 +162,47 @@ try {
   check("Instagram: link sach (bo l.instagram.com + utm)", () => assert.equal(clean, "https://example.com/a?k=1"));
   check("Instagram: khong loi trang", () => assert.deepEqual(ig.errors, []));
 
+  // v1.5: phong to anh (social.js, world ISOLATED) – Ctrl 2 lan khi dua chuot vao anh -> anh lon nhat trong srcset
+  await sw.evaluate(() => chrome.storage.sync.set({ zoomImg: true }));
+  await sleep(400);
+  await ig.page.evaluate(() => {
+    const img = document.createElement("img");
+    img.id = "zoomme";
+    img.width = 200;
+    img.height = 200;
+    img.style.cssText = "position:fixed;left:0;top:0;display:block";
+    img.setAttribute("srcset", "https://www.instagram.com/img/a.jpg 320w, https://www.instagram.com/img/b.jpg 1080w");
+    img.src = "https://www.instagram.com/img/a.jpg";
+    document.body.appendChild(img);
+  });
+  await ig.page.mouse.move(60, 60);
+  await ig.page.keyboard.press("Control");
+  await sleep(80);
+  await ig.page.keyboard.press("Control");
+  await sleep(300);
+  const zoomed = await ig.page.evaluate(() => {
+    const img = document.querySelector('[role="dialog"] img');
+    return img ? img.getAttribute("src") : "";
+  });
+  check("Phong to anh: Ctrl x2 -> mo anh lon nhat (1080w)", () => assert.equal(zoomed, "https://www.instagram.com/img/b.jpg"));
+  await ig.page.keyboard.press("Escape");
+  await sleep(150);
+  const closed = await ig.page.evaluate(() => !document.querySelector('[role="dialog"] img'));
+  check("Phong to anh: Esc dong", () => assert.equal(closed, true));
+  await sw.evaluate(() => chrome.storage.sync.set({ zoomImg: false }));
+
+  // v1.5: Zalo Web – luat chan session theo cong tac (quyen *.zalo.me tuy chon, hoi trong popup)
+  await sw.evaluate(() => chrome.storage.sync.set({ zaloSeen: true, zaloTyping: true }));
+  await sleep(800);
+  const zr = await sw.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).map((r) => r.id));
+  check("Zalo: bat -> co luat chan da xem / dang soan", () => assert.deepEqual(zr.sort(), [9101, 9102]));
+  await sw.evaluate(() => chrome.storage.sync.set({ zaloSeen: false, zaloTyping: false }));
+  await sleep(800);
+  const zr2 = await sw.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).length);
+  check("Zalo: tat -> go luat", () => assert.equal(zr2, 0));
+  const perms = await sw.evaluate(async () => (await chrome.permissions.getAll()).origins);
+  check("Zalo: khong tu xin quyen *.zalo.me luc cai", () => assert.ok(!perms.some((o) => o.includes("zalo")), JSON.stringify(perms)));
+
   const pp = await browser.newPage();
   const popupErrors = [];
   pp.on("pageerror", (e) => popupErrors.push(e.message));

@@ -29,28 +29,53 @@
 
   <p class="note trace">🔒 Không lưu dấu vết: không đếm, không ghi lịch sử xem hay thời gian xem – chỉ nhớ cài đặt bên dưới.</p>
 
-  <section>
+  <section aria-label="Ẩn danh">
+    <h2 class="grp">Ẩn danh</h2>
     <label class="row"><span>Story Instagram</span><input type="checkbox" id="igStory" role="switch"></label>
     <label class="row"><span>Story Facebook</span><input type="checkbox" id="fbStory" role="switch"></label>
+    <label class="row"><span>Story TikTok</span><input type="checkbox" id="ttStory" role="switch"></label>
     <label class="row"><span>Tin nhắn Messenger: không báo “đã xem” <em class="beta">Beta</em></span><input type="checkbox" id="fbDm" role="switch"></label>
+    <label class="row"><span>Messenger: tắt “Đã xem” gốc của tài khoản (cả chat mã hoá) <em class="beta">Beta</em></span><input type="checkbox" id="fbReceiptsOff" role="switch"></label>
     <label class="row"><span>Tin nhắn Instagram: không báo “đã xem” <em class="beta">Beta</em></span><input type="checkbox" id="igDm" role="switch"></label>
+    <label class="row"><span>Zalo Web: không báo “đã xem” <em class="beta">Beta</em></span><input type="checkbox" id="zaloSeen" role="switch"></label>
+    <label class="row"><span>Zalo Web: ẩn “đang soạn tin…” <em class="beta">Beta</em></span><input type="checkbox" id="zaloTyping" role="switch"></label>
     <label class="row"><span>Hỏi lại trước khi thả cảm xúc / trả lời story</span><input type="checkbox" id="guardReact" role="switch"></label>
     <label class="row"><span>Link sạch: bỏ mã theo dõi khi bấm / sao chép</span><input type="checkbox" id="cleanLinks" role="switch"></label>
     <label class="row"><span>Chặn gửi dữ liệu theo dõi hành vi <em class="beta">Beta</em></span><input type="checkbox" id="blockTrackers" role="switch"></label>
-    <label class="row"><span>Story TikTok</span><input type="checkbox" id="ttStory" role="switch"></label>
     <label class="row"><span>TikTok: không gửi thống kê lượt xem video</span><input type="checkbox" id="ttStats" role="switch"></label>
-    <label class="row"><span>TikTok: nút “Tải video” (không logo)</span><input type="checkbox" id="ttDownload" role="switch"></label>
-    <label class="row"><span>TikTok: hiện nút nổi trên trang</span><input type="checkbox" id="ttButtons" role="switch"></label>
-    <label class="row"><span>TikTok: phát nền (chuyển tab vẫn phát)</span><input type="checkbox" id="ttBgPlay" role="switch"></label>
-    <label class="row"><span>TikTok: âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D)</span><input type="checkbox" id="ttAudio" role="switch"></label>
     <label class="row"><span>Thông báo vài giây khi xem story ẩn danh</span><input type="checkbox" id="toast" role="switch"></label>
   </section>
+
+  <section aria-label="Facebook">
+    <h2 class="grp">Facebook</h2>
+    <label class="row"><span>Ẩn quảng cáo (bài “Được tài trợ”)</span><input type="checkbox" id="fbNoAds" role="switch"></label>
+    <label class="row"><span>Ẩn bài “Gợi ý cho bạn” (trang / nhóm chưa theo dõi)</span><input type="checkbox" id="fbNoSuggest" role="switch"></label>
+    <label class="row"><span>Không tự tải lại News Feed khi quay lại tab</span><input type="checkbox" id="fbNoRefresh" role="switch"></label>
+  </section>
+
+  <section aria-label="Instagram, Threads và ảnh">
+    <h2 class="grp">Instagram · Threads · ảnh</h2>
+    <label class="row"><span>Chuột phải vào ảnh / video Instagram, Threads (lưu ảnh)</span><input type="checkbox" id="igRightClick" role="switch"></label>
+    <label class="row"><span>Phóng to ảnh: đưa chuột vào ảnh, bấm Ctrl 2 lần</span><input type="checkbox" id="zoomImg" role="switch"></label>
+    <label class="row"><span>Threads: nút ⬇ tải video khi đưa chuột vào</span><input type="checkbox" id="thDownload" role="switch"></label>
+  </section>
+
+  <section aria-label="TikTok">
+    <h2 class="grp">TikTok</h2>
+    <label class="row"><span>Nút “Tải video” (không logo)</span><input type="checkbox" id="ttDownload" role="switch"></label>
+    <label class="row"><span>Hiện nút nổi trên trang</span><input type="checkbox" id="ttButtons" role="switch"></label>
+    <label class="row"><span>Phát nền (chuyển tab vẫn phát)</span><input type="checkbox" id="ttBgPlay" role="switch"></label>
+    <label class="row"><span>Âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D)</span><input type="checkbox" id="ttAudio" role="switch"></label>
+  </section>
+
+  <small id="permMsg" class="muted" aria-live="polite"></small>
 
   <p class="note">Tốc độ, chụp khung hình, âm thanh, lọc từ khoá, số liệu kênh…: mở tab TikTok rồi bấm <b>⚙ Công cụ</b> ở trên.</p>
 
   <p class="note">Đổi cài đặt có tác dụng ngay. Mới cài xong thì tải lại (F5) tab Instagram / Facebook / TikTok đang mở.</p>
   <p class="note">Bạn vẫn hiện tên nếu <b>thả cảm xúc, trả lời</b> hoặc <b>nhắn tin</b> từ story.</p>
-  <p class="note">Tin nhắn (Beta): chặn được ở cuộc trò chuyện thường và nhóm; cuộc trò chuyện <b>mã hoá đầu cuối</b> (có ổ khoá) chưa chặn được. Messenger lỗi thì tắt công tắc này.</p>
+  <p class="note">Tin nhắn (Beta): chặn được ở cuộc trò chuyện thường và nhóm. Cuộc trò chuyện <b>mã hoá đầu cuối</b> (có ổ khoá): bật thêm “tắt ‘Đã xem’ gốc” – giống tự tắt trong cài đặt Messenger, khi đó bạn cũng không thấy người khác đã xem. Muốn bật lại: Messenger › Cài đặt › Quyền riêng tư › Thông báo đã đọc. Messenger lỗi thì tắt công tắc tin nhắn.</p>
+  <p class="note">Zalo Web: lần đầu bật, trình duyệt hỏi cho phép truy cập chat.zalo.me – chọn Cho phép. Chỉ áp dụng trên trình duyệt (chat.zalo.me), không áp dụng app Zalo.</p>
 
   <p class="note">Xem hồ sơ, video TikTok / Instagram không cần đăng nhập: <a id="lookup" href="https://diejj.vercel.app/mang-xa-hoi" target="_blank" rel="noopener">Tra cứu ẩn danh trên web</a>.</p>
 

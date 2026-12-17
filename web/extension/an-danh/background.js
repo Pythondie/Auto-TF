@@ -5,7 +5,8 @@
  *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.
  *  3. Tự dừng TikTok khi tab khác phát tiếng (chỉ biết tab nào "đang phát tiếng", không đọc nội dung / địa chỉ tab khác).
  *  4. Phím tắt Alt+Shift+A tạm tắt / bật lại Ẩn danh; Alt+Shift+T mở bảng công cụ TikTok (biểu tượng hiện "TẮT"); bật / tắt bộ chặn theo dõi (trackers.json).
- * Chỉ nhận yêu cầu từ trang TikTok, chỉ tải từ tên miền TikTok. Không gửi dữ liệu đi đâu.
+ *  5. Threads: lưu video (nút ⬇); Zalo Web: chặn báo "đã xem" / "đang soạn tin" bằng luật DNR (khi bạn bật + cho phép).
+ * Chỉ nhận yêu cầu từ đúng trang (TikTok / Threads), chỉ tải từ máy chủ media của chính trang đó. Không gửi dữ liệu đi đâu.
  */
 /* global chrome */
 "use strict";
@@ -27,6 +28,7 @@ function fromTikTok(sender) {
 }
 
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+  if (msg && msg.type === "th-download") return threadsDownload(msg, sender, reply);
   if (!msg || (msg.type !== "tt-download" && msg.type !== "tt-fetch-text")) return false;
   if (!fromTikTok(sender) || !MEDIA_URL.test(String(msg.url || ""))) {
     reply({ ok: false });
@@ -65,6 +67,56 @@ chrome.downloads.onChanged.addListener(function (delta) {
   }
   if (delta.state.current !== "in_progress") delete watching[delta.id];
 });
+
+// ------------------------------------------------------------------ Threads: lưu video (nút ⬇ của social.js)
+// Chỉ nhận từ trang Threads, chỉ tải từ máy chủ media của Meta (cdninstagram.com / fbcdn.net), luôn lưu đuôi .mp4.
+var META_MEDIA = /^https:\/\/(?:[a-z0-9-]+\.)*(?:cdninstagram\.com|fbcdn\.net)\//i;
+var FROM_THREADS = /^https:\/\/(?:[a-z0-9-]+\.)*threads\.(?:com|net)\//i;
+
+function threadsDownload(msg, sender, reply) {
+  var tab = sender && sender.tab;
+  if (!tab || !FROM_THREADS.test(String(sender.url || tab.url || "")) || !META_MEDIA.test(String(msg.url || ""))) {
+    reply({ ok: false });
+    return false;
+  }
+  var d = new Date();
+  var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "_" +
+    String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + String(d.getSeconds()).padStart(2, "0");
+  chrome.downloads.download({ url: msg.url, filename: "Threads/threads_" + stamp + ".mp4", conflictAction: "uniquify", saveAs: false }, function (id) {
+    reply({ ok: !chrome.runtime.lastError && typeof id === "number" });
+  });
+  return true;
+}
+
+// ------------------------------------------------------------------ Zalo Web: không báo "đã xem" / "đang soạn tin" (Beta)
+// Luật chặn tạm thời (session) – chỉ có tác dụng khi bạn đã cho phép tiện ích truy cập *.zalo.me (hỏi khi bật trong popup).
+var ZALO_RULES = [
+  { key: "zaloSeen", id: 9101, urlFilter: "||chat.zalo.me/*/seen" },
+  { key: "zaloTyping", id: 9102, urlFilter: "||chat.zalo.me/*/typing" },
+];
+
+/** Luật DNR theo cài đặt (hàm thuần – có kiểm thử). Đang tạm tắt -> không chặn gì. */
+function zaloRules(v) {
+  if (!v || v.paused === true) return [];
+  return ZALO_RULES.filter(function (r) { return v[r.key] === true; }).map(function (r) {
+    return {
+      id: r.id, priority: 1, action: { type: "block" },
+      condition: { urlFilter: r.urlFilter, initiatorDomains: ["chat.zalo.me"], resourceTypes: ["xmlhttprequest", "other"] },
+    };
+  });
+}
+
+function syncZalo() {
+  var dnr = chrome.declarativeNetRequest;
+  if (!dnr || !dnr.updateSessionRules) return;
+  chrome.storage.sync.get({ paused: false, zaloSeen: false, zaloTyping: false }, function (v) {
+    if (chrome.runtime.lastError) return;
+    dnr.updateSessionRules({
+      removeRuleIds: ZALO_RULES.map(function (r) { return r.id; }),
+      addRules: zaloRules(v),
+    }, function () { return chrome.runtime.lastError; });
+  });
+}
 
 // ------------------------------------------------------------------ tự dừng khi tab khác phát tiếng
 // Không cần quyền "tabs": chỉ dùng cờ audible; địa chỉ chỉ thấy được ở tab TikTok (quyền máy chủ tiktok.com).
@@ -132,10 +184,12 @@ wipeTraces();
 if (chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area === "sync" && (changes.paused || changes.blockTrackers)) syncState();
+    if (area === "sync" && (changes.paused || changes.zaloSeen || changes.zaloTyping)) syncZalo();
   });
-  if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(syncState);
-  if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(syncState);
+  if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(function () { syncState(); syncZalo(); });
+  if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(function () { syncState(); syncZalo(); });
 }
+syncZalo(); // luật session mất khi service worker khởi động lại sau khi trình duyệt mở lại -> đặt lại mỗi lần
 
 if (chrome.commands && chrome.commands.onCommand) {
   chrome.commands.onCommand.addListener(function (cmd) {
