@@ -1,0 +1,93 @@
+name: Build APK Ẩn danh
+description: Build android/ (release, R8) và ký bằng khoá sinh tất định từ APK_SIGNING_SEED. Ra apk-out/<file>.apk
+inputs:
+  seed:
+    description: Chuỗi bí mật APK_SIGNING_SEED (trống -> dùng khoá tạm, chỉ để kiểm tra build, KHÔNG phát hành)
+    required: false
+    default: ""
+outputs:
+  signed:
+    description: "true nếu ký bằng khoá thật (phát hành được)"
+    value: ${{ steps.key.outputs.signed }}
+  sha256:
+    description: SHA-256 chứng chỉ ký
+    value: ${{ steps.key.outputs.sha256 }}
+  apk-sha256:
+    description: SHA-256 của file APK
+    value: ${{ steps.out.outputs.apk_sha256 }}
+  bytes:
+    description: Dung lượng APK (byte)
+    value: ${{ steps.out.outputs.bytes }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        gradle-version: "8.11.1"
+
+    - name: Khoá ký (tất định từ seed)
+      id: key
+      shell: bash
+      env:
+        SEED: ${{ inputs.seed }}
+      run: |
+        python3 -m venv "$RUNNER_TEMP/kv" > /dev/null
+        "$RUNNER_TEMP/kv/bin/pip" install -q cryptography
+        if [ -n "$SEED" ]; then signed=true; else signed=false; SEED="tam-thoi-$(openssl rand -hex 24)"; fi
+        sha=$(APK_SIGNING_SEED="$SEED" "$RUNNER_TEMP/kv/bin/python" android/tools/keygen.py "$RUNNER_TEMP/k.p12" "$RUNNER_TEMP/k.pw")
+        echo "::add-mask::$(cat "$RUNNER_TEMP/k.pw")"
+        {
+          echo "APK_KEYSTORE=$RUNNER_TEMP/k.p12"
+          echo "APK_KEYSTORE_PASS=$(cat "$RUNNER_TEMP/k.pw")"
+        } >> "$GITHUB_ENV"
+        echo "signed=$signed" >> "$GITHUB_OUTPUT"
+        echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+    - name: Build (release)
+      shell: bash
+      run: gradle -p android --no-daemon --stacktrace assembleRelease
+
+    - name: Kiểm tra chữ ký, nội dung + gom file
+      id: out
+      shell: bash
+      env:
+        SIGNED: ${{ steps.key.outputs.signed }}
+        SHA: ${{ steps.key.outputs.sha256 }}
+      run: |
+        rm -f "$APK_KEYSTORE" "$RUNNER_TEMP/k.pw"
+        file=$(python3 -c 'import json;print(json.load(open("web/lib/apk.json"))["file"])')
+        ver=$(python3 -c 'import json;print(json.load(open("web/lib/apk.json"))["versionName"])')
+        apk=android/app/build/outputs/apk/release/app-release.apk
+        bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        "$bt/apksigner" verify --min-sdk-version 24 --print-certs "$apk" | tee verify.txt
+        grep -qi "SHA-256 digest: $SHA" verify.txt || { echo "::error::Chứng chỉ trong APK không khớp khoá đã sinh"; exit 1; }
+        "$bt/aapt2" dump badging "$apk" | grep -E "^(package|uses-permission|sdkVersion|targetSdkVersion|application-label)" | tee badging.txt
+        if grep "uses-permission" badging.txt | grep -v "android.permission.INTERNET" | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
+          echo "::error::APK xin quyền ngoài INTERNET"; exit 1
+        fi
+        # Mã ẩn danh phải nằm trong APK, hook.js đúng y bản của tiện ích máy tính
+        unzip -l "$apk" > list.txt
+        for f in assets/hook.js assets/app.js classes.dex AndroidManifest.xml; do
+          grep -q " $f$" list.txt || { echo "::error::APK thiếu $f"; exit 1; }
+        done
+        unzip -p "$apk" assets/hook.js | cmp - web/extension/an-danh/hook.js || { echo "::error::hook.js trong APK khác bản tiện ích"; exit 1; }
+        unzip -p "$apk" assets/app.js | grep -q "__TD_CFG__" || { echo "::error::app.js thiếu chỗ chèn cài đặt"; exit 1; }
+        mkdir -p apk-out
+        cp "$apk" "apk-out/$file"
+        size=$(stat -c %s "apk-out/$file")
+        apk_sha=$(sha256sum "apk-out/$file" | cut -d' ' -f1)
+        echo "apk_sha256=$apk_sha" >> "$GITHUB_OUTPUT"
+        echo "bytes=$size" >> "$GITHUB_OUTPUT"
+        kind="TẠM (không phát hành)"; [ "$SIGNED" = true ] && kind="thật"
+        {
+          echo "### APK Ẩn danh v$ver"
+          echo "- File: \`$file\` · $((size / 1024)) KB · ký bằng khoá $kind"
+          echo "- SHA-256 chứng chỉ: \`$SHA\`"
+          echo "- SHA-256 file: \`$apk_sha\`"
+        } >> "$GITHUB_STEP_SUMMARY"
+        echo "::notice title=APK Ẩn danh v$ver::$((size / 1024)) KB · khoá $kind · cert $SHA"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 - 7.1: nen tron den + mat na trang -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,4 a50,50 0 1,0 0.01,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M30,47 C30,40 36,38 42,40 L54,44 L66,40 C72,38 78,40 78,47 L78,56 C78,64 70,68 63,64 L54,58 L45,64 C38,68 30,64 30,56 Z M39,52 a6,4.5 0 1,0 12,0 a6,4.5 0 1,0 -12,0 Z M57,52 a6,4.5 0 1,0 12,0 a6,4.5 0 1,0 -12,0 Z" />
+</vector>

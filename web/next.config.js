@@ -95,6 +95,16 @@ const nextConfig = {
       },
       // Iframe Tram Game (sandbox): chi trang cung ten mien duoc nhung (CSP rieng do route dat: frame-ancestors 'self')
       { source: "/arcade/play", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "Cache-Control", value: "no-store" }] },
+      // App Android Ẩn danh (deploy.yml dat file vao public/tai-ve/): tai ve dung loai file, luon kiem tra ban moi
+      {
+        source: "/tai-ve/:file([A-Za-z0-9._-]+\\.apk)",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: "attachment" },
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+          { key: "X-Robots-Tag", value: "noindex" },
+        ],
+      },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
       // Font tu host (ten file khong hash -> 30 ngay + SWR thay vi immutable)
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },

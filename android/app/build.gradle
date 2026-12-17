@@ -1,0 +1,79 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id "com.android.application"
+}
+
+// 1 nguon phien ban duy nhat: web/lib/apk.json (trang /an-danh doc cung file nay)
+def apk = new JsonSlurper().parse(rootProject.file("../web/lib/apk.json"))
+def keystore = System.getenv("APK_KEYSTORE")
+
+android {
+    namespace "vn.trongdai.andanh"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "vn.trongdai.andanh"
+        minSdk 24
+        targetSdk 35
+        versionCode apk.versionCode as int
+        versionName apk.versionName as String
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storeType "pkcs12"
+                storePassword System.getenv("APK_KEYSTORE_PASS")
+                keyAlias "andanh"
+                keyPassword System.getenv("APK_KEYSTORE_PASS")
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            if (keystore) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [layout.buildDirectory.dir("generated/tdAssets").get().asFile]
+        }
+    }
+
+    // Khong nhung "thong tin phu thuoc" ma hoa cua Google vao APK
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// hook.js cua tien ich may tinh = 1 ma nguon duy nhat cho ca 2 ban (sua 1 cho, ca 2 cung co)
+def copyHook = tasks.register("copyHook", Copy) {
+    from rootProject.file("../web/extension/an-danh/hook.js")
+    into layout.buildDirectory.dir("generated/tdAssets")
+}
+tasks.named("preBuild") { dependsOn copyHook }
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+}

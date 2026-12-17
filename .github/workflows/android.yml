@@ -1,0 +1,35 @@
+name: Android APK
+
+# Build + kiểm tra APK Ẩn danh (android/) khi ứng dụng hoặc hook.js đổi. Phát hành thật nằm ở deploy.yml.
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "web/extension/an-danh/hook.js"
+      - "web/lib/apk.json"
+      - ".github/actions/apk/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - id: apk
+        uses: ./.github/actions/apk
+        with:
+          seed: ${{ secrets.APK_SIGNING_SEED }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: an-danh-apk
+          path: apk-out/*.apk
+          retention-days: 7

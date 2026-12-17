@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "android/**"
+      - ".github/actions/apk/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
     inputs:
@@ -29,7 +31,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment:
       name: production
       url: ${{ steps.deploy.outputs.url }}
@@ -213,6 +215,36 @@ jobs:
           esac
           rm -f tmdb.json search.json
 
+      # App Android Ẩn danh: build + ký (khoá sinh tất định từ secret APK_SIGNING_SEED) rồi đặt vào public/tai-ve/.
+      # Lỗi build Android KHÔNG chặn deploy web. Chưa có secret -> không phát hành APK (trang /an-danh hiện "sắp có").
+      - name: Build APK Ẩn danh
+        id: apk
+        continue-on-error: true
+        uses: ./.github/actions/apk
+        with:
+          seed: ${{ secrets.APK_SIGNING_SEED }}
+
+      - name: Đưa APK lên web
+        if: steps.apk.outcome == 'success'
+        env:
+          SIGNED: ${{ steps.apk.outputs.signed }}
+          CERT: ${{ steps.apk.outputs.sha256 }}
+          APK_HASH: ${{ steps.apk.outputs.apk-sha256 }}
+          BYTES: ${{ steps.apk.outputs.bytes }}
+        run: |
+          if [ "$SIGNED" != "true" ]; then
+            echo "::warning title=APK chưa phát hành::Chưa có secret APK_SIGNING_SEED -> không đưa APK lên web. Thêm secret (chuỗi ngẫu nhiên >= 32 ký tự, GIỮ KỸ, mất là không cập nhật đè được) rồi chạy lại Deploy."
+            exit 0
+          fi
+          mkdir -p public/tai-ve
+          cp ../apk-out/*.apk public/tai-ve/
+          ls -la public/tai-ve/
+          {
+            echo "APK_SHA256=$APK_HASH"
+            echo "APK_CERT_SHA256=$CERT"
+            echo "APK_BYTES=$BYTES"
+          } >> "$GITHUB_ENV"
+
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
 
@@ -297,7 +329,8 @@ jobs:
                       INSTABOX_API_KEY INSTABOX_API_KEY_2 INSTABOX_API_KEY_3 INSTABOX_API_KEY_4 INSTABOX_API_KEY_5 \
                       INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
                       INSTABOX_WEBHOOK_SECRET_2 INSTABOX_WEBHOOK_SECRET_3 INSTABOX_WEBHOOK_SECRET_4 INSTABOX_WEBHOOK_SECRET_5 \
-                      INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES; do
+                      INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES \
+                      APK_SHA256 APK_CERT_SHA256 APK_BYTES; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -310,6 +343,8 @@ jobs:
               vip_missing+=("$name")
             elif [[ "$name" == BANK_ID || "$name" == PHONE_ACCESS_CODE || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET || "$name" == SESSION_SECRET ]]; then
               :  # tuy chon, co gia tri mac dinh (BIDV, Cloud Android chi admin, secret suy ra tu bot token)
+            elif [[ "$name" == APK_* ]]; then
+              :  # chi co khi buoc "Dua APK len web" da dat file APK vao public/tai-ve (xem canh bao o buoc do)
             elif [[ "$name" == INSTABOX_* ]]; then
               :  # tuy chon: khong co -> bang InstaBox hien huong dan ket noi (chi admin thay)
             elif [[ "$name" == KEY[234] || "$name" == GEMINI_* || "$name" == AFFILIATE_AI_MODEL || "$name" == OPENROUTER_MODEL || "$name" == OPENROUTER_FALLBACK_MODELS || "$name" == OPENROUTER_API_URL ]]; then
