@@ -1,5 +1,5 @@
 ẨN DANH – WEBSITE CỦA TRỌNG ĐẠI
-Xem story Instagram, Facebook, TikTok (và tin nhắn – Beta) mà không gửi báo "đã xem".
+Xem story Instagram, Facebook, TikTok (và tin nhắn Messenger, Instagram, Zalo Web – Beta) mà không gửi báo "đã xem".
 Tải video TikTok 1 chạm (bản gốc, không chèn logo) + bộ công cụ TikTok: tốc độ, phát nền, âm thanh, số liệu kênh.
 Hướng dẫn có hình, luôn cập nhật: https://diejj.vercel.app/an-danh
 
@@ -37,17 +37,29 @@ KHÔNG LƯU DẤU VẾT
 
 BẢO VỆ THÊM (bấm biểu tượng mặt nạ)
 - Tin nhắn Messenger / Instagram không báo "đã xem" (Beta, tắt sẵn): bật công tắc rồi F5.
-  Chưa chặn được ở cuộc trò chuyện mã hoá đầu cuối (có ổ khoá). Messenger lỗi thì tắt lại.
+  Bản 1.5: gói tin lẫn "đã xem" với tin nhắn gửi đi chỉ bị bỏ riêng phần "đã xem". Messenger lỗi thì tắt lại.
+- Messenger: tắt "Đã xem" gốc của tài khoản (Beta, tắt sẵn) - có tác dụng cả cuộc trò chuyện mã hoá đầu cuối (ổ khoá),
+  giống tự tắt trong cài đặt Messenger (bạn cũng không thấy người khác đã xem).
+  Muốn bật lại: Messenger > Cài đặt > Quyền riêng tư > Thông báo đã đọc.
+- Zalo Web (chat.zalo.me): không báo "đã xem", ẩn "đang soạn tin" (Beta, tắt sẵn). Lần đầu bật, trình duyệt hỏi
+  quyền truy cập chat.zalo.me - chọn Cho phép. Không áp dụng app Zalo.
 - Hỏi lại trước khi thả cảm xúc / trả lời story (việc đó làm lộ tên bạn).
 - Link sạch: bấm link mở thẳng trang đích, sao chép link tự bỏ mã theo dõi (fbclid, igsh, _t, _r...).
 - Alt+Shift+A: tạm tắt / bật lại Diejj134. Khi tắt, biểu tượng hiện chữ "TẮT".
 - Chặn gửi dữ liệu theo dõi hành vi (Beta, tắt sẵn).
 
+TIỆN ÍCH THÊM (bản 1.5, tất cả tắt sẵn - bật trong biểu tượng mặt nạ)
+- Facebook: ẩn quảng cáo (bài "Được tài trợ"), ẩn bài "Gợi ý cho bạn", không tự tải lại News Feed khi quay lại tab.
+- Instagram / Threads: chuột phải vào ảnh / video để lưu.
+- Phóng to ảnh (Instagram, Facebook, Threads): đưa chuột vào ảnh, bấm Ctrl 2 lần. Esc hoặc bấm để đóng.
+- Threads: nút ⬇ tải video hiện khi đưa chuột vào video (lưu vào Tải xuống / Threads).
+
 LƯU Ý
 - Chỉ dùng được trên trình duyệt máy tính. Ứng dụng Instagram / Facebook trên điện thoại không cài được tiện ích.
 - Bạn VẪN hiện tên nếu thả cảm xúc, trả lời hoặc nhắn tin từ story.
 - Tiện ích chỉ có quyền trên instagram.com, facebook.com, messenger.com, tiktok.com, tiktokcdn.com, tiktokv.com (máy chủ của TikTok),
-  thêm quyền "Tải xuống" để lưu video TikTok.
+  chạy thêm trên threads.com (tiện ích ảnh / video), thêm quyền "Tải xuống" để lưu video TikTok / Threads.
+  Quyền trên chat.zalo.me là TUỲ CHỌN: chỉ hỏi khi bạn bật công tắc Zalo.
   Nó không đọc mật khẩu, không gửi dữ liệu đi đâu và không có máy chủ.
 - TikTok: tiện ích chưa chặn được "Lịch sử xem hồ sơ". Muốn không hiện khi xem hồ sơ người khác, tắt trong ứng dụng:
   Hồ sơ > Menu > Cài đặt và quyền riêng tư > Quyền riêng tư > Lượt xem hồ sơ, hoặc bấm "Xem ẩn danh".

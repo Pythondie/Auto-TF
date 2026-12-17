@@ -7,7 +7,7 @@ import { deflateRawSync, deflateSync } from "node:zlib";
 
 export const EXTENSION_DIR = "extension/an-danh";
 export const EXTENSION_FILES = [
-  "manifest.json", "hook.js", "bridge.js", "tt-core.js", "tiktok.js", "background.js", "rules.json", "trackers.json", "popup.html", "popup.css", "popup.js", "HUONG-DAN.txt",
+  "manifest.json", "hook.js", "bridge.js", "social.js", "tt-core.js", "tiktok.js", "background.js", "rules.json", "trackers.json", "popup.html", "popup.css", "popup.js", "HUONG-DAN.txt",
 ] as const;
 export const ICON_SIZES = [16, 32, 48, 128] as const;
 export const ZIP_NAME = "an-danh-trongdai.zip";

@@ -157,6 +157,124 @@
     return hits === tasks.length ? "drop" : "leak";
   }
 
+  // ------------------------------------------------------------------ gói MQTT của Messenger (edge-chat.facebook.com)
+  // Messenger trên facebook.com gửi tác vụ qua gói MQTT PUBLISH chủ đề "/ls_req". Khung lẫn "đã xem" với tác vụ khác
+  // (gửi tin, thả cảm xúc…) trước đây phải để lọt; giờ đọc đúng cấu trúc gói -> bỏ riêng tác vụ "đã xem" rồi đóng gói lại.
+
+  /** Tách gói MQTT PUBLISH: { head, topic (chuỗi), id (2 byte nếu QoS > 0), payload }. Sai độ dài / không phải PUBLISH -> null. */
+  function mqttParse(u8) {
+    if (!u8 || u8.length < 5 || (u8[0] >> 4) !== 3) return null;
+    var len = 0;
+    var mul = 1;
+    var i = 1;
+    var b;
+    do {
+      if (i >= u8.length || i > 4) return null;
+      b = u8[i++];
+      len += (b & 127) * mul;
+      mul *= 128;
+    } while (b & 128);
+    if (i + len !== u8.length || i + 2 > u8.length) return null; // độ dài khai báo phải khớp đúng cả khung
+    var tlen = (u8[i] << 8) | u8[i + 1];
+    var p = i + 2 + tlen;
+    var idEnd = p + (((u8[0] >> 1) & 3) ? 2 : 0);
+    if (idEnd > u8.length) return null;
+    var topic = "";
+    try { topic = new TextDecoder("utf-8", { fatal: true }).decode(u8.subarray(i + 2, p)); } catch (e) { return null; }
+    return { head: u8[0], topic: topic, id: u8.subarray(p, idEnd), payload: u8.subarray(idEnd) };
+  }
+
+  /** Đóng gói lại PUBLISH với payload mới (giữ nguyên cờ, chủ đề, mã gói). */
+  function mqttBuild(pk, payload) {
+    var topic = new TextEncoder().encode(pk.topic);
+    var rest = 2 + topic.length + pk.id.length + payload.length;
+    var lenBytes = [];
+    var x = rest;
+    do {
+      var d = x % 128;
+      x = Math.floor(x / 128);
+      lenBytes.push(x > 0 ? d | 128 : d);
+    } while (x > 0);
+    var out = new Uint8Array(1 + lenBytes.length + rest);
+    var o = 0;
+    out[o++] = pk.head;
+    lenBytes.forEach(function (v) { out[o++] = v; });
+    out[o++] = (topic.length >> 8) & 255;
+    out[o++] = topic.length & 255;
+    out.set(topic, o);
+    o += topic.length;
+    out.set(pk.id, o);
+    o += pk.id.length;
+    out.set(payload, o);
+    return out;
+  }
+
+  /**
+   * Khung MQTT "/ls_req" có tác vụ "đã xem" (Facebook / Messenger, đang bật fbDm):
+   *  - tác vụ 21 (đánh dấu đã đọc) -> đổi sang cuộc trò chuyện của CHÍNH BẠN (selfId): máy chủ vẫn nhận 1 tác vụ hợp lệ,
+   *    trang không phải gửi lại, người kia không thấy "đã xem";
+   *  - tác vụ 72 / 235 / watermark khác -> bỏ khỏi danh sách; tác vụ khác (gửi tin…) giữ nguyên.
+   * Trả Uint8Array (khung mới) | "drop" (không còn gì để gửi) | null (không phải / không đọc được -> giữ cách cũ).
+   */
+  function wsRewrite(host, u8, cfg, selfId) {
+    if (siteOf(host) !== "facebook" || !cfg || cfg.fbDm !== true) return null;
+    var pk = mqttParse(u8);
+    if (!pk || pk.topic !== "/ls_req") return null;
+    var outer;
+    var inner;
+    try {
+      outer = JSON.parse(new TextDecoder().decode(pk.payload));
+      inner = outer && typeof outer.payload === "string" ? JSON.parse(outer.payload) : null;
+    } catch (e) { return null; }
+    if (!inner || !Array.isArray(inner.tasks)) return null; // 1 tác vụ (đang nhập) -> wsVerdict xử lý như cũ
+    var self = /^\d{5,20}$/.test(String(selfId || "")) ? String(selfId) : "";
+    var changed = false;
+    var keep = [];
+    inner.tasks.forEach(function (t) {
+      if (!signalTask(t, "facebook")) {
+        keep.push(t);
+        return;
+      }
+      changed = true;
+      if (String(t.label) !== "21" || !self) return;
+      var p = {};
+      try { p = typeof t.payload === "string" ? JSON.parse(t.payload) : t.payload || {}; } catch (e) { p = {}; }
+      var q = { thread_id: self, last_read_watermark_ts: p.last_read_watermark_ts };
+      if (p.sync_group !== undefined) q.sync_group = p.sync_group;
+      var copy = {};
+      Object.keys(t).forEach(function (k) { copy[k] = t[k]; });
+      copy.payload = JSON.stringify(q);
+      if (copy.queue_name !== undefined) copy.queue_name = self;
+      keep.push(copy);
+    });
+    if (!changed) return null;
+    if (!keep.length) return "drop";
+    inner.tasks = keep;
+    outer.payload = JSON.stringify(inner);
+    return mqttBuild(pk, new TextEncoder().encode(JSON.stringify(outer)));
+  }
+
+  // ------------------------------------------------------------------ News Feed Facebook: ẩn quảng cáo / "Gợi ý cho bạn"
+
+  /**
+   * 1 mục News Feed (props.edge của CometNewsFeedUnit) có nên ẩn không -> "ad" | "suggest" | null.
+   * Quảng cáo: edge.category = "SPONSORED" hoặc node.sponsored_data. Gợi ý: min_gap_type_index_string = MinGapType.IFR.
+   */
+  function feedHide(edge, cfg, ifr) {
+    if (!edge || typeof edge !== "object" || !cfg) return null;
+    var node = edge.node && typeof edge.node === "object" ? edge.node : {};
+    if (cfg.fbNoAds === true && (edge.category === "SPONSORED" || !!node.sponsored_data)) return "ad";
+    if (cfg.fbNoSuggest === true && ifr !== null && ifr !== undefined && edge.min_gap_type_index_string !== undefined &&
+      edge.min_gap_type_index_string !== null && Number(edge.min_gap_type_index_string) === Number(ifr)) return "suggest";
+    return null;
+  }
+
+  /** Mã tài khoản Facebook đang đăng nhập (cookie c_user) hoặc "". */
+  function selfIdFrom(cookie) {
+    var m = /(?:^|;\s*)c_user=(\d{5,20})(?:;|$)/.exec(String(cookie || ""));
+    return m ? m[1] : "";
+  }
+
   // ------------------------------------------------------------------ link sạch (bỏ mã theo dõi)
 
   var PLATFORM = /(?:^|\.)(?:facebook\.com|fb\.watch|fb\.me|messenger\.com|instagram\.com|tiktok\.com)$/i;
@@ -212,6 +330,7 @@
   var api = {
     match: match, bodyText: bodyText, siteOf: siteOf, tiktokPath: tiktokPath, fakeBody: fakeBody, wantItems: wantItems,
     reactGuard: reactGuard, frameJson: frameJson, lsTasks: lsTasks, wsVerdict: wsVerdict, cleanUrl: cleanUrl, cleanCopied: cleanCopied,
+    mqttParse: mqttParse, mqttBuild: mqttBuild, wsRewrite: wsRewrite, feedHide: feedHide, selfIdFrom: selfIdFrom,
   };
   if (typeof module === "object" && module && module.exports) {
     module.exports = api; // kiểm thử (Node) – không cài hook
@@ -225,6 +344,7 @@
   var cfg = {
     igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false,
     igDm: false, fbDm: false, guardReact: true, cleanLinks: true,
+    fbReceiptsOff: false, fbNoAds: false, fbNoSuggest: false, fbNoRefresh: false,
   };
   var host = location.hostname;
   var FAKE = fakeBody(siteOf(host));
@@ -236,7 +356,10 @@
         igStory: c.igStory !== false, fbStory: c.fbStory !== false, ttStory: c.ttStory !== false, ttStats: c.ttStats !== false,
         ttBgPlay: c.ttBgPlay === true, ttAudio: c.ttAudio === true,
         igDm: c.igDm === true, fbDm: c.fbDm === true, guardReact: c.guardReact !== false, cleanLinks: c.cleanLinks !== false,
+        fbReceiptsOff: c.fbReceiptsOff === true, fbNoAds: c.fbNoAds === true, fbNoSuggest: c.fbNoSuggest === true,
+        fbNoRefresh: c.fbNoRefresh === true,
       };
+      fbTools();
     } catch (err) { /* bỏ qua */ }
   });
 
@@ -265,27 +388,46 @@
   }
 
   var isTikTok = siteOf(host) === "tiktok";
-  if (isTikTok && typeof Document !== "undefined" && typeof window.addEventListener === "function") {
-    // Phát nền: trang không biết bạn đã chuyển tab / thu nhỏ -> không tự dừng video
+  // facebook.com (không phải Messenger riêng): News Feed
+  var isFbFeed = /(?:^|\.)facebook\.com$/i.test(host) && siteOf(host) === "facebook";
+
+  // "Trang luôn đang hiện": TikTok – phát nền (chuyển tab vẫn phát); Facebook – không tự tải lại News Feed khi quay lại tab.
+  // Chỉ khi bạn bật; chỉ chặn sự kiện của CẢ TRANG (không đụng focus / blur của ô nhập liệu).
+  var shieldOn = isTikTok ? function () { return cfg.ttBgPlay; } : isFbFeed ? function () { return cfg.fbNoRefresh; } : null;
+  if (shieldOn && typeof Document !== "undefined" && typeof window.addEventListener === "function") {
     var realHidden = Object.getOwnPropertyDescriptor(Document.prototype, "hidden");
     var realState = Object.getOwnPropertyDescriptor(Document.prototype, "visibilityState");
     if (realHidden && realState && realHidden.get && realState.get) try {
       Object.defineProperty(document, "hidden", {
         configurable: true,
-        get: function () { return cfg.ttBgPlay ? false : realHidden.get.call(document); },
+        get: function () { return shieldOn() ? false : realHidden.get.call(document); },
       });
       Object.defineProperty(document, "visibilityState", {
         configurable: true,
-        get: function () { return cfg.ttBgPlay ? "visible" : realState.get.call(document); },
+        get: function () { return shieldOn() ? "visible" : realState.get.call(document); },
       });
     } catch (e) { /* trình duyệt không cho -> bỏ qua */ }
     var stopHide = function (e) {
-      // chỉ sự kiện của cả trang (không đụng blur của ô nhập liệu)
-      if (cfg.ttBgPlay && e.isTrusted && (e.target === document || e.target === window)) e.stopImmediatePropagation();
+      if (shieldOn() && e.isTrusted && (e.target === document || e.target === window)) e.stopImmediatePropagation();
     };
-    window.addEventListener("visibilitychange", stopHide, true);
-    window.addEventListener("blur", stopHide, true);
-    window.addEventListener("pagehide", stopHide, true);
+    var pageEvents = isTikTok ? ["visibilitychange", "blur", "pagehide"]
+      : ["visibilitychange", "blur", "focus", "pagehide", "pageshow", "freeze", "resume"];
+    pageEvents.forEach(function (ev) {
+      window.addEventListener(ev, stopHide, true);
+      if (ev === "visibilitychange" || ev === "freeze" || ev === "resume") document.addEventListener(ev, stopHide, true);
+    });
+    if (isFbFeed && typeof document.hasFocus === "function") {
+      var realFocus = document.hasFocus;
+      try {
+        Object.defineProperty(document, "hasFocus", {
+          configurable: true, writable: true,
+          value: function () { return shieldOn() ? true : realFocus.call(document); },
+        });
+      } catch (e) { /* bỏ qua */ }
+    }
+  }
+
+  if (isTikTok && typeof Document !== "undefined" && typeof window.addEventListener === "function") {
 
     // Âm thanh nâng cao (bộ cân bằng, tăng âm lượng, 8D): video phải tải ở chế độ CORS, nếu không Web Audio chỉ ra im lặng.
     // Chỉ khi bạn bật; video nào tải lỗi ở chế độ này thì tự tải lại bình thường (không bao giờ làm hỏng việc xem).
@@ -428,6 +570,16 @@
           var text = typeof data === "string" ? data
             : decoder && (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) && data.byteLength < 65536 ? decoder.decode(data) : "";
           var v = text ? wsVerdict(host, text, cfg) : null;
+          if (v && typeof data !== "string") {
+            // gói MQTT đọc được: bỏ / đổi riêng tác vụ "đã xem" (cả khi lẫn với tin nhắn gửi đi)
+            var u8 = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+            var fixed = wsRewrite(host, u8, cfg, selfIdFrom(document.cookie));
+            if (fixed === "drop") v = "drop";
+            else if (fixed) {
+              blocked("fb-msg");
+              return origWsSend.call(this, data instanceof ArrayBuffer ? fixed.buffer : fixed);
+            }
+          }
           if (v === "drop") {
             blocked(siteOf(host) === "instagram" ? "ig-msg" : "fb-msg");
             return undefined;
@@ -436,6 +588,101 @@
       } catch (e) { /* lỗi đọc khung -> gửi bình thường */ }
       return origWsSend.apply(this, arguments);
     };
+  }
+
+  // ------------------------------------------------------------------ tiện ích Facebook (chỉ khi bạn bật trong popup)
+  // Dùng mô-đun nội bộ của chính trang Facebook (window.require / requireLazy) – có sẵn sau khi trang nạp xong, nên thử lại
+  // vài lần. Lỗi / Facebook đổi mã -> lặng lẽ bỏ qua, trang vẫn chạy bình thường.
+  var feedPatched = false;
+  var receiptsTried = false;
+  var fbTimer = 0;
+  var fbTicks = 0;
+
+  // Ẩn quảng cáo / "Gợi ý cho bạn": bọc thành phần CometNewsFeedUnit – mục bị ẩn hiển thị rỗng (không tải, không đếm).
+  function patchFeed() {
+    if (feedPatched || typeof window.requireLazy !== "function") return;
+    feedPatched = true;
+    try {
+      window.requireLazy(["CometNewsFeedUnit.react", "react", "MinGapType"], function (unit, react, gap) {
+        try {
+          var mod = unit && typeof unit.type !== "function" && unit.default ? unit.default : unit;
+          var R = react && typeof react.createElement === "function" ? react : react && react.default;
+          if (!mod || typeof mod.type !== "function" || mod.type.__tdFeed || !R) return;
+          var ifr = gap ? (gap.IFR !== undefined ? gap.IFR : gap.default && gap.default.IFR) : null;
+          var inner = mod.type;
+          var outer = function (props) {
+            var hide = null;
+            try { hide = feedHide(props && props.edge, cfg, ifr); } catch (e) { hide = null; }
+            return hide ? null : R.createElement(inner, props);
+          };
+          outer.__tdFeed = true;
+          mod.type = outer;
+        } catch (e) { /* Facebook đổi cấu trúc -> bỏ qua */ }
+      });
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  // Tắt "Đã xem" GỐC của Messenger (cài đặt quyền riêng tư của chính tài khoản – có tác dụng cả với chat mã hoá đầu cuối).
+  // Giống bạn tự vào Messenger > Quyền riêng tư > Thông báo đã đọc > Tắt. Chỉ GHI khi đang bật; Messenger tự đồng bộ.
+  function receiptsOff() {
+    if (receiptsTried || typeof window.require !== "function") return;
+    var boot;
+    try { boot = window.require("Bootloader"); } catch (e) { return; }
+    if (!boot || typeof boot.loadModules !== "function") return;
+    receiptsTried = true;
+    var names = ["LSOptimisticallyUpdateMessagingPrivacySettingsStoredProcedure", "LSFactory", "LSDatabaseSingleton", "LSIntEnum", "LSReadReceiptSettingState"];
+    var pick = function (n) {
+      var m = window.require(n);
+      return m && m.default !== undefined ? m.default : m;
+    };
+    try {
+      boot.loadModules(names, function () {
+        try {
+          var update = pick(names[0]);
+          var factory = pick(names[1]);
+          var single = window.require(names[2]);
+          var intEnum = window.require(names[3]);
+          var state = pick(names[4]);
+          var off = state && state.DISABLED;
+          if (typeof update !== "function" || typeof factory !== "function" || off === undefined || !single) return;
+          Promise.resolve(single.LSDatabaseSingleton || single).then(function (db) {
+            if (!db || typeof db.runInTransaction !== "function") return null;
+            return db.runInTransaction(function (tx) {
+              return tx.messaging_privacy_settings.entries().next().then(function (r) {
+                var v = r && !r.done && r.value && r.value[1] ? r.value[1].readReceiptsDisabled : undefined;
+                return Array.isArray(v) ? Number(v[1]) : v === undefined || v === null ? undefined : Number(v);
+              });
+            }, "readonly").then(function (now) {
+              if (now === undefined || now === Number(off)) return null; // chưa có cài đặt / đã tắt rồi -> không ghi
+              return db.runInTransaction(function (tx) {
+                return update(factory(tx), { readReceiptsDisabled: intEnum && intEnum.ofNumber ? intEnum.ofNumber(Number(off)) : off });
+              }, "readwrite");
+            });
+          }).catch(function () { /* bỏ qua */ });
+        } catch (e) { /* bỏ qua */ }
+      }, "tdandanh");
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  function fbTools() {
+    if (siteOf(host) !== "facebook") return;
+    var want = function () {
+      return ((cfg.fbNoAds || cfg.fbNoSuggest) && isFbFeed && !feedPatched) || (cfg.fbReceiptsOff && !receiptsTried);
+    };
+    var run = function () {
+      if ((cfg.fbNoAds || cfg.fbNoSuggest) && isFbFeed) patchFeed();
+      if (cfg.fbReceiptsOff) receiptsOff();
+    };
+    run();
+    if (!want() || fbTimer) return;
+    fbTicks = 0;
+    fbTimer = setInterval(function () {
+      run();
+      if (!want() || ++fbTicks > 60) {
+        clearInterval(fbTimer);
+        fbTimer = 0;
+      }
+    }, 1000);
   }
 
   // Link sạch: bấm link -> bỏ mã theo dõi / mở thẳng link ngoài; sao chép link -> bản sạch

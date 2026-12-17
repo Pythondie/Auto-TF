@@ -11,13 +11,17 @@
   var DEFAULTS = {
     igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false, toast: true,
     igDm: false, fbDm: false, guardReact: true, cleanLinks: true, paused: false,
+    fbReceiptsOff: false, fbNoAds: false, fbNoSuggest: false, fbNoRefresh: false,
   };
-  var ANON = ["igStory", "fbStory", "ttStory", "ttStats", "igDm", "fbDm", "guardReact", "cleanLinks"];
+  var ANON = ["igStory", "fbStory", "ttStory", "ttStats", "igDm", "fbDm", "guardReact", "cleanLinks", "fbReceiptsOff"];
+  // Tiện ích Facebook (không phải ẩn danh) -> "Tạm tắt" không ảnh hưởng
+  var TOOLS = ["ttBgPlay", "ttAudio", "fbNoAds", "fbNoSuggest", "fbNoRefresh"];
   var cfg = Object.assign({}, DEFAULTS);
 
   // "Tạm tắt Ẩn danh" (popup / phím tắt Alt+Shift+A) -> gửi tất cả công tắc ẩn danh = tắt; công cụ TikTok giữ nguyên
   function push() {
-    var out = { ttBgPlay: cfg.ttBgPlay, ttAudio: cfg.ttAudio };
+    var out = {};
+    TOOLS.forEach(function (k) { out[k] = cfg[k]; });
     ANON.forEach(function (k) { out[k] = cfg.paused ? false : cfg[k]; });
     document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify(out) }));
   }
