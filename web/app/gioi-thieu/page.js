@@ -3,7 +3,7 @@
 // (khong style inline -> hop CSP nonce). Noi dung tieng Viet, giu tinh than "Loi sam" / Hau Tuoc Tro Tan.
 import Link from "next/link";
 import {
-  Activity, ArrowRight, BadgeCheck, BookHeart, Calculator, CalendarDays, Clapperboard, CloudMoon, Coins, Command, Database,
+  Activity, ArrowRight, BadgeCheck, BookHeart, Bot, Calculator, CalendarDays, Clapperboard, CloudMoon, Coins, Command, Database,
   Flame, Gamepad2, HeartHandshake, Keyboard, LayoutGrid, MoonStar, NotebookPen, Palette, PenLine, ShieldCheck, Smartphone,
   Sparkles, Timer,
 } from "lucide-react";
@@ -36,6 +36,7 @@ const GROUPS = [
     id: "ai-nang-suat", title: "AI & năng suất", icon: PenLine,
     apps: [
       { icon: PenLine, name: "AI Viết", tint: "text-violet-200", href: "/?app=aiwrite", text: "Viết caption Facebook / TikTok / Instagram, tóm tắt văn bản dài, dịch 11 ngôn ngữ, viết lại cho hay hơn." },
+      { icon: Bot, name: "Chat AI", tint: "text-violet-300", href: "/?app=chatai", text: "Hỏi đáp nhiều lượt với AI miễn phí, chọn model AI mình thích; cuộc trò chuyện chỉ lưu trên máy bạn." },
       { icon: NotebookPen, name: "Ghi chú & Việc cần làm", tint: "text-stone-200", href: "/?app=notes", text: "Ghi chú ghim, việc cần làm có hạn và mức ưu tiên, tạo việc từ ghi chú." },
       { icon: Timer, name: "Pomodoro", tint: "text-orange-300", href: "/?app=pomodoro", text: "Chế độ học 25/5 dùng chung danh sách việc, âm nền mưa / sóng, thống kê 7 ngày." },
       { icon: Calculator, name: "Máy tính", tint: "text-accent-300", href: "/?app=calculator", text: "Biểu thức, đổi hệ DEC / HEX / BIN, lịch sử phép tính." },

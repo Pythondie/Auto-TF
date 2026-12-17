@@ -3,7 +3,7 @@
 # Nguon su that duy nhat cho ca CI (truoc merge) va Deploy. Them mau moi o day khi them module server-only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PATTERN='leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|generativelanguage\.googleapis|x-goog-api-key|OPENROUTER_API_KEY|api\.instabox\.sh|X-Confirm-Delete|trends\.google|Ét o ét|Bạn là một người đọc bài Tarot|thầy Kinh Dịch|MONID_API_KEY|api\.monid\.ai'
+PATTERN='leak-canary|leakcanary|api\.github\.com/repos|sendMessage|answerCallbackQuery|approve_|tocvinhuni-telegram-webhook|v2/pipeline|CREATE TABLE|openrouter\\.ai|generativelanguage\.googleapis|x-goog-api-key|OPENROUTER_API_KEY|api\.instabox\.sh|X-Confirm-Delete|trends\.google|Ét o ét|Bạn là một người đọc bài Tarot|thầy Kinh Dịch|MONID_API_KEY|api\.monid\.ai|TOKNS_API_KEY|api\.tokns\.in'
 if [ ! -d .next/static ]; then
   echo "::error title=Leak scan::Chua co .next/static - chay npm run build truoc"
   exit 1

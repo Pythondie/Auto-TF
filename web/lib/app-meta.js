@@ -21,6 +21,7 @@ const APPS = {
     },
   },
   aiwrite: { name: "AI Viết", desc: "Viết caption, tóm tắt, dịch và sửa câu chữ bằng AI – miễn phí, ngay trên trình duyệt." },
+  chatai: { name: "Chat AI", desc: "Trò chuyện nhiều lượt với AI miễn phí, chọn model AI mình thích; cuộc trò chuyện chỉ lưu trên máy bạn, máy chủ không lưu." },
   social: { name: "TikTok · Instagram", desc: "Xem hồ sơ, video, Reels của tài khoản TikTok / Instagram công khai; số liệu và bình luận của một bài; tìm video TikTok theo từ khóa – miễn phí." },
   notes: { name: "Ghi chú & Việc cần làm", desc: "Ghi chú, danh sách việc cần làm với hạn và mức ưu tiên, lưu ngay trên máy của bạn." },
   tienich: {

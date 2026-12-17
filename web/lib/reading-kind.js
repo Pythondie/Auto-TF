@@ -1,10 +1,11 @@
-// Loai AI cua POST /api/tarot va /api/ai: Tarot (mac dinh) | Kinh Dich | Giai mong | Hop tuoi | Xem ngay | AI viet.
+// Loai AI cua POST /api/tarot: Tarot (mac dinh) | Kinh Dich | Giai mong | Hop tuoi | Xem ngay | AI viet | Chat AI.
 // 1 cho duy nhat quyet dinh: kiem tra du lieu, goi AI, loi nhan + gioi han theo loai; route chi viec dieu phoi.
 import "server-only";
 import { parseReading, readTarot } from "./tarot-ai";
 import { parseCast, readIching } from "./iching-ai";
 import { parseDay, parseDream, parseMatch, readDay, readDream, readMatch } from "./huyen-ai";
 import { parseWrite, readWrite } from "./write-ai";
+import { parseChat, readChat } from "./chat-ai";
 import { quotaKind } from "./tarot-quota";
 
 const KINDS = {
@@ -46,6 +47,15 @@ const KINDS = {
     maxBody: 32 * 1024,
     humor: false,
     busy: (m) => `Bạn viết hơi dồn dập – nghỉ tay ${m} phút rồi thử lại nhé.`,
+  },
+  chat: {
+    parse: parseChat,
+    read: readChat,
+    offMessage: "Chat AI đang tạm tắt – thử lại sau nhé.",
+    label: "Chat AI",
+    maxBody: 32 * 1024,
+    humor: false,
+    busy: (m) => `Bạn nhắn hơi nhanh – nghỉ ${m} phút rồi nhắn tiếp nhé.`,
   },
 };
 
