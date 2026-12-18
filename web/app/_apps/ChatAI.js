@@ -1,7 +1,7 @@
 "use client";
 
-// Chat AI: tro chuyen nhieu luot, chon model mien phi (Tokns: GPT-6 Luna · Claude Haiku 5.5 · DeepSeek V4.1 Flash ·
-// GLM 5.3 Flash) hoac "Tu dong". Goi /api/tarot { kind: "chat", messages, model } (luot rieng 15 / ngay cho khach).
+// Chat AI: tro chuyen nhieu luot, chon model mien phi cua Tokns (danh sach do server tra ve - lib/tokns FREE_MODELS)
+// hoac "Tu dong". Goi /api/tarot { kind: "chat", messages, model } (luot rieng 15 / ngay cho khach).
 // Cuoc tro chuyen CHI luu tren may (localStorage, toi da 40 tin) - may chu khong luu; moi lan gui kem lich su gan nhat.
 import { useEffect, useRef, useState } from "react";
 import { Bot, Copy, NotebookPen, SendHorizontal, Trash2, UserRound } from "lucide-react";

@@ -1,9 +1,9 @@
-// Chat AI (CHI server): tro chuyen nhieu luot, chon model mien phi cua Tokns (GPT-6 Luna · Claude Haiku 5.5 ·
-// DeepSeek V4.1 Flash · GLM 5.3 Flash) hoac "Tu dong". Tokns loi / het luot -> lop AI chuyen Gemini -> OpenRouter.
+// Chat AI (CHI server): tro chuyen nhieu luot, chon model mien phi cua Tokns (GLM 5.3 Flash · Step 5 Preview ·
+// Olympus Apex · MiniMax M3.1 Flash · DeepSeek V4.1 Flash - xem lib/tokns FREE_MODELS) hoac "Tu dong". Tokns loi / het luot -> lop AI chuyen Gemini -> OpenRouter.
 // Lich su hoi thoai do CLIENT gui len moi lan (cat theo so luot + do dai) - may chu KHONG luu gi.
 import "server-only";
 import { AiError, aiChat } from "./ai";
-import { FREE_IDS, FREE_MODELS } from "./tokns";
+import { FREE_IDS, FREE_MODELS, labelOf } from "./tokns";
 import { TarotInputError } from "./tarot-ai";
 import { keepLines } from "./write-ai";
 
@@ -53,10 +53,7 @@ const SYSTEM = [
 
 /** Ten hien thi cua model da tra loi (ID Tokns -> ten than thien; nha cung cap khac -> "Gemini" / "OpenRouter"). */
 export function modelLabel(provider, model) {
-  if (provider === "tokns") {
-    const s = String(model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    return FREE_MODELS.find((m) => m.match(s))?.label || String(model || "Tokns").slice(0, 60);
-  }
+  if (provider === "tokns") return labelOf(model) || "Tokns";
   return provider === "gemini" ? "Gemini (dự phòng)" : provider === "openrouter" ? "OpenRouter (dự phòng)" : "AI";
 }
 

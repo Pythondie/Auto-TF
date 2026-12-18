@@ -65,7 +65,7 @@ export const APPS = [
     icon: Bot,
     tint: "text-violet-300",
     size: "w-[760px] h-[680px]",
-    keywords: "chat ai chatbot tro ly hoi dap gpt claude deepseek glm tokns tro chuyen hoi ai mien phi",
+    keywords: "chat ai chatbot tro ly hoi dap deepseek glm minimax step apex tokns tro chuyen hoi ai mien phi",
     component: lazyApp(() => import("./ChatAI")),
   },
   {

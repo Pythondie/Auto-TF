@@ -1,14 +1,17 @@
-// Tokns (api.tokns.in) - cong AI tuong thich OpenAI, goi Free: 600 luot / ngay cho tai khoan da xac minh, 4 model mien phi
-// (DeepSeek V4.1 Flash · GLM 5.3 Flash · GPT-6 Luna · Claude Haiku 5.5), khong can the. CHI server.
+// Tokns (api.tokns.in) - cong AI tuong thich OpenAI, goi Free: 600 luot / ngay (tong) cho tai khoan da xac minh,
+// khong can the. CHI server. Model mien phi (bang "Gioi han gia" tren tokns.in, 12/2026):
+//   kronos/glm-5.3-flash (khong tran rieng) · kronos/step-5-preview (khong tran) · Olympus/Apex (khong tran)
+//   kronos/minimax-m3.1-flash (500 / ngay) · kronos/deepseek-v4.1-flash-1017 (150 / ngay)
 //
 // Bien moi truong (server, khong NEXT_PUBLIC_):
 //   TOKNS_API_KEY   key model (tokns.in/dashboard -> Khoa API). Trong -> bo qua Tokns, lop AI chay Gemini / OpenRouter nhu cu.
 //   TOKNS_MODEL     (tuy chon) ID model, nhieu ID cach nhau dau phay - dung TRUOC cac model mien phi tu do.
 //   TOKNS_API_URL   (tuy chon) mac dinh https://api.tokns.in/v1.
 //
-// - ID model that duoc DO qua GET /v1/models (nho 6 gio) roi khop ten 4 model mien phi -> khong phai doan ID.
-// - Het luot ngay (429) / key sai (401, 403) / het credit (402) -> tam bo qua Tokns mot luc (moi instance) de khong ton
-//   thoi gian, lop AI chuyen ngay sang Gemini -> OpenRouter.
+// - Chi goi DUNG ID mien phi tren (model khac -> ton credit). GET /v1/models (nho 6 gio) de xac nhan model con ton tai;
+//   ID doi hau to (vd. -1017 -> -1203) -> tu khop lai trong CUNG nha cung cap (kronos/ ...).
+// - Tung model het luot ngay (429) / khong ton tai (404) / doi tra phi (402) -> bo qua RIENG model do, thu model khac.
+//   Key sai (401, 403) / qua nhip theo phut -> tam bo qua ca Tokns; lop AI chuyen ngay sang Gemini -> OpenRouter.
 // - Loi / goi y chi co TEN bien, khong bao gio co gia tri key.
 import "server-only";
 import { AiError, cleanKey, clip, readError } from "./ai-core";
@@ -19,12 +22,16 @@ const CHAT_PATH = "/chat/completions";
 const MIN_ATTEMPT_MS = 2_500;
 const MAX_MODELS_PER_CALL = 2; // moi lan goi thu toi da 2 model (tiet kiem luot mien phi + thoi gian)
 
-/** 4 model mien phi. match: chuoi da bo ky tu khong phai chu / so ("gpt-6-luna" -> "gpt6luna"). */
+/**
+ * Model mien phi, theo thu tu uu tien khi "Tu dong" (model khong tran rieng truoc, model tran thap sau cung).
+ * id: ma noi bo (client gui len); model: ID Tokns; match: nhan ra ID moi cung dong (chuoi da bo ky tu khong phai chu / so).
+ */
 export const FREE_MODELS = Object.freeze([
-  { id: "gpt", label: "GPT-6 Luna", match: (s) => s.includes("gpt6") && s.includes("luna"), guess: "gpt-6-luna" },
-  { id: "claude", label: "Claude Haiku 5.5", match: (s) => s.includes("claude") && s.includes("haiku") && /55/.test(s), guess: "claude-haiku-5.5" },
-  { id: "deepseek", label: "DeepSeek V4.1 Flash", match: (s) => s.includes("deepseek") && s.includes("41") && s.includes("flash"), guess: "deepseek-v4.1-flash" },
-  { id: "glm", label: "GLM 5.3 Flash", match: (s) => s.includes("glm") && s.includes("53") && s.includes("flash"), guess: "glm-5.3-flash" },
+  { id: "glm", label: "GLM 5.3 Flash", model: "kronos/glm-5.3-flash", match: (s) => s.includes("glm53") && s.includes("flash") },
+  { id: "step", label: "Step 5 Preview", model: "kronos/step-5-preview", match: (s) => s.includes("step5") },
+  { id: "apex", label: "Olympus Apex", model: "Olympus/Apex", match: (s) => s.includes("apex") },
+  { id: "minimax", label: "MiniMax M3.1 Flash", model: "kronos/minimax-m3.1-flash", match: (s) => s.includes("minimax") && s.includes("m31") && s.includes("flash") },
+  { id: "deepseek", label: "DeepSeek V4.1 Flash", model: "kronos/deepseek-v4.1-flash-1017", match: (s) => s.includes("deepseek") && s.includes("v41") && s.includes("flash") },
 ]);
 export const FREE_IDS = FREE_MODELS.map((m) => m.id);
 
@@ -55,28 +62,44 @@ export function configuredModels(raw = process.env.TOKNS_MODEL) {
   return [...new Set(String(raw || "").split(/[,;\n]+/).map((s) => s.trim().replace(/^["']+|["']+$/g, "")).filter((s) => MODEL_ID_RE.test(s)))];
 }
 
+const vendor = (id) => String(id).split("/")[0].toLowerCase();
+
 /**
- * Tu danh sach ID cua /v1/models -> { gpt: "<id that>", claude: …, deepseek: …, glm: … } (thieu = khong co trong catalog).
- * Uu tien ID ngan nhat khi nhieu ID cung khop (vd. ban "-thinking" dai hon).
+ * Danh sach ID cua /v1/models -> { glm: "<id>", step: …, … } (chi model mien phi con ton tai).
+ * ids = null (khong doc duoc catalog) -> dung ID biet truoc. Co catalog: dung ID trung khop (khong phan biet hoa thuong);
+ * khong co -> ID cung nha cung cap + cung dong (ngan nhat); van khong co -> bo (model da bi go / doi ten han).
  */
 export function resolveFree(ids) {
   const out = {};
   for (const m of FREE_MODELS) {
-    const hits = (ids || []).filter((id) => typeof id === "string" && MODEL_ID_RE.test(id) && m.match(flat(id)));
-    if (hits.length) out[m.id] = hits.sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+    if (!Array.isArray(ids)) {
+      out[m.id] = m.model;
+      continue;
+    }
+    const valid = ids.filter((id) => typeof id === "string" && MODEL_ID_RE.test(id));
+    const exact = valid.find((id) => id.toLowerCase() === m.model.toLowerCase());
+    const same = valid.filter((id) => vendor(id) === vendor(m.model) && m.match(flat(id))).sort((a, b) => a.length - b.length || a.localeCompare(b));
+    const hit = exact || same[0];
+    if (hit) out[m.id] = hit;
   }
   return out;
 }
 
+/** Ten than thien cua 1 ID Tokns (khong khop -> chinh ID, cat ngan). */
+export function labelOf(id) {
+  const raw = String(id || "");
+  const s = flat(raw);
+  return FREE_MODELS.find((m) => m.model.toLowerCase() === raw.toLowerCase() || m.match(s))?.label || raw.slice(0, 60);
+}
+
 /**
- * Thu tu model cho 1 lan goi. prefer: "gpt" | "claude" | "deepseek" | "glm" | ID cu the | "" (tu dong).
- * TOKNS_MODEL (neu co) dung dau khi tu dong; model nguoi dung chon dung dau khi co.
+ * Thu tu model cho 1 lan goi. prefer: ma trong FREE_IDS | "" (tu dong). TOKNS_MODEL (neu co) dung truoc model mien phi.
+ * skip(model) = true -> bo (het luot hom nay / khong ton tai).
  */
-export function modelOrder({ prefer = "", configured = [], free = {} } = {}) {
-  const freeIds = FREE_MODELS.map((m) => free[m.id] || m.guess);
-  const chosen = FREE_IDS.includes(prefer) ? [free[prefer] || FREE_MODELS.find((m) => m.id === prefer).guess]
-    : MODEL_ID_RE.test(String(prefer || "")) ? [prefer] : [];
-  return [...new Set([...chosen, ...configured, ...freeIds])];
+export function modelOrder({ prefer = "", configured = [], free = {}, skip = () => false } = {}) {
+  const freeIds = FREE_MODELS.map((m) => free[m.id]).filter(Boolean);
+  const chosen = FREE_IDS.includes(prefer) && free[prefer] ? [free[prefer]] : [];
+  return [...new Set([...chosen, ...configured, ...freeIds])].filter((m) => !skip(m));
 }
 
 // ---------------------------------------------------------------------------- catalog (nho trong instance)
@@ -87,7 +110,7 @@ let catalog = { at: 0, ttl: 0, ids: null };
 async function catalogIds({ fetchImpl, timeoutMs }) {
   const now = Date.now();
   if (catalog.ids && now - catalog.at < catalog.ttl) return catalog.ids;
-  if (!catalog.ids && catalog.at && now - catalog.at < catalog.ttl) return [];
+  if (!catalog.ids && catalog.at && now - catalog.at < catalog.ttl) return null;
   try {
     const res = await fetchImpl(`${toknsBase()}/models`, {
       headers: { Authorization: `Bearer ${apiKey()}` },
@@ -102,7 +125,7 @@ async function catalogIds({ fetchImpl, timeoutMs }) {
     return ids;
   } catch {
     catalog = { at: now, ttl: CATALOG_FAIL_MS, ids: null };
-    return [];
+    return null;
   }
 }
 
@@ -117,8 +140,17 @@ const DAILY_RE = /daily|per day|\bday\b|today|quota|allowance|ngày/i;
 export function pauseFor(code, message = "", now = Date.now()) {
   if (code === "ai_auth" || code === "ai_credit") return 30 * 60_000;
   if (code === "ai_rate_limited") return DAILY_RE.test(message) ? Math.max(60_000, untilVnMidnight(now) - now) : 60_000;
+  if (code === "ai_model_not_found") return 6 * 3600_000;
   return 0;
 }
+
+// Bo qua RIENG tung model: het luot ngay (toi 0 gio VN), 404 (6 gio), 402 doi tra phi (30 phut)
+const skipped = new Map(); // model -> until
+const skipModel = (model, code, message) => {
+  const ms = pauseFor(code, message);
+  if (ms) skipped.set(model.toLowerCase(), Date.now() + ms);
+};
+const isSkipped = (model, now = Date.now()) => (skipped.get(model.toLowerCase()) || 0) > now;
 
 const UPSTREAM_RE = /upstream|provider|overload|capacity/i;
 
@@ -139,6 +171,7 @@ function pause(code, message, override = 0) {
 
 export const toknsPaused = (now = Date.now()) => now < pausedUntil;
 export function resetToknsState() {
+  skipped.clear();
   pausedUntil = 0;
   pauseCode = "";
   catalog = { at: 0, ttl: 0, ids: null };
@@ -161,7 +194,11 @@ export async function toknsChat({ messages, prefer = "", temperature = 0.3, maxT
   const started = Date.now();
   const left = () => timeoutMs - (Date.now() - started);
   const ids = await catalogIds({ fetchImpl, timeoutMs: left() });
-  const models = modelOrder({ prefer, configured: configuredModels(), free: resolveFree(ids) });
+  const models = modelOrder({ prefer, configured: configuredModels(), free: resolveFree(ids), skip: (m) => isSkipped(m) });
+  if (!models.length) {
+    attempts.push({ provider: "tokns", key: "TOKNS_API_KEY", model: "", status: 0, code: "ai_rate_limited" });
+    throw new AiError("Mọi model miễn phí của Tokns đã hết lượt hôm nay", "ai_rate_limited", { attempts });
+  }
   let last = null;
   let tried = 0;
   for (const m of models) {
@@ -195,6 +232,11 @@ export async function toknsChat({ messages, prefer = "", temperature = 0.3, maxT
         retry = true;
         json = false;
       }
+      // 403 rieng 1 model (model khong duoc phep voi tai khoan / goi Free) -> bo qua model, KHONG coi la key sai
+      if (res.status === 403 && /model/i.test(detail.message) && !/key|token|auth/i.test(detail.message)) {
+        code = "ai_model_not_found";
+        retry = true;
+      }
       const daily = code === "ai_rate_limited" && DAILY_RE.test(detail.message);
       attempts.push({ provider: "tokns", key: "TOKNS_API_KEY", model: m, status: res.status, code, daily });
       last = new AiError(`Tokns lỗi HTTP ${res.status}`, code, { status: res.status, attempts });
@@ -204,8 +246,12 @@ export async function toknsChat({ messages, prefer = "", temperature = 0.3, maxT
         pause(code, detail.message, retryAfterMs(res.headers.get("retry-after")));
         break;
       }
-      // het luot ngay / credit co the chi rieng model (nhom model) do; nha cung cap goc qua tai -> thu model khac
-      if (code === "ai_credit" || daily || upstream) continue;
+      // het luot ngay / tra phi / khong ton tai: chi rieng model do -> bo qua no mot thoi gian, thu model khac
+      if (daily || code === "ai_credit" || code === "ai_model_not_found") {
+        skipModel(m, code, detail.message);
+        continue;
+      }
+      if (upstream) continue; // nha cung cap goc qua tai -> thu model khac
       if (!retry) break;
       continue;
     }
@@ -217,12 +263,6 @@ export async function toknsChat({ messages, prefer = "", temperature = 0.3, maxT
     }
     attempts.push({ provider: "tokns", key: "TOKNS_API_KEY", model: m, status: res.status, code: "ai_empty" });
     last = new AiError("Tokns trả nội dung rỗng", "ai_empty", { status: res.status, attempts });
-  }
-  // Moi model da thu deu het luot ngay / het credit -> nghi (toi 0 gio VN / 30 phut) thay vi lan nao cung goi thu
-  const spent = attempts.filter((a) => a.code !== "ok");
-  if (spent.length && spent.every((a) => a.daily || a.code === "ai_credit")) {
-    const d = spent.find((a) => a.daily);
-    pause(d ? "ai_rate_limited" : "ai_credit", d ? "daily" : "");
   }
   for (const a of attempts) delete a.daily;
   const err = last || new AiError("Không gọi được Tokns", "ai_error", { attempts });
@@ -236,7 +276,8 @@ export function toknsDiagnostics() {
     configured: toknsConfigured(),
     endpoint: toknsBase(),
     configuredModels: configuredModels(),
-    freeModels: resolveFree(catalog.ids || []),
+    freeModels: resolveFree(catalog.ids),
+    skipped: [...skipped].filter(([, until]) => until > Date.now()).map(([m]) => m),
     paused: toknsPaused() ? pauseCode : "",
   };
 }
