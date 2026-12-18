@@ -146,7 +146,10 @@ jobs:
             const lr = lcpUrl && (a["network-requests"]?.details?.items || []).find((r) => r.url === lcpUrl || (r.resourceType === "Image" && r.url.split("/").pop() === lcpUrl.split("/").pop()));
             const lcpReq = lr ? `${lr.url.split("/").slice(-2).join("/").slice(0, 30)}@${Math.round(lr.networkRequestTime - t0)}-${Math.round(lr.networkEndTime - t0)} ${lr.priority}${lr.isLinkPreload ? " preload" : ""}` : "-";
             const obs = `lcpAnh=[${lcpDisc}] lcpReq=[${lcpReq}] obsFCP=${Math.round(m.observedFirstContentfulPaint ?? -1)} obsLCP=${Math.round(m.observedLargestContentfulPaint ?? -1)} obsLoad=${Math.round(m.observedLoad ?? -1)} truocLCP=[${deps.join(" ")}]`;
-            return { el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
+            // bfcache (Quay lai / Tien toi tuc thi): dat / ly do khong dat (vd. MainResourceHasCacheControlNoStore)
+            const bfa = a["bf-cache"];
+            const bf = !bfa || bfa.scoreDisplayMode === "notApplicable" ? "-" : bfa.score === 1 ? "OK" : `KHONG[${(bfa.details?.items || []).map((i) => i.reason).join(";").slice(0, 120)}]`;
+            return { bf, el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
             const r = JSON.parse(fs.readFileSync("lh/" + f, "utf8"));
@@ -168,7 +171,7 @@ jobs:
             runs.sort((x, y) => x.perf - y.perf);
             const m = runs[Math.floor(runs.length / 2)];
             rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
-            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
+            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} bfcache=${m.bf} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
           }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
           EOF

@@ -207,6 +207,25 @@ test("ban cong khai: ghi nho 30 giay, admin ghi -> xoa ghi nho ngay", async () =
   assert.equal((await aff.publicDeals()).deals.length, 2);
 });
 
+test("trang chu: ghi nho het han (<10 phut) -> tra ban cu NGAY, doc Turso chay nen", async () => {
+  await aff.createDeal(deal({ title: "Một" }));
+  assert.equal((await aff.peekAffiliateMeta(500)).count, 1);
+  sqlite.prepare("INSERT INTO affiliate_deals (id, title, affiliate_url, created_at, updated_at) VALUES ('d_ngam0000001', 'ngầm', ?, 1, 1)").run(GOOD_LINK);
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base + 60_000; // qua 30 giay ghi nho
+    assert.equal((await aff.peekAffiliateMeta(500)).count, 1, "tra ban cu, khong cho DB");
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert.equal((await aff.peekAffiliateMeta(500)).count, 2, "lan sau da co ban moi tu nen");
+    Date.now = () => base + 60_000 + 11 * 60_000; // qua 10 phut: khong dung ban cu nua -> doc DB (cho toi waitMs)
+    sqlite.exec("UPDATE affiliate_deals SET is_active = 0 WHERE id = 'd_ngam0000001'");
+    assert.equal((await aff.peekAffiliateMeta(500)).count, 1);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 test("cau hinh hong trong DB -> mac dinh an toan", async () => {
   sqlite.prepare("INSERT INTO affiliate_settings (key, value, updated_at) VALUES ('widget', '{not json', 1)").run();
   assert.deepEqual(await aff.getSettings(), { enabled: true, vipMode: "normal" });

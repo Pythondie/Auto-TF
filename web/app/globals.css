@@ -335,6 +335,14 @@
 /* Vat lieu Liquid Glass (token, 7 lop, fallback): app/glass.css. */
 
 /* Vien phat sang mong + kinh long - theo theme. @utility -> dung duoc hover: / group-hover: */
+/* Noi dung duoi man hinh dau (huong dan, FAQ, lien ket): trinh duyet BO QUA tinh style / layout / ve cho toi khi gan
+   cuon toi -> trang dai ve khung dau nhanh hon, it viec main thread hon (TBT / INP). Van co trong cay truy cap +
+   tim kiem Ctrl+F; "auto" trong contain-intrinsic-size = nho kich thuoc that sau lan ve dau (khong nhay thanh cuon). */
+@utility cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 @utility neon-frame {
   box-shadow: var(--glass-bevel), var(--frame-shadow);
 }

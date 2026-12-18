@@ -1,6 +1,7 @@
 "use client";
 // PWA phia trinh duyet: dang ky service worker, bat su kien "Cai dat ung dung", trang thai offline / bo nho.
 import { trustedScriptURL } from "./trusted-types";
+import { bumpAuthEpoch } from "./bfcache";
 import { useSyncExternalStore } from "react";
 
 let state = {
@@ -112,6 +113,7 @@ export function usePwa() {
 
 /** Dang xuat: bao Service Worker xoa trang HTML da luu offline (may dung chung khong lo du lieu tai khoan). */
 export function purgePrivateCache() {
+  bumpAuthEpoch(); // trang dang nam trong bfcache (tab khac / lich su) se tu tai lai khi khoi phuc
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "logout" });
   } catch {

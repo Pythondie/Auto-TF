@@ -12,6 +12,9 @@
  *   4. Trang HTML: Content-Security-Policy voi nonce ngau nhien (khong 'unsafe-inline') + bao cao vi pham
  *      (/api/csp-report) + Report-Only: chinh sach DICH (host chinh xac) + Trusted Types (do truoc khi bat that).
  *
+ * Toc do: bucket trang + API thuong KHONG cho Redis tren duong gang (dem bo nho ngay, Upstash dem chung chay nen
+ * trong waitUntil) - xem docs/adr/0005. HTML trang: "private, no-cache" (khong no-store) -> bfcache.
+ *
  * Kho luu tru rate limit:
  *   - Upstash Redis (dung chung moi instance) neu co UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
  *     (hoac KV_REST_API_URL + KV_REST_API_TOKEN cua tich hop Vercel/Upstash).
@@ -138,9 +141,60 @@ function isSuspect(ip: string): boolean {
 const UPSTASH_COOLDOWN_MS = 30_000;
 let upstashDownUntil = 0;
 
+// Gioi han + khoa bo nho tam cua tung bucket (dung khi Upstash tat / loi / bucket "khong chan")
+const BUCKET_MAX: Record<Bucket, number> = { main: LIMIT, page: PAGE_LIMIT, party: PARTY_LIMIT, admintool: ADMIN_TOOL_LIMIT, report: REPORT_LIMIT, heavy: HEAVY_ROUTE_LIMIT };
+const memoryKey = (bucket: Bucket, ip: string) => (bucket === "main" ? ip : `${bucket}:${ip}`);
+
+// Rate limit KHONG CHAN duong gang (trang HTML + API thuong - 99% luu luong):
+//   - Quyet dinh NGAY bang bo dem bo nho cua instance (0 ms) + "so den" cac IP ma Upstash da bao vuot muc.
+//   - Lenh Redis (dem chung moi instance) chay NEN trong waitUntil, sau khi response da gui -> TTFB khong con
+//     cong them 1 vong Redis (~5-50 ms moi request, ca trang lan API).
+//   - Upstash bao vuot muc -> IP vao so den cua instance toi khi het cua so -> moi request sau bi 429 ngay.
+//     Do tre toi da 1 request / instance - doi lai moi request hop le nhanh hon. Bo dem bo nho van chan
+//     spam tu 1 IP tuc thi; route nang (AI, OTP, dang nhap...) + admin + xem chung VAN cho Redis nhu cu.
+const NON_BLOCKING_BUCKETS = new Set<Bucket>(["page", "main"]);
+const redisBlocked = new Map<string, number>(); // "bucket:ip" -> reset (ms)
+
+function noteRedisBlocked(key: string, reset: number): void {
+  redisBlocked.delete(key);
+  redisBlocked.set(key, reset);
+  while (redisBlocked.size > MAX_TRACKED_IPS) {
+    const oldest = redisBlocked.keys().next().value;
+    if (oldest === undefined) break;
+    redisBlocked.delete(oldest);
+  }
+}
+
 async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "main"): Promise<LimitResult> {
   if (bucket === "report") return memoryLimit(`report:${ip}`, REPORT_LIMIT); // khong ton lenh Redis cho bao cao
   const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : bucket === "page" ? upstashPage : bucket === "heavy" ? upstashHeavy : upstash;
+  const max = BUCKET_MAX[bucket];
+  if (limiter && NON_BLOCKING_BUCKETS.has(bucket)) {
+    const key = `${bucket}:${ip}`;
+    const until = redisBlocked.get(key);
+    if (until !== undefined) {
+      if (until > Date.now()) return { success: false, limit: max, remaining: 0, reset: until };
+      redisBlocked.delete(key);
+    }
+    const local = memoryLimit(memoryKey(bucket, ip), max);
+    // Bo nho da chan -> khong ton them lenh Redis; Upstash dang loi -> chi dung bo nho (circuit breaker)
+    if (local.success && Date.now() >= upstashDownUntil) {
+      event.waitUntil(
+        limiter.limit(ip).then(async (r) => {
+          if (r.reason === "timeout") {
+            upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
+            return;
+          }
+          if (!r.success) noteRedisBlocked(key, r.reset);
+          await r.pending;
+        }).catch((err) => {
+          upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
+          console.error("[ratelimit] Upstash loi (nen) -> dung bo nho tam:", err);
+        }),
+      );
+    }
+    return local;
+  }
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
       const r = await limiter.limit(ip);
@@ -154,11 +208,7 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
     }
     upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
   }
-  if (bucket === "party") return memoryLimit(`party:${ip}`, PARTY_LIMIT);
-  if (bucket === "admintool") return memoryLimit(`admintool:${ip}`, ADMIN_TOOL_LIMIT);
-  if (bucket === "page") return memoryLimit(`page:${ip}`, PAGE_LIMIT);
-  if (bucket === "heavy") return memoryLimit(`heavy:${ip}`, HEAVY_ROUTE_LIMIT);
-  return memoryLimit(ip);
+  return memoryLimit(memoryKey(bucket, ip), max);
 }
 
 // Route nang (ton AI / goi mang ngoai / chong do ma): moi phuong thuc deu tinh vao bucket 5 / phut.
@@ -559,6 +609,13 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   // Nhieu chinh sach Report-Only trong 1 header: phan tach bang dau phay (CSP3 §3.1)
   res.headers.set("Content-Security-Policy-Report-Only", `${buildTargetCsp(nonce)}, ${TRUSTED_TYPES_REPORT_ONLY}`);
   res.headers.set("Reporting-Endpoints", `csp-endpoint="${request.nextUrl.origin}${CSP_REPORT}"`);
+  // Back / Forward tuc thi (bfcache): Next mac dinh gan "no-store" cho trang dong -> Safari / Firefox (va Chrome
+  // nhieu truong hop) KHONG luu trang vao bfcache, bam Quay lai = tai + render lai tu dau. HTML o day khong chua
+  // du lieu rieng (chi theme; du lieu tai khoan di qua API no-store) -> "private, no-cache": CDN khong luu, trinh
+  // duyet luon hoi lai server khi mo moi, nhung Quay lai / Tien toi duoc khoi phuc ngay tu bo nho.
+  // Dang xuat -> PwaBoot tai lai trang duoc khoi phuc tu bfcache (moc "auth epoch"). Chi ap cho request HTML
+  // (Accept: text/html); request RSC / prefetch giu mac dinh cua Next.
+  if ((request.headers.get("accept") || "").includes("text/html")) res.headers.set("Cache-Control", "private, no-cache, max-age=0, must-revalidate");
   for (const [k, v] of Object.entries(rlHeaders)) res.headers.set(k, v);
   return res;
 }
