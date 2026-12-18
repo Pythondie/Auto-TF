@@ -123,7 +123,7 @@ jobs:
           const fs = require("fs");
           const by = {};
           // Phan tu LCP + 4 pha (TTFB / cho tai / tai / cho ve) -> biet nen toi uu cho nao
-          function lcpInfo(a) {
+          function lcpInfo(a, r0) {
             const items = a["largest-contentful-paint-element"]?.details?.items || [];
             const node = items[0]?.items?.[0]?.node;
             const phases = Object.fromEntries((items[1]?.items || []).map((p) => [p.phase, Math.round(p.timing)]));
@@ -149,7 +149,10 @@ jobs:
             // bfcache (Quay lai / Tien toi tuc thi): dat / ly do khong dat (vd. MainResourceHasCacheControlNoStore)
             const bfa = a["bf-cache"];
             const bf = !bfa || bfa.scoreDisplayMode === "notApplicable" ? "-" : bfa.score === 1 ? "OK" : `KHONG[${(bfa.details?.items || []).map((i) => i.reason).join(";").slice(0, 120)}]`;
-            return { bf, el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
+            // Muc Accessibility chua dat (id + phan tu dau) -> biet ngay vi sao a11y < 100
+            const a11yFail = Object.values(a).filter((x) => x.scoreDisplayMode === "binary" && x.score === 0 && r0.categories.accessibility?.auditRefs?.some((ref) => ref.id === x.id && ref.weight > 0))
+              .map((x) => `${x.id}:${String(x.details?.items?.[0]?.node?.selector || "").slice(0, 60)}`);
+            return { bf, a11yFail, el: node ? `${node.selector || ""} ${String(node.snippet || "").slice(0, 120)}`.trim() : "?", phases, bpFail: bpFail.map((id) => id === "inspector-issues" && issues.length ? `${id}[${issues.join("; ")}]` : id), boot, obs };
           }
           for (const f of fs.readdirSync("lh")) {
             const r = JSON.parse(fs.readFileSync("lh/" + f, "utf8"));
@@ -163,7 +166,7 @@ jobs:
               fcp: Math.round(a["first-contentful-paint"].numericValue), lcp: Math.round(a["largest-contentful-paint"].numericValue),
               tbt: Math.round(a["total-blocking-time"].numericValue), cls: +a["cumulative-layout-shift"].numericValue.toFixed(3),
               si: Math.round(a["speed-index"].numericValue),
-              ...lcpInfo(a),
+              ...lcpInfo(a, r),
             });
           }
           const rows = ["| Trang | n | Perf (trung vi) | A11y | BP | SEO | FCP | LCP | TBT | CLS | SI |", "|---|---|---|---|---|---|---|---|---|---|---|"];
@@ -171,7 +174,7 @@ jobs:
             runs.sort((x, y) => x.perf - y.perf);
             const m = runs[Math.floor(runs.length / 2)];
             rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
-            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} bfcache=${m.bf} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
+            console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} bfcache=${m.bf} a11y-loi=${m.a11yFail.join(",") || "-"} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
           }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
           EOF
