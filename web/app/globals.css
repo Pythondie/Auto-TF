@@ -335,7 +335,9 @@
 /* Vat lieu Liquid Glass (token, 7 lop, fallback): app/glass.css. */
 
 /* Vien phat sang mong + kinh long - theo theme. @utility -> dung duoc hover: / group-hover: */
-/* Noi dung duoi man hinh dau (huong dan, FAQ, lien ket): trinh duyet BO QUA tinh style / layout / ve cho toi khi gan
+/* Khoi CHU duoi man hinh dau (huong dan, giai thich) - KHONG dat len khoi co nut / link (FAQ, lien quan): Lighthouse
+   do kich thuoc vung bam cua noi dung bi bo qua = 0 -> bao loi target-size gia.
+   Noi dung duoi man hinh dau: trinh duyet BO QUA tinh style / layout / ve cho toi khi gan
    cuon toi -> trang dai ve khung dau nhanh hon, it viec main thread hon (TBT / INP). Van co trong cay truy cap +
    tim kiem Ctrl+F; "auto" trong contain-intrinsic-size = nho kich thuoc that sau lan ve dau (khong nhay thanh cuon). */
 @utility cv-auto {

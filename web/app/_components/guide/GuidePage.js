@@ -51,7 +51,7 @@ export default function GuidePage({ guide, description, intro, icon: Icon, uses,
         </ul>
       </section>
 
-      <section className="cv-auto mt-12" aria-labelledby="cach-h">
+      <section className="mt-12" aria-labelledby="cach-h">
         <h2 id="cach-h" className={H2}>Cách dùng</h2>
         <ol className="mt-4 max-w-3xl space-y-3">
           {steps.map((s, i) => (
@@ -78,14 +78,14 @@ export default function GuidePage({ guide, description, intro, icon: Icon, uses,
       )}
 
       {faq.length > 0 && (
-        <section className="cv-auto mt-12 max-w-3xl" aria-labelledby="faq-h">
+        <section className="mt-12 max-w-3xl" aria-labelledby="faq-h">
           <h2 id="faq-h" className={H2}>Câu hỏi thường gặp</h2>
           <Faq items={faq} />
         </section>
       )}
 
       {links.length > 0 && (
-        <section className="cv-auto mt-12" aria-labelledby="lienquan-h">
+        <section className="mt-12" aria-labelledby="lienquan-h">
           <h2 id="lienquan-h" className={H2}>Tiện ích liên quan</h2>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {links.map((l) => (
