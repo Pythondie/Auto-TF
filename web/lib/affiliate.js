@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { db, dbConfigured } from "./db";
 import {
-  DEFAULT_IMAGE_HOSTS, DEFAULT_LINK_HOSTS, DEFAULT_SETTINGS, DealError, LIMITS, cleanDeal, cleanSettings, parseHosts,
+  DEFAULT_IMAGE_HOSTS, DEFAULT_LINK_HOSTS, DEFAULT_SETTINGS, DealError, FINANCE_CATEGORY, LIMITS, cleanDeal, cleanSettings, parseHosts,
 } from "./affiliate-rules";
 
 const SCHEMA = [
@@ -153,7 +153,8 @@ function refreshInBackground() {
  */
 export async function peekAffiliateMeta(waitMs = 150) {
   if (!dbConfigured()) return null;
-  const meta = (v) => ({ enabled: v.enabled, vipMode: v.vipMode, count: v.deals.length });
+  // Goc Deal khong hien uu dai tai chinh -> khong dem (tranh hien Goc Deal rong)
+  const meta = (v) => ({ enabled: v.enabled, vipMode: v.vipMode, count: v.deals.filter((d) => d.category !== FINANCE_CATEGORY).length });
   if (memo) {
     const age = Date.now() - memo.at;
     if (age < MEMO_MS) return meta(memo.value);
@@ -173,6 +174,36 @@ export async function peekAffiliateMeta(waitMs = 150) {
     return v ? meta(v) : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Uu dai tai chinh (danh muc "tai-chinh") cho trang giá vàng / tỷ giá / lãi suất - render tu server.
+ * Cung co che peekAffiliateMeta: ghi nho moi tra ngay, cu <= 10 phut tra ngay + doc nen, chua co -> cho toi da waitMs.
+ * Chua cau hinh Turso / loi / qua han / admin tat widget -> [] (khong hien gi, KHONG bao gio bia uu dai).
+ */
+export async function peekFinanceOffers(waitMs = 150, limit = 3) {
+  if (!dbConfigured()) return [];
+  const pick = (v) => (v?.enabled ? v.deals.filter((d) => d.category === FINANCE_CATEGORY).slice(0, limit) : []);
+  if (memo) {
+    const age = Date.now() - memo.at;
+    if (age < MEMO_MS) return pick(memo.value);
+    if (age < STALE_MS) {
+      refreshInBackground();
+      return pick(memo.value);
+    }
+  }
+  let timer;
+  try {
+    const v = await Promise.race([
+      publicDeals(),
+      new Promise((r) => { timer = setTimeout(() => r(null), waitMs); }),
+    ]);
+    return pick(v);
+  } catch {
+    return [];
   } finally {
     clearTimeout(timer);
   }

@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, normalizeTheme, themeMeta } from "@/lib/themes";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
+import { siteVerification } from "@/lib/site-verification";
 // Font tu host (public/fonts, chi latin + vietnamese) - khai bao @font-face trong globals.css (fonts.css)
 import "./globals.css";
 import GothicBackground from "./_components/GothicBackground";
@@ -33,6 +34,8 @@ export const metadata = {
   // PWA: icon / manifest tu app/icon.svg, app/apple-icon.png, app/manifest.js
   appleWebApp: { capable: true, title: "Website của Trọng Đại", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // Google Search Console / Bing Webmaster: env GOOGLE_SITE_VERIFICATION / BING_SITE_VERIFICATION (trong -> khong in)
+  verification: siteVerification(),
 };
 
 async function currentTheme() {

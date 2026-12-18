@@ -7,7 +7,7 @@
 //  - Thanh vien da duyet: admin bat "uu tien thanh vien" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BadgePercent, ExternalLink, Gem, Info, RefreshCw, Sparkles, WifiOff } from "lucide-react";
-import { CATEGORIES, categoryLabel, safeHref } from "@/lib/affiliate-rules";
+import { CATEGORIES, FINANCE_CATEGORY, categoryLabel, safeHref } from "@/lib/affiliate-rules";
 import { loadDeals, readCachedDeals } from "../_lib/deals";
 import { usePlan } from "../_lib/plan";
 import DealImage from "../_components/DealImage";
@@ -97,7 +97,8 @@ export default function Deals() {
     load(false);
   }, [load]);
 
-  const deals = useMemo(() => state.data?.deals || [], [state.data]);
+  // Uu dai tai chinh hien tren trang giá vàng / tỷ giá / lãi suất, khong lan vao Goc Deal (Shopee)
+  const deals = useMemo(() => (state.data?.deals || []).filter((d) => d.category !== FINANCE_CATEGORY), [state.data]);
   const cats = useMemo(() => CATEGORIES.filter((c) => deals.some((d) => d.category === c.id)), [deals]);
   const shown = cat === "all" ? deals : deals.filter((d) => d.category === cat);
   const vipMode = plan.approved ? state.data?.vipMode || "normal" : "normal";

@@ -5,7 +5,7 @@
 // (toi da ~2 phut do cache CDN), khong sua code / deploy lai. Kiem tra URL o trinh duyet + kiem lai o server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ExternalLink, Eye, EyeOff, Gem, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { CATEGORIES, DealError, LIMITS, categoryLabel, checkHttpsUrl, cleanDeal, safeHref } from "@/lib/affiliate-rules";
+import { CATEGORIES, DealError, FINANCE_CATEGORY, LIMITS, categoryLabel, checkHttpsUrl, cleanDeal, safeHref } from "@/lib/affiliate-rules";
 import { api } from "../_lib/api";
 import { setDealsMeta } from "../_lib/deals";
 import DealImage from "./DealImage";
@@ -268,7 +268,7 @@ export default function AffiliatePanel() {
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-panel px-4 py-3 outline-offset-2 [&::-webkit-details-marker]:hidden">
         <Gem className="size-5 shrink-0 text-amber-300/80" strokeWidth={1.75} aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-stone-100">Quản lý Affiliate (Shopee)</span>
+          <span className="block text-sm font-semibold text-stone-100">Quản lý Affiliate (Shopee · tài chính)</span>
           <span className="block truncate text-xs text-stone-500">Góc Deal trên WebOS · <span className={settings && !settings.enabled ? "text-amber-200" : "text-stone-400"}>{summary}</span></span>
         </span>
         <span aria-hidden="true" className="text-xs text-stone-500 transition-transform duration-200 group-open:rotate-180">▾</span>
@@ -310,8 +310,8 @@ export default function AffiliatePanel() {
               </div>
               <div className="grid min-w-0 gap-3 @lg:grid-cols-2">
                 <div className="grid min-w-0 items-start gap-2 @md:grid-cols-[1fr_auto] @lg:col-span-2">
-                  <Field label="Link Shopee Affiliate *" error={errors.affiliate_url}>
-                    <input value={form.affiliate_url} onChange={set("affiliate_url")} inputMode="url" placeholder="https://s.shopee.vn/…" aria-invalid={Boolean(errors.affiliate_url)} className={FIELD} data-testid="affiliate-url" />
+                  <Field label={form.category === FINANCE_CATEGORY ? "Link affiliate (AccessTrade…) *" : "Link Shopee Affiliate *"} error={errors.affiliate_url}>
+                    <input value={form.affiliate_url} onChange={set("affiliate_url")} inputMode="url" placeholder={form.category === FINANCE_CATEGORY ? "https://shorten.asia/… hoặc https://go.isclix.com/deep_link/…" : "https://s.shopee.vn/…"} aria-invalid={Boolean(errors.affiliate_url)} className={FIELD} data-testid="affiliate-url" />
                   </Field>
                   <Button type="button" size="sm" icon={Sparkles} busy={Boolean(auto?.busy)} disabled={!linkOk || saving}
                     onClick={runAutofill} className="!h-10 @md:mt-5" data-testid="affiliate-autofill"
@@ -375,7 +375,7 @@ export default function AffiliatePanel() {
                 <Field label="Giá / khuyến mãi" hint={`${form.price_label.length}/${LIMITS.price}`} error={errors.price_label}>
                   <input value={form.price_label} onChange={set("price_label")} maxLength={LIMITS.price} placeholder="199.000đ · -35%" className={FIELD} data-testid="affiliate-price" />
                 </Field>
-                <Field label="Danh mục" error={errors.category}>
+                <Field label="Danh mục" hint={form.category === FINANCE_CATEGORY ? "Hiện ở trang giá vàng, tỷ giá, lãi suất – không hiện ở Góc Deal" : undefined} error={errors.category}>
                   <select value={form.category} onChange={set("category")} className={FIELD} data-testid="affiliate-category">
                     {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                   </select>

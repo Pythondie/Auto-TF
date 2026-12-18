@@ -4,6 +4,7 @@
 import ToolShell from "../_components/tools/ToolShell";
 import { GlassPanel } from "../_components/glass";
 import { LinkCard } from "../_components/tools/ToolPage";
+import FinanceOffers from "../_components/finance/FinanceOffers";
 import { SourceLine } from "../_components/data/DataStatus";
 import { pageMeta } from "@/lib/seo";
 import { BANKS, TERMS } from "@/lib/registry/dimensions";
@@ -61,6 +62,7 @@ export default async function LaiSuatPage() {
           </div>
         </GlassPanel>
       )}
+      <FinanceOffers />
       <section aria-labelledby="ls-links" className="mt-12">
         <h2 id="ls-links" className="font-display text-2xl text-stone-100">Chi tiết theo ngân hàng</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

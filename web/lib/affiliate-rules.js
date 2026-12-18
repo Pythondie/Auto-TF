@@ -11,8 +11,12 @@ export const CATEGORIES = Object.freeze([
   { id: "an-uong", label: "Ăn uống" },
   { id: "sach", label: "Sách & học tập" },
   { id: "giai-tri", label: "Game & giải trí" },
+  { id: "tai-chinh", label: "Tài chính (ngân hàng, thẻ, chứng khoán)" },
   { id: "khac", label: "Khác" },
 ]);
+// Danh muc "tai-chinh": KHONG hien o Goc Deal (Shopee) - hien thanh khoi "Ưu đãi tài chính" tren trang giá vàng,
+// tỷ giá, lãi suất (render san tu server, co nhan "Liên kết tiếp thị").
+export const FINANCE_CATEGORY = "tai-chinh";
 export const CATEGORY_IDS = new Set(CATEGORIES.map((c) => c.id));
 export const categoryLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || "Khác";
 
@@ -23,14 +27,16 @@ export const DEFAULT_SETTINGS = Object.freeze({ enabled: true, vipMode: "normal"
 // paste: o "Dan nhanh thong tin" (chi gui len de tu dien, khong luu)
 export const LIMITS = Object.freeze({ title: 120, description: 240, price: 40, url: 2048, deals: 200, publicDeals: 60, sort: 9999, paste: 4000 });
 
-// Link rut gon / trang san pham Shopee Viet Nam (bo sung bang env AFFILIATE_LINK_HOSTS tren server)
-export const DEFAULT_LINK_HOSTS = Object.freeze(["shopee.vn", "shope.ee", "shp.ee"]);
+// Link rut gon / trang san pham Shopee Viet Nam + link theo doi AccessTrade (go.isclix.com/deep_link/..., shorten.asia/...)
+// cho uu dai tai chinh. Mang affiliate khac: bo sung bang env AFFILIATE_LINK_HOSTS tren server.
+export const DEFAULT_LINK_HOSTS = Object.freeze(["shopee.vn", "shope.ee", "shp.ee", "isclix.com", "shorten.asia"]);
 // CDN anh pho bien (bo sung bang env AFFILIATE_IMAGE_HOSTS). CSP img-src da cho https: (Rap phim / Trinh duyet can),
 // danh sach nay gioi han them o tang ung dung: anh deal chi tu CDN quen thuoc, khong phai URL bat ky.
 export const DEFAULT_IMAGE_HOSTS = Object.freeze([
   "susercontent.com", "shopee.vn", "shopee.com", // Shopee (down-vn.img.susercontent.com, cf.shopee.vn)
   "slatic.net", "alicdn.com", // Lazada
   "tiktokcdn.com", "ibyteimg.com", // TikTok Shop
+  "accesstrade.vn", // AccessTrade (content.accesstrade.vn, static.accesstrade.vn - logo chien dich)
   "googleusercontent.com", "imgur.com", "cloudinary.com", "unsplash.com",
 ]);
 

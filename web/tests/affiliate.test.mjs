@@ -236,10 +236,36 @@ test("allowedHosts: them ten mien qua env, khong trung, bo muc sai", () => {
   process.env.AFFILIATE_IMAGE_HOSTS = "cdn.example.com";
   try {
     const h = aff.allowedHosts();
-    assert.deepEqual(h.link, ["shopee.vn", "shope.ee", "shp.ee", "shopee.co.id"]);
+    assert.deepEqual(h.link, ["shopee.vn", "shope.ee", "shp.ee", "isclix.com", "shorten.asia", "shopee.co.id"]);
     assert.ok(h.image.includes("cdn.example.com") && h.image.includes("susercontent.com"));
   } finally {
     delete process.env.AFFILIATE_LINK_HOSTS;
     delete process.env.AFFILIATE_IMAGE_HOSTS;
   }
+});
+
+// ---------------------------------------------------------------------------- uu dai tai chinh (AccessTrade)
+const AT_LINK = "https://go.isclix.com/deep_link/6019537891464095047/4751584435713464237?url=https%3A%2F%2Fbank.example";
+test("tai chinh: nhan link AccessTrade (go.isclix.com, shorten.asia) + anh accesstrade.vn; ten mien gia mao bi chan", () => {
+  for (const u of [AT_LINK, "https://shorten.asia/AbCd1234"]) assert.ok(checkHttpsUrl(u, LINK).url, u);
+  for (const u of ["https://isclix.com.evil.vn/x", "https://shorten.asia.evil.com/a", "http://shorten.asia/a"]) assert.ok(checkHttpsUrl(u, LINK).error, u);
+  assert.ok(checkHttpsUrl("https://content.accesstrade.vn/logo.png", IMG).url);
+  const d = cleanDeal(deal({ category: "tai-chinh", affiliate_url: AT_LINK, image_url: "" }));
+  assert.equal(d.category, "tai-chinh");
+  assert.equal(rules.categoryLabel("tai-chinh").startsWith("Tài chính"), true);
+});
+
+test("tai chinh: peekFinanceOffers chi lay danh muc tai-chinh (toi da 3), Goc Deal khong dem uu dai tai chinh", async () => {
+  assert.deepEqual(await aff.peekFinanceOffers(500), [], "chua co uu dai -> rong (khong bia)");
+  await aff.createDeal(deal({ title: "Tai nghe" }));
+  for (const t of ["Mở tài khoản A", "Thẻ tín dụng B", "Chứng khoán C", "Ngân hàng D"]) {
+    await aff.createDeal(deal({ title: t, category: "tai-chinh", affiliate_url: AT_LINK, image_url: "" }));
+  }
+  await aff.createDeal(deal({ title: "Tắt", category: "tai-chinh", affiliate_url: AT_LINK, is_active: false }));
+  const offers = await aff.peekFinanceOffers(500);
+  assert.equal(offers.length, 3);
+  assert.ok(offers.every((o) => o.category === "tai-chinh" && o.title !== "Tắt"));
+  assert.equal((await aff.peekAffiliateMeta(500)).count, 1, "Goc Deal chi dem deal Shopee");
+  await aff.saveSettings({ enabled: false });
+  assert.deepEqual(await aff.peekFinanceOffers(500), [], "admin tat widget -> an ca uu dai tai chinh");
 });

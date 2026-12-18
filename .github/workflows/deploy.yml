@@ -329,6 +329,9 @@ jobs:
           INSTABOX_PHONE_SNAPSHOTS: ${{ vars.INSTABOX_PHONE_SNAPSHOTS }}
           INSTABOX_PHONE_VIP_DAILY: ${{ vars.INSTABOX_PHONE_VIP_DAILY }}
           INSTABOX_PHONE_MAX_MINUTES: ${{ vars.INSTABOX_PHONE_MAX_MINUTES }}
+          # Xac minh Google Search Console / Bing Webmaster (the meta, khong phai secret) - xem docs/search-console.md
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
         run: |
           annotate() {  # $1=level $2=title $3=message (nhieu dong)
             local msg="$3"
@@ -345,7 +348,7 @@ jobs:
                       INSTABOX_TEMPLATE INSTABOX_SNAPSHOT_ID INSTABOX_WEBHOOK_SECRET \
                       INSTABOX_WEBHOOK_SECRET_2 INSTABOX_WEBHOOK_SECRET_3 INSTABOX_WEBHOOK_SECRET_4 INSTABOX_WEBHOOK_SECRET_5 \
                       INSTABOX_PHONE_SNAPSHOTS INSTABOX_PHONE_VIP_DAILY INSTABOX_PHONE_MAX_MINUTES \
-                      APK_SHA256 APK_CERT_SHA256 APK_BYTES; do
+                      APK_SHA256 APK_CERT_SHA256 APK_BYTES GOOGLE_SITE_VERIFICATION BING_SITE_VERIFICATION; do
             if [ -n "${!name}" ]; then
               runtime_env+=(--env "$name=${!name}")
             elif [[ "$name" == ADMIN_* ]]; then
@@ -358,6 +361,8 @@ jobs:
               vip_missing+=("$name")
             elif [[ "$name" == BANK_ID || "$name" == PHONE_ACCESS_CODE || "$name" == TELEGRAM_WEBHOOK_SECRET || "$name" == CRON_SECRET || "$name" == SESSION_SECRET ]]; then
               :  # tuy chon, co gia tri mac dinh (BIDV, Cloud Android chi admin, secret suy ra tu bot token)
+            elif [[ "$name" == *_SITE_VERIFICATION ]]; then
+              :  # tuy chon: chi can khi xac minh Search Console / Bing bang the HTML
             elif [[ "$name" == APK_* ]]; then
               :  # chi co khi buoc "Dua APK len web" da dat file APK vao public/tai-ve (xem canh bao o buoc do)
             elif [[ "$name" == INSTABOX_* ]]; then

@@ -10,6 +10,7 @@ import ToolShell from "./ToolShell";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { clusterById, relatedLinks, toolBySlug } from "@/lib/tools/registry";
 import { toolLd } from "@/lib/tools/ld";
+import FinanceOffers from "../finance/FinanceOffers";
 
 export const TOOL_ICONS = { coins: Coins, landmark: Landmark, ruler: Ruler, calculator: Calculator, image: ImageIcon, file: FileText };
 
@@ -80,6 +81,9 @@ export default function ToolPage({ slug, children, aside = null }) {
       </GlassPanel>
 
       {aside}
+
+      {/* Uu dai tai chinh (lien ket tiep thi admin dan) - chi cum Tai chinh, khong co uu dai -> khong hien */}
+      {tool.cluster === "tai-chinh" && <FinanceOffers />}
 
       <div className="mt-12 grid max-w-3xl gap-12">
         <section aria-labelledby="huong-dan-h" className="cv-auto">

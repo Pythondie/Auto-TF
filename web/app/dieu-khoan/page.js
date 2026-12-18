@@ -82,7 +82,12 @@ export default function TermsPage() {
     },
     {
       id: "tiep-thi", title: "Liên kết tiếp thị",
-      body: <p>Góc Deal chứa liên kết tiếp thị liên kết (Shopee Affiliate). Khi bạn mua qua các liên kết này, Website của Trọng Đại có thể nhận hoa hồng nhỏ từ Shopee; <B>giá bạn trả không thay đổi</B>. Giao dịch mua bán diễn ra trên Shopee và theo điều khoản của Shopee.</p>,
+      body: (
+        <>
+          <p>Góc Deal chứa liên kết tiếp thị liên kết (Shopee Affiliate). Khi bạn mua qua các liên kết này, Website của Trọng Đại có thể nhận hoa hồng nhỏ từ Shopee; <B>giá bạn trả không thay đổi</B>. Giao dịch mua bán diễn ra trên Shopee và theo điều khoản của Shopee.</p>
+          <p>Khối &quot;Ưu đãi tài chính&quot; trên các trang giá vàng, tỷ giá, lãi suất cũng là liên kết tiếp thị (qua mạng tiếp thị liên kết như AccessTrade). Nếu bạn đăng ký sản phẩm của ngân hàng / công ty tài chính qua các liên kết này, website có thể nhận hoa hồng từ đối tác; <B>điều kiện bạn nhận không thay đổi</B>. Website không phải đơn vị cung cấp sản phẩm tài chính và không tư vấn đầu tư: hãy đọc kỹ biểu phí, lãi suất và điều khoản trên trang chính thức của đơn vị trước khi đăng ký.</p>
+        </>
+      ),
     },
     {
       id: "trach-nhiem", title: "Giới hạn trách nhiệm",
