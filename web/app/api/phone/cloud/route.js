@@ -1,4 +1,5 @@
-// Dien thoai ao -> Cloud Android (InstaBox). CHI admin + nguoi da nhap dung MA RIENG (cookie ky HMAC, /api/phone/access);
+// Dien thoai ao -> Cloud Android (InstaBox). CHI admin + nguoi da nhap dung MA RIENG (cookie ky HMAC, /api/phone/access;
+// ma chung env hoac ma admin tao tren web - thu hoi / het han = mat quyen);
 // con lai -> 403 phone_locked (middleware con chan som request khong co cookie phien / cookie ma). Trinh duyet KHONG BAO GIO goi InstaBox: route nay goi bang khoa trong env.
 //  GET                                        -> trang thai: han ngach phut / gio / ngay UTC / may, phien cua toi, nguon duoc chon
 //  POST { action: "launch", source?, lane? }  -> tao may Android -> { iframeUrl, sandboxId, expiresAt, endsAt } (200) | { pending } (202)
@@ -12,7 +13,7 @@
 import { NextResponse, after } from "next/server";
 import { instaboxConfigured } from "@/lib/instabox";
 import { accessOf } from "@/lib/members";
-import { phoneGrantOf } from "@/lib/phone-access";
+import { phoneGrantAsync } from "@/lib/phone-access";
 import { DETACH_GRACE_MS, detachSessions, launchPhone, reapDetached, phoneActor, phoneError, phoneStatus, stopPhone, touchSessions } from "@/lib/cloud-phone";
 import { validMachineId } from "@/lib/sandbox-emulator";
 import { clientIp, guardMutation, guardRead, sendTelegram } from "@/lib/server";
@@ -30,14 +31,14 @@ function notify(text) {
 
 /** Quyen: { actor } hoac { denied }. Loi Turso khi doc quyen -> 503 (khong mo khoa nham). */
 async function actorOf(request) {
-  let access;
+  let access, grant;
   try {
-    access = await accessOf(request);
+    [access, grant] = await Promise.all([accessOf(request), phoneGrantAsync(request)]);
   } catch {
     return { denied: json({ error: "Không đọc được quyền tài khoản – thử lại sau", code: "access_unavailable" }, 503) };
   }
   try {
-    return { actor: phoneActor(access, phoneGrantOf(request)), access };
+    return { actor: phoneActor(access, grant), access };
   } catch (err) {
     return { denied: phoneError(err) };
   }
