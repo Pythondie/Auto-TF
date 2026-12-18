@@ -145,19 +145,21 @@ let upstashDownUntil = 0;
 const BUCKET_MAX: Record<Bucket, number> = { main: LIMIT, page: PAGE_LIMIT, party: PARTY_LIMIT, admintool: ADMIN_TOOL_LIMIT, report: REPORT_LIMIT, heavy: HEAVY_ROUTE_LIMIT };
 const memoryKey = (bucket: Bucket, ip: string) => (bucket === "main" ? ip : `${bucket}:${ip}`);
 
-// Rate limit KHONG CHAN duong gang (trang HTML + API thuong - 99% luu luong):
-//   - Quyet dinh NGAY (0 ms) bang: bo dem bo nho cua instance + "so lieu chung" Upstash bao ve lan truoc
-//     (so luot CON LAI cua IP tren MOI instance, tu tru dan cho tung request di qua ma chua kip hoi Redis).
-//   - Lenh Redis (dem chung) chay NEN trong waitUntil, ket qua ghi de so lieu chung -> TTFB khong con cong them
-//     1 vong Redis (~5-50 ms moi request, ca trang lan API).
-//   - Het luot (con lai <= 0) -> 429 ngay toi khi het cua so. Do lech chi con cac request DONG THOI truoc khi
-//     Redis tra loi lan dau. Route nang (AI, OTP, dang nhap...) + admin + xem chung VAN cho Redis nhu cu.
+// Rate limit "chi cho Redis khi can" (trang HTML + API thuong - 99% luu luong):
+//   - Instance da co so lieu Upstash MOI (<= 15 giay) cho IP nay va IP con DU luot (> SKIP_MARGIN): quyet dinh NGAY
+//     (0 ms), tu tru 1 luot, lenh Redis (dem chung) chay NEN trong waitUntil va cap nhat lai so lieu.
+//   - Chua co so lieu (instance moi / IP moi), so lieu cu, hoac sap het luot: CHO Redis nhu truoc -> ke tan cong rai
+//     request ra nhieu instance van bi dem chinh xac; nguoi dung thuong chi cho Redis o request dau moi 15 giay.
+//   - Het luot -> 429 ngay toi khi het cua so. Route nang (AI, OTP, dang nhap...) + admin + xem chung luon cho Redis.
 const NON_BLOCKING_BUCKETS = new Set<Bucket>(["page", "main"]);
-const sharedQuota = new Map<string, { remaining: number; reset: number }>(); // "bucket:ip" -> so lieu Upstash gan nhat
+const SKIP_MARGIN = 10;
+const QUOTA_FRESH_MS = 15_000;
+const sharedQuota = new Map<string, { remaining: number; until: number }>(); // "bucket:ip" -> so lieu Upstash gan nhat
 
-function noteSharedQuota(key: string, remaining: number, reset: number): void {
+function noteSharedQuota(key: string, success: boolean, remaining: number, reset: number): void {
   sharedQuota.delete(key);
-  sharedQuota.set(key, { remaining, reset });
+  // Bi chan: giu toi het cua so. Con luot: chi tin trong QUOTA_FRESH_MS (instance khac cung dang tieu luot)
+  sharedQuota.set(key, success ? { remaining, until: Math.min(reset, Date.now() + QUOTA_FRESH_MS) } : { remaining: 0, until: reset });
   while (sharedQuota.size > MAX_TRACKED_IPS) {
     const oldest = sharedQuota.keys().next().value;
     if (oldest === undefined) break;
@@ -169,38 +171,32 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
   if (bucket === "report") return memoryLimit(`report:${ip}`, REPORT_LIMIT); // khong ton lenh Redis cho bao cao
   const limiter = bucket === "party" ? upstashParty : bucket === "admintool" ? upstashAdminTool : bucket === "page" ? upstashPage : bucket === "heavy" ? upstashHeavy : upstash;
   const max = BUCKET_MAX[bucket];
-  if (limiter && NON_BLOCKING_BUCKETS.has(bucket)) {
-    const key = `${bucket}:${ip}`;
+  const key = `${bucket}:${ip}`;
+  const deferrable = Boolean(limiter) && NON_BLOCKING_BUCKETS.has(bucket);
+  if (limiter && deferrable && Date.now() >= upstashDownUntil) {
     const shared = sharedQuota.get(key);
-    if (shared && shared.reset <= Date.now()) sharedQuota.delete(key);
-    else if (shared) {
-      if (shared.remaining <= 0) return { success: false, limit: max, remaining: 0, reset: shared.reset };
+    if (shared && shared.until <= Date.now()) sharedQuota.delete(key);
+    else if (shared && shared.remaining <= 0) return { success: false, limit: max, remaining: 0, reset: shared.until };
+    else if (shared && shared.remaining > SKIP_MARGIN) {
+      const local = memoryLimit(memoryKey(bucket, ip), max);
+      if (!local.success) return local;
       shared.remaining -= 1; // tru truoc: request nay chua kip duoc Redis dem
-    }
-    const local = memoryLimit(memoryKey(bucket, ip), max);
-    // Bo nho da chan -> khong ton them lenh Redis; Upstash dang loi -> chi dung bo nho (circuit breaker)
-    if (local.success && Date.now() >= upstashDownUntil) {
       event.waitUntil(
         limiter.limit(ip).then(async (r) => {
-          if (r.reason === "timeout") {
-            upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
-            return;
-          }
-          noteSharedQuota(key, r.success ? r.remaining : 0, r.reset);
+          if (r.reason === "timeout") return;
+          noteSharedQuota(key, r.success, r.remaining, r.reset);
           await r.pending;
-        }).catch((err) => {
-          upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
-          console.error("[ratelimit] Upstash loi (nen) -> dung bo nho tam:", err);
-        }),
+        }).catch((err) => console.error("[ratelimit] Upstash loi (nen):", err)),
       );
+      return { ...local, remaining: Math.min(local.remaining, shared.remaining) };
     }
-    return local;
   }
   if (limiter && Date.now() >= upstashDownUntil) {
     try {
       const r = await limiter.limit(ip);
       event.waitUntil(r.pending);
       if (r.reason !== "timeout") {
+        if (deferrable) noteSharedQuota(key, r.success, r.remaining, r.reset);
         return { success: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
       }
       console.warn("[ratelimit] Upstash timeout -> dung bo nho tam");
