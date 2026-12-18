@@ -11,6 +11,7 @@ import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
 import GlobalPalette from "./_components/GlobalPalette";
 import PwaBoot from "./_components/PwaBoot";
+import IntentPrefetch from "./_components/IntentPrefetch";
 import TouchBoot from "./_components/TouchBoot";
 import SpaceWallpaper from "./_components/SpaceWallpaper";
 import GlassDefs from "./_components/glass/GlassDefs";
@@ -69,6 +70,7 @@ export default async function RootLayout({ children }) {
           <Toaster />
           <GlobalPalette />
           <PwaBoot />
+          <IntentPrefetch />
           <TouchBoot />
           <GlassProvider />
         </ThemeProvider>

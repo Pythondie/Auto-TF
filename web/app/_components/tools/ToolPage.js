@@ -81,7 +81,7 @@ export default function ToolPage({ slug, children, aside = null }) {
 
       {aside}
 
-      <div className="mt-12 grid max-w-3xl gap-12">
+      <div className="cv-auto mt-12 grid max-w-3xl gap-12">
         <section aria-labelledby="huong-dan-h">
           <h2 id="huong-dan-h" className={H2}>Hướng dẫn sử dụng</h2>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-stone-300 marker:text-stone-500">
@@ -102,7 +102,7 @@ export default function ToolPage({ slug, children, aside = null }) {
         </section>
       </div>
 
-      <section aria-labelledby="lien-quan-h" className="mt-12">
+      <section aria-labelledby="lien-quan-h" className="cv-auto mt-12">
         <h2 id="lien-quan-h" className={H2}>Công cụ liên quan</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="tool-related">
           {relatedLinks(tool).map((l) => <LinkCard key={l.href} {...l} />)}

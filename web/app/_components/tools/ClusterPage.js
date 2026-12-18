@@ -28,7 +28,7 @@ export default function ClusterPage({ id }) {
         )}
       </section>
 
-      <section aria-labelledby="gt-h" className="mt-12 max-w-3xl">
+      <section aria-labelledby="gt-h" className="cv-auto mt-12 max-w-3xl">
         <h2 id="gt-h" className={H2}>Về nhóm công cụ này</h2>
         <div className="mt-4 space-y-3 leading-relaxed text-stone-300">
           {rest.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
@@ -36,7 +36,7 @@ export default function ClusterPage({ id }) {
       </section>
 
       {cluster.extra.length > 0 && (
-        <section aria-labelledby="khac-h" className="mt-12">
+        <section aria-labelledby="khac-h" className="cv-auto mt-12">
           <h2 id="khac-h" className={H2}>Tiện ích khác trên Sảnh</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {cluster.extra.map((l) => <LinkCard key={l.href} {...l} />)}

@@ -138,6 +138,15 @@ export async function publicDeals(now = Date.now()) {
   return inflight;
 }
 
+const STALE_MS = 10 * 60_000;
+
+function refreshInBackground() {
+  if (inflight) return;
+  const work = publicDeals().catch(() => null);
+  // Giu function song toi khi doc xong (Vercel dong bang instance ngay sau response neu khong co after())
+  import("next/server").then(({ after }) => after(() => work)).catch(() => {});
+}
+
 /**
  * Cho trang chu (server render): { enabled, vipMode, count } trong toi da waitMs, qua han / loi / chua cau hinh -> null
  * (trinh duyet dung ban nho lan truoc). Lan cham van tiep tuc nen -> lan render sau co san trong ghi nho.
@@ -145,7 +154,16 @@ export async function publicDeals(now = Date.now()) {
 export async function peekAffiliateMeta(waitMs = 150) {
   if (!dbConfigured()) return null;
   const meta = (v) => ({ enabled: v.enabled, vipMode: v.vipMode, count: v.deals.length });
-  if (memo && Date.now() - memo.at < MEMO_MS) return meta(memo.value);
+  if (memo) {
+    const age = Date.now() - memo.at;
+    if (age < MEMO_MS) return meta(memo.value);
+    // stale-while-revalidate: ban ghi nho cu (<= 10 phut) tra NGAY, doc Turso (Tokyo, ~100 ms tu sin1) chay nen
+    // -> trang chu khong con cho Turso moi 30 giay. Admin sua deal tren instance nay -> invalidate() = doc moi ngay.
+    if (age < STALE_MS) {
+      refreshInBackground();
+      return meta(memo.value);
+    }
+  }
   let timer;
   try {
     const v = await Promise.race([
