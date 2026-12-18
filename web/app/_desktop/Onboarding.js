@@ -89,7 +89,7 @@ export default function Onboarding({ onDone }) {
   }, [onDone]);
 
   return (
-    <aside
+    <div
       role="dialog"
       aria-modal="false"
       aria-labelledby="onb-title"
@@ -142,6 +142,6 @@ export default function Onboarding({ onDone }) {
           {last ? "Bắt đầu" : "Tiếp theo"}
         </Button>
       </div>
-    </aside>
+    </div>
   );
 }

@@ -81,15 +81,15 @@ export default function ToolPage({ slug, children, aside = null }) {
 
       {aside}
 
-      <div className="cv-auto mt-12 grid max-w-3xl gap-12">
-        <section aria-labelledby="huong-dan-h">
+      <div className="mt-12 grid max-w-3xl gap-12">
+        <section aria-labelledby="huong-dan-h" className="cv-auto">
           <h2 id="huong-dan-h" className={H2}>Hướng dẫn sử dụng</h2>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-stone-300 marker:text-stone-500">
             {tool.steps.map((s) => <li key={s} className="pl-1 leading-relaxed">{s}</li>)}
           </ol>
         </section>
 
-        <section aria-labelledby="giai-thich-h">
+        <section aria-labelledby="giai-thich-h" className="cv-auto">
           <h2 id="giai-thich-h" className={H2}>{tool.notes.heading}</h2>
           <div className="mt-4 space-y-3 leading-relaxed text-stone-300">
             {tool.notes.paragraphs.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
@@ -102,7 +102,7 @@ export default function ToolPage({ slug, children, aside = null }) {
         </section>
       </div>
 
-      <section aria-labelledby="lien-quan-h" className="cv-auto mt-12">
+      <section aria-labelledby="lien-quan-h" className="mt-12">
         <h2 id="lien-quan-h" className={H2}>Công cụ liên quan</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="tool-related">
           {relatedLinks(tool).map((l) => <LinkCard key={l.href} {...l} />)}
