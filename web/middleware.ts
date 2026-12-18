@@ -22,7 +22,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_COOKIE, isAllowedOrigin, isTrustedSource, officialRedirectUrl, siteOrigin } from "./lib/site";
-import { SIG_HEADER, SIG_NONCE_HEADER, SIG_TS_HEADER, SIG_WINDOW_MS, signatureBase } from "./lib/api-sig";
+import { SIG_ERROR_CODE, SIG_HEADER, SIG_NONCE_HEADER, SIG_TS_HEADER, SIG_WINDOW_MS, signatureBase } from "./lib/api-sig";
 
 export const config = {
   runtime: "nodejs",
@@ -322,9 +322,9 @@ const SYNC = "/api/sync";
 const ARCADE_FRAME = "/arcade/play";
 const SESSION_COOKIE = "atf_session";
 
-function denyApi(status: number, error: string, extra: Record<string, string> = {}) {
+function denyApi(status: number, error: string, extra: Record<string, string> = {}, code?: string) {
   return NextResponse.json(
-    { error },
+    code ? { error, code } : { error },
     { status, headers: { "Cache-Control": "no-store", ...extra } },
   );
 }
@@ -514,7 +514,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     if (!denied && !machine && request.method !== "GET" && request.method !== "HEAD" && request.cookies.get(CSRF_COOKIE)?.value) {
       const sig = await checkSignature(request);
       noteSignature(sig);
-      if (sig !== "ok" && process.env.API_SIG_ENFORCE === "1") denied = denyApi(403, "Phiên làm việc đã cũ – hãy tải lại trang.");
+      if (sig !== "ok" && process.env.API_SIG_ENFORCE === "1") denied = denyApi(403, "Phiên làm việc đã cũ – hãy tải lại trang.", {}, SIG_ERROR_CODE);
     }
     // Du lieu Cloud ca nhan (/api/sync, tru danh muc cong khai ?scope=public): chi thanh vien da duyet / admin.
     // Chan som request KHONG co cookie phien (khach) -> 403, khong ton function / Turso.

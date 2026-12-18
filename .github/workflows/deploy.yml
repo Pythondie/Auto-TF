@@ -649,6 +649,25 @@ jobs:
           else
             soft "/api/tarot?kind=chat han ngach khach" 200 "$code"
           fi
+          # Chu ky client (HMAC): POST CO chu ky dung phai qua middleware (400 vi body rong co chu dich - khong ton luot AI);
+          # POST KHONG chu ky: 403 bad_signature khi API_SIG_ENFORCE=1, 400 khi chi ghi nhan -> chung minh bat chan khong khoa nham.
+          rm -f sig.jar
+          curl -s -o sess.json -c sig.jar -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" -H "Sec-Fetch-Site: same-origin" "$site/api/session" || true
+          csrf=$(jq -r '.csrfToken // empty' sess.json 2>/dev/null || true)
+          if [ -n "$csrf" ]; then
+            echo "::add-mask::$csrf"
+            sigpost() { curl -s -o sig.json -w '%{http_code}' -b sig.jar -A "$BROWSER_UA" -H "x-requested-with: AutoTF-Dashboard" -H "Sec-Fetch-Site: same-origin" \
+                          -H "Origin: $site" -H "x-csrf-token: $csrf" -H "Content-Type: application/json" "$@" --data '{"kind":"chat","messages":[]}' "$site/api/tarot"; }
+            ts=$(( $(date +%s) * 1000 )); nonce=$(openssl rand -hex 12)
+            sig=$(printf 'POST\n/api/tarot\n%s\n%s' "$ts" "$nonce" | openssl dgst -sha256 -hmac "$csrf" -binary | base64 | tr '+/' '-_' | tr -d '=')
+            signed=$(sigpost -H "x-atf-sig: $sig" -H "x-atf-ts: $ts" -H "x-atf-nonce: $nonce")
+            unsigned=$(sigpost); unsigned_code=$(jq -r '.code // empty' sig.json 2>/dev/null || true)
+            if [ "$signed" = 400 ] && [ "$unsigned" = 403 ] && [ "$unsigned_code" = bad_signature ]; then ok+=("Chu ky client: DANG CHAN (co chu ky -> $signed, khong chu ky -> $unsigned)")
+            elif [ "$signed" = 400 ] && [ "$unsigned" = 400 ]; then ok+=("Chu ky client: chi ghi nhan (API_SIG_ENFORCE chua bat)")
+            else bad+=("Chu ky client (co chu ky -> $signed, khong chu ky -> $unsigned $unsigned_code)"); fi
+          else
+            soft "Chu ky client: /api/session tra csrfToken" "co" "khong"
+          fi
 
           # Anh nen toi gian (qua /_next/image tu wallpaperaccess.com): moi anh phai tra ve anh WebP
           if [ -f lib/wallpapers.js ]; then
