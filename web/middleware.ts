@@ -17,6 +17,7 @@
  *     (hoac KV_REST_API_URL + KV_REST_API_TOKEN cua tich hop Vercel/Upstash).
  *   - Neu khong co: bo nho tam cua tung instance (van chan duoc spam tu 1 IP, nhung khong dung chung).
  */
+import { isProbe } from "./lib/honeypot";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
@@ -88,6 +89,48 @@ function memoryLimit(key: string, max = LIMIT): LimitResult {
     if (oldest !== undefined) memoryHits.delete(oldest);
   }
   return { success, limit: max, remaining: Math.max(0, max - recent.length), reset: (recent[0] ?? now) + WINDOW_MS };
+}
+
+// ---------------------------------------------------------------------------
+// 0. Bay may quet lo hong (honeypot) - 0 dong, chi bo nho instance
+// ---------------------------------------------------------------------------
+// Bot do tim file nhay cam / CMS khac (/.env, /.git/config, /wp-admin, *.php, phpMyAdmin, Spring actuator, duong dan
+// leo thu muc...). Web nay KHONG co duong dan nao nhu vay -> tra 404 ngay tai edge (khong ton function / render trang).
+// Cham bay >= PROBE_STRIKES lan / 10 phut -> IP vao "danh sach den mem" SUSPECT_MS: gioi han chat (SUSPECT_LIMIT / phut cho
+// moi request) va chan han route nang (AI, dang nhap, OTP...). Khong chan vinh vien: IP nha mang VN dung chung (CGNAT).
+const PROBE_STRIKES = 3;
+const PROBE_WINDOW_MS = 10 * 60_000;
+const SUSPECT_MS = 30 * 60_000;
+const SUSPECT_LIMIT = 20;
+const strikes = new Map<string, number[]>();
+const suspects = new Map<string, number>();
+let probeCount = 0;
+
+
+function noteProbe(ip: string): void {
+  const now = Date.now();
+  const recent = (strikes.get(ip) || []).filter((t) => now - t < PROBE_WINDOW_MS);
+  recent.push(now);
+  strikes.delete(ip);
+  strikes.set(ip, recent);
+  if (recent.length >= PROBE_STRIKES) suspects.set(ip, now + SUSPECT_MS);
+  for (const m of [strikes, suspects] as Map<string, unknown>[]) {
+    while (m.size > MAX_TRACKED_IPS) {
+      const oldest = m.keys().next().value;
+      if (oldest === undefined) break;
+      m.delete(oldest);
+    }
+  }
+  probeCount += 1;
+  if (probeCount % 50 === 1) console.warn(`[honeypot] ${probeCount} request do lo hong tu khi instance khoi dong, ${suspects.size} IP dang bi gioi han`);
+}
+
+function isSuspect(ip: string): boolean {
+  const until = suspects.get(ip);
+  if (!until) return false;
+  if (Date.now() < until) return true;
+  suspects.delete(ip);
+  return false;
 }
 
 // Circuit breaker: Upstash loi / cham -> tam ngung goi Upstash 30s, dung bo nho tam.
@@ -390,6 +433,23 @@ const TRUSTED_TYPES_REPORT_ONLY = `require-trusted-types-for 'script'; report-ur
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
+  const ip = clientIp(request);
+
+  // 0. Bay may quet: 404 ngay (than rong, khong cache) + ghi diem IP
+  if (isProbe(pathname, request.url)) {
+    noteProbe(ip);
+    return new NextResponse("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  }
+  // IP vua do lo hong: gioi han chat moi request + chan route nang (AI / dang nhap / OTP) trong SUSPECT_MS
+  if (isSuspect(ip)) {
+    const s = memoryLimit(`suspect:${ip}`, SUSPECT_LIMIT);
+    if (!s.success || isHeavy(pathname, request.method)) {
+      const retryAfter = String(Math.max(60, Math.ceil(((suspects.get(ip) || Date.now()) - Date.now()) / 1000)));
+      return isApi
+        ? denyApi(429, "Too Many Requests – thử lại sau ít phút.", { "Retry-After": retryAfter, "Cache-Control": "no-store" })
+        : new NextResponse("Too Many Requests", { status: 429, headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": retryAfter, "Cache-Control": "no-store" } });
+    }
+  }
 
   // 1. Rate limit theo IP
   const bucket: Bucket = !isApi ? "page"

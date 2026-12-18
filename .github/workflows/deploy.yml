@@ -40,17 +40,19 @@ jobs:
         working-directory: web
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts # khong chay script cai dat cua thu vien (chong sau npm) - web khong can script nao
 
       # Lo hong trong thu vien production -> canh bao (khong chan deploy)
       - name: Dependency audit
@@ -246,14 +248,22 @@ jobs:
             echo "APK_BYTES=$BYTES"
           } >> "$GITHUB_ENV"
 
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+      # Vercel CLI ghim CHINH XAC ca cay phu thuoc (lockfile + integrity sha512) va KHONG chay script cai dat:
+      # job nay giu moi secret -> mot ban "vercel@latest" bi chiem quyen tren npm (kieu sau npm 2025) se lay duoc het.
+      # Nang cap: sua version trong .github/tools/vercel/package.json roi `npm i --ignore-scripts --package-lock-only`.
+      - name: Install Vercel CLI (ghim lockfile)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix ../.github/tools/vercel
+          echo "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin" >> "$GITHUB_PATH"
+          "$GITHUB_WORKSPACE/.github/tools/vercel/node_modules/.bin/vercel" --version
 
       - name: Deploy to Vercel (${{ inputs.preview && 'preview' || 'production' }})
         id: deploy
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # Token qua bien moi truong (khong chen ${{ }} vao noi dung script -> khong bi shell dien giai / lo qua lenh)
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           # Bien moi truong RUNTIME (chi ton tai phia server Vercel, khong vao bundle client)
           GH_PAT: ${{ secrets.GH_PAT }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -403,7 +413,7 @@ jobs:
           fi
 
           prod_flag="--prod"; [ "${{ inputs.preview }}" = "true" ] && prod_flag=""
-          if ! vercel deploy $prod_flag --yes "${runtime_env[@]}" --token=${{ secrets.VERCEL_TOKEN }} > deploy-url.txt 2> deploy-log.txt; then
+          if ! vercel deploy $prod_flag --yes "${runtime_env[@]}" --token="$VERCEL_TOKEN" > deploy-url.txt 2> deploy-log.txt; then
             cat deploy-log.txt
             annotate error "Vercel deploy failed" "$(tail -n 25 deploy-log.txt)"
             exit 1
@@ -413,7 +423,7 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
           # Ten mien production (alias) cua project
-          vercel inspect "$url" --token=${{ secrets.VERCEL_TOKEN }} > inspect.txt 2>&1 || true
+          vercel inspect "$url" --token="$VERCEL_TOKEN" > inspect.txt 2>&1 || true
           aliases="$(grep -Eo 'https://[A-Za-z0-9.-]+\.vercel\.app' inspect.txt | sort -u | tr '\n' ' ')"
           annotate notice "Vercel deployment" "Deployment: $url"$'\n'"Aliases: ${aliases:-?}"
           {
@@ -688,8 +698,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
           sparse-checkout: web/scripts
       - name: HTTP checks (production)
         run: bash web/scripts/http-check.sh "$SITE_URL"
