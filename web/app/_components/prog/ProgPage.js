@@ -11,6 +11,7 @@ import TrendChart from "./TrendChart";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { DISCLAIMER } from "@/lib/seo/programmatic/common";
 import { progLd } from "@/lib/seo/programmatic/ld";
+import FinanceOffers from "../finance/FinanceOffers";
 
 const H2 = "font-display text-2xl text-stone-100";
 
@@ -64,6 +65,9 @@ export default function ProgPage({ model: m }) {
           <p className="mt-2 text-sm leading-relaxed text-stone-400">{m.chart.summary}</p>
         </section>
       )}
+
+      {/* 4b. Uu dai tai chinh (lien ket tiep thi admin dan; khong co -> khong hien) */}
+      <FinanceOffers />
 
       <div className="mt-12 grid max-w-3xl gap-12">
         {/* 5. Phan tich tu du lieu */}
