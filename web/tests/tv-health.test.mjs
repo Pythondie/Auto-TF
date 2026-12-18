@@ -96,3 +96,21 @@ test("danh muc kenh: id duy nhat, mirror https", () => {
   assert.equal(DEFAULT_SOURCES.length, SOURCES.length);
   for (const s of SOURCES) for (const m of s.mirrors) assert.match(m, /^https:\/\//);
 });
+
+test("api-sig: bu lech gio may (clockOffset) + chuan hoa path tieng Viet giong trinh duyet", async () => {
+  const { canonicalPath, SIG_ERROR_CODE } = await import("../lib/api-sig.ts");
+  assert.equal(SIG_ERROR_CODE, "bad_signature");
+  assert.equal(canonicalPath("/api/social?q=Hà Nội&x=1"), "/api/social?q=H%C3%A0%20N%E1%BB%99i&x=1");
+  assert.equal(canonicalPath("/api/tarot"), "/api/tarot");
+  // May cham 10 phut: offset +10 phut -> ts ky = gio server (trong cua so 5 phut)
+  const offset = 10 * 60_000;
+  const before = Date.now() + offset;
+  const h = await signRequest("csrf-token-test-0123456789", "POST", "/api/social?q=Hà Nội", offset);
+  const ts = Number(h[SIG_TS_HEADER]);
+  assert.ok(ts >= before && ts <= Date.now() + offset);
+  // Chu ky ky tren path DA chuan hoa -> server (nextUrl) kiem dung
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("csrf-token-test-0123456789"), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const sig = Uint8Array.from(atob(h[SIG_HEADER].replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - (h[SIG_HEADER].length % 4)) % 4)), (c) => c.charCodeAt(0));
+  const ok = await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(signatureBase("POST", "/api/social?q=H%C3%A0%20N%E1%BB%99i", ts, h[SIG_NONCE_HEADER])));
+  assert.equal(ok, true);
+});

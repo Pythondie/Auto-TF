@@ -1,8 +1,16 @@
 // API client phia trinh duyet: custom header chong bot + CSRF token (chi giu trong bo nho).
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
-import { signRequest } from "@/lib/api-sig";
+import { SIG_ERROR_CODE, signRequest } from "@/lib/api-sig";
 
 let csrfToken = null;
+// Lech gio may so voi server (ms, tu header Date). Chi dung khi lech > 30 giay (Date chi chinh xac toi giay).
+let clockOffset = 0;
+function noteServerTime(res) {
+  const server = Date.parse(res?.headers?.get?.("date") || "");
+  if (!Number.isFinite(server)) return;
+  const diff = server + 500 - Date.now();
+  clockOffset = Math.abs(diff) > 30_000 ? diff : 0;
+}
 
 /** fetch that bai (mat mang / chan boi extension) -> loi tieng Viet thay vi "Failed to fetch"; huy chu dong giu nguyen. */
 async function send(path, init) {
@@ -22,7 +30,7 @@ async function request(path, options) {
   // Ky request thay doi du lieu (HMAC bang token CSRF, nonce + timestamp) - server dang o che do chi ghi nhan
   let sig = {};
   if (csrfToken && method !== "GET" && method !== "HEAD") {
-    try { sig = await signRequest(csrfToken, method, path); } catch { /* Web Crypto loi -> gui khong chu ky */ }
+    try { sig = await signRequest(csrfToken, method, path, clockOffset); } catch { /* Web Crypto loi -> gui khong chu ky */ }
   }
   const res = await send(path, {
     ...options,
@@ -36,6 +44,7 @@ async function request(path, options) {
       ...(options.headers || {}),
     },
   });
+  noteServerTime(res);
   let data = {};
   try {
     data = await res.json();
@@ -46,7 +55,8 @@ async function request(path, options) {
 export async function api(path, options = {}) {
   let { res, data } = await request(path, options);
   // Token CSRF het han / chua co -> lay token moi roi thu lai 1 lan
-  if (res.status === 403 && String(data.error || "").includes("CSRF") && path !== "/api/session") {
+  // Chu ky bi tu choi (API_SIG_ENFORCE=1: lech gio / token cu) -> cung lam moi phien (cap nhat gio server) roi ky lai 1 lan
+  if (res.status === 403 && (String(data.error || "").includes("CSRF") || data.code === SIG_ERROR_CODE) && path !== "/api/session") {
     const fresh = await request("/api/session", {});
     if (fresh.res.ok) csrfToken = fresh.data.csrfToken || null;
     ({ res, data } = await request(path, options));
@@ -75,6 +85,7 @@ export async function apiFresh(path) {
     cache: "no-store",
     headers: { [CLIENT_HEADER]: CLIENT_HEADER_VALUE, ...(prev ? { "If-None-Match": prev } : {}) },
   });
+  noteServerTime(res);
   if (res.status === 304 && prev) return null;
   let data = {};
   try {
