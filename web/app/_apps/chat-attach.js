@@ -8,6 +8,10 @@ const MAX_IMAGE_CHARS = 1_350_000; // khop ATTACH_LIMITS.imageChars phia server 
 const MAX_PDF_BYTES = 2_000_000;
 const MAX_TEXT_BYTES = 1_000_000;
 const MAX_TEXT_CHARS = 30_000;
+/** Tong ky tu cac tep chu / tin nhan (khop ATTACH_LIMITS.textChars phia server). */
+export const MAX_TEXT_TOTAL = MAX_TEXT_CHARS;
+const MAX_IMAGE_BYTES = 40_000_000; // tep anh goc > 40 MB -> tu choi truoc khi giai ma (tranh treo / tran bo nho tab)
+const MAX_PIXELS = 60_000_000; // anh > 60 MP (vd. anh "bom giai nen") -> tu choi
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|html?|css|scss|js|jsx|mjs|cjs|ts|tsx|py|java|kt|c|h|cc|cpp|hpp|cs|go|rs|rb|php|swift|dart|lua|sql|sh|bash|ps1|bat|ya?ml|toml|ini|env|log|srt|vtt|tex|r)$/i;
 const OFFICE_EXT = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|pages|numbers|key)$/i;
 
@@ -42,6 +46,7 @@ async function loadBitmap(file) {
 
 /** Anh -> { mime: "image/jpeg", data (base64), preview (data URL) }. Nen dan neu van qua lon. */
 async function compressImage(file) {
+  if (file.size > MAX_IMAGE_BYTES) throw new Error(`Ảnh "${file.name}" lớn quá – tối đa 40 MB`);
   let bmp;
   try {
     bmp = await loadBitmap(file);
@@ -51,12 +56,17 @@ async function compressImage(file) {
   const w0 = bmp.width || bmp.naturalWidth;
   const h0 = bmp.height || bmp.naturalHeight;
   if (!w0 || !h0) throw new Error(`Ảnh "${file.name}" bị lỗi`);
+  if (w0 * h0 > MAX_PIXELS) {
+    bmp.close?.();
+    throw new Error(`Ảnh "${file.name}" có độ phân giải quá lớn`);
+  }
   for (const [side, q] of [[1600, 0.82], [1280, 0.75], [1024, 0.7], [800, 0.65]]) {
     const scale = Math.min(1, side / Math.max(w0, h0));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(w0 * scale));
     canvas.height = Math.max(1, Math.round(h0 * scale));
     const ctx = canvas.getContext("2d");
+    if (!ctx) continue; // het bo nho canvas -> thu kich thuoc nho hon
     ctx.fillStyle = "#fff"; // anh PNG trong suot -> nen trang (JPEG khong co kenh alpha)
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);

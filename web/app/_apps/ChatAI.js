@@ -12,7 +12,7 @@ import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { toast } from "../_ui/toast";
 import { AiStatus, Segmented, TEXTAREA } from "./huyen-ui";
-import { ACCEPT, MAX_IMAGES, MAX_TEXTS, readAttachment, toPayload } from "./chat-attach";
+import { ACCEPT, MAX_IMAGES, MAX_TEXT_TOTAL, MAX_TEXTS, readAttachment, toPayload } from "./chat-attach";
 
 const DEFAULT_MODELS = [{ id: "auto", label: "Tự động" }];
 const MAX_KEEP = 40;
@@ -143,7 +143,7 @@ export default function ChatAI() {
   /** Them tep (chon / dan / keo tha): kiem tra so luong + dung luong, nen anh. */
   const addFiles = async (files) => {
     const incoming = Array.from(files || []);
-    if (!incoming.length || off) return;
+    if (!incoming.length || off || reading) return; // dang doc lo truoc -> bo qua (tranh ghi de danh sach)
     setReading(true);
     let next = attach;
     for (const file of incoming) {
@@ -152,9 +152,15 @@ export default function ChatAI() {
         if (kind === "image" && next.filter((a) => a.kind === "image").length >= MAX_IMAGES) throw new Error(`Tối đa ${MAX_IMAGES} ảnh mỗi tin nhắn`);
         if (kind === "pdf" && next.some((a) => a.kind === "pdf")) throw new Error("Mỗi tin nhắn chỉ kèm 1 PDF");
         if (kind === "text" && next.filter((a) => a.kind === "text").length >= MAX_TEXTS) throw new Error(`Tối đa ${MAX_TEXTS} tệp chữ mỗi tin nhắn`);
-        const a = await readAttachment(file);
+        let a = await readAttachment(file);
+        if (a.kind === "text") {
+          // Server gioi han TONG cac tep chu 30.000 ky tu -> cat tep moi theo phan con lai
+          const room = MAX_TEXT_TOTAL - next.reduce((n, x) => n + (x.kind === "text" ? x.text.length : 0), 0);
+          if (room < 200) throw new Error(`Đã đủ ${MAX_TEXT_TOTAL.toLocaleString("vi-VN")} ký tự tệp chữ cho tin nhắn này`);
+          if (a.text.length > room) a = { ...a, text: a.text.slice(0, room), cut: true };
+        }
         if (sizeOf([...next, a]) > MAX_ATTACH_CHARS) throw new Error("Tổng dung lượng đính kèm quá lớn – bớt ảnh hoặc dùng PDF nhỏ hơn");
-        if (a.cut) toast.info(`"${a.name}" dài – chỉ gửi 30.000 ký tự đầu`);
+        if (a.cut) toast.info(`"${a.name}" dài – chỉ gửi ${a.text.length.toLocaleString("vi-VN")} ký tự đầu`);
         next = [...next, { ...a, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }];
       } catch (err) {
         toast.error(err.message || "Không đọc được tệp");
