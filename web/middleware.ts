@@ -146,22 +146,22 @@ const BUCKET_MAX: Record<Bucket, number> = { main: LIMIT, page: PAGE_LIMIT, part
 const memoryKey = (bucket: Bucket, ip: string) => (bucket === "main" ? ip : `${bucket}:${ip}`);
 
 // Rate limit KHONG CHAN duong gang (trang HTML + API thuong - 99% luu luong):
-//   - Quyet dinh NGAY bang bo dem bo nho cua instance (0 ms) + "so den" cac IP ma Upstash da bao vuot muc.
-//   - Lenh Redis (dem chung moi instance) chay NEN trong waitUntil, sau khi response da gui -> TTFB khong con
-//     cong them 1 vong Redis (~5-50 ms moi request, ca trang lan API).
-//   - Upstash bao vuot muc -> IP vao so den cua instance toi khi het cua so -> moi request sau bi 429 ngay.
-//     Do tre toi da 1 request / instance - doi lai moi request hop le nhanh hon. Bo dem bo nho van chan
-//     spam tu 1 IP tuc thi; route nang (AI, OTP, dang nhap...) + admin + xem chung VAN cho Redis nhu cu.
+//   - Quyet dinh NGAY (0 ms) bang: bo dem bo nho cua instance + "so lieu chung" Upstash bao ve lan truoc
+//     (so luot CON LAI cua IP tren MOI instance, tu tru dan cho tung request di qua ma chua kip hoi Redis).
+//   - Lenh Redis (dem chung) chay NEN trong waitUntil, ket qua ghi de so lieu chung -> TTFB khong con cong them
+//     1 vong Redis (~5-50 ms moi request, ca trang lan API).
+//   - Het luot (con lai <= 0) -> 429 ngay toi khi het cua so. Do lech chi con cac request DONG THOI truoc khi
+//     Redis tra loi lan dau. Route nang (AI, OTP, dang nhap...) + admin + xem chung VAN cho Redis nhu cu.
 const NON_BLOCKING_BUCKETS = new Set<Bucket>(["page", "main"]);
-const redisBlocked = new Map<string, number>(); // "bucket:ip" -> reset (ms)
+const sharedQuota = new Map<string, { remaining: number; reset: number }>(); // "bucket:ip" -> so lieu Upstash gan nhat
 
-function noteRedisBlocked(key: string, reset: number): void {
-  redisBlocked.delete(key);
-  redisBlocked.set(key, reset);
-  while (redisBlocked.size > MAX_TRACKED_IPS) {
-    const oldest = redisBlocked.keys().next().value;
+function noteSharedQuota(key: string, remaining: number, reset: number): void {
+  sharedQuota.delete(key);
+  sharedQuota.set(key, { remaining, reset });
+  while (sharedQuota.size > MAX_TRACKED_IPS) {
+    const oldest = sharedQuota.keys().next().value;
     if (oldest === undefined) break;
-    redisBlocked.delete(oldest);
+    sharedQuota.delete(oldest);
   }
 }
 
@@ -171,10 +171,11 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
   const max = BUCKET_MAX[bucket];
   if (limiter && NON_BLOCKING_BUCKETS.has(bucket)) {
     const key = `${bucket}:${ip}`;
-    const until = redisBlocked.get(key);
-    if (until !== undefined) {
-      if (until > Date.now()) return { success: false, limit: max, remaining: 0, reset: until };
-      redisBlocked.delete(key);
+    const shared = sharedQuota.get(key);
+    if (shared && shared.reset <= Date.now()) sharedQuota.delete(key);
+    else if (shared) {
+      if (shared.remaining <= 0) return { success: false, limit: max, remaining: 0, reset: shared.reset };
+      shared.remaining -= 1; // tru truoc: request nay chua kip duoc Redis dem
     }
     const local = memoryLimit(memoryKey(bucket, ip), max);
     // Bo nho da chan -> khong ton them lenh Redis; Upstash dang loi -> chi dung bo nho (circuit breaker)
@@ -185,7 +186,7 @@ async function rateLimit(ip: string, event: NextFetchEvent, bucket: Bucket = "ma
             upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
             return;
           }
-          if (!r.success) noteRedisBlocked(key, r.reset);
+          noteSharedQuota(key, r.success ? r.remaining : 0, r.reset);
           await r.pending;
         }).catch((err) => {
           upstashDownUntil = Date.now() + UPSTASH_COOLDOWN_MS;
