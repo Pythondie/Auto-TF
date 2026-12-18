@@ -1,0 +1,36 @@
+name: Security
+
+# Kiem tra bao mat NHANH (~15 giay, khong cai thu vien) cho MOI pull request / push main - ke ca PR chi sua workflow:
+#   secret that trong repo · chuoi cung ung npm (lockfile tu registry chinh thuc + sha512, khong script cai dat la) ·
+#   workflow ghim ma commit / co permissions / khong chen du lieu nguoi ngoai vao script.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
+
+      - name: Secret scan (moi file duoc git theo doi)
+        run: bash web/scripts/secret-scan.sh
+
+      - name: Supply chain (lockfile npm)
+        run: node web/scripts/supply-chain.mjs
+
+      - name: Workflow audit (GitHub Actions)
+        run: node web/scripts/workflow-audit.mjs

@@ -15,7 +15,7 @@ on:
   schedule:
     - cron: "0 0 * * *"
     - cron: "5 * * * *"
-  workflow_run:
+  workflow_run: # workflow-audit: da-xet-duyet (khong checkout / khong chay code PR; chi curl, chan repo fork)
     workflows: ["Deploy to Vercel", "Lighthouse (production)", "CI"]
     types: [completed]
   workflow_dispatch:
