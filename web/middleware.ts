@@ -138,7 +138,8 @@ const HEAVY_ROUTES = [
 // Hoi lien tuc hop le (dang nhap Telegram hoi 2-3 giay / lan; dong bo Cloud) -> khong ap gioi han doc theo route
 const ROUTE_LIMIT_EXEMPT = new Set(["/api/auth/telegram/poll", "/api/sync"]);
 // Route nhan du lieu lon hop le (dong bo du lieu ca nhan) -> route tu gioi han; con lai > 32 KB = 413
-const BIG_BODY_ROUTES = new Set(["/api/sync", "/api/me/vault", "/api/telegram/webhook", "/api/webhooks/instabox", "/api/csp-report"]);
+// /api/tarot: Chat AI co the kem anh / PDF (route tu chan theo tung loai - kind chat ~3,5 MB, loai khac 4-32 KB)
+const BIG_BODY_ROUTES = new Set(["/api/sync", "/api/me/vault", "/api/telegram/webhook", "/api/webhooks/instabox", "/api/csp-report", "/api/tarot"]);
 
 /** Khoa route on dinh: bo phan dong (id) -> /api/workflows/123/run = /api/workflows/:id/run. */
 function routeKey(pathname: string): string {

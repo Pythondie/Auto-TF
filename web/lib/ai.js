@@ -25,6 +25,7 @@ export { AiError };
 export { parseJsonObject } from "./ai-core";
 
 const GEMINI_ATTEMPT_MS = 9_000; // tran moi lan goi 1 key Gemini
+const GEMINI_VISION_MS = 18_000; // doc anh / PDF lau hon
 const OPENROUTER_RESERVE_MS = 7_000; // giu lai cho OpenRouter khi Gemini cham
 const MIN_ATTEMPT_MS = 2_500;
 const TOKNS_ATTEMPT_MS = 14_000; // tran cho Tokns (gom do catalog + toi da 2 model)
@@ -79,9 +80,11 @@ function hintFor(attempts, { orHint, gemini, openrouter }) {
  *   search?: boolean, timeoutMs?: number, fetchImpl?: typeof fetch }} opts model = model OpenRouter rieng cua tinh nang (vd. AFFILIATE_AI_MODEL);
  *   toknsModel = model Tokns nguoi dung chon ("gpt" | "claude" | "deepseek" | "glm" - xem lib/tokns FREE_MODELS);
  *   search = Gemini duoc tra Google Search (grounding) -> Gemini / OpenRouter chay truoc, Tokns cuoi; OpenRouter khong co search;
+ *   vision = tin nhan co anh / PDF (content dang mang) -> BO QUA Tokns (model mien phi chi doc chu), Gemini doc anh + PDF,
+ *   OpenRouter du phong; moi key Gemini duoc thoi gian dai hon;
  *   timeoutMs = TONG ngan sach thoi gian cho moi lan thu.
  */
-export async function aiChat({ messages, model, toknsModel = "", temperature = 0.3, maxTokens = 400, json = false, search = false, timeoutMs = 20_000, fetchImpl = fetch }) {
+export async function aiChat({ messages, model, toknsModel = "", temperature = 0.3, maxTokens = 400, json = false, search = false, vision = false, timeoutMs = 20_000, fetchImpl = fetch }) {
   const started = Date.now();
   const left = () => timeoutMs - (Date.now() - started);
   const keys = geminiKeys();
@@ -92,12 +95,15 @@ export async function aiChat({ messages, model, toknsModel = "", temperature = 0
       hint: "Thêm secret TOKNS_API_KEY (tokns.in, gói Free) hoặc KEY1 (Gemini, aistudio.google.com/apikey) – có thể thêm KEY2..KEY4 và OPENROUTER_API_KEY làm dự phòng.",
     });
   }
+  if (vision && !keys.length && !hasOr) {
+    throw new AiError("Chưa có AI đọc được ảnh / tệp trên server", "ai_not_configured", { hint: "Ảnh / PDF cần KEY1..KEY4 (Gemini) hoặc OPENROUTER_API_KEY – model Tokns miễn phí chỉ đọc chữ." });
+  }
   const attempts = [];
   let last = null;
 
   // ---- Tokns (truoc tien). search=true (can Google Search grounding) -> de Gemini lam truoc, Tokns khong co search
   const fallback = keys.length > 0 || hasOr;
-  if (hasTokns && !search) {
+  if (hasTokns && !search && !vision) {
     const budget = Math.min(TOKNS_ATTEMPT_MS, left() - (fallback ? FALLBACK_RESERVE_MS : 0));
     if (budget >= MIN_ATTEMPT_MS) {
       try {
@@ -117,7 +123,7 @@ export async function aiChat({ messages, model, toknsModel = "", temperature = 0
   let mi = 0;
   for (const key of keys) {
     const reserve = hasOr ? OPENROUTER_RESERVE_MS : 0;
-    const budget = Math.min(GEMINI_ATTEMPT_MS, left() - reserve);
+    const budget = Math.min(vision ? GEMINI_VISION_MS : GEMINI_ATTEMPT_MS, left() - reserve);
     if (budget < MIN_ATTEMPT_MS) break; // het ngan sach -> nhuong OpenRouter
     const m = models[Math.min(mi, models.length - 1)];
     try {
@@ -149,7 +155,7 @@ export async function aiChat({ messages, model, toknsModel = "", temperature = 0
   }
 
   // ---- search=true: Gemini / OpenRouter deu loi -> moi toi Tokns (khong co search nhung van tra loi duoc)
-  if (hasTokns && search && left() >= MIN_ATTEMPT_MS) {
+  if (hasTokns && search && !vision && left() >= MIN_ATTEMPT_MS) {
     try {
       const r = await toknsChat({ messages, prefer: toknsModel, temperature, maxTokens, json, timeoutMs: left(), fetchImpl });
       attempts.push(...r.attempts);

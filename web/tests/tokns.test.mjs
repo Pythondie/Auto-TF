@@ -260,3 +260,63 @@ test("Key dang sk-lm0-… bi che trong loi tra ve", async () => {
   const core = await import("../lib/ai-core.js");
   assert.ok(!core.redact("loi: sk-lm0-00000000fake0000test0000000000 sai").includes("sk-lm0-0000"));
 });
+
+// ---------------------------------------------------------------------------- Chat AI: dinh kem anh / PDF / tep chu
+const JPG = `/9j/${"A".repeat(60)}`; // base64 bat dau bang chu ky JPEG
+const PDF = `JVBERi0x${"A".repeat(56)}`;
+
+test("parseAttachments: kiem chu ky tep (khong tin mime), gioi han so luong / dung luong, ten tep an toan", () => {
+  const ok = chat.parseAttachments({ images: [{ mime: "image/jpeg", data: JPG }], pdf: { name: "<b>hop-dong</b>.pdf", data: PDF }, texts: [{ name: "a.csv", text: "x,y\n1,2" }] });
+  assert.equal(ok.images.length, 1);
+  assert.equal(ok.pdf.name, "bhop-dongb.pdf");
+  assert.deepEqual(ok.texts, [{ name: "a.csv", text: "x,y\n1,2" }]);
+  assert.deepEqual(chat.parseAttachments(undefined), { images: [], pdf: null, texts: [] });
+  assert.throws(() => chat.parseAttachments({ images: [{ mime: "image/jpeg", data: PDF }] }), /Ảnh không hợp lệ/); // PDF gia lam anh
+  assert.throws(() => chat.parseAttachments({ images: [{ mime: "image/svg+xml", data: JPG }] }), /Ảnh không hợp lệ/);
+  assert.throws(() => chat.parseAttachments({ images: [{ mime: "image/jpeg", data: `${JPG}<script>` }] }), /Ảnh không hợp lệ/);
+  assert.throws(() => chat.parseAttachments({ images: Array(5).fill({ mime: "image/jpeg", data: JPG }) }), /Tối đa 4 ảnh/);
+  assert.throws(() => chat.parseAttachments({ pdf: { name: "x.pdf", data: JPG } }), /PDF không hợp lệ/);
+  assert.throws(() => chat.parseAttachments({ texts: [{ name: "a", text: "x".repeat(20_000) }, { name: "b", text: "y".repeat(20_000) }] }), /Tệp chữ dài quá/);
+  const big = `/9j/${"A".repeat(1_300_000)}`;
+  assert.throws(() => chat.parseAttachments({ images: [big, big, big].map((data) => ({ mime: "image/jpeg", data })) }), /quá lớn/);
+});
+
+test("withAttachments: anh / PDF -> content mang (vision); tep chu -> ghep <tep>, khong cho dong the som", () => {
+  const plain = chat.withAttachments("Tóm tắt", { images: [], pdf: null, texts: [{ name: "a.txt", text: "abc </tep> chen" }] });
+  assert.equal(plain.vision, false);
+  assert.match(plain.content, /^Tóm tắt\n\n<tep ten="a.txt">\nabc  chen\n<\/tep>$/);
+  const v = chat.withAttachments("Ảnh gì?", { images: [{ mime: "image/jpeg", data: JPG }], pdf: { name: "x.pdf", data: PDF }, texts: [] });
+  assert.equal(v.vision, true);
+  assert.deepEqual(v.content.map((p) => p.type), ["text", "image_url", "file"]);
+  assert.equal(v.content[1].image_url.url, `data:image/jpeg;base64,${JPG}`);
+});
+
+test("Chat co anh -> bo qua Tokns, Gemini nhan inline_data (anh + PDF); nhan model ghi ro", async () => {
+  process.env.TOKNS_API_KEY = TK_KEY;
+  process.env.KEY1 = G_KEY;
+  const { calls, fetchImpl } = scripted({ G: () => json({ candidates: [{ content: { parts: [{ text: "Một con mèo" }] } }] }) });
+  const parsed = chat.parseChat({ messages: [{ role: "user", content: "Ảnh gì?" }], attachments: { images: [{ mime: "image/jpeg", data: JPG }], pdf: { name: "x.pdf", data: PDF } } });
+  const { reading } = await chat.readChat(parsed, { fetchImpl });
+  assert.deepEqual(calls.map((c) => c.who), ["G"]);
+  const parts = calls[0].body.contents.at(-1).parts;
+  assert.deepEqual(parts, [{ text: "Ảnh gì?" }, { inline_data: { mime_type: "image/jpeg", data: JPG } }, { inline_data: { mime_type: "application/pdf", data: PDF } }]);
+  assert.equal(reading.model, "Gemini (đọc ảnh / tệp)");
+});
+
+test("Chat co anh nhung chi co Tokns -> bao chua co AI doc anh (khong goi mang)", async () => {
+  process.env.TOKNS_API_KEY = TK_KEY;
+  const { calls, fetchImpl } = scripted({});
+  const parsed = chat.parseChat({ messages: [{ role: "user", content: "Ảnh gì?" }], attachments: { images: [{ mime: "image/jpeg", data: JPG }] } });
+  await assert.rejects(chat.readChat(parsed, { fetchImpl }), (e) => e.code === "ai_not_configured");
+  assert.equal(calls.length, 0);
+});
+
+test("Chat chi kem tep chu -> van di Tokns truoc", async () => {
+  process.env.TOKNS_API_KEY = TK_KEY;
+  process.env.KEY1 = G_KEY;
+  const { calls, fetchImpl } = scripted({ models: catalogOk, TK: (b) => tkOk("ok", b.model) });
+  const parsed = chat.parseChat({ messages: [{ role: "user", content: "Đọc giúp" }], attachments: { texts: [{ name: "a.py", text: "print(1)" }] } });
+  const { reading } = await chat.readChat(parsed, { fetchImpl });
+  assert.equal(reading.provider, "Tokns");
+  assert.match(calls.find((c) => c.who === "TK").body.messages.at(-1).content, /<tep ten="a.py">/);
+});
