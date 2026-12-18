@@ -404,7 +404,9 @@ function CloudLocked({ available, message, onUnlocked }) {
       </span>
       <h3 className="mt-4 font-display text-2xl text-stone-50">Cloud Android</h3>
       <p className="mt-3 text-sm leading-relaxed text-stone-400">
-        {message || "Chỉ dành cho admin hoặc người có mã truy cập riêng."}
+        {message || (available
+          ? "Nhập mã truy cập admin gửi cho bạn để dùng máy Android thật trên mây."
+          : "Chỉ dành cho admin hoặc người có mã truy cập riêng.")}
       </p>
       {available && (
         <form onSubmit={submit} className="mx-auto mt-5 flex max-w-xs flex-col gap-2" data-testid="cloud-code-form">
@@ -422,6 +424,22 @@ function CloudLocked({ available, message, onUnlocked }) {
 }
 
 let cloudModule = null; // chunk Cloud chi tai khi co quyen (admin / ma rieng)
+let codesModule = null; // chunk quan ly ma: CHI admin tai
+
+/** Admin: tao / thu hoi ma truy cap cho nguoi dung (tai chunk rieng). */
+function AdminCodes() {
+  const [Comp, setComp] = useState(() => codesModule);
+  useEffect(() => {
+    if (Comp) return;
+    let alive = true;
+    import("./phone/CodesAdmin").then((m) => {
+      codesModule = m.default;
+      if (alive) setComp(() => m.default);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [Comp]);
+  return Comp ? <Comp /> : null;
+}
 function CloudTab({ role, onAccess }) {
   const [Comp, setComp] = useState(() => cloudModule);
   const [failed, setFailed] = useState(false);
@@ -463,7 +481,13 @@ function CloudTab({ role, onAccess }) {
   if (!allowed) return <CloudLocked available={access.available} message={lockedMsg} onUnlocked={onUnlocked} />;
   if (failed) return <p role="alert" className="text-sm text-red-200">Không tải được Cloud Android – kiểm tra mạng rồi mở lại.</p>;
   if (!Comp) return <div className="skeleton motion-safe:animate-shimmer h-40 rounded-xl" aria-label="Đang tải" />;
-  return <Comp role={role} onLocked={onLocked} />;
+  if (role !== "admin") return <Comp role={role} onLocked={onLocked} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <AdminCodes />
+      <Comp role={role} onLocked={onLocked} />
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------- ung dung

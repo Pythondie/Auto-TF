@@ -35,3 +35,10 @@ export const cookieOptions = (maxAge) => ({ httpOnly: true, secure: false, sameS
 export const sessionClaims = (_request, maxAge) => ({ sid: crypto.randomUUID(), ia: Date.now(), exp: Math.floor(Date.now() / 1000) + maxAge });
 export async function activeSession() { return null; }
 export const keyedHash = (data) => mac(`keyed|${data}`);
+// Route test: quyen gia lap qua header "x-test-role" (chi trong test), guard luon cho qua tru khi co "x-test-deny".
+export async function roleOf(request) { return request?.headers?.get?.("x-test-role") === "admin" ? "admin" : "guest"; }
+export function guardRead() { return null; }
+export function guardMutation(request) {
+  return request?.headers?.get?.("x-test-deny") ? Response.json({ error: "CSRF token không hợp lệ" }, { status: 403 }) : null;
+}
+export const clientIp = (request) => request?.headers?.get?.("x-forwarded-for") || "127.0.0.1";
