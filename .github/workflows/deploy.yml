@@ -664,7 +664,9 @@ jobs:
             echo "::warning title=Rate limit chua dung chung::0/75 request bi 429 ($dist) -> middleware dang dung bo nho tam theo instance. Kiem tra buoc 'Upstash check'."
           fi
 
-          report="OK: ${ok[*]/#/$'\n'  ✓ }"$'\n'"FAIL: ${bad[*]/#/$'\n'  ✗ }"
+          # Chi in muc FAIL khi co loi (truoc day luon in "FAIL: " rong -> tuong nham la co loi)
+          report="OK: ${ok[*]/#/$'\n'  ✓ }"
+          if [ ${#bad[@]} -gt 0 ]; then report+=$'\n'"FAIL: ${bad[*]/#/$'\n'  ✗ }"; fi
           echo "$report"
           {
             echo "### 🔒 Security smoke test ($site)"

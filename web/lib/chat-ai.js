@@ -110,7 +110,8 @@ export function modelLabel(provider, model, vision = false) {
 /** Tin nhan cuoi + dinh kem -> content (chuoi, hoac mang da phuong tien kieu OpenAI khi co anh / PDF). */
 export function withAttachments(text, attach) {
   const a = attach || { images: [], pdf: null, texts: [] };
-  const files = a.texts.map((t) => `\n\n<tep ten="${t.name}">\n${t.text.replace(/<\/?tep[^>]*>/gi, "")}\n</tep>`).join("");
+  // Chong gia the: "<tep" / "</tep" trong noi dung tep -> "‹tep" (thay ky tu, khong xoa -> long nhau "<te<tep>p>" khong lap lai duoc the)
+  const files = a.texts.map((t) => `\n\n<tep ten="${t.name}">\n${t.text.replace(/<(\/?)(tep\b)/gi, "‹$1$2")}\n</tep>`).join("");
   const body = `${text}${files}`;
   if (!a.images.length && !a.pdf) return { content: body, vision: false };
   const parts = [{ type: "text", text: body }];

@@ -13,6 +13,7 @@ import { clientIp, cookieOptions, guardMutation, guardRead } from "@/lib/server"
 import { accessOf } from "@/lib/members";
 import { DEVICE_COOKIE, kindLimit, newDeviceId, quotaKeys, quotaKind, quotaStatus, reserve, unlimited, validDeviceId } from "@/lib/tarot-quota";
 import { throttle } from "@/lib/throttle";
+import { readTextLimited } from "@/lib/api-guard";
 import { aiConfigured } from "@/lib/ai";
 import { TarotInputError } from "@/lib/tarot-ai";
 import { readingKind } from "@/lib/reading-kind";
@@ -69,12 +70,14 @@ export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
 
-  if (Number(request.headers.get("content-length") || 0) > MAX_BODY * 2) return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);
+  // Doc theo luong, dem byte that (chunked / khai sai Content-Length van bi cat) - middleware bo qua tran 32 KB cho route nay
+  const text = await readTextLimited(request, MAX_BODY);
+  if (text === "too_large") return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);
   let body;
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY) return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);
+    if (text === "bad_body") throw new Error("bad_body");
     body = JSON.parse(text || "{}");
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not_object");
   } catch {
     return json({ error: "JSON không hợp lệ", code: "bad_json" }, 400);
   }
@@ -133,6 +136,11 @@ export async function POST(request) {
     await slot.release(); // AI loi -> khong tinh luot
     console.error(`[tarot] ${err?.code || ""} ${err?.message || err}${err?.hint ? ` | ${err.hint}` : ""}`);
     const quota = slot.quota.unlimited ? slot.quota : { ...slot.quota, remaining: slot.quota.remaining + 1 };
-    return withDevice(json({ error: "AI đang bận, chưa luận giải được – thử lại sau giây lát.", code: err?.code || "ai_error", quota }, 502), newDevice);
+    // Chi gap khi Chat AI kem anh / PDF ma server chi co Tokns (doc chu) -> noi ro, khong bao "AI ban"
+    if (err?.code === "ai_not_configured") {
+      return withDevice(json({ error: "Máy chủ chưa bật AI đọc ảnh / PDF – hãy hỏi bằng chữ hoặc gửi tệp chữ (txt, csv…).", code: "vision_off", quota }, 503), newDevice);
+    }
+    const error = kind === "chat" ? "AI đang bận, chưa trả lời được – thử lại sau giây lát." : "AI đang bận, chưa luận giải được – thử lại sau giây lát.";
+    return withDevice(json({ error, code: err?.code || "ai_error", quota }, 502), newDevice);
   }
 }

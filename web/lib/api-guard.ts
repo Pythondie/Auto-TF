@@ -27,31 +27,41 @@ export function apiError(status: number, code: ApiErrorCode, message?: string): 
 
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; response: NextResponse };
 
+/**
+ * Doc than request dang chu, dem BYTE thuc te theo luong (khong tin Content-Length, chunked van bi cat ngay khi vuot).
+ * Tra chuoi, "too_large" (vuot maxBytes) hoac "bad_body" (loi doc / ngat ket noi).
+ */
+export async function readTextLimited(request: Request, maxBytes: number): Promise<string | "too_large" | "bad_body"> {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > maxBytes) return "too_large";
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return "too_large";
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+  } catch {
+    return "bad_body";
+  }
+  return parts.join("");
+}
+
 /** Doc than JSON <= maxBytes roi kiem schema. */
 export async function readJson<T>(request: Request, schema: z.ZodMiniType<T>, maxBytes = MAX_BODY_BYTES): Promise<ParseResult<T>> {
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > maxBytes) return { ok: false, response: apiError(413, "payload_too_large") };
-  let text = "";
-  try {
-    const reader = request.body?.getReader();
-    if (reader) {
-      const decoder = new TextDecoder();
-      let size = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > maxBytes) {
-          await reader.cancel().catch(() => {});
-          return { ok: false, response: apiError(413, "payload_too_large") };
-        }
-        text += decoder.decode(value, { stream: true });
-      }
-      text += decoder.decode();
-    }
-  } catch {
-    return { ok: false, response: apiError(400, "bad_json") };
-  }
+  const text = await readTextLimited(request, maxBytes);
+  if (text === "too_large") return { ok: false, response: apiError(413, "payload_too_large") };
+  if (text === "bad_body") return { ok: false, response: apiError(400, "bad_json") };
   let raw: unknown;
   try { raw = text ? JSON.parse(text) : {}; } catch { return { ok: false, response: apiError(400, "bad_json") }; }
   const parsed = schema.safeParse(raw);
