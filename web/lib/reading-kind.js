@@ -5,7 +5,7 @@ import { parseReading, readTarot } from "./tarot-ai";
 import { parseCast, readIching } from "./iching-ai";
 import { parseDay, parseDream, parseMatch, readDay, readDream, readMatch } from "./huyen-ai";
 import { parseWrite, readWrite } from "./write-ai";
-import { parseChat, readChat } from "./chat-ai";
+import { CHAT_MAX_BODY, parseChat, readChat } from "./chat-ai";
 import { quotaKind } from "./tarot-quota";
 
 const KINDS = {
@@ -53,7 +53,7 @@ const KINDS = {
     read: readChat,
     offMessage: "Chat AI đang tạm tắt – thử lại sau nhé.",
     label: "Chat AI",
-    maxBody: 32 * 1024,
+    maxBody: CHAT_MAX_BODY, // co the kem anh / PDF (client da nen)
     humor: false,
     busy: (m) => `Bạn nhắn hơi nhanh – nghỉ ${m} phút rồi nhắn tiếp nhé.`,
   },

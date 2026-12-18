@@ -108,10 +108,28 @@ export function classifyGeminiError(status, { message = "", status: gStatus = ""
 }
 
 // ---------------------------------------------------------------------------- goi
+const DATA_URL_RE = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/;
+
+/**
+ * content kieu OpenAI -> parts Gemini. Chuoi -> 1 phan text; mang (da phuong tien) -> text / image_url (data URL) /
+ * file (file_data data URL, vd. PDF) -> inline_data. Phan khong hop le bi bo.
+ */
+export function toGeminiParts(content) {
+  if (!Array.isArray(content)) return [{ text: String(content ?? "") }];
+  const parts = [];
+  for (const c of content) {
+    if (c?.type === "text" && typeof c.text === "string") parts.push({ text: c.text });
+    const url = c?.type === "image_url" ? c.image_url?.url : c?.type === "file" ? c.file?.file_data : null;
+    const m = typeof url === "string" ? DATA_URL_RE.exec(url) : null;
+    if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
+  }
+  return parts.length ? parts : [{ text: "" }];
+}
+
 /** messages kieu OpenAI ({role, content}) -> systemInstruction + contents cua Gemini. */
 export function toGeminiBody(messages, { temperature, maxTokens, json, search = false }) {
   const system = messages.filter((m) => m.role === "system").map((m) => String(m.content)).join("\n\n");
-  const contents = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content) }] }));
+  const contents = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: toGeminiParts(m.content) }));
   return {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents,

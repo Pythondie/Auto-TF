@@ -17,7 +17,7 @@ import { aiConfigured } from "@/lib/ai";
 import { TarotInputError } from "@/lib/tarot-ai";
 import { readingKind } from "@/lib/reading-kind";
 import { getTrends, pickSlang } from "@/lib/trend-slang";
-import { CHAT_MODELS } from "@/lib/chat-ai";
+import { CHAT_MAX_BODY, CHAT_MODELS } from "@/lib/chat-ai";
 import { toknsConfigured } from "@/lib/tokns";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,9 @@ export const maxDuration = 40;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (data, status = 200, headers = {}) => NextResponse.json(data, { status, headers: { ...NO_STORE, ...headers } });
-const MAX_BODY = 32 * 1024; // tran tuyet doi; tung loai co tran rieng (reader.maxBody)
+// Tran tuyet doi (Chat AI co the kem anh / PDF da nen); tung loai co tran rieng (reader.maxBody - cac loai khac 4-32 KB).
+// Middleware bo qua tran 32 KB chung cho route nay (BIG_BODY_ROUTES) -> route tu chan.
+const MAX_BODY = CHAT_MAX_BODY + 64 * 1024;
 const DEVICE_MAX_AGE = 400 * 86400;
 
 /** Quyen + cac bo dem luot cua request. Cookie thiet bi moi (khach lan dau) -> tra kem de route dat vao response. */
@@ -67,6 +69,7 @@ export async function POST(request) {
   const denied = guardMutation(request);
   if (denied) return denied;
 
+  if (Number(request.headers.get("content-length") || 0) > MAX_BODY * 2) return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);
   let body;
   try {
     const text = await request.text();
