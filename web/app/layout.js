@@ -18,6 +18,8 @@ import SpaceWallpaper from "./_components/SpaceWallpaper";
 import GlassDefs from "./_components/glass/GlassDefs";
 import GlassProvider from "./_components/glass/GlassProvider";
 import { GLASS_TIER_SCRIPT } from "./_components/glass/tier";
+import StoreGuard from "./_components/StoreGuard";
+import { STORE_CHANNEL_SCRIPT, STORE_HIDE_CSS } from "@/lib/store-channel";
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -59,6 +61,9 @@ export default async function RootLayout({ children }) {
       {/* Tang kinh (Liquid Glass) chon TRUOC khi ve -> khong co khung hinh "kinh nang roi nhe" */}
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: GLASS_TIER_SCRIPT }} />
+        {/* Ban cua hang (app Microsoft Store / Google Play): an phan cua hang khong cho phep ngay tu khung hinh dau */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: STORE_CHANNEL_SCRIPT }} />
+        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: STORE_HIDE_CSS }} />
       </head>
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
@@ -76,6 +81,7 @@ export default async function RootLayout({ children }) {
           <IntentPrefetch />
           <TouchBoot />
           <GlassProvider />
+          <StoreGuard />
         </ThemeProvider>
       </body>
     </html>

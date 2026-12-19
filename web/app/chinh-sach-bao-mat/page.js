@@ -30,6 +30,16 @@ export default function PrivacyPage() {
       ),
     },
     {
+      id: "ung-dung", title: "Ứng dụng Diejj134",
+      body: (
+        <Bullets items={[
+          "Ứng dụng Diejj134 (Google Play, Microsoft Store) mở chính website này trong trình duyệt của máy, chỉ gồm các tiện ích hằng ngày, và tuân theo toàn bộ chính sách này.",
+          <>Ứng dụng <B>không xin quyền</B> truy cập danh bạ, vị trí, ảnh, micro hay camera; không có tài khoản, không có tính năng AI và không có quảng cáo theo dõi.</>,
+          "Ghi chú, việc cần làm, nhật ký nằm trên thiết bị của bạn; gỡ ứng dụng hoặc xoá dữ liệu trình duyệt là xoá hết.",
+        ]} />
+      ),
+    },
+    {
       id: "muc-dich", title: "Mục đích",
       body: (
         <Bullets items={[

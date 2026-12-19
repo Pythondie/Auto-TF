@@ -6,6 +6,8 @@ import { Command, Gamepad2, Lock } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import { useDealsHidden } from "../_lib/deals";
+import { useStoreMode } from "../_lib/channel";
+import { isStoreHiddenApp } from "@/lib/store-channel";
 import { GlassShellLayers } from "../_components/glass";
 import useReducedMotion from "../_lib/useReducedMotion";
 import Tooltip from "../_ui/Tooltip";
@@ -181,7 +183,8 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const router = useRouter();
   const plan = usePlan();
   const dealsHidden = useDealsHidden();
-  const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden));
+  const store = useStoreMode();
+  const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden) && !(store && isStoreHiddenApp(a.id)));
   const reduce = useReducedMotion();
   const ref = useRef(null);
   const [base, setBase] = useState(46);
@@ -247,19 +250,22 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
             onClick={onPalette}
           />
         )}
-        <DockItem
-          reduce={reduce}
-          base={base}
-          label="Trạm Game cổ điển"
-          icon={Gamepad2}
-          tint="text-accent-300"
-          state="closed"
-          testId="dock-arcade"
-          onClick={() => router.push("/arcade")}
-        />
-        {<span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
+        {!store && (
+          <DockItem
+            reduce={reduce}
+            base={base}
+            label="Trạm Game cổ điển"
+            icon={Gamepad2}
+            tint="text-accent-300"
+            state="closed"
+            testId="dock-arcade"
+            onClick={() => router.push("/arcade")}
+          />
+        )}
+        {!store && <span aria-hidden="true" className="mx-0.5 mb-3 h-8 w-px self-center bg-gradient-to-b from-transparent via-violet-300/25 to-transparent" />}
         </div>
-        <ProfileChip plan={plan} compact={base < 46} />
+        {/* Ban cua hang: khong co tai khoan (dang ky tai khoan -> cua hang bat buoc chuc nang xoa tai khoan) */}
+        {!store && <ProfileChip plan={plan} compact={base < 46} />}
       </div>
     </nav>
   );

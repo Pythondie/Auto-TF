@@ -10,6 +10,8 @@ import { fuzzyMatch } from "../_lib/fuzzy";
 import { looksLikeUrl, parseMedia } from "../_lib/media";
 import { readStore, writeStore } from "../_lib/storage";
 import { useDealsHidden } from "../_lib/deals";
+import { useStoreMode } from "../_lib/channel";
+import { isStoreHiddenApp, isStoreHiddenPath } from "@/lib/store-channel";
 import { useTheme } from "../_theme/ThemeProvider";
 import Highlight from "../_ui/Highlight";
 import { fadeVariants, overlayVariants, snappySpring } from "../_components/motion";
@@ -43,6 +45,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
   const [recent, setRecent] = useState([]);
   const inputRef = useRef(null);
   const dealsHidden = useDealsHidden();
+  const store = useStoreMode();
   const listRef = useRef(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -68,7 +71,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
 
   // Lenh co san tren moi trang: mo ung dung, doi giao dien, chuyen trang
   const builtins = useMemo(() => {
-    const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden)).map((a) => ({
+    const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden) && !(store && isStoreHiddenApp(a.id))).map((a) => ({
       id: `app:${a.id}`, group: "Ứng dụng", icon: a.icon, tone: a.tint, title: `Mở ${a.title}`, keywords: a.keywords,
       run: () => openApp(a.id),
     }));
@@ -83,12 +86,12 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
         disabled: t.id === theme, run: () => setTheme(t.id),
       })),
     ];
-    const pages = PAGES.filter((pg) => pg.path !== pathname).map((pg) => ({
+    const pages = PAGES.filter((pg) => pg.path !== pathname && !(store && isStoreHiddenPath(pg.path))).map((pg) => ({
       id: `page:${pg.path}`, group: "Trang", icon: pg.icon, title: pg.title, subtitle: pg.path, keywords: pg.keywords,
       run: () => router.push(pg.path),
     }));
     return [...apps, ...themeCmds, ...pages];
-  }, [openApp, themes, theme, setTheme, cycleTheme, pathname, router, dealsHidden]);
+  }, [openApp, themes, theme, setTheme, cycleTheme, pathname, router, dealsHidden, store]);
 
   const items = useMemo(() => {
     const raw = debounced.trim();
@@ -104,8 +107,8 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
         });
       } catch { /* khong phai bieu thuc hop le */ }
     }
-    // Link video -> Rap phim
-    if (raw && looksLikeUrl(raw)) {
+    // Link video -> Rap phim (ban cua hang: khong co Rap phim)
+    if (raw && !store && looksLikeUrl(raw)) {
       const media = parseMedia(raw);
       if (media) {
         dynamic.push({
@@ -136,7 +139,7 @@ export default function CommandPalette({ open, onClose, commands = [], openApp }
     const list = [...dynamic, ...exact, ...typos];
     list.noMatch = !dynamic.length && !exact.length && !typos.length;
     return list;
-  }, [debounced, commands, builtins, recent, openApp]);
+  }, [debounced, commands, builtins, recent, openApp, store]);
 
   useEffect(() => { setActive(0); setArmed(null); }, [debounced]);
 

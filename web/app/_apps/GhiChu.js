@@ -195,8 +195,8 @@ function Notes({ notes, setNotes }) {
           <textarea value={cur.body} onChange={(e) => patch({ body: e.target.value.slice(0, 20000) })} placeholder={"Viết gì đó…\n- dòng bắt đầu bằng gạch đầu dòng có thể chuyển thành việc cần làm"} aria-label="Nội dung ghi chú" className={`${TEXTAREA} mt-2 min-h-[260px] flex-1`} />
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" icon={ListPlus} onClick={toTasks}>Tạo việc từ “- …”</Button>
-            <Button size="sm" variant="ghost" icon={Sparkles} busy={busy === "summary"} onClick={() => ai("summary")}>AI tóm tắt</Button>
-            <Button size="sm" variant="ghost" icon={WandSparkles} busy={busy === "fix"} onClick={() => ai("fix")}>AI sửa chính tả</Button>
+            <Button size="sm" variant="ghost" icon={Sparkles} busy={busy === "summary"} onClick={() => ai("summary")} data-store-hide="">AI tóm tắt</Button>
+            <Button size="sm" variant="ghost" icon={WandSparkles} busy={busy === "fix"} onClick={() => ai("fix")} data-store-hide="">AI sửa chính tả</Button>
           </div>
         </Panel>
       ) : (

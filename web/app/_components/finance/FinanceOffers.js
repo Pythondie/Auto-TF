@@ -2,6 +2,7 @@
 //  - Du lieu: deal danh muc "tai-chinh" admin dan trong Quản lý Affiliate (Turso). Chua co uu dai -> KHONG hien gi
 //    (khong bao gio bia uu dai / so lieu / danh gia).
 //  - Minh bach: tieu de ghi ro "Liên kết tiếp thị" + dong giai thich; link rel="sponsored nofollow noopener noreferrer".
+//  - Ban cua hang (app Microsoft Store / Google Play): an (data-store-hide) - chinh sach dich vu tai chinh cua cua hang.
 //  - Toc do: peekFinanceOffers tra ngay tu ghi nho (stale-while-revalidate), chua co ghi nho -> cho toi da 150 ms.
 import { BadgePercent, ExternalLink } from "lucide-react";
 import { GlassPanel } from "../glass";
@@ -12,7 +13,7 @@ export default async function FinanceOffers({ className = "mt-8" }) {
   const offers = (await peekFinanceOffers()).map((o) => ({ ...o, href: safeHref(o.affiliate_url) })).filter((o) => o.href);
   if (!offers.length) return null;
   return (
-    <GlassPanel aria-labelledby="uu-dai-h" className={`${className} p-4 sm:p-6`} data-testid="finance-offers">
+    <GlassPanel aria-labelledby="uu-dai-h" className={`${className} p-4 sm:p-6`} data-testid="finance-offers" data-store-hide="">
       <div className="relative z-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="uu-dai-h" className="text-base font-medium text-stone-100">Ưu đãi tài chính</h2>

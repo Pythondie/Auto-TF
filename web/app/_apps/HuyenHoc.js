@@ -471,7 +471,7 @@ function Tarot() {
                 <UserCheck className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Đăng ký tài khoản
               </a>
             ) : (
-              <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai">
+              <Button size="sm" variant="primary" icon={WandSparkles} busy={ai.status === "loading"} onClick={askAi} data-testid="tarot-ai" data-store-hide="">
                 {ai.status === "done" ? "Luận giải lại bằng AI" : "Luận giải bằng AI"}
                 {limited && <span className="ml-1 tabular-nums opacity-70">· còn {quota.remaining}/{quota.limit}</span>}
               </Button>
@@ -479,6 +479,7 @@ function Tarot() {
             <button
               type="button"
               aria-pressed={humor}
+              data-store-hide=""
               onClick={() => setHumor(!humor)}
               title="AI chèn từ lóng / meme đang hot của giới trẻ cho bớt căng"
               className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${humor ? "border-pink-300/40 bg-pink-300/[0.08] text-pink-100" : "border-white/[0.08] text-stone-400 hover:text-stone-200"}`}
