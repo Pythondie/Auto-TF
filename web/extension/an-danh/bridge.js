@@ -10,10 +10,10 @@
   "use strict";
   var DEFAULTS = {
     igStory: true, fbStory: true, ttStory: true, ttStats: true, ttBgPlay: false, ttAudio: false, toast: true,
-    igDm: false, fbDm: false, guardReact: true, cleanLinks: true, paused: false,
+    igDm: true, fbDm: true, dmShield: true, guardReact: true, cleanLinks: true, paused: false,
     fbReceiptsOff: false, fbNoAds: false, fbNoSuggest: false, fbNoRefresh: false,
   };
-  var ANON = ["igStory", "fbStory", "ttStory", "ttStats", "igDm", "fbDm", "guardReact", "cleanLinks", "fbReceiptsOff"];
+  var ANON = ["igStory", "fbStory", "ttStory", "ttStats", "igDm", "fbDm", "dmShield", "guardReact", "cleanLinks", "fbReceiptsOff"];
   // Tiện ích Facebook (không phải ẩn danh) -> "Tạm tắt" không ảnh hưởng
   var TOOLS = ["ttBgPlay", "ttAudio", "fbNoAds", "fbNoSuggest", "fbNoRefresh"];
   var cfg = Object.assign({}, DEFAULTS);

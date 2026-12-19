@@ -81,14 +81,14 @@ public class MainActivity extends Activity {
 
     private static final String[] KEYS = {
         "igStory", "fbStory", "ttStory", "ttStats", "igDm", "fbDm", "guardReact", "cleanLinks", "blockTrackers", "toast"};
-    private static final boolean[] DEFAULTS = {true, true, true, true, false, false, true, true, false, true};
+    private static final boolean[] DEFAULTS = {true, true, true, true, true, true, true, true, false, true};
     private static final String[] LABELS = {
         "Story Instagram: không báo “đã xem”",
         "Story Facebook: không báo “đã xem”",
         "Story TikTok: không báo “đã xem”",
         "TikTok: không gửi thống kê lượt xem video",
-        "Tin nhắn Instagram: không báo “đã xem” (Beta)",
-        "Tin nhắn Facebook: không báo “đã xem” (Beta)",
+        "Tin nhắn Instagram: không báo “đã xem”, “đang nhập”",
+        "Tin nhắn Facebook: không báo “đã xem”, “đang nhập”",
         "Hỏi lại trước khi thả cảm xúc / trả lời story",
         "Link sạch: bỏ mã theo dõi",
         "Chặn gửi dữ liệu theo dõi hành vi (Beta)",
