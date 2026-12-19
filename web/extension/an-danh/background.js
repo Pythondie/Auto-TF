@@ -5,7 +5,8 @@
  *  2. "tt-fetch-text": đọc file phụ đề của video (máy chủ TikTok) để đổi sang .srt.
  *  3. Tự dừng TikTok khi tab khác phát tiếng (chỉ biết tab nào "đang phát tiếng", không đọc nội dung / địa chỉ tab khác).
  *  4. Phím tắt Alt+Shift+A tạm tắt / bật lại Ẩn danh; Alt+Shift+T mở bảng công cụ TikTok (biểu tượng hiện "TẮT"); bật / tắt bộ chặn theo dõi (trackers.json).
- *  5. Threads: lưu video (nút ⬇); Zalo Web: chặn báo "đã xem" / "đang soạn tin" bằng luật DNR (khi bạn bật + cho phép).
+ *  5. Threads: lưu video (nút ⬇); Zalo Web: chặn báo "đã xem" / "đang soạn tin" / "đã nhận" bằng luật DNR (bật sẵn đã xem +
+ *     đang soạn; quyền "declarativeNetRequest" chặn được mà KHÔNG cần quyền đọc trang Zalo).
  * Chỉ nhận yêu cầu từ đúng trang (TikTok / Threads), chỉ tải từ máy chủ media của chính trang đó. Không gửi dữ liệu đi đâu.
  */
 /* global chrome */
@@ -88,20 +89,36 @@ function threadsDownload(msg, sender, reply) {
   return true;
 }
 
-// ------------------------------------------------------------------ Zalo Web: không báo "đã xem" / "đang soạn tin" (Beta)
-// Luật chặn tạm thời (session) – chỉ có tác dụng khi bạn đã cho phép tiện ích truy cập *.zalo.me (hỏi khi bật trong popup).
+// ------------------------------------------------------------------ Zalo Web: không báo "đã xem" / "đang soạn tin" / "đã nhận"
+// Đường dẫn API thật của Zalo Web (máy chủ tt-chat*-wpa.chat.zalo.me / *.zaloapp.com, đối chiếu mã mở ZaDark + zca-js 11/2026):
+// /api/message|group/seenv2, /typing, /deliveredv2, /api/e2ee/pc/t/message/delivered. Luật tạm thời (session), đặt lại mỗi lần
+// khởi động. Chỉ chặn yêu cầu do chính trang chat.zalo.me gửi.
+var ZALO_DEFAULTS = { zaloSeen: true, zaloTyping: true, zaloDelivered: false };
 var ZALO_RULES = [
-  { key: "zaloSeen", id: 9101, urlFilter: "||chat.zalo.me/*/seen" },
-  { key: "zaloTyping", id: 9102, urlFilter: "||chat.zalo.me/*/typing" },
+  { key: "zaloSeen", id: 9101, urlFilter: "||chat.zalo.me/api/message/seenv2" },
+  { key: "zaloSeen", id: 9103, urlFilter: "||chat.zalo.me/api/group/seenv2" },
+  { key: "zaloSeen", id: 9104, urlFilter: "||zaloapp.com/api/message/seenv2" },
+  { key: "zaloSeen", id: 9105, urlFilter: "||zaloapp.com/api/group/seenv2" },
+  { key: "zaloTyping", id: 9102, urlFilter: "||chat.zalo.me/api/message/typing" },
+  { key: "zaloTyping", id: 9106, urlFilter: "||chat.zalo.me/api/group/typing" },
+  { key: "zaloTyping", id: 9107, urlFilter: "||zaloapp.com/api/message/typing" },
+  { key: "zaloTyping", id: 9108, urlFilter: "||zaloapp.com/api/group/typing" },
+  { key: "zaloDelivered", id: 9109, urlFilter: "||chat.zalo.me/api/message/deliveredv2" },
+  { key: "zaloDelivered", id: 9110, urlFilter: "||chat.zalo.me/api/group/deliveredv2" },
+  { key: "zaloDelivered", id: 9111, urlFilter: "||chat.zalo.me/api/e2ee/pc/t/message/delivered" },
+  { key: "zaloDelivered", id: 9112, urlFilter: "||zaloapp.com/api/message/deliveredv2" },
+  { key: "zaloDelivered", id: 9113, urlFilter: "||zaloapp.com/api/group/deliveredv2" },
+  { key: "zaloDelivered", id: 9114, urlFilter: "||zaloapp.com/api/e2ee/pc/t/message/delivered" },
 ];
 
-/** Luật DNR theo cài đặt (hàm thuần – có kiểm thử). Đang tạm tắt -> không chặn gì. */
+/** Luật DNR theo cài đặt (hàm thuần – có kiểm thử). Thiếu = mặc định; đang tạm tắt -> không chặn gì. */
 function zaloRules(v) {
   if (!v || v.paused === true) return [];
-  return ZALO_RULES.filter(function (r) { return v[r.key] === true; }).map(function (r) {
+  var on = function (k) { return k in v ? v[k] === true : ZALO_DEFAULTS[k] === true; };
+  return ZALO_RULES.filter(function (r) { return on(r.key); }).map(function (r) {
     return {
       id: r.id, priority: 1, action: { type: "block" },
-      condition: { urlFilter: r.urlFilter, initiatorDomains: ["chat.zalo.me"], resourceTypes: ["xmlhttprequest", "other"] },
+      condition: { urlFilter: r.urlFilter, initiatorDomains: ["chat.zalo.me"], resourceTypes: ["xmlhttprequest", "ping", "other"] },
     };
   });
 }
@@ -109,7 +126,7 @@ function zaloRules(v) {
 function syncZalo() {
   var dnr = chrome.declarativeNetRequest;
   if (!dnr || !dnr.updateSessionRules) return;
-  chrome.storage.sync.get({ paused: false, zaloSeen: false, zaloTyping: false }, function (v) {
+  chrome.storage.sync.get(Object.assign({ paused: false }, ZALO_DEFAULTS), function (v) {
     if (chrome.runtime.lastError) return;
     dnr.updateSessionRules({
       removeRuleIds: ZALO_RULES.map(function (r) { return r.id; }),
@@ -184,7 +201,7 @@ wipeTraces();
 if (chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area === "sync" && (changes.paused || changes.blockTrackers)) syncState();
-    if (area === "sync" && (changes.paused || changes.zaloSeen || changes.zaloTyping)) syncZalo();
+    if (area === "sync" && (changes.paused || changes.zaloSeen || changes.zaloTyping || changes.zaloDelivered)) syncZalo();
   });
   if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(function () { syncState(); syncZalo(); });
   if (chrome.runtime.onInstalled) chrome.runtime.onInstalled.addListener(function () { syncState(); syncZalo(); });

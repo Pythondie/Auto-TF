@@ -23,7 +23,7 @@ mkdirSync(EXT);
 writeFileSync(join(dir, "ext.zip"), buildExtension(WEB, "https://diejj.vercel.app/an-danh").zip);
 execFileSync("unzip", ["-q", join(dir, "ext.zip"), "-d", EXT]);
 execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(dir, "k.pem"), "-out", join(dir, "c.pem"), "-days", "1",
-  "-subj", "/CN=www.tiktok.com", "-addext", "subjectAltName=DNS:www.tiktok.com,DNS:www.instagram.com,DNS:mcs.tiktokv.com"], { stdio: "ignore" });
+  "-subj", "/CN=www.tiktok.com", "-addext", "subjectAltName=DNS:www.tiktok.com,DNS:www.instagram.com,DNS:mcs.tiktokv.com,DNS:chat.zalo.me"], { stdio: "ignore" });
 
 const TT_PAGE = `<!doctype html><html><head><title>TikTok (gia)</title></head><body>
 <div data-e2e="recommend-list-item-container"><a href="/@bep.nha/video/7428123456789012345">bep</a><video id="v" muted width="300" height="500"></video></div>
@@ -46,6 +46,37 @@ window.__r = {};
 (async () => {
   window.__r.seen = await fetch("/api/graphql", { method: "POST", body: "fb_api_req_friendly_name=PolarisStoriesV3SeenMutation&variables=%7B%7D" }).then((r) => r.text());
   window.__r.feed = await fetch("/api/graphql", { method: "POST", body: "fb_api_req_friendly_name=PolarisFeedQuery" }).then((r) => r.text());
+  // v1.6: ten truy van CHI o header; tin nhan "da doc" (bat san); "da doc" gui tu SharedWorker
+  window.__r.hdr = await fetch("/api/graphql?h=story", { method: "POST", headers: { "X-FB-Friendly-Name": "PolarisStoriesV3SeenMutation" }, body: "doc_id=1" }).then((r) => r.text());
+  window.__r.dm = await fetch("/api/graphql?h=dm", { method: "POST", headers: { "X-FB-Friendly-Name": "useIGDMarkThreadAsReadMutation" }, body: "doc_id=2" }).then((r) => r.text());
+  window.__r.send = await fetch("/api/graphql?h=send", { method: "POST", headers: { "X-FB-Friendly-Name": "IGDSendTextMessageMutation" }, body: "doc_id=3" }).then((r) => r.text());
+  window.__r.worker = await new Promise((res) => {
+    try {
+      const w = new SharedWorker("/static_resources/webworker/init_script/w.js");
+      w.port.onmessage = (e) => res(String(e.data));
+      w.port.start();
+      setTimeout(() => res("TIMEOUT"), 4000);
+    } catch (e) { res("ERR " + e); }
+  });
+  window.__r.done = true;
+})();
+</script></body></html>`;
+
+const WORKER_JS = `onconnect = (e) => {
+  const p = e.ports[0];
+  Promise.all([
+    fetch("/api/graphql?w=read", { method: "POST", headers: { "X-FB-Friendly-Name": "useIGDMarkThreadAsReadValidationMutation" }, body: "doc_id=1" }).then((r) => r.text()),
+    fetch("/api/graphql?w=sync", { method: "POST", headers: { "X-FB-Friendly-Name": "IGDThreadListQuery" }, body: "doc_id=2" }).then((r) => r.text()),
+  ]).then((a) => p.postMessage(a.join("|")), (err) => p.postMessage("ERR " + err));
+};`;
+const ZALO_PAGE = `<!doctype html><html><head><title>Zalo (gia)</title></head><body><script>
+window.__r = {};
+(async () => {
+  const go = (u) => fetch(u, { method: "POST", body: "a=1" }).then((r) => r.text(), (e) => "blocked " + e);
+  window.__r.seen = await go("/api/message/seenv2?zpw_ver=1");
+  window.__r.gseen = await go("/api/group/seenv2?zpw_ver=1");
+  window.__r.typing = await go("/api/message/typing?zpw_ver=1");
+  window.__r.sms = await go("/api/message/sms?zpw_ver=1");
   window.__r.done = true;
 })();
 </script></body></html>`;
@@ -57,12 +88,16 @@ const server = https.createServer({ key: readFileSync(join(dir, "k.pem")), cert:
     const host = String(req.headers.host || "").replace(/:\d+$/, "");
     hits.push(`${host} ${req.method} ${req.url}`);
     res.setHeader("access-control-allow-origin", "*");
+    if (req.url.includes("/webworker/")) {
+      res.setHeader("content-type", "text/javascript");
+      return res.end(WORKER_JS);
+    }
     if (req.url.startsWith("/api/") || host === "mcs.tiktokv.com") {
       res.setHeader("content-type", "application/json");
       return res.end('{"real":true}');
     }
     res.setHeader("content-type", "text/html; charset=utf-8");
-    res.end(host === "www.instagram.com" ? IG_PAGE : TT_PAGE);
+    res.end(host === "www.instagram.com" ? IG_PAGE : host === "chat.zalo.me" ? ZALO_PAGE : TT_PAGE);
   });
 });
 await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
@@ -74,7 +109,7 @@ const browser = await puppeteer.launch({
   enableExtensions: [EXT],
   args: [
     "--no-sandbox", "--disable-gpu", "--ignore-certificate-errors",
-    `--host-resolver-rules=MAP www.tiktok.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}, MAP mcs.tiktokv.com 127.0.0.1:${PORT}`,
+    `--host-resolver-rules=MAP www.tiktok.com 127.0.0.1:${PORT}, MAP www.instagram.com 127.0.0.1:${PORT}, MAP mcs.tiktokv.com 127.0.0.1:${PORT}, MAP chat.zalo.me 127.0.0.1:${PORT}`,
   ],
 });
 const fails = [];
@@ -154,6 +189,22 @@ try {
   check("Thong bao: story Facebook van hien", () => assert.match(t3, /story Facebook/));
   check("Instagram: SeenMutation bi chan (tra gia)", () => assert.equal(ig.r.seen, '{"data":{},"status":"ok"}'));
   check("Instagram: truy van khac van gui", () => assert.equal(ig.r.feed, '{"real":true}'));
+  const FAKE = '{"data":{},"status":"ok"}';
+  check("v1.6 Instagram: ten truy van CHI o header X-FB-Friendly-Name -> van chan story", () => assert.equal(ig.r.hdr, FAKE));
+  check("v1.6 Instagram: tin nhan 'da doc' bi chan ngay mac dinh, gui tin van di", () => {
+    assert.equal(ig.r.dm, FAKE);
+    assert.equal(ig.r.send, '{"real":true}');
+  });
+  check("v1.6 Instagram: 'da doc' gui tu SharedWorker bi chan, truy van khac trong worker van di", () => assert.equal(ig.r.worker, FAKE + '|{"real":true}'));
+  check("v1.6 Instagram: may chu KHONG nhan h=story, h=dm, w=read", () => assert.deepEqual(hits.filter((h) => /h=story|h=dm|w=read/.test(h)), []));
+  const visHome = await ig.page.evaluate(() => document.hidden);
+  check("v1.6 Instagram trang chu: trang thai tab that", () => assert.equal(visHome, false));
+  const dmPage = await browser.newPage();
+  await dmPage.goto("https://www.instagram.com/direct/inbox/", { waitUntil: "load" });
+  await dmPage.waitForFunction(() => window.__r && window.__r.done, { timeout: 10000 });
+  const vis = await dmPage.evaluate(() => [document.hidden, document.visibilityState, document.hasFocus()]);
+  check("v1.6 Instagram /direct: trang tuong tab dang an -> khong danh dau da doc", () => assert.deepEqual(vis, [true, "hidden", false]));
+  await dmPage.close();
   const clean = await ig.page.evaluate(() => {
     const a = document.getElementById("l");
     a.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -191,12 +242,23 @@ try {
   check("Phong to anh: Esc dong", () => assert.equal(closed, true));
   await sw.evaluate(() => chrome.storage.sync.set({ zoomImg: false }));
 
-  // v1.5: Zalo Web – luat chan session theo cong tac (quyen *.zalo.me tuy chon, hoi trong popup)
-  await sw.evaluate(() => chrome.storage.sync.set({ zaloSeen: true, zaloTyping: true }));
-  await sleep(800);
+  // v1.6: Zalo Web – bat san "da xem" + "dang soan", chan bang declarativeNetRequest (khong can quyen doc trang Zalo)
   const zr = await sw.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).map((r) => r.id));
-  check("Zalo: bat -> co luat chan da xem / dang soan", () => assert.deepEqual(zr.sort(), [9101, 9102]));
-  await sw.evaluate(() => chrome.storage.sync.set({ zaloSeen: false, zaloTyping: false }));
+  check("Zalo: mac dinh co luat chan da xem / dang soan (1-1 + nhom, 2 may chu)", () => assert.deepEqual(zr.sort(), [9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108]));
+  const zl = await open("chat.zalo.me");
+  check("Zalo: seenv2 (1-1, nhom) + typing bi chan, gui tin van di", () => {
+    assert.match(zl.r.seen, /^blocked/);
+    assert.match(zl.r.gseen, /^blocked/);
+    assert.match(zl.r.typing, /^blocked/);
+    assert.equal(zl.r.sms, '{"real":true}');
+  });
+  check("Zalo: may chu KHONG nhan seenv2 / typing", () => assert.deepEqual(hits.filter((h) => /seenv2|typing/.test(h)), []));
+  await zl.page.close();
+  await sw.evaluate(() => chrome.storage.sync.set({ zaloDelivered: true }));
+  await sleep(800);
+  const zrd = await sw.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).length);
+  check("Zalo: bat 'da nhan' -> them 6 luat", () => assert.equal(zrd, 14));
+  await sw.evaluate(() => chrome.storage.sync.set({ zaloSeen: false, zaloTyping: false, zaloDelivered: false }));
   await sleep(800);
   const zr2 = await sw.evaluate(async () => (await chrome.declarativeNetRequest.getSessionRules()).length);
   check("Zalo: tat -> go luat", () => assert.equal(zr2, 0));

@@ -4,13 +4,10 @@
   "use strict";
   var DEFAULTS = {
     igStory: true, fbStory: true, ttStory: true, ttStats: true, ttDownload: true, ttBgPlay: false, ttAudio: false, toast: true,
-    igDm: false, fbDm: false, guardReact: true, cleanLinks: true, blockTrackers: false, ttButtons: false,
+    igDm: true, fbDm: true, dmShield: true, guardReact: true, cleanLinks: true, blockTrackers: false, ttButtons: false,
     fbReceiptsOff: false, fbNoAds: false, fbNoSuggest: false, fbNoRefresh: false,
-    igRightClick: false, zoomImg: false, thDownload: false, zaloSeen: false, zaloTyping: false,
+    igRightClick: false, zoomImg: false, thDownload: false, zaloSeen: true, zaloTyping: true, zaloDelivered: false,
   };
-  // Zalo Web: quyền truy cập *.zalo.me KHÔNG xin lúc cài – chỉ hỏi khi bạn bật công tắc Zalo (quyền tuỳ chọn trong manifest)
-  var ZALO = ["zaloSeen", "zaloTyping"];
-  var zaloOrigins = chrome.runtime.getManifest().optional_host_permissions || [];
   var KEYS = Object.keys(DEFAULTS);
   var $ = function (id) { return document.getElementById(id); };
 
@@ -40,20 +37,9 @@
     patch[k] = on;
     chrome.storage.sync.set(patch);
   }
+  // Zalo: luật chặn của trình duyệt (declarativeNetRequest) không cần xin quyền đọc trang Zalo -> bật / tắt là có tác dụng ngay
   KEYS.forEach(function (k) {
-    $(k).addEventListener("change", function () {
-      var on = $(k).checked;
-      if (!on || ZALO.indexOf(k) < 0 || !chrome.permissions || !zaloOrigins.length) return save(k, on);
-      chrome.permissions.request({ origins: zaloOrigins }, function (granted) {
-        if (chrome.runtime.lastError || !granted) {
-          $(k).checked = false;
-          $("permMsg").textContent = "Cần cho phép truy cập chat.zalo.me thì mới chặn được trên Zalo Web.";
-          return;
-        }
-        $("permMsg").textContent = "Đã bật. Tải lại (F5) tab Zalo Web đang mở.";
-        save(k, true);
-      });
-    });
+    $(k).addEventListener("change", function () { save(k, $(k).checked); });
   });
   chrome.storage.sync.get(DEFAULTS, function (v) { KEYS.forEach(function (k) { show(k, v[k]); }); });
   // Đổi ở nơi khác (popup khác, máy khác cùng tài khoản đồng bộ) -> công tắc cập nhật ngay

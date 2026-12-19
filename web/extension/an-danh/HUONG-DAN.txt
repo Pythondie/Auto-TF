@@ -1,5 +1,5 @@
 ẨN DANH – WEBSITE CỦA TRỌNG ĐẠI
-Xem story Instagram, Facebook, TikTok (và tin nhắn Messenger, Instagram, Zalo Web – Beta) mà không gửi báo "đã xem".
+Xem story Instagram, Facebook, TikTok và tin nhắn Messenger, Instagram, Zalo Web mà không gửi báo "đã xem" (bản 1.6: bật sẵn).
 Tải video TikTok 1 chạm (bản gốc, không chèn logo) + bộ công cụ TikTok: tốc độ, phát nền, âm thanh, số liệu kênh.
 Hướng dẫn có hình, luôn cập nhật: https://diejj.vercel.app/an-danh
 
@@ -36,17 +36,21 @@ KHÔNG LƯU DẤU VẾT
 - Cập nhật từ bản cũ (1.3.1 trở về trước): dữ liệu bộ đếm / lịch sử / thời gian xem cũ tự xoá sạch.
 
 BẢO VỆ THÊM (bấm biểu tượng mặt nạ)
-- Tin nhắn Messenger / Instagram không báo "đã xem" (Beta, tắt sẵn): bật công tắc rồi F5.
-  Bản 1.5: gói tin lẫn "đã xem" với tin nhắn gửi đi chỉ bị bỏ riêng phần "đã xem". Messenger lỗi thì tắt lại.
-- Messenger: tắt "Đã xem" gốc của tài khoản (Beta, tắt sẵn) - có tác dụng cả cuộc trò chuyện mã hoá đầu cuối (ổ khoá),
-  giống tự tắt trong cài đặt Messenger (bạn cũng không thấy người khác đã xem).
-  Muốn bật lại: Messenger > Cài đặt > Quyền riêng tư > Thông báo đã đọc.
-- Zalo Web (chat.zalo.me): không báo "đã xem", ẩn "đang soạn tin" (Beta, tắt sẵn). Lần đầu bật, trình duyệt hỏi
-  quyền truy cập chat.zalo.me - chọn Cho phép. Không áp dụng app Zalo.
+- Tin nhắn Messenger / Instagram không báo "đã xem", "đang nhập" (bản 1.6: BẬT SẴN). Chặn 3 lớp:
+  1. Bỏ riêng gói "đã đọc" / "đang nhập" trước khi gửi (cả kiểu gửi mới của Messenger 2026 và trong SharedWorker
+     của Instagram); phần còn lại (tin bạn gửi, thả cảm xúc) đi nguyên vẹn, trang không bị kẹt.
+  2. Ở trang tin nhắn (messenger.com, facebook.com/messages, instagram.com/direct): trang tưởng bạn đang ở tab khác
+     nên không đánh dấu đã đọc từ gốc - có tác dụng cả chat mã hoá đầu cuối (ổ khoá). Lỗi thì tắt mục này rồi F5.
+  3. Dự phòng cuối: tắt "Đã xem" gốc của tài khoản Messenger (tắt sẵn). Khi bật, bạn cũng không thấy người khác đã xem.
+     Muốn bật lại: Messenger > Cài đặt > Quyền riêng tư > Thông báo đã đọc.
+  Bạn TRẢ LỜI tin nhắn thì người kia vẫn biết bạn đã đọc.
+- Zalo Web (chat.zalo.me): không báo "đã xem", ẩn "đang soạn tin" (BẬT SẴN, không cần cấp quyền), tuỳ chọn không báo
+  "đã nhận". Bản 1.6 sửa đúng đường dẫn Zalo đang dùng (bản cũ chặn sai chỗ). Không áp dụng app Zalo.
 - Hỏi lại trước khi thả cảm xúc / trả lời story (việc đó làm lộ tên bạn).
 - Link sạch: bấm link mở thẳng trang đích, sao chép link tự bỏ mã theo dõi (fbclid, igsh, _t, _r...).
 - Alt+Shift+A: tạm tắt / bật lại Diejj134. Khi tắt, biểu tượng hiện chữ "TẮT".
 - Chặn gửi dữ liệu theo dõi hành vi (Beta, tắt sẵn).
+- Story: nhận ra cả khi Meta chỉ gửi tên yêu cầu "đã xem" trong tiêu đề (X-FB-Friendly-Name) - kiểu gửi bản cũ để lọt.
 
 TIỆN ÍCH THÊM (bản 1.5, tất cả tắt sẵn - bật trong biểu tượng mặt nạ)
 - Facebook: ẩn quảng cáo (bài "Được tài trợ"), ẩn bài "Gợi ý cho bạn", không tự tải lại News Feed khi quay lại tab.
@@ -59,7 +63,7 @@ LƯU Ý
 - Bạn VẪN hiện tên nếu thả cảm xúc, trả lời hoặc nhắn tin từ story.
 - Tiện ích chỉ có quyền trên instagram.com, facebook.com, messenger.com, tiktok.com, tiktokcdn.com, tiktokv.com (máy chủ của TikTok),
   chạy thêm trên threads.com (tiện ích ảnh / video), thêm quyền "Tải xuống" để lưu video TikTok / Threads.
-  Quyền trên chat.zalo.me là TUỲ CHỌN: chỉ hỏi khi bạn bật công tắc Zalo.
+  Zalo: tiện ích KHÔNG đọc được trang Zalo, chỉ nhờ trình duyệt chặn đúng 3 loại yêu cầu (đã xem, đang soạn, đã nhận).
   Nó không đọc mật khẩu, không gửi dữ liệu đi đâu và không có máy chủ.
 - TikTok: tiện ích chưa chặn được "Lịch sử xem hồ sơ". Muốn không hiện khi xem hồ sơ người khác, tắt trong ứng dụng:
   Hồ sơ > Menu > Cài đặt và quyền riêng tư > Quyền riêng tư > Lượt xem hồ sơ, hoặc bấm "Xem ẩn danh".

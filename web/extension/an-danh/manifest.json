@@ -2,13 +2,14 @@
   "manifest_version": 3,
   "name": "Diejj134",
   "short_name": "Diejj134",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Xem story, tin nhắn IG, FB, TikTok, Zalo không báo “đã xem”; ẩn quảng cáo FB; tải video TikTok, Threads. Không thu thập dữ liệu.",
   "minimum_chrome_version": "111",
   "homepage_url": "https://diejj.vercel.app/an-danh",
   "permissions": [
     "storage",
     "downloads",
+    "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
@@ -19,9 +20,6 @@
     "https://*.tiktokcdn.com/*",
     "https://*.tiktokcdn-us.com/*",
     "https://*.tiktokv.com/*"
-  ],
-  "optional_host_permissions": [
-    "https://*.zalo.me/*"
   ],
   "background": {
     "service_worker": "background.js"

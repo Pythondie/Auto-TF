@@ -246,7 +246,7 @@ test("dong goi: zip hop le, manifest MV3 quyen toi thieu, du file, icon PNG, tat
   const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.homepage_url, "https://example.vn/an-danh", "trang huong dan = web dang chay");
-  assert.deepEqual(manifest.permissions, ["storage", "downloads", "declarativeNetRequestWithHostAccess"], "luu cai dat + tai video TikTok (+ Referer)");
+  assert.deepEqual(manifest.permissions, ["storage", "downloads", "declarativeNetRequest", "declarativeNetRequestWithHostAccess"], "luu cai dat + tai video TikTok (+ Referer) + chan Zalo khong can quyen doc trang");
   assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.messenger.com/*", "https://*.tiktok.com/*", "https://*.tiktokcdn.com/*", "https://*.tiktokcdn-us.com/*", "https://*.tiktokv.com/*"]);
   // bo chan theo doi: TAT mac dinh, chi "block", chi yeu cau do chinh trang mang xa hoi gui
   const tr = manifest.declarative_net_request.rule_resources.find((r) => r.id === "trackers");
@@ -551,14 +551,19 @@ test("hook: WebSocket.send chan khung bao da xem khi bat, gui binh thuong khi ta
   const ws = new WebSocket();
   const read = lsFrame([task("72", { thread_key: 1 })]);
   ws.send(read);
-  assert.equal(sent.length, 1, "mac dinh tat (Beta) -> gui");
+  assert.equal(sent.length, 0, "v1.6: tin nhan BAT san -> khung bao da xem bi giu ngay tu dau");
+  document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ fbDm: false }) }));
+  ws.send(read);
+  assert.equal(sent.length, 1, "tat cong tac -> gui");
+  sent.length = 0;
+  events.length = 0;
   document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ fbDm: true }) }));
   ws.send(read);
   ws.send(read.buffer);
   ws.send(lsFrame([task("46", { text: "hi" })]));
   ws.send(lsFrame([task("72", { thread_key: 1 }), task("46", { text: "hi" })]));
   ws.send("ping");
-  assert.equal(sent.length, 4, "2 khung bao da xem bi giu lai");
+  assert.equal(sent.length, 3, "2 khung bao da xem bi giu lai");
   assert.deepEqual(events, ["fb-msg", "fb-msg"], "khung lan: gui di, khong phat su kien canh bao");
 });
 
@@ -634,7 +639,8 @@ test("bridge: tam tat -> gui tat ca cong tac an danh = tat (cong cu TikTok giu n
   const b = got.at(-1);
   assert.equal(b.igStory, true);
   assert.equal(b.fbDm, true);
-  assert.equal(b.igDm, false, "tin nhan IG van tat mac dinh");
+  assert.equal(b.igDm, true, "v1.6: tin nhan IG bat mac dinh");
+  assert.equal(b.dmShield, true);
 });
 
 test("background: phim tat Alt+Shift+A dao tam tat, bieu tuong hien TAT, bo chan theo doi theo cong tac (tat khi tam tat)", () => {

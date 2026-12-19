@@ -113,8 +113,9 @@ test("hook: WebSocket.send gui khung MQTT da sua (cung kieu ArrayBuffer / Uint8A
   vm.runInNewContext(HOOK, { window, document, navigator: {}, location: { hostname: FB }, CustomEvent, Response, Request, URLSearchParams, FormData, TextDecoder, TextEncoder, ArrayBuffer, Uint8Array, WeakMap, JSON, Promise, WebSocket, setTimeout, setInterval, clearInterval });
   const ws = new WebSocket();
   const mixed = mqtt([SEEN21(1), MSG46(2)]);
+  document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ fbDm: false }) }));
   ws.send(mixed);
-  assert.equal(sent.at(-1), mixed, "mac dinh tat -> gui nguyen");
+  assert.equal(sent.at(-1), mixed, "tat cong tac -> gui nguyen");
   document.dispatchEvent(new CustomEvent("tdandanh:config", { detail: JSON.stringify({ fbDm: true }) }));
   ws.send(mixed.slice().buffer);
   const r = rules();
@@ -229,22 +230,41 @@ test("background: tai video Threads chi tu trang Threads + may chu Meta, luu Thr
   assert.equal(calls.length, 1);
   // Zalo: khoi dong -> dat luat theo cai dat
   const last = () => plain(session.at(-1));
-  assert.deepEqual(last().removeRuleIds, [9101, 9102]);
-  assert.deepEqual(last().addRules.map((x) => x.condition.urlFilter), ["||chat.zalo.me/*/seen"]);
+  assert.deepEqual(last().removeRuleIds, [9101, 9103, 9104, 9105, 9102, 9106, 9107, 9108, 9109, 9110, 9111, 9112, 9113, 9114]);
+  assert.deepEqual(last().addRules.map((x) => x.condition.urlFilter), [
+    "||chat.zalo.me/api/message/seenv2", "||chat.zalo.me/api/group/seenv2", "||zaloapp.com/api/message/seenv2", "||zaloapp.com/api/group/seenv2",
+  ], "dung duong dan API that cua Zalo Web (seenv2), ca tin nhan 1-1 lan nhom");
   assert.deepEqual(last().addRules[0].action, { type: "block" });
   assert.deepEqual(last().addRules[0].condition.initiatorDomains, ["chat.zalo.me"], "chi yeu cau do chinh Zalo Web gui");
   store.zaloTyping = true;
   onChanged({ zaloTyping: { newValue: true } }, "sync");
-  assert.deepEqual(last().addRules.map((x) => x.id), [9101, 9102]);
+  assert.deepEqual(last().addRules.map((x) => x.id), [9101, 9103, 9104, 9105, 9102, 9106, 9107, 9108]);
+  assert.ok(last().addRules.every((x) => x.condition.resourceTypes.includes("xmlhttprequest")));
   store.paused = true;
   onChanged({ paused: { newValue: true } }, "sync");
   assert.deepEqual(last().addRules, [], "tam tat -> khong chan");
 });
 
-test("manifest v1.5: quyen Zalo la TUY CHON, social.js chi tren IG / FB / Threads, khong them quyen bat buoc", () => {
+test("background v1.6: Zalo mac dinh BAT da xem + dang soan (cai dat trong), 'da nhan' tuy chon", () => {
+  const session = [];
+  const chrome = {
+    runtime: { onMessage: { addListener() {} }, lastError: undefined },
+    downloads: { download() {}, onChanged: { addListener() {} } },
+    tabs: { sendMessage() {} },
+    declarativeNetRequest: { updateSessionRules: (o, cb) => { session.push(o); cb && cb(); } },
+    storage: { sync: { get: (d, cb) => cb({ ...d }) }, onChanged: { addListener() {} } },
+  };
+  vm.runInNewContext(BG, { chrome, setTimeout, clearTimeout, Date });
+  const urls = plain(session.at(-1)).addRules.map((x) => x.condition.urlFilter);
+  assert.ok(urls.includes("||chat.zalo.me/api/message/seenv2"));
+  assert.ok(urls.includes("||chat.zalo.me/api/group/typing"));
+  assert.ok(!urls.some((u) => /delivered/.test(u)), "da nhan: tat san");
+});
+
+test("manifest v1.6: Zalo chan bang declarativeNetRequest (khong xin quyen doc trang Zalo), social.js chi tren IG / FB / Threads", () => {
   const m = JSON.parse(read("manifest.json"));
-  assert.deepEqual(m.optional_host_permissions, ["https://*.zalo.me/*"]);
-  assert.deepEqual(m.permissions, ["storage", "downloads", "declarativeNetRequestWithHostAccess"]);
+  assert.equal(m.optional_host_permissions, undefined, "khong can quyen tuy chon nao");
+  assert.deepEqual(m.permissions, ["storage", "downloads", "declarativeNetRequest", "declarativeNetRequestWithHostAccess"]);
   assert.ok(!m.host_permissions.some((h) => /zalo|threads/.test(h)), "khong xin quyen may chu moi luc cai");
   const s = m.content_scripts.find((c) => c.js.includes("social.js"));
   assert.deepEqual(s.matches, ["https://*.instagram.com/*", "https://*.facebook.com/*", "https://*.threads.com/*", "https://*.threads.net/*"]);
@@ -253,11 +273,15 @@ test("manifest v1.5: quyen Zalo la TUY CHON, social.js chi tren IG / FB / Thread
   // popup: cong tac moi tat mac dinh, moi khoa co o; bridge chuyen khoa Facebook cho hook
   const js = read("popup.js");
   const html = read("popup.html");
-  for (const k of ["fbReceiptsOff", "fbNoAds", "fbNoSuggest", "fbNoRefresh", "igRightClick", "zoomImg", "thDownload", "zaloSeen", "zaloTyping"]) {
+  for (const k of ["fbReceiptsOff", "fbNoAds", "fbNoSuggest", "fbNoRefresh", "igRightClick", "zoomImg", "thDownload", "zaloDelivered"]) {
     assert.match(js, new RegExp(`${k}: false`), `${k} tat mac dinh`);
     assert.match(html, new RegExp(`id="${k}"`), `thieu o ${k}`);
   }
-  assert.match(js, /chrome\.permissions\.request/, "xin quyen Zalo khi bat");
+  for (const k of ["igDm", "fbDm", "dmShield", "zaloSeen", "zaloTyping"]) {
+    assert.match(js, new RegExp(`${k}: true`), `v1.6: ${k} bat mac dinh`);
+    assert.match(html, new RegExp(`id="${k}"`), `thieu o ${k}`);
+  }
+  assert.doesNotMatch(js, /chrome\.permissions\.request/, "khong con hop thoai xin quyen Zalo");
   const bridge = read("bridge.js");
   assert.match(bridge, /"fbReceiptsOff"\]/, "tat 'Da xem' goc thuoc nhom an danh (Tam tat -> khong ap dung)");
   for (const k of ["fbNoAds", "fbNoSuggest", "fbNoRefresh"]) assert.match(bridge, new RegExp(`"${k}"`));
