@@ -207,7 +207,9 @@ test("worker: doan mo dau va fetch / XHR trong worker roi importScripts dung fil
   assert.equal(r.wrapWorkerUrl("https://static.cdninstagram.com/w.js", "https://www.instagram.com/"), null);
   assert.equal(r.wrapWorkerUrl("/w.js", "https://www.instagram.com/", { type: "module" }), null);
   assert.equal(r.wrapWorkerUrl("blob:https://www.instagram.com/1", "https://www.instagram.com/"), null);
-  assert.equal(r.workerPrelude("https://www.instagram.com/w.js", { dm: false, story: false }), "importScripts(\"https://www.instagram.com/w.js\");");
+  const bare = r.workerPrelude("https://www.instagram.com/w.js", { dm: false, story: false });
+  assert.ok(bare.endsWith("importScripts(\"https://www.instagram.com/w.js\");"));
+  assert.doesNotMatch(bare, /FAKE/, "tat ca cong tac -> chi sua duong dan, khong chan gi");
   const calls = [];
   class XHR extends EventTarget {
     open() {}
@@ -215,7 +217,7 @@ test("worker: doan mo dau va fetch / XHR trong worker roi importScripts dung fil
     send() { calls.push("xhr"); }
   }
   const ctx = {
-    Request, Response, URLSearchParams, FormData, TextDecoder, ArrayBuffer, Promise, setTimeout, Event, decodeURIComponent, WeakMap, XMLHttpRequest: XHR,
+    Request, Response, URL, URLSearchParams, FormData, TextDecoder, ArrayBuffer, Promise, setTimeout, Event, decodeURIComponent, WeakMap, XMLHttpRequest: XHR,
     importScripts: (u) => calls.push("import " + u),
     fetch: (u) => { calls.push("net " + u); return Promise.resolve(new Response("real")); },
   };
@@ -233,6 +235,14 @@ test("worker: doan mo dau va fetch / XHR trong worker roi importScripts dung fil
   x.setRequestHeader("X-FB-Friendly-Name", "useIGDMarkThreadAsReadMutation");
   x.send("doc_id=1");
   assert.deepEqual(calls.slice(1), ["net https://www.instagram.com/api/graphql"], "chi tin nhan thuong len mang");
+  // worker blob: duong dan tuong doi trong ma goc -> doi ve dia chi file goc (khong thi "Failed to parse URL")
+  await ctx.fetch("/api/graphql?w=sync", { method: "POST", body: "fb_api_req_friendly_name=IGDThreadListQuery" });
+  assert.equal(calls.at(-1), "net https://www.instagram.com/api/graphql?w=sync");
+  const req = new ctx.Request("/api/x", { method: "POST", body: "a=1" });
+  assert.equal(req.url, "https://www.instagram.com/api/x");
+  assert.ok(req instanceof Request);
+  ctx.importScripts("/static/b.js");
+  assert.equal(calls.at(-1), "import https://www.instagram.com/static/b.js");
 });
 
 test("hook: boc Worker / SharedWorker cung nguon tren Instagram, loi blob (CSP) -> worker goc", () => {

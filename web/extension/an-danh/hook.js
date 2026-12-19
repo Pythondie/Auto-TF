@@ -503,14 +503,27 @@
     "[A-Za-z0-9]*Typing(?:Indicator)?[A-Za-z0-9]*Mutation|mark_?(?:thread_?)?(?:seen|read)\\b|read_?receipt|/direct_v2/[^?]*/seen)";
   var WORKER_STORY = "(?:(?:Stor(?:y|ies)|Reel)[A-Za-z0-9_]*Seen[A-Za-z0-9_]*Mutation|viewSeenAt|stor(?:y|ies)UpdateSeenState|/api/v1/(?:stories/reel|media)/seen)";
 
-  /** Đoạn mở đầu chạy TRONG worker (chuỗi mã nguồn, hàm thuần – có kiểm thử). flags: { dm, story }. */
+  /**
+   * Đoạn mở đầu chạy TRONG worker (chuỗi mã nguồn, hàm thuần – có kiểm thử). flags: { dm, story }.
+   * Worker tạo từ blob có địa chỉ gốc là blob: -> đường dẫn tương đối ("/api/graphql") trong mã gốc sẽ hỏng. Đoạn mở đầu
+   * luôn đổi đường dẫn tương đối của fetch / Request / XHR / importScripts / WebSocket / EventSource về đúng địa chỉ file gốc.
+   */
   function workerPrelude(scriptUrl, flags) {
     var pats = [];
     if (flags && flags.dm) pats.push(WORKER_SEEN);
     if (flags && flags.story) pats.push(WORKER_STORY);
+    var base = "(function(){try{var B=" + JSON.stringify(String(scriptUrl)) + ";" +
+      "var abs=function(u){try{return typeof u==='string'?new URL(u,B).href:u}catch(e){return u}};" +
+      "var R=self.Request;if(typeof R==='function'){var R2=function(i,o){return arguments.length>1?new R(abs(i),o):new R(abs(i))};R2.prototype=R.prototype;self.Request=R2}" +
+      "var I=self.importScripts;if(typeof I==='function')self.importScripts=function(){return I.apply(self,Array.prototype.map.call(arguments,abs))};" +
+      "['WebSocket','EventSource'].forEach(function(k){var C=self[k];if(typeof C!=='function')return;var C2=function(u,o){return arguments.length>1?new C(abs(u),o):new C(abs(u))};C2.prototype=C.prototype;" +
+      "for(var x in C)try{C2[x]=C[x]}catch(e){}['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(n){if(n in C)try{C2[n]=C[n]}catch(e){}});self[k]=C2});" +
+      "var F0=self.fetch;if(typeof F0==='function')self.fetch=function(i,o){return arguments.length>1?F0.call(self,abs(i),o):F0.call(self,abs(i))};" +
+      "var X0=self.XMLHttpRequest&&self.XMLHttpRequest.prototype;if(X0){var O0=X0.open;X0.open=function(m,u){var a=Array.prototype.slice.call(arguments);a[1]=abs(u);return O0.apply(this,a)}}" +
+      "}catch(e){}})();";
     var head = "importScripts(" + JSON.stringify(String(scriptUrl)) + ");";
-    if (!pats.length) return head;
-    return "(function(){try{" +
+    if (!pats.length) return base + head;
+    return base + "(function(){try{" +
       "var re=new RegExp(" + JSON.stringify(pats.join("|")) + ",'i');" +
       "var FAKE='{\"data\":{},\"status\":\"ok\"}';" +
       "var txt=function(b){try{if(b==null)return'';if(typeof b==='string')return b.slice(0,65536);" +
