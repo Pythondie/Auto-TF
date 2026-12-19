@@ -77,7 +77,7 @@ Vào tab **Actions**, mở workflow **Store assets (Diejj134)**, bấm **Run wor
 Lỗi này nghĩa là máy chủ đóng gói Windows của PWABuilder đang hỏng hoặc đang khởi động, không phải lỗi của web. Trang pwabuilder.com bỏ cuộc ngay. Có thể đóng gói bằng workflow thay thế:
 
 1. GitHub → **Actions** → **Microsoft Store package (PWABuilder)** → **Run workflow**.
-2. Chọn app (`tarot` hoặc `diejj134`). Điền 3 ô lấy từ Partner Center → app → **Product identity**:
+2. Chọn app (`tarot` hoặc `diejj134`). Ô `app_name` điền **đúng y hệt** tên đã đặt chỗ trong Partner Center (ví dụ `TAROT: why so serious`), sai một ký tự là Partner Center từ chối gói. Điền 3 ô lấy từ Partner Center → app → **Product identity**:
    - `Package/Identity/Name`
    - `Package/Identity/Publisher` (dạng `CN=...`)
    - `Package/Properties/PublisherDisplayName`
