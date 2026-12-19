@@ -65,6 +65,7 @@ Vào tab **Actions**, mở workflow **Store assets (Diejj134)**, bấm **Run wor
 ## Kỹ thuật
 
 - **Android:** `android-store/` là Trusted Web Activity, dùng thư viện `androidbrowserhelper` 2.8.0 của Google (Bubblewrap cũng dùng thư viện này). App không có code riêng và không xin quyền nào.
+- **assetlinks.json:** hiện có SHA-256 của upload key (`FB:0A:7B:…:A6:5D`), nên file APK cài thử chạy toàn màn hình. Khi đã lên Google Play, phải thêm SHA-256 của *khoá ký ứng dụng* do Play cấp.
 - **Workflow:** `.github/workflows/android-store.yml` build và ký upload key (`KEY_PURPOSE=play-upload` trong `android/tools/keygen.py`), rồi in SHA-256 upload key ra Summary.
 - **Microsoft Store:** trang `/ung-dung` (noindex) trỏ tới `/store.webmanifest`, có `start_url /?ch=store` và các shortcut đều kèm `ch=store`.
 - **Nhận biết chế độ app:** dựa vào `?ch=store` hoặc referrer `android-app://vn.diejj134.app`, lưu vào `sessionStorage`. Script trong `<head>` gắn `data-ch="store"` trước khi vẽ trang. CSS ẩn ngay từ khung hình đầu, còn `StoreGuard` chặn các lối vào còn sót. Hàm `api()` chặn mọi lệnh gọi AI.
