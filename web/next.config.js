@@ -106,6 +106,16 @@ const nextConfig = {
         ],
       },
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+      // Icon + manifest PWA: cho trang / cong cu khac goc doc duoc (PWABuilder, Partner Center, xem truoc cua cua hang).
+      // Mac dinh CORP same-origin (o tren) chan <img> / fetch khac goc -> PWABuilder hien icon mac dinh thay icon that.
+      // File tinh cong khai, khong cookie / du lieu rieng -> cross-origin + CORS * an toan. (Khai bao SAU -> ghi de.)
+      {
+        source: "/:file(icons/[A-Za-z0-9._-]+\\.png|screenshots/[A-Za-z0-9._-]+\\.webp|manifest\\.webmanifest|store\\.webmanifest|tarot\\.webmanifest)",
+        headers: [
+          { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
       // Font tu host (ten file khong hash -> 30 ngay + SWR thay vi immutable)
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Texture hinh nen vu tru (Trai Dat NASA Blue / Black Marble) - doi noi dung thi doi ten file

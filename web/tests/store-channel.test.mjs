@@ -224,3 +224,33 @@ test("android-store: moi @mipmap / @color / @string tham chieu trong res + manif
     assert.ok(perSet.main[type].has(name), `thieu ${r} trong src/main/res`);
   }
 });
+
+test("next.config: icon + manifest PWA cho phep khac goc (PWABuilder), trang van CORP same-origin", async () => {
+  const { createRequire } = await import("node:module");
+  const cfg = createRequire(import.meta.url)("../next.config.js");
+  const rules = await cfg.headers();
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp");
+  const cross = rules.find((r) => r.headers.some((h) => h.key === "Cross-Origin-Resource-Policy" && h.value === "cross-origin"));
+  assert.ok(cross, "co luat CORP cross-origin");
+  assert.ok(cross.headers.some((h) => h.key === "Access-Control-Allow-Origin" && h.value === "*"));
+  // khai bao sau luat chung "/:path*" (Next: luat sau ghi de cung khoa)
+  assert.ok(rules.indexOf(cross) > rules.findIndex((r) => r.source === "/:path*"));
+  const re = pathToRegexp(cross.source);
+  for (const ok of ["/icons/tarot-512.png", "/icons/icon-192.png", "/screenshots/tarot-1.webp", "/tarot.webmanifest", "/store.webmanifest", "/manifest.webmanifest"]) assert.ok(re.test(ok), ok);
+  for (const no of ["/", "/tarot", "/api/tarot", "/icons/../x", "/tarot.webmanifest.js", "/x/tarot.webmanifest"]) assert.equal(re.test(no), false, no);
+});
+
+test("manifest cua hang: screenshots tro toi file co that, dung kich thuoc khai bao", async () => {
+  for (const f of ["tarot.webmanifest", "store.webmanifest"]) {
+    const m = JSON.parse(readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8"));
+    assert.ok(m.screenshots?.some((s) => s.form_factor === "narrow"), `${f}: co anh doc`);
+    for (const s of m.screenshots) {
+      const buf = readFileSync(new URL(`../public${s.src}`, import.meta.url));
+      assert.equal(buf.toString("ascii", 8, 12), "WEBP", s.src);
+      // VP8 (lossy): rong / cao 14 bit tai byte 26..29
+      const [w, h] = [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+      assert.equal(`${w}x${h}`, s.sizes, s.src);
+      assert.ok(s.label?.length > 3);
+    }
+  }
+});
