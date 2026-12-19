@@ -72,6 +72,19 @@ Vào tab **Actions**, mở workflow **Store assets (Diejj134)**, bấm **Run wor
 | `feature-graphic.png` (1024×500) | Google Play: hình ảnh nổi bật |
 | `icon-512.png` | Google Play: biểu tượng ứng dụng |
 
+### Khi PWABuilder báo "Failed to fetch"
+
+Lỗi này nghĩa là máy chủ đóng gói Windows của PWABuilder đang hỏng hoặc đang khởi động, không phải lỗi của web. Trang pwabuilder.com bỏ cuộc ngay. Có thể đóng gói bằng workflow thay thế:
+
+1. GitHub → **Actions** → **Microsoft Store package (PWABuilder)** → **Run workflow**.
+2. Chọn app (`tarot` hoặc `diejj134`). Điền 3 ô lấy từ Partner Center → app → **Product identity**:
+   - `Package/Identity/Name`
+   - `Package/Identity/Publisher` (dạng `CN=...`)
+   - `Package/Properties/PublisherDisplayName`
+   Để trống cả 3 ô thì ra **gói thử**: cài thử được trên Windows nhưng không nộp lên Store được.
+3. Workflow tự thử lại mỗi phút, tối đa 30 phút (đổi được ở ô `wait_min`). Xong thì tải file zip ở **Artifacts** và nộp file `.msixbundle` trong đó lên Partner Center.
+4. Mỗi lần nộp bản mới thì tăng ô `version` (ví dụ 1.0.1 → 1.0.2).
+
 ## 4. App Tarot Ơi
 
 Tên, mô tả, từ khoá và lý do chọn tên: `docs/store/tarot-oi.md`.

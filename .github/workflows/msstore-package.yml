@@ -1,0 +1,80 @@
+name: Microsoft Store package (PWABuilder)
+
+# Dong goi Microsoft Store (MSIX) bang dich vu PWABuilder tu may chu, tu doi + thu lai khi dich vu dang khoi dong
+# (trang pwabuilder.com bao "Failed to fetch" va bo cuoc ngay). Chay tay, tai file zip o Artifacts.
+# Bo trong 3 o Partner Center -> goi THU (cai thu tren Windows, khong nop Store duoc).
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App (tarot | diejj134)"
+        type: choice
+        options: [tarot, diejj134]
+        default: tarot
+        required: true
+      package_id:
+        description: "Partner Center > Product identity > Package/Identity/Name (bo trong = goi thu)"
+        required: false
+        default: ""
+      publisher_id:
+        description: "Package/Identity/Publisher (dang CN=...)"
+        required: false
+        default: ""
+      publisher_name:
+        description: "Package/Properties/PublisherDisplayName (vd Diejj134)"
+        required: false
+        default: ""
+      version:
+        description: "Phien ban (moi lan nop phai tang, vd 1.0.1 -> 1.0.2)"
+        required: false
+        default: "1.0.1"
+      wait_min:
+        description: "Doi dich vu PWABuilder toi da (phut)"
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msstore-${{ inputs.app }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # khong de token git trong .git/config
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Dong goi (tu thu lai khi dich vu chua san sang)
+        env:
+          SITE: https://diejj.vercel.app
+          APP: ${{ inputs.app }}
+          PACKAGE_ID: ${{ inputs.package_id }}
+          PUBLISHER_ID: ${{ inputs.publisher_id }}
+          PUBLISHER_NAME: ${{ inputs.publisher_name }}
+          VERSION: ${{ inputs.version }}
+          WAIT_MIN: ${{ inputs.wait_min }}
+          OUT: ${{ github.workspace }}/msstore
+        run: node web/scripts/msstore-package.mjs
+
+      - name: Kiem tra noi dung zip
+        run: |
+          cd msstore
+          for z in *.zip; do
+            echo "== $z"; unzip -l "$z"
+            unzip -l "$z" | grep -qiE '\.msixbundle|\.msix' || { echo "::error::Zip khong co file .msix/.msixbundle"; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msstore-${{ inputs.app }}
+          path: msstore/*.zip
+          retention-days: 30
