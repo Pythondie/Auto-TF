@@ -385,8 +385,11 @@ const flip = () => (Math.random() < 0.5 ? -1 : 1);
  * Moi la trong hang doi duoc 1 canh tay rieng (toi da 10, dien thoai 5) xu ly song song; het tay ranh thi tay xong truoc rut ve
  * roi chui ra lai lay la con lai.
  */
-export default function TarotStage({ reading, flipped, pending, onDealt, onFlip, onDone, onShuffle }) {
+/** gentle: ban nhe (app "Tarot Oi" tren cua hang) - van xao + chia bai nhung KHONG co canh tay / vet cao / mau / lua:
+ *  la tu lat lan luot. Giu chu de than thien + xep hang tuoi thap (IARC) cho cua hang. */
+export default function TarotStage({ reading, flipped, pending, onDealt, onFlip, onDone, onShuffle, gentle = false }) {
   const reduce = useReducedMotion();
+  const calm = reduce || gentle; // khong mau / tay
   const scope = useRef(null);
   const armRefs = useRef([]);
   const liftRefs = useRef([]);
@@ -407,12 +410,12 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
   const [claws, setClaws] = useState({ at: null, marks: {} }); // vet cao theo la: { axis, marks: [{x1,y1,x2,y2}] (%), pull }
   const at = reading?.at;
   const count = reading?.cards.length || 0;
-  const arms = reduce || !reading ? 0 : Math.min(count, MAX_ARMS);
+  const arms = calm || !reading ? 0 : Math.min(count, MAX_ARMS);
   // Pha gan voi lan rut: lan rut moi chua kip xu ly -> coi nhu idle (khong lo bai / khong goi onDealt som)
   const phase = at && stage.at === at ? stage.phase : "idle";
 
   useEffect(() => () => { gen.current += 1; }, []);
-  useEffect(() => { if (!reduce) preloadBurn(); }, [reduce]);
+  useEffect(() => { if (!calm) preloadBurn(); }, [calm]);
   // Moi lan rut moi: huy tay cu, xao ~1.2s -> chia bai. Tai truoc anh mat truoc de lo la hien ngay.
   useEffect(() => {
     if (!at) return undefined;
@@ -531,6 +534,15 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
       todo.forEach((i) => { claimed.current.add(i); cb.current.onFlip(at, i); cb.current.onDone(i); });
       return;
     }
+    if (gentle) {
+      // lat lan luot moi la 0.45s (khong tay); doi lan rut -> gen doi -> bo qua
+      const g0 = gen.current;
+      todo.forEach((i, k) => {
+        claimed.current.add(i);
+        setTimeout(() => { if (g0 === gen.current) { cb.current.onFlip(at, i); cb.current.onDone(i); } }, 250 + k * 450);
+      });
+      return;
+    }
     const g = gen.current;
     const alive = () => g === gen.current;
     const cap = Math.min(arms, armCap(scope.current?.getBoundingClientRect().width || 800));
@@ -578,7 +590,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
       })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chay lai khi hang doi / pha / tay ranh thay doi
-  }, [pending, phase, tick, at, reduce]);
+  }, [pending, phase, tick, at, reduce, gentle]);
 
   return (
     <div
@@ -608,7 +620,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
                   claw={claws.at === at ? claws.marks[i] : undefined}
                   queued={pending.includes(i)}
                   count={count}
-                  reduce={reduce}
+                  reduce={calm}
                   liftRef={liftRef(i)}
                 />
               ))}

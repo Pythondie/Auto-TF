@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="black">#000000</color>
+    <!-- Nen bieu tuong thich ung (adaptive icon) - moi flavor co the ghi de -->
+    <color name="ic_bg">#000000</color>
 </resources>

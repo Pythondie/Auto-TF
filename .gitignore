@@ -16,7 +16,7 @@ shopee_state*.enc
 !web/public/icons/*.png
 !web/app/apple-icon.png
 # Icon app Android ban cua hang (android-store/)
-!android-store/app/src/main/res/mipmap-*/*.png
+!android-store/app/src/*/res/mipmap-*/*.png
 
 # Bao cao do hieu nang / benchmark / anh chup kiem thu: tao tam, KHONG commit
 docs/audit/

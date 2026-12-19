@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- = mau vien anh bieu tuong Tarot Oi (web/public/icons/tarot-512.png) -->
+    <color name="ic_bg">#090317</color>
+</resources>
