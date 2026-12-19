@@ -17,6 +17,10 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    {"src": "/screenshots/store-1.webp", "sizes": "720x1280", "type": "image/webp", "form_factor": "narrow", "label": "Sảnh tiện ích hằng ngày"},
+    {"src": "/screenshots/store-2.webp", "sizes": "720x1280", "type": "image/webp", "form_factor": "narrow", "label": "Tarot và ngày tốt"}
+  ],
   "shortcuts": [
     { "name": "Giá vàng", "url": "/?app=tienich&tab=vang&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Tỷ giá", "url": "/?app=tienich&tab=tygia&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },

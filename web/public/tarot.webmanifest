@@ -17,6 +17,11 @@
     { "src": "/icons/tarot-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/tarot-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    {"src": "/screenshots/tarot-1.webp", "sizes": "720x1280", "type": "image/webp", "form_factor": "narrow", "label": "Lá bài hôm nay và trải bài"},
+    {"src": "/screenshots/tarot-2.webp", "sizes": "720x1280", "type": "image/webp", "form_factor": "narrow", "label": "Trải bài tình yêu 3 lá"},
+    {"src": "/screenshots/tarot-wide.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Trải bài và giải nghĩa từng lá"}
+  ],
   "shortcuts": [
     { "name": "Lá bài hôm nay", "url": "/tarot?ch=tarot#rut-bai", "icons": [{ "src": "/icons/tarot-192.png", "sizes": "192x192" }] },
     { "name": "Ý nghĩa 78 lá", "url": "/tarot?ch=tarot#y-nghia", "icons": [{ "src": "/icons/tarot-192.png", "sizes": "192x192" }] }
