@@ -33,7 +33,7 @@ export function bestIcon(icons = []) {
 }
 
 /** Tao body request cho /msix/generatezip. Nem loi tieng Viet neu thong so sai. */
-export function buildOptions({ site, app, manifest, packageId, publisherId, publisherName, version, classicVersion }) {
+export function buildOptions({ site, app, manifest, packageId, publisherId, publisherName, version, classicVersion, displayName }) {
   const cfg = APPS[app];
   if (!cfg) throw new Error(`APP khong hop le: ${app} (${Object.keys(APPS).join(" | ")})`);
   const base = String(site || "").replace(/\/+$/, "");
@@ -51,12 +51,15 @@ export function buildOptions({ site, app, manifest, packageId, publisherId, publ
   if (!VERSION_RE.test(ver) || !VERSION_RE.test(classic)) throw new Error("VERSION dang 1.0.1 (so cuoi neu co 4 so phai la 0)");
   const url = base + cfg.url;
   const manifestUrl = base + cfg.manifest;
+  // Ten app trong goi PHAI trung khop ten da dat cho (reserve) trong Partner Center, neu khong Partner Center tu choi goi
+  const name = String(displayName || manifest.short_name || manifest.name || "").trim();
+  if (!name || name.length >= 256) throw new Error("APP_NAME phai co 1-255 ky tu");
   const icon = bestIcon(manifest.icons);
   if (!icon) throw new Error("Manifest khong co icon");
   return {
     test,
     options: {
-      name: manifest.short_name || manifest.name,
+      name,
       packageId: pkg,
       url,
       version: ver,
@@ -96,6 +99,7 @@ async function main() {
     publisherName: (process.env.PUBLISHER_NAME || "").trim(),
     version: (process.env.VERSION || "").trim(),
     classicVersion: (process.env.CLASSIC_VERSION || "").trim(),
+    displayName: (process.env.APP_NAME || "").trim(),
   });
   console.log(`${test ? "GOI THU (khong nop Store duoc)" : "GOI THAT cho Partner Center"}: ${options.name} | ${options.packageId} | ${options.url}`);
 

@@ -12,6 +12,10 @@ on:
         options: [tarot, diejj134]
         default: tarot
         required: true
+      app_name:
+        description: "Ten app = DUNG ten da dat cho trong Partner Center (bo trong = ten trong manifest)"
+        required: false
+        default: ""
       package_id:
         description: "Partner Center > Product identity > Package/Identity/Name (bo trong = goi thu)"
         required: false
@@ -57,6 +61,7 @@ jobs:
         env:
           SITE: https://diejj.vercel.app
           APP: ${{ inputs.app }}
+          APP_NAME: ${{ inputs.app_name }}
           PACKAGE_ID: ${{ inputs.package_id }}
           PUBLISHER_ID: ${{ inputs.publisher_id }}
           PUBLISHER_NAME: ${{ inputs.publisher_name }}

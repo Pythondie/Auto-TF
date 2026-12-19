@@ -27,6 +27,9 @@ test("goi that: dung 3 gia tri Partner Center; thieu / sai -> loi", () => {
   assert.equal(ok.options.publisher.commonName, "CN=ABCD1234-5678-90EF-ABCD-1234567890AB");
   assert.equal(ok.options.version, "1.0.2");
   assert.equal(ok.options.url, `${site}/?ch=store`);
+  const named = buildOptions({ site, app: "tarot", manifest: manifest("tarot.webmanifest"), displayName: " TAROT: why so serious " });
+  assert.equal(named.options.name, "TAROT: why so serious");
+  assert.throws(() => buildOptions({ site, app: "tarot", manifest: m, displayName: "x".repeat(256) }), /APP_NAME/);
   assert.throws(() => buildOptions({ site, app: "diejj134", manifest: m, packageId: "12345Diejj134.Diejj134" }), /3 gia tri/);
   assert.throws(() => buildOptions({ site, app: "diejj134", manifest: m, packageId: "x y", publisherId: "CN=abc", publisherName: "D" }), /PACKAGE_ID/);
   assert.throws(() => buildOptions({ site, app: "diejj134", manifest: m, packageId: "A.B.C", publisherId: "abc", publisherName: "D" }), /CN=/);
