@@ -30,12 +30,14 @@ export default function PrivacyPage() {
       ),
     },
     {
-      id: "ung-dung", title: "Ứng dụng Diejj134",
+      id: "ung-dung", title: "Ứng dụng Diejj134 và Tarot Ơi",
       body: (
         <Bullets items={[
           "Ứng dụng Diejj134 (Google Play, Microsoft Store) mở chính website này trong trình duyệt của máy, chỉ gồm các tiện ích hằng ngày, và tuân theo toàn bộ chính sách này.",
-          <>Ứng dụng <B>không xin quyền</B> truy cập danh bạ, vị trí, ảnh, micro hay camera; không có tài khoản, không có tính năng AI và không có quảng cáo theo dõi.</>,
+          <>Ứng dụng <B>không xin quyền</B> truy cập danh bạ, vị trí, ảnh, micro hay camera; không có tài khoản và không có quảng cáo theo dõi. Bản Diejj134 không có tính năng AI.</>,
           "Ghi chú, việc cần làm, nhật ký nằm trên thiết bị của bạn; gỡ ứng dụng hoặc xoá dữ liệu trình duyệt là xoá hết.",
+          <>Ứng dụng <B>Tarot Ơi</B> (cùng nhà phát triển) chỉ gồm trang Tarot. Lá bài được rút ngay trên máy; lịch sử rút bài và “Lá bài hôm nay” lưu trên thiết bị. Chỉ khi bạn bấm “Luận giải bằng AI”, câu hỏi và tên các lá mới được gửi tới nhà cung cấp AI để tạo lời luận giải – không kèm ngày sinh hay danh tính, không lưu lại.</>,
+          <>Nội dung do AI tạo có nút <B>Báo cáo nội dung</B>: báo cáo gồm lý do, ghi chú (nếu có) và đoạn nội dung bị báo cáo, được gửi cho quản trị viên để xem xét – không kèm địa chỉ IP hay thông tin nhận dạng.</>,
         ]} />
       ),
     },

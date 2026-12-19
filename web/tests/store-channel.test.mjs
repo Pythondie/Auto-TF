@@ -83,7 +83,7 @@ test("script <head>: referrer TWA, phien da danh dau; trang / app bi an -> ve sa
 test("CSS: chi ap dung khi html[data-ch=store]; phu moi trang, ung dung, [data-store-hide]", () => {
   const css = ch.STORE_HIDE_CSS;
   assert.ok(css.startsWith('html[data-ch="store"] :is('));
-  assert.ok(css.endsWith(`html:not([data-ch="store"]) [data-store-only]{display:none!important}`));
+  assert.ok(css.includes(`html:not([data-ch="store"]) [data-store-only]{display:none!important}`));
   assert.ok(css.includes("[data-store-hide]"));
   for (const p of ch.STORE_HIDDEN_PATHS) assert.ok(css.includes(`a[href="${p}"]`) && css.includes(`a[href^="${p}/"]`), p);
   for (const id of ch.STORE_HIDDEN_APPS) assert.ok(css.includes(`a[href$="app=${id}"]`) && css.includes(`desktop-icon-${id}`), id);
@@ -103,6 +103,7 @@ test("store.webmanifest: start_url / shortcut deu mang ?ch=store, id rieng, icon
 
 test("app Android (TWA): dung ten goi, dia chi khoi dong ?ch=store, khong xin quyen", () => {
   const gradle = readFileSync(new URL("../../android-store/app/build.gradle", import.meta.url), "utf8");
+  for (const c of Object.values(ch.CHANNELS)) assert.ok(gradle.includes(`applicationId "${c.package}"`), c.package);
   const strings = readFileSync(new URL("../../android-store/app/src/main/res/values/strings.xml", import.meta.url), "utf8");
   const manifest = readFileSync(new URL("../../android-store/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
   assert.ok(gradle.includes(`applicationId "${ch.STORE_PACKAGE}"`));
@@ -116,7 +117,110 @@ test("assetlinks.json: JSON hop le; moi muc tro dung goi + van tay SHA-256", () 
   for (const s of list) {
     assert.deepEqual(s.relation, ["delegate_permission/common.handle_all_urls"]);
     assert.equal(s.target.namespace, "android_app");
-    assert.equal(s.target.package_name, ch.STORE_PACKAGE);
+    assert.ok(Object.values(ch.CHANNELS).some((c) => c.package === s.target.package_name), s.target.package_name);
     for (const f of s.target.sha256_cert_fingerprints) assert.match(f, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  }
+});
+
+// ------------------------------------------------------------------ App "Tarot Oi" (kenh ?ch=tarot)
+test("tarot: danh sach cho phep - trang ton tai, tien to dung ranh gioi", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const p of ch.TAROT_ALLOWED_PATHS) assert.ok(existsSync(new URL(`../app${p}/page.js`, import.meta.url)), p);
+  assert.equal(ch.isTarotAllowedPath("/tarot"), true);
+  assert.equal(ch.isTarotAllowedPath("/dieu-khoan"), true);
+  assert.equal(ch.isTarotAllowedPath("/"), false);
+  assert.equal(ch.isTarotAllowedPath("/tarotx"), false);
+  assert.equal(ch.isTarotAllowedPath("/gia-vang"), false);
+  assert.equal(ch.TAROT_START_URL, "/tarot?ch=tarot");
+});
+
+test("tarot: isTarotBlockedHref - neo / query cung trang khong chan; trang khac, ?app= chan; origin khac bo qua", () => {
+  const base = "https://diejj.vercel.app/tarot?ch=tarot";
+  assert.equal(ch.isTarotBlockedHref("#y-nghia", base), false);
+  assert.equal(ch.isTarotBlockedHref("/tarot#rut-bai", base), false);
+  assert.equal(ch.isTarotBlockedHref("/chinh-sach-bao-mat", base), false);
+  assert.equal(ch.isTarotBlockedHref("/", base), true);
+  assert.equal(ch.isTarotBlockedHref("/?app=huyenhoc", base), true);
+  assert.equal(ch.isTarotBlockedHref("/tai-khoan", base), true);
+  assert.equal(ch.isTarotBlockedHref("https://diejj.vercel.app/an-danh", base), true);
+  assert.equal(ch.isTarotBlockedHref("https://example.com/", base), false);
+});
+
+test("tarot: script <head> - ?ch=tarot / referrer TWA danh dau phien; trang ngoai danh sach -> ve /tarot", () => {
+  const a = runScript({ search: "?ch=tarot", pathname: "/tarot" });
+  assert.equal(a.attrs["data-ch"], "tarot");
+  assert.equal(a.store[ch.STORE_SESSION_KEY], "tarot");
+  assert.deepEqual(a.replaced, []);
+  assert.equal(runScript({ referrer: `android-app://${ch.TAROT_PACKAGE}`, pathname: "/tarot" }).attrs["data-ch"], "tarot");
+  // goi khac ten nhung chung tien to -> khong nhan
+  assert.equal(runScript({ referrer: `android-app://${ch.TAROT_PACKAGE}x/` }).attrs["data-ch"], undefined);
+  const s = { [ch.STORE_SESSION_KEY]: "tarot" };
+  assert.deepEqual(runScript({ pathname: "/", session: s }).replaced, ["/tarot"]);
+  assert.deepEqual(runScript({ pathname: "/gia-vang", session: s }).replaced, ["/tarot"]);
+  assert.deepEqual(runScript({ pathname: "/dieu-khoan", session: s }).replaced, []);
+  // Chuyen kenh bang ?ch= ro rang
+  assert.equal(runScript({ search: "?ch=store", session: s }).attrs["data-ch"], "store");
+  // Gia tri la -> khong doi phien
+  assert.equal(runScript({ search: "?ch=abc", session: s }).store[ch.STORE_SESSION_KEY], "tarot");
+});
+
+test("tarot: CSS an lien ket noi bo ngoai danh sach, chua lai trang cho phep + [data-ch-only]", () => {
+  const css = ch.STORE_HIDE_CSS;
+  assert.ok(css.includes('html[data-ch="tarot"] :is([data-ch-hide~="tarot"],a[href^="/"]:not('));
+  for (const p of ch.TAROT_ALLOWED_PATHS) assert.ok(css.includes(`[href="${p}"]`) && css.includes(`[href^="${p}#"]`), p);
+  assert.ok(css.includes('html:not([data-ch="tarot"]) [data-ch-only="tarot"]{display:none!important}'));
+  assert.ok(!/[<>]/.test(css));
+});
+
+test("tarot.webmanifest + app Android flavor tarot: start_url, ten, icon co san", async () => {
+  const { existsSync } = await import("node:fs");
+  const m = JSON.parse(readFileSync(new URL("../public/tarot.webmanifest", import.meta.url), "utf8"));
+  assert.equal(m.start_url, ch.TAROT_START_URL);
+  assert.equal(m.short_name, "Tarot Ơi");
+  assert.ok(m.name.length <= 30, "ten <= 30 ky tu (gioi han tieu de Google Play)");
+  for (const i of m.icons) assert.ok(existsSync(new URL(`../public${i.src}`, import.meta.url)), i.src);
+  for (const s of m.shortcuts) assert.ok(s.url.startsWith(ch.TAROT_START_URL), s.name);
+  const strings = readFileSync(new URL("../../android-store/app/src/tarot/res/values/strings.xml", import.meta.url), "utf8");
+  assert.ok(strings.includes(`https://diejj.vercel.app${ch.TAROT_START_URL}`));
+  assert.ok(strings.includes("<string name=\"app_name\">Tarot Ơi</string>"));
+  for (const d of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
+    for (const f of ["ic_launcher.png", "ic_launcher_foreground.png"]) {
+      assert.ok(existsSync(new URL(`../../android-store/app/src/tarot/res/mipmap-${d}/${f}`, import.meta.url)), `${d}/${f}`);
+    }
+  }
+  const page = readFileSync(new URL("../app/tarot/page.js", import.meta.url), "utf8");
+  assert.ok(page.includes('manifest: "/tarot.webmanifest"'));
+});
+
+test("android-store: moi @mipmap / @color / @string tham chieu trong res + manifest deu co (main hoac moi flavor)", async () => {
+  const { readdirSync, existsSync } = await import("node:fs");
+  const root = new URL("../../android-store/app/src/", import.meta.url);
+  const sets = readdirSync(root);
+  const xml = [];
+  const names = { mipmap: new Set(), color: new Set(), string: new Set() };
+  const perSet = {};
+  for (const set of sets) {
+    const res = new URL(`${set}/res/`, root);
+    perSet[set] = { mipmap: new Set(), color: new Set(), string: new Set() };
+    if (existsSync(new URL(`${set}/AndroidManifest.xml`, root))) xml.push(readFileSync(new URL(`${set}/AndroidManifest.xml`, root), "utf8"));
+    if (!existsSync(res)) continue;
+    for (const dir of readdirSync(res)) {
+      for (const f of readdirSync(new URL(`${dir}/`, res))) {
+        const text = f.endsWith(".xml") ? readFileSync(new URL(`${dir}/${f}`, res), "utf8") : "";
+        if (dir.startsWith("mipmap")) perSet[set].mipmap.add(f.replace(/\.(png|xml|webp)$/, ""));
+        if (dir.startsWith("values")) {
+          for (const m of text.matchAll(/<(color|string) name="([a-z_]+)"/g)) perSet[set][m[1]].add(m[2]);
+        }
+        if (text) xml.push(text);
+      }
+    }
+  }
+  for (const k of Object.keys(names)) for (const set of sets) for (const n of perSet[set][k]) names[k].add(n);
+  const refs = new Set(xml.flatMap((t) => [...t.matchAll(/@(mipmap|color|string)\/([a-z_]+)/g)].map((m) => `${m[1]}/${m[2]}`)));
+  assert.ok(refs.size > 3);
+  for (const r of refs) {
+    const [type, name] = r.split("/");
+    // phai co trong main (flavor nao cung build duoc)
+    assert.ok(perSet.main[type].has(name), `thieu ${r} trong src/main/res`);
   }
 });

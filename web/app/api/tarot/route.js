@@ -2,6 +2,7 @@
 // POST /api/tarot { kind: "iching", question?, lines: [6..9 x6], humor? } -> AI luan giai que Kinh Dich (luot rieng).
 // POST /api/tarot { kind: "dream" | "match" | "day" | "write" | "chat", ... } -> Giai mong / Hop tuoi / Xem ngay / AI viet /
 //      Chat AI (lib/reading-kind; chat: lich su do client gui, model Tokns chon trong danh sach cho phep).
+// POST /api/tarot { kind: "report", reason, source?, note?, excerpt, channel? } -> bao cao noi dung AI (lib/ai-report).
 // GET  /api/tarot[?kind=...] -> { quota } so luot AI con lai hom nay cua loai do (kind=chat: kem { models, ai }).
 // Han ngach (lib/tarot-quota): moi loai dem RIENG - khach / thanh vien thuong 3 luot moi loai moi ngay (AI viet 10)
 // (00:00 gio VN), thanh vien da duyet + admin khong gioi han.
@@ -20,6 +21,8 @@ import { readingKind } from "@/lib/reading-kind";
 import { getTrends, pickSlang } from "@/lib/trend-slang";
 import { CHAT_MAX_BODY, CHAT_MODELS } from "@/lib/chat-ai";
 import { toknsConfigured } from "@/lib/tokns";
+import { parseReport, reportMessage } from "@/lib/ai-report";
+import { adminTelegramId, botToken, html, tg } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -47,6 +50,24 @@ async function quotaContext(request, kind) {
 function withDevice(response, newDevice) {
   if (newDevice) response.cookies.set(DEVICE_COOKIE, newDevice, cookieOptions(DEVICE_MAX_AGE));
   return response;
+}
+
+/** Bao cao noi dung AI: kiem tra, chong spam theo IP, gui admin qua Telegram (loi Telegram -> van ghi log, tra ok). */
+async function handleReport(request, body) {
+  const report = parseReport(body);
+  if (!report) return json({ error: "Báo cáo chưa hợp lệ – chọn lý do giúp mình nhé.", code: "bad_input" }, 400);
+  const byIp = throttle(`report:${clientIp(request)}`, 5, 10 * 60_000);
+  if (!byIp.ok) return json({ error: "Bạn vừa gửi nhiều báo cáo – thử lại sau ít phút.", code: "rate_limited" }, 429, { "Retry-After": String(byIp.retryAfter) });
+  console.warn(`[ai-report] ${report.source} ${report.reason} ${report.channel}`);
+  const chat = adminTelegramId();
+  if (botToken() && chat) {
+    try {
+      await tg("sendMessage", { chat_id: chat, text: reportMessage(report, html), parse_mode: "HTML", disable_web_page_preview: true });
+    } catch (err) {
+      console.error(`[ai-report] telegram: ${err?.message || err}`);
+    }
+  }
+  return json({ ok: true });
 }
 
 export async function GET(request) {
@@ -81,6 +102,7 @@ export async function POST(request) {
   } catch {
     return json({ error: "JSON không hợp lệ", code: "bad_json" }, 400);
   }
+  if (body.kind === "report") return handleReport(request, body);
   const reader = readingKind(body);
   const { kind } = reader;
   if (JSON.stringify(body).length > reader.maxBody) return json({ error: "Dữ liệu quá lớn", code: "too_large" }, 413);

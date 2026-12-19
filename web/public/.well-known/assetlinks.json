@@ -1,9 +1,23 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "vn.diejj134.app",
+      "sha256_cert_fingerprints": [
+        "FB:0A:7B:EC:FC:0A:AB:AF:9E:1E:5A:E7:FB:2E:83:46:A6:93:DA:5E:39:86:FD:0F:BE:F8:72:FA:DA:0A:A6:5D"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.diejj134.tarot",
       "sha256_cert_fingerprints": [
         "FB:0A:7B:EC:FC:0A:AB:AF:9E:1E:5A:E7:FB:2E:83:46:A6:93:DA:5E:39:86:FD:0F:BE:F8:72:FA:DA:0A:A6:5D"
       ]

@@ -19,6 +19,7 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/", changeFrequency: "daily", priority: 1, updatedAt: "2026-12-06T11:25:15Z" }, // Loi sam doi moi ngay
   { path: "/gioi-thieu", changeFrequency: "monthly", priority: 0.9, updatedAt: "2026-12-09T13:15:27Z" }, // gioi thieu Cloud Phone
   { path: "/tu-vi", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-07T06:59:34Z" }, // lich am + ngay tot hom nay
+  { path: "/tarot", changeFrequency: "monthly", priority: 0.8, updatedAt: "2026-12-19T11:00:00Z" }, // boi bai Tarot + y nghia 78 la (= app Tarot Oi)
   // Trang huong dan tien ich (noi dung that render tu may chu; nut mo /?app=...) - que / ngay tot doi moi ngay
   { path: "/que-sang", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-11T06:45:00Z" },
   { path: "/ngay-tot", changeFrequency: "daily", priority: 0.8, updatedAt: "2026-12-11T06:45:00Z" },

@@ -1,0 +1,24 @@
+{
+  "id": "/tarot?ch=tarot",
+  "name": "Tarot Ơi – Bói Bài Tình Yêu",
+  "short_name": "Tarot Ơi",
+  "description": "Bói bài Tarot 78 lá: lá bài hôm nay, trải bài tình yêu, công việc, Có / Không, Celtic Cross, giải nghĩa từng lá và AI luận giải câu hỏi của bạn. Miễn phí.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "/tarot?ch=tarot",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090317",
+  "theme_color": "#000000",
+  "categories": ["entertainment", "lifestyle"],
+  "icons": [
+    { "src": "/icons/tarot-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/tarot-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/tarot-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Lá bài hôm nay", "url": "/tarot?ch=tarot#rut-bai", "icons": [{ "src": "/icons/tarot-192.png", "sizes": "192x192" }] },
+    { "name": "Ý nghĩa 78 lá", "url": "/tarot?ch=tarot#y-nghia", "icons": [{ "src": "/icons/tarot-192.png", "sizes": "192x192" }] }
+  ]
+}

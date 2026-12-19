@@ -62,7 +62,7 @@ export default function QueSangPage() {
       steps={STEPS}
       notes={NOTES}
       faq={FAQ}
-      related={["/ngay-tot", "/tu-vi", "/nhan-tin", "/ghi-chu"]}
+      related={["/tarot", "/ngay-tot", "/tu-vi", "/nhan-tin"]}
       features={["Lá Tarot mỗi ngày", "Tóm tắt ngày tốt – xấu", "Giờ hoàng đạo", "Thông báo 7:00", "Nhật ký xem bói"]}
       category="LifestyleApplication"
       disclaimer="Nội dung quẻ, Tarot và ngày tốt chỉ mang tính tham khảo; không thay thế lời khuyên chuyên môn."

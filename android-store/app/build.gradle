@@ -11,13 +11,28 @@ android {
     compileSdk 36
 
     defaultConfig {
-        // KHONG BAO GIO DOI sau khi len Google Play (= web/lib/store-channel.js STORE_PACKAGE)
-        applicationId "vn.diejj134.app"
         minSdk 24
         targetSdk 36
-        // Moi lan nop ban moi len Google Play: tang versionCode (+1) va versionName
-        versionCode 1
-        versionName "1.0.0"
+    }
+
+    // Moi flavor = 1 app rieng tren cua hang (cung website, khac kenh ?ch=...). Tai nguyen rieng: src/<flavor>/res
+    // (ten app, dia chi khoi dong, bieu tuong) ghi de src/main/res.
+    // applicationId: KHONG BAO GIO DOI sau khi len Google Play (= web/lib/store-channel.js CHANNELS.<kenh>.package).
+    // Moi lan nop ban moi cua 1 app: tang versionCode (+1) va versionName CUA FLAVOR DO.
+    flavorDimensions = ["app"]
+    productFlavors {
+        hub {
+            dimension "app"
+            applicationId "vn.diejj134.app"
+            versionCode 1
+            versionName "1.0.0"
+        }
+        tarot {
+            dimension "app"
+            applicationId "vn.diejj134.tarot"
+            versionCode 1
+            versionName "1.0.0"
+        }
     }
 
     signingConfigs {

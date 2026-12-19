@@ -10,7 +10,8 @@ import { posterSources } from "@/lib/poster";
 
 /** Khung trang Rap phim: nut ve Sanh + tieu de bac + noi dung. */
 /** serif: tieu de H1 dung Cormorant Garamond (trang huong dan tien ich) thay cho font tieu de cua giao dien. */
-export function CinemaShell({ title, kicker, actions, serif = false, children }) {
+/** tarotBack: trong app "Tarot Oi" (kenh ?ch=tarot) hien nut ve /tarot thay cho "Sảnh" (CSS an "Sảnh" - lib/store-channel.js). */
+export function CinemaShell({ title, kicker, actions, serif = false, tarotBack = true, children }) {
   return (
     <>
     <main id="noi-dung" tabIndex={-1} data-touch-scope="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-10">
@@ -21,6 +22,13 @@ export function CinemaShell({ title, kicker, actions, serif = false, children })
         >
           <ArrowLeft className="size-4" aria-hidden="true" /> Sảnh
         </Link>
+        {tarotBack && (
+          <Link href="/tarot" prefetch={false} data-ch-only="tarot"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm text-stone-200 transition-colors hover:bg-white/[0.07] hover:text-accent-100"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" /> Tarot Ơi
+          </Link>
+        )}
         {actions}
       </GlassNav>
       {(title || kicker) && (

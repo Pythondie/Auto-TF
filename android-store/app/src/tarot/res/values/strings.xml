@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tarot Ơi</string>
+    <!-- ?ch=tarot: web chi mo phan Tarot (web/lib/store-channel.js CHANNELS.tarot) -->
+    <string name="launch_url">https://diejj.vercel.app/tarot?ch=tarot</string>
+</resources>
