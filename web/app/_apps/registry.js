@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { appAllowed } from "../_lib/channel";
 import { Activity, AtSign, Bot, Calculator, Clapperboard, Coins, Database, Gem, MoonStar, NotebookPen, PenLine, TabletSmartphone, Timer, Workflow } from "lucide-react";
 
 // Man hinh cho / loi khi mo ung dung: do lop cua so (WindowLayer - chunk tai sau) dang ky qua setAppFallback,
@@ -175,4 +176,5 @@ export const APPS = [
   },
 ];
 
-export const findApp = (id) => APPS.find((a) => a.id === id) || null;
+// Ban cua hang: ung dung bi an coi nhu khong ton tai (deep link /?app=, cua so da luu, bang lenh deu bo qua)
+export const findApp = (id) => (appAllowed(id) && APPS.find((a) => a.id === id)) || null;

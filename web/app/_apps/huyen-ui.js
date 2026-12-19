@@ -129,7 +129,7 @@ export function AiActions({ k, onRun, label, againLabel, disabled = false, humor
           <UserCheck className="size-4" aria-hidden="true" /> Hết lượt hôm nay · Đăng ký tài khoản
         </a>
       ) : (
-        <Button size="sm" variant="primary" icon={WandSparkles} busy={k.ai.status === "loading"} disabled={disabled} onClick={onRun} data-testid={testId}>
+        <Button size="sm" variant="primary" icon={WandSparkles} busy={k.ai.status === "loading"} disabled={disabled} onClick={onRun} data-testid={testId} data-store-hide="">
           {k.ai.status === "done" ? againLabel || label : label}
           {k.limited && <span className="ml-1 tabular-nums opacity-70">· còn {k.quota.remaining}/{k.quota.limit}</span>}
         </Button>
@@ -138,6 +138,7 @@ export function AiActions({ k, onRun, label, againLabel, disabled = false, humor
         <button
           type="button"
           aria-pressed={k.humor}
+          data-store-hide=""
           onClick={() => k.setHumor(!k.humor)}
           title="AI chèn từ lóng / meme đang hot của giới trẻ cho bớt căng"
           className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${k.humor ? "border-pink-300/40 bg-pink-300/[0.08] text-pink-100" : "border-white/[0.08] text-stone-400 hover:text-stone-200"}`}

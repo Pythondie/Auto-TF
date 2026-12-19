@@ -11,6 +11,8 @@ import { BETA_NOTE, REFERENCE_NOTE } from "../_ui/site-notes";
 import { APPS } from "../_apps/registry";
 import { useDesktop } from "./DesktopContext";
 import { useDealsHidden } from "../_lib/deals";
+import { useStoreMode } from "../_lib/channel";
+import { isStoreHiddenApp } from "@/lib/store-channel";
 import Clock from "./Clock";
 import DailyQuote from "./DailyQuote";
 
@@ -110,10 +112,13 @@ function Hero({ onOpen, onPrefetch }) {
   return (
     <section aria-labelledby="hero-h" data-testid="home-hero" className="flex w-full max-w-md flex-col items-center gap-4 motion-safe:animate-icon-in [animation-delay:80ms] xl:items-start">
       <h1 id="hero-h" className="font-heading text-4xl font-semibold leading-tight text-stone-50 [text-shadow:0_1px_10px_var(--text-halo)] sm:text-5xl">
-        Website của Trọng Đại<span className="sr-only"> · Mọi tiện ích trong một trang</span>
+        {/* Ban cua hang (app Diejj134): ten + mo ta chi gom tien ich co trong app (xem lib/store-channel.js) */}
+        <span data-store-hide="">Website của Trọng Đại<span className="sr-only"> · Mọi tiện ích trong một trang</span></span>
+        <span data-store-only="">Diejj134</span>
       </h1>
       <p className="text-base leading-relaxed text-stone-200 [text-shadow:0_1px_6px_var(--text-halo)]">
-        Mọi tiện ích cần dùng mỗi ngày trong một trang: xem ngày, giá vàng, AI viết, ghi chú, rạp phim và quẻ sáng.
+        <span data-store-hide="">Mọi tiện ích cần dùng mỗi ngày trong một trang: xem ngày, giá vàng, AI viết, ghi chú, rạp phim và quẻ sáng.</span>
+        <span data-store-only="">Tiện ích hằng ngày trong một ứng dụng: giá vàng, tỷ giá, lãi suất, ngày tốt, Tarot, ghi chú và quẻ sáng.</span>
       </p>
       <div className="flex w-full flex-col gap-2 min-[400px]:flex-row min-[400px]:flex-wrap min-[400px]:justify-center xl:justify-start">
         {CTAS.map((c) => (
@@ -201,10 +206,11 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
   const { openApp, prefetchApp } = useDesktop();
   const router = useRouter();
   const dealsHidden = useDealsHidden(dealsMeta);
+  const store = useStoreMode();
 
   const icons = [
-    ...APPS.filter((a) => !(a.id === "deals" && dealsHidden)).map((a) => ({ id: a.id, label: a.title, icon: a.icon, tint: a.tint, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
-    { id: "arcade", label: "Trạm Game", icon: Gamepad2, tint: "text-accent-300", onClick: () => router.push("/arcade"), onPrefetch: () => router.prefetch("/arcade") },
+    ...APPS.filter((a) => !(a.id === "deals" && dealsHidden) && !(store && isStoreHiddenApp(a.id))).map((a) => ({ id: a.id, label: a.title, icon: a.icon, tint: a.tint, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
+    ...(store ? [] : [{ id: "arcade", label: "Trạm Game", icon: Gamepad2, tint: "text-accent-300", onClick: () => router.push("/arcade"), onPrefetch: () => router.prefetch("/arcade") }]),
   ];
 
   const open = (q) => openApp(q.app, q.tab ? { tab: q.tab } : undefined);

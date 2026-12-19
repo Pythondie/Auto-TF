@@ -8,6 +8,7 @@ import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
 import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, warmUp, windowLayer } from "./layers";
 import { isOnboarded } from "../_lib/onboarding";
+import { isStoreMode } from "../_lib/channel";
 import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
 
@@ -60,7 +61,7 @@ export default function Desktop({ children, dealsMeta = null }) {
       params.delete("onboarding");
       const qs = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
-    } else if (params.has("app") || isOnboarded()) return undefined;
+    } else if (params.has("app") || isOnboarded() || isStoreMode()) return undefined; // ban cua hang: huong dan noi toi tinh nang chi co tren web
     // Chua co trang thai trong localStorage -> tai chunk huong dan ngay + hien o khung hinh ke tiep sau hydrate (khong cho load + 2.5s)
     onboardingLayer.get().catch(() => {});
     const raf = window.requestAnimationFrame(() => setOnboarding(true));

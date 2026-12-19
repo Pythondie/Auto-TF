@@ -1,0 +1,104 @@
+name: Android Store (Diejj134)
+
+# Build app "ban cua hang" Diejj134 (android-store/, Trusted Web Activity) -> file .aab nop Google Play + .apk cai thu.
+# Ky bang "upload key" sinh tat dinh tu APK_SIGNING_SEED (KEY_PURPOSE=play-upload) - khac khoa APK An danh.
+# Tai file: tab Actions -> lan chay -> Artifacts "diejj134-store".
+on:
+  pull_request:
+    paths:
+      - "android-store/**"
+      - "android/tools/keygen.py"
+      - ".github/workflows/android-store.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-store-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # khong de token git trong .git/config
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Upload key (tất định từ seed)
+        id: key
+        env:
+          SEED: ${{ secrets.APK_SIGNING_SEED }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/kv" > /dev/null
+          "$RUNNER_TEMP/kv/bin/pip" install -q cryptography
+          if [ -n "$SEED" ]; then signed=true; else signed=false; SEED="tam-thoi-$(openssl rand -hex 24)"; fi
+          sha=$(APK_SIGNING_SEED="$SEED" KEY_PURPOSE=play-upload "$RUNNER_TEMP/kv/bin/python" android/tools/keygen.py "$RUNNER_TEMP/u.p12" "$RUNNER_TEMP/u.pw")
+          echo "::add-mask::$(cat "$RUNNER_TEMP/u.pw")"
+          {
+            echo "STORE_KEYSTORE=$RUNNER_TEMP/u.p12"
+            echo "STORE_KEYSTORE_PASS=$(cat "$RUNNER_TEMP/u.pw")"
+          } >> "$GITHUB_ENV"
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Build (.aab + .apk release)
+        run: |
+          set -o pipefail
+          if ! gradle -p android-store --no-daemon bundleRelease assembleRelease 2>&1 | tee gradle.log; then
+            # Log job khong tai duoc ngoai GitHub -> dua phan loi len annotation
+            msg=$(sed -n '/What went wrong/,/^\* Try/p' gradle.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            [ -n "$msg" ] || msg=$(tail -40 gradle.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Gradle build lỗi::$msg"
+            exit 1
+          fi
+
+      - name: Kiểm tra chữ ký, quyền + gom file
+        env:
+          SIGNED: ${{ steps.key.outputs.signed }}
+          SHA: ${{ steps.key.outputs.sha256 }}
+        run: |
+          rm -f "$STORE_KEYSTORE" "$RUNNER_TEMP/u.pw"
+          aab=android-store/app/build/outputs/bundle/release/app-release.aab
+          apk=android-store/app/build/outputs/apk/release/app-release.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$apk" | tee verify.txt
+          grep -qi "SHA-256 digest: $SHA" verify.txt || { echo "::error::Chứng chỉ APK không khớp upload key"; exit 1; }
+          keytool -printcert -jarfile "$aab" | tee aab.txt
+          colon=$(echo "$SHA" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          grep -q "$colon" aab.txt || { echo "::error::Chứng chỉ AAB không khớp upload key"; exit 1; }
+          "$bt/aapt2" dump badging "$apk" | grep -E "^(package|uses-permission|sdkVersion|targetSdkVersion|application-label|launchable-activity)" | tee badging.txt
+          grep -q "name='vn.diejj134.app'" badging.txt || { echo "::error::Sai tên gói"; exit 1; }
+          if grep "uses-permission" badging.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
+            echo "::warning::App có xin quyền (xem danh sách ở trên) - nhớ khai báo đúng trong Play Console"
+          fi
+          "$bt/aapt2" dump strings "$apk" | grep -q "diejj.vercel.app/?ch=store" || { echo "::error::Thiếu địa chỉ khởi động ?ch=store"; exit 1; }
+          mkdir -p store-out
+          cp "$aab" store-out/diejj134.aab
+          cp "$apk" store-out/diejj134.apk
+          kind="TẠM (không nộp được)"; [ "$SIGNED" = true ] && kind="thật"
+          {
+            echo "### Diejj134 (bản cửa hàng)"
+            echo "- \`diejj134.aab\` $(( $(stat -c %s store-out/diejj134.aab) / 1024 )) KB → nộp Google Play"
+            echo "- \`diejj134.apk\` $(( $(stat -c %s store-out/diejj134.apk) / 1024 )) KB → cài thử trên điện thoại"
+            echo "- Upload key: khoá $kind"
+            echo "- SHA-256 upload key: \`$colon\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Diejj134 upload key ($kind)::$colon"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diejj134-store
+          path: store-out/*
+          retention-days: 30

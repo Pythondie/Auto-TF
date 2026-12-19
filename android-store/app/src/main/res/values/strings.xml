@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Diejj134</string>
+    <!-- ?ch=store: web an phan cua hang khong cho phep (web/lib/store-channel.js) -->
+    <string name="launch_url">https://diejj.vercel.app/?ch=store</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://diejj.vercel.app\"}}]</string>
+</resources>

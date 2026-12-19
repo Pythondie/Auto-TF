@@ -1,0 +1,52 @@
+name: Store assets (Diejj134)
+
+# Chup bo anh dang cua hang (Google Play + Microsoft Store) tu site THAT o ban cua hang (?ch=store): anh dien thoai
+# 1080x1920, anh may tinh 1920x1080, anh noi bat 1024x500, bieu tuong 512x512. Chay tay, tai o Artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Ten mien"
+        default: "https://diejj.vercel.app"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-assets
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # khong de token git trong .git/config
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Cai puppeteer-core (dung Chrome co san tren runner)
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          cp web/scripts/store-shots.mjs "$RUNNER_TEMP/shots/"
+          cd "$RUNNER_TEMP/shots"
+          npm init -y > /dev/null
+          npm i --no-audit --no-fund --ignore-scripts puppeteer-core@24.43.1 > /dev/null
+          sudo apt-get install -y -qq fonts-noto-core > /dev/null 2>&1 || true
+
+      - name: Chup anh
+        env:
+          SITE: ${{ inputs.site }}
+          OUT: ${{ github.workspace }}/store-assets
+        run: CHROME="$(command -v google-chrome)" node "$RUNNER_TEMP/shots/store-shots.mjs"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diejj134-store-assets
+          path: store-assets/*
+          retention-days: 30

@@ -4,7 +4,7 @@ import { peekBotUsername } from "./telegram";
 import { maxMinutes, vipDaily, vipParallel } from "./cloud-phone";
 
 /** Ngay cap nhat noi dung phap ly - doi khi sua van ban (hien tren ca 2 trang). */
-export const LEGAL_UPDATED = "28/11/2026";
+export const LEGAL_UPDATED = "19/12/2026";
 
 /** Duong dan cong khai (footer, sitemap, link o trang thanh toan). */
 export const LEGAL_LINKS = { privacy: "/chinh-sach-bao-mat", terms: "/dieu-khoan" };

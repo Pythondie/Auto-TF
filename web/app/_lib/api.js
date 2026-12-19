@@ -1,6 +1,7 @@
 // API client phia trinh duyet: custom header chong bot + CSRF token (chi giu trong bo nho).
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, CSRF_HEADER } from "@/lib/site";
 import { SIG_ERROR_CODE, signRequest } from "@/lib/api-sig";
+import { STORE_VALUE } from "@/lib/store-channel";
 
 let csrfToken = null;
 // Lech gio may so voi server (ms, tu header Date). Chi dung khi lech > 30 giay (Date chi chinh xac toi giay).
@@ -52,7 +53,21 @@ async function request(path, options) {
   return { res, data };
 }
 
+// Ban cua hang (app Microsoft Store / Google Play): chua co nut bao cao noi dung AI ma cua hang bat buoc -> chua goi AI.
+// Nut AI da an bang CSS (data-store-hide); day la chot chan cuoi cho moi duong goi con lai.
+const STORE_AI_NOTE = "Tính năng AI chỉ có trên website, chưa có trong ứng dụng.";
+function storeBlocksAi(path, options) {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-ch") === STORE_VALUE
+    && String(options.method || "GET").toUpperCase() === "POST" && String(path).split("?")[0] === "/api/tarot";
+}
+
 export async function api(path, options = {}) {
+  if (storeBlocksAi(path, options)) {
+    const err = new Error(STORE_AI_NOTE);
+    err.status = 403;
+    err.code = "store_ai";
+    throw err;
+  }
   let { res, data } = await request(path, options);
   // Token CSRF het han / chua co -> lay token moi roi thu lai 1 lan
   // Chu ky bi tu choi (API_SIG_ENFORCE=1: lech gio / token cu) -> cung lam moi phien (cap nhat gio server) roi ky lai 1 lan

@@ -1,0 +1,58 @@
+plugins {
+    id "com.android.application"
+}
+
+// Khoa "upload key" sinh tat dinh tu APK_SIGNING_SEED (KEY_PURPOSE=play-upload, android/tools/keygen.py) - khac khoa APK An danh.
+// Google Play ky lai bang khoa "App signing" cua Play (Play App Signing).
+def keystore = System.getenv("STORE_KEYSTORE")
+
+android {
+    namespace "vn.diejj134.app"
+    compileSdk 36
+
+    defaultConfig {
+        // KHONG BAO GIO DOI sau khi len Google Play (= web/lib/store-channel.js STORE_PACKAGE)
+        applicationId "vn.diejj134.app"
+        minSdk 24
+        targetSdk 36
+        // Moi lan nop ban moi len Google Play: tang versionCode (+1) va versionName
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storeType "pkcs12"
+                storePassword System.getenv("STORE_KEYSTORE_PASS")
+                keyAlias "upload"
+                keyPassword System.getenv("STORE_KEYSTORE_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            if (keystore) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+}
+
+dependencies {
+    // Thu vien TWA chinh thuc cua Google (Bubblewrap cung dung ban nay)
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+}

@@ -6,7 +6,10 @@ Vi sao: khoa ky APK phai GIU NGUYEN mai mai (khac khoa -> ban moi khong cai de l
 dau ca: cung 1 chuoi seed -> cung 1 khoa RSA-3072 + cung 1 chung chi (chu ky PKCS#1 v1.5 la tat dinh, ngay / so serial
 co dinh). Chuoi seed (GitHub Secret APK_SIGNING_SEED) chinh la ban sao luu: con chuoi la tao lai duoc dung khoa.
 
-Dung:  APK_SIGNING_SEED=... python3 keygen.py <ra.p12> <ra-mat-khau.txt>
+Dung:  APK_SIGNING_SEED=... [KEY_PURPOSE=play-upload] python3 keygen.py <ra.p12> <ra-mat-khau.txt>
+KEY_PURPOSE (mac dinh "andanh" = khoa APK An danh, KHONG BAO GIO DOI):
+  play-upload -> khoa "upload key" cua app cua hang Diejj134 (android-store/, Google Play). Cung seed nhung nhan tach
+                 mien khac -> khoa RSA khac hoan toan, khong lien quan khoa APK An danh.
 In ra: SHA-256 cua chung chi (de doi chieu, cong khai duoc). Khong in khoa / seed.
 """
 import datetime
@@ -24,14 +27,18 @@ from cryptography.x509.oid import NameOID
 
 E = 65537
 BITS = 3072
-ALIAS = b"andanh"
+# muc dich -> (nhan tach mien cho DRBG, alias trong .p12, ten chung chi). "andanh" giu y nguyen tu ban dau.
+PURPOSES = {
+    "andanh": (b"andanh-apk-signing-v1\x00", b"andanh", "An danh - Website cua Trong Dai", "Website cua Trong Dai"),
+    "play-upload": (b"diejj134-play-upload-v1\x00", b"upload", "Diejj134 - upload key", "Diejj134"),
+}
 
 
 class Drbg:
     """HMAC-SHA256 theo bo dem: chuoi byte gia ngau nhien, tat dinh theo seed."""
 
-    def __init__(self, seed: bytes):
-        self.key = hashlib.sha256(b"andanh-apk-signing-v1\x00" + seed).digest()
+    def __init__(self, seed: bytes, label: bytes):
+        self.key = hashlib.sha256(label + seed).digest()
         self.n = 0
 
     def take(self, size: int) -> bytes:
@@ -80,8 +87,9 @@ def prime(bits: int, rng: Drbg) -> int:
             return x
 
 
-def build(seed: bytes):
-    rng = Drbg(seed)
+def build(seed: bytes, purpose: str = "andanh"):
+    label, _alias, common_name, org = PURPOSES[purpose]
+    rng = Drbg(seed, label)
     p = prime(BITS // 2, rng)
     q = prime(BITS // 2, rng)
     while q == p:
@@ -93,8 +101,8 @@ def build(seed: bytes):
         p, q, d, rsa.rsa_crt_dmp1(d, p), rsa.rsa_crt_dmq1(d, q), rsa.rsa_crt_iqmp(p, q), rsa.RSAPublicNumbers(E, p * q)
     ).private_key()
     name = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "An danh - Website cua Trong Dai"),
-        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Website cua Trong Dai"),
+        x509.NameAttribute(NameOID.COMMON_NAME, common_name),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, org),
         x509.NameAttribute(NameOID.COUNTRY_NAME, "VN"),
     ])
     utc = datetime.timezone.utc
@@ -115,11 +123,14 @@ def main() -> None:
     seed = os.environ.get("APK_SIGNING_SEED", "").strip().encode()
     if len(seed) < 16:
         sys.exit("APK_SIGNING_SEED thieu hoac ngan hon 16 ky tu")
+    purpose = os.environ.get("KEY_PURPOSE", "andanh").strip() or "andanh"
+    if purpose not in PURPOSES:
+        sys.exit(f"KEY_PURPOSE khong hop le: {purpose}")
     out_p12, out_pw = sys.argv[1], sys.argv[2]
-    key, cert = build(seed)
+    key, cert = build(seed, purpose)
     password = os.urandom(18).hex()  # chi dung tren may build, xoa sau khi ky
     with open(out_p12, "wb") as f:
-        f.write(pkcs12.serialize_key_and_certificates(ALIAS, key, cert, None, BestAvailableEncryption(password.encode())))
+        f.write(pkcs12.serialize_key_and_certificates(PURPOSES[purpose][1], key, cert, None, BestAvailableEncryption(password.encode())))
     with open(out_pw, "w") as f:
         f.write(password)
     print(hashlib.sha256(cert.public_bytes(Encoding.DER)).hexdigest())

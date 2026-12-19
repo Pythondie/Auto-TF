@@ -1,0 +1,18 @@
+// App "ban cua hang" Diejj134 (Google Play): Trusted Web Activity mo https://diejj.vercel.app/?ch=store
+// (web tu an phan cua hang khong cho phep - web/lib/store-channel.js). Build + ky o .github/workflows/android-store.yml.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Diejj134"
+include ":app"

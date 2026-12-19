@@ -45,6 +45,8 @@ export default function DailyQuote({ initialQuote = null }) {
   return (
     <figure
       data-testid="daily-quote"
+      // Cau trich do AI sinh -> an trong ban cua hang (app Diejj134 khong co noi dung AI, xem lib/store-channel.js)
+      data-store-hide=""
       // Signature hero: kinh level 3 co khuc xa vien + 2 giot sang troi rat cham ben trong (90-120s, dung khi
       // ra khoi man hinh / tab an; T3 dung yen)
       className="lg-shell lg-3 w-full max-w-md overflow-hidden rounded-[var(--glass-radius-lg)] px-6 pb-6 pt-5 sm:px-7"

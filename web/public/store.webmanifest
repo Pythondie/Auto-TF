@@ -1,0 +1,26 @@
+{
+  "id": "/?ch=store",
+  "name": "Diejj134 – Tiện ích hằng ngày",
+  "short_name": "Diejj134",
+  "description": "Giá vàng, tỷ giá, lãi suất tiết kiệm, ngày tốt – lịch vạn sự, Tarot, Kinh Dịch, ghi chú, Pomodoro, máy tính. Miễn phí, số liệu ghi rõ nguồn và giờ cập nhật.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "/?ch=store",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["utilities", "productivity", "finance"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Giá vàng", "url": "/?app=tienich&tab=vang&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tỷ giá", "url": "/?app=tienich&tab=tygia&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ngày tốt", "url": "/?app=huyenhoc&tab=ngaytot&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ghi chú", "url": "/?app=notes&ch=store", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
