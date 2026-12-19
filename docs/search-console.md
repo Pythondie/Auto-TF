@@ -2,6 +2,8 @@
 
 ## 1. Xác minh Google Search Console
 
+> **Đã xác minh bằng tệp HTML:** `web/public/google7dfbb093f956d3f9.html`. **Không được xoá tệp này**, xoá là mất quyền sở hữu trên Search Console. Bước smoke test của workflow Deploy kiểm tra tệp sau mỗi lần deploy. Cách dùng thẻ HTML dưới đây chỉ là phương án dự phòng.
+
 Web chạy trên `diejj.vercel.app`, không có quyền sửa DNS nên **không dùng được loại "Miền" (Domain)**. Dùng loại **"Tiền tố URL"** và xác minh bằng **thẻ HTML**.
 
 1. Vào <https://search.google.com/search-console> → **Thêm tài sản** → chọn **Tiền tố URL** → nhập `https://diejj.vercel.app/` → **Tiếp tục**.
