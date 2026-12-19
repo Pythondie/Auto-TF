@@ -616,6 +616,14 @@ jobs:
                    -H 'X-Telegram-Bot-Api-Secret-Token: fake-secret' -d '{"update_id":1}' "$site/api/telegram/webhook")
           [ "$code" = 401 ] && ok+=("Webhook Telegram gia mao bi chan ($code)") || bad+=("Webhook Telegram gia mao bi chan ($code)")
 
+          # 4b2) Tep xac minh Google Search Console (public/google*.html) - xoa tep = mat quyen so huu tren Search Console
+          for gsv in public/google*.html; do
+            [ -f "$gsv" ] || continue
+            name=$(basename "$gsv")
+            body=$(curl -s -A 'Mozilla/5.0 (compatible; Google-Site-Verification/1.0)' "$site/$name")
+            [ "$body" = "$(cat "$gsv")" ] && ok+=("Tep xac minh Google $name") || bad+=("Tep xac minh Google $name")
+          done
+
           # 4c) Tram Game (iframe sandbox, mo cho moi nguoi), theme Cloud (chi thanh vien da duyet), phong xem chung
           #     (429 = bo dem rate limit cua runner da day -> bo qua, khong tinh la loi)
           soft() { # soft <ten> <ma mong doi> <ma that>
