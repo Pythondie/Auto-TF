@@ -10,10 +10,9 @@ on:
     paths:
       - "web/**"
       - ".github/workflows/ci.yml"
+  # pull_request: MOI PR (repo public -> phut Actions mien phi) de "verify" dat lam check BAT BUOC cua nhanh main duoc
+  # (check loc theo duong dan khong chay -> PR bi ket mai o trang thai cho).
   pull_request:
-    paths:
-      - "web/**"
-      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:

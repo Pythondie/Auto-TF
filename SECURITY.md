@@ -30,6 +30,18 @@ CSP nonce (không `unsafe-inline`), Trusted Types (chế độ báo cáo), HSTS 
 ## 4. Server
 So sánh secret hằng thời gian (cron, webhook, OTP), OTP giới hạn số lần nhập sai, SSRF: phân giải DNS ngay lúc kết nối + chặn IP nội bộ, kiểm chữ ký tệp tải lên (không tin mime), dữ liệu người dùng gửi cho AI được đánh dấu là *dữ liệu*, không phải chỉ dẫn.
 
+## 5. Repo public (12/2026)
+Code + lịch sử + log Actions đều công khai, nên an toàn **không** dựa vào việc giấu code: khoá chữ ký API là token theo
+phiên, mọi khoá thật nằm trong GitHub Secrets / Vercel (*sensitive*). Thêm cho repo public:
+- **CodeQL** (`.github/workflows/codeql.yml`) + **OpenSSF Scorecard** (`scorecard.yml`) → tab *Security › Code scanning*.
+- Quét secret **từng commit của PR** (`secret-scan.sh --range`): merge giữ cả commit trung gian.
+- **Dependency review**: PR thêm thư viện có lỗ hổng mức cao bị chặn.
+- Cài đặt chỉ chủ repo bấm được (push protection, ruleset `main`, duyệt PR từ fork…): [`docs/security/public-repo.md`](docs/security/public-repo.md).
+
+## Báo lỗ hổng
+Vui lòng **không** mở issue công khai. Dùng tab **Security › Report a vulnerability** của repo (báo kín, chỉ chủ repo
+thấy). Mình phản hồi trong 7 ngày; lỗ hổng được sửa trước rồi mới công bố.
+
 ## Khi lộ secret
 1. Thu hồi / đổi khóa **ngay** tại nhà cung cấp (xoá khỏi code là chưa đủ – lịch sử git vẫn còn).
 2. Cập nhật GitHub Secrets + biến môi trường Vercel, chạy lại Deploy.

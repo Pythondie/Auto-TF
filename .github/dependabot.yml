@@ -7,6 +7,9 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
+    # Cho ban phat hanh "nguoi" 7 ngay (ban moi bi chiem quyen thuong bi phat hien va go trong vai ngay)
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
