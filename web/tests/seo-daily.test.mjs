@@ -164,7 +164,7 @@ test("AdSense: TAT mac dinh, chi nhan ca-pub hop le, ads.txt dung dinh dang IAB,
   const privacy = readFileSync(new URL("../app/chinh-sach-bao-mat/page.js", import.meta.url), "utf8");
   assert.match(privacy, /adsEnabled\(\)/);
   const hosts = (txt) => (txt.match(/https:\/\/[^\s"'<>]+/g) ?? []).map((u) => new URL(u).hostname);
-  assert.ok(hosts(privacy).includes("adssettings.google.com"), "link tat quang cao ca nhan hoa");
+  assert.ok(hosts(privacy).some((h) => h === "adssettings.google.com"), "link tat quang cao ca nhan hoa");
 });
 
 test("IndexNow: file khoa o goc public khop workflow, chay sau khi ngay VN ket thuc", () => {
