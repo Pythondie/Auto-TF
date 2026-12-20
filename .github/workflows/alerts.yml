@@ -1,0 +1,62 @@
+name: Price alerts
+
+# Canh bao gia tra phi (Task 47) - huong dan: docs/data/alerts.md
+#   - Moi 10 phut: GET /api/cron/alerts (Bearer CRON_SECRET) -> ban canh bao gia vang / ngoai te da cham nguong
+#     + nhac / xu ly het han goi Pro. Chi 1 lenh curl (~5 giay). Route tu chong gui trung.
+#   - Route chua co tren production (truoc khi deploy) -> 404 -> bo qua, khong bao do.
+#   - 503 do chua cau hinh DB / bot -> notice (khong do), loi khac -> do.
+# Token: secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT) - cung cong thuc voi lib/cron.js.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Job bo qua -> 0 phut.
+  push:
+    paths:
+      - ".github/workflows/alerts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: price-alerts
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+
+jobs:
+  alerts:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Gọi /api/cron/alerts
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
+            pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+            [ -n "$pat" ] || { echo "::error title=Thiếu token cron::Cần secret CRON_SECRET hoặc GH_PAT"; exit 1; }
+            token="$(printf 'atf-cron:%s' "$pat" | sha256sum | cut -d' ' -f1)"
+          fi
+          echo "::add-mask::$token"
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 90 \
+            -H "Authorization: Bearer ${token}" "${SITE_URL%/}/api/cron/alerts" || echo 000)
+          echo "HTTP $code"
+          jq -r '"checked=\(.checked) fired=\(.fired) failed=\(.failed) gone=\(.gone) reminded=\(.reminded) expired=\(.expired)" + (.error // "" | if . == "" then "" else " – " + . end)' body.json 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "$code" = 404 ]; then
+            echo "::notice title=Alerts bỏ qua::/api/cron/alerts chưa có trên ${SITE_URL}"
+            exit 0
+          fi
+          if [ "$code" = 503 ] && jq -e '.code == "db_unconfigured" or .code == "bot_unconfigured"' body.json >/dev/null 2>&1; then
+            echo "::notice title=Alerts chưa cấu hình::$(jq -r '.error' body.json | head -c 200)"
+            exit 0
+          fi
+          if [ "$code" != 200 ]; then
+            echo "::error title=Alerts lỗi::HTTP $code – $(jq -r '.error // empty' body.json 2>/dev/null | head -c 300)"
+            exit 1
+          fi

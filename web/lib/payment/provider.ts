@@ -1,5 +1,6 @@
-// Khung nhan webhook thanh toan (CHUA BAT) - brief "Payment": giu mo hinh QUYEN GOP, KHONG mo lai VIP / bang gia.
-// Muc dich: khi sau nay noi 1 cong thanh toan / dich vu bao bien dong so du, chi can viet 1 PaymentProvider.
+// Khung nhan webhook thanh toan (TAT mac dinh). Quyen gop van mien phi; tu Task 47 co them goi "Canh bao gia Pro"
+// (lib/alerts) thanh toan bang VietQR vao CUNG tai khoan quyen gop voi noi dung "ATF <ma don>".
+// Muc dich: noi 1 dich vu bao bien dong so du (generic JSON) -> don Pro tu kich hoat; khong bat thi admin xac nhan tay qua bot.
 //
 //   - TAT mac dinh: PAYMENT_WEBHOOK_ENABLED khac "1" -> route tra 404 (nhu khong ton tai), khong doc body, khong ghi DB.
 //   - Xac thuc: token tinh (header Authorization: Bearer / x-webhook-token) va/hoac chu ky HMAC-SHA256 hex cua raw body
@@ -7,7 +8,7 @@
 //   - Truong chuan hoa: transactionId, amount (VND, so nguyen > 0), description (noi dung CK), timestamp (ISO).
 //   - Noi dung CK -> userId / orderId (parseMemo). Giu dinh dang cu NAPVIP_<userId> (dinh danh khong doi).
 //   - Ghi nhat ky IDEMPOTENT: bang payment_log, UNIQUE (provider, transaction_id) -> INSERT OR IGNORE; goi lai = duplicate.
-//   - KHONG tu mo khoa / cap quyen loi nao (moi tinh nang van mien phi) va KHONG hien "trang thai tu dong" cho nguoi dung.
+//   - Giao dich MOI (khong trung) co ma don -> goi onNew (route truyen lib/alerts onPayment: kiem tra so tien roi kich hoat Pro).
 //
 // Module thuan: SqlExecutor truyen tu ngoai (Turso o server, node:sqlite trong kiem thu); crypto la node:crypto.
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -170,7 +171,13 @@ export type WebhookResult =
   | { status: 200; body: { ok: true; duplicate: boolean } };
 
 /** Toan bo xu ly webhook (route chi boc HTTP). exec null -> 503 (chua co DB, nguon se gui lai). */
-export async function handleWebhook(req: WebhookRequestLike, exec: SqlExecutor | null, env: Env = process.env, now: number = Date.now()): Promise<WebhookResult> {
+export async function handleWebhook(
+  req: WebhookRequestLike,
+  exec: SqlExecutor | null,
+  env: Env = process.env,
+  now: number = Date.now(),
+  onNew?: (ev: PaymentEvent, memo: Memo) => Promise<unknown>,
+): Promise<WebhookResult> {
   if (!paymentEnabled(env)) return { status: 404, body: { error: "Không tìm thấy" } };
   if (Buffer.byteLength(req.rawBody, "utf8") > MAX_BODY_BYTES) return { status: 413, body: { error: "Dữ liệu quá lớn" } };
   const provider = genericProvider(env);
@@ -184,6 +191,8 @@ export async function handleWebhook(req: WebhookRequestLike, exec: SqlExecutor |
   const ev = provider.parse(json);
   if (!ev) return { status: 400, body: { error: "Thiếu transactionId / amount / timestamp hợp lệ" } };
   if (!exec) return { status: 503, body: { error: "Chưa cấu hình cơ sở dữ liệu" } };
-  const { duplicate } = await logPayment(exec, provider.id, ev, now);
+  const { duplicate, memo } = await logPayment(exec, provider.id, ev, now);
+  // Loi o buoc kich hoat KHONG lam webhook fail (giao dich da ghi; nguon gui lai se thanh duplicate) -> admin xu ly tay
+  if (!duplicate && memo.orderId && onNew) await onNew(ev, memo).catch((err: unknown) => console.error(`[payment] kích hoạt đơn ${memo.orderId} lỗi – ${err instanceof Error ? err.message : String(err)}`));
   return { status: 200, body: { ok: true, duplicate } };
 }

@@ -29,6 +29,7 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/cinema", changeFrequency: "weekly", priority: 0.7, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/arcade", changeFrequency: "monthly", priority: 0.6, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/nhan-tin", changeFrequency: "monthly", priority: 0.5, updatedAt: "2026-12-10T16:50:00Z" }, // ban tin sang (v5 Phase 4)
+  { path: "/canh-bao", changeFrequency: "weekly", priority: 0.6, updatedAt: "2026-12-20T12:00:00Z" }, // canh bao gia Telegram (Task 47)
   { path: "/quyen-gop", changeFrequency: "monthly", priority: 0.5, updatedAt: "2026-12-09T13:15:27Z" },
   { path: "/chinh-sach-bao-mat", changeFrequency: "yearly", priority: 0.3, updatedAt: "2026-12-09T05:54:46Z" },
   { path: "/dieu-khoan", changeFrequency: "yearly", priority: 0.3, updatedAt: "2026-12-09T05:54:46Z" },

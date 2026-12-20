@@ -8,11 +8,14 @@
 //   - "/start nhantin", "/nhantin" + callback_query "sb_<token>" : dang ky ban tin sang (double opt-in, lib/newsletter)
 //   - "/huy", "/homnay"                              : ngung nhan ban tin / xem ban tin hom nay
 //   - my_chat_member "kicked" (nguoi dung chan bot)  : ngung gui ban tin
+//   - "/canhbao", "/xoa", "/pro", "/start canhbao|pro" + callback_query "po_*" : canh bao gia tra phi (lib/alerts)
+//   - (admin) "/cap <telegram_id> <so ngay>", "/doanhthu"  : tang ngay Pro / xem doanh thu
 import "server-only";
 import { beginLoginConfirm, decideRegistration, finishLoginConfirm, getUserByTelegram } from "./members";
 import { SUB_CALLBACK_RE, confirmCallback, markBlocked, subscribeReply, todayReply, unsubscribeReply } from "./newsletter/bot";
 import { REG_CALLBACK_RE, accountUrl, memberDecisionText, registrationKeyboard, registrationText } from "./registrations";
 import { adminTelegramId, html, tg } from "./telegram";
+import { ORDER_CB_RE, alertCommand, deleteCommand, grantCommand, orderCallback, proCommand, revenueCommand, sendTo } from "./alerts/server";
 import { throttle } from "./throttle";
 
 const LEGACY_PAYMENT_RE = /^(approve|reject)_[A-Z2-9]{8}$/;
@@ -81,6 +84,7 @@ async function onCallback(cb) {
   if (lg) return onLoginCallback(cb, lg[1], lg[2]);
   const sb = SUB_CALLBACK_RE.exec(data);
   if (sb) return onSubscribeCallback(cb, sb[1], answer);
+  if (ORDER_CB_RE.test(data)) return onOrderCallback(cb, data, answer);
   const isAdmin = Boolean(adminTelegramId()) && String(cb.from?.id) === adminTelegramId();
   if (LEGACY_PAYMENT_RE.test(data)) {
     if (cb.message?.chat?.id && cb.message?.message_id) {
@@ -114,6 +118,38 @@ async function onCallback(cb) {
   if (!changed) return answer("Tài khoản đã ở trạng thái này từ trước.");
   if (user.telegram_id) await trySend(user.telegram_id, memberDecisionText(user));
   return answer(user.status === "approved" ? "Đã duyệt tài khoản." : "Đã từ chối / thu hồi.");
+}
+
+/** Nut don Pro (po_*): chon goi -> gui ma VietQR; "da chuyen" -> bao admin; admin xac nhan / tu choi. */
+async function onOrderCallback(cb, data, answer) {
+  if (!throttle(`po:${cb.from?.id}`, 10, 60_000).ok) return answer("Bấm chậm lại một chút.");
+  let out;
+  try {
+    out = await orderCallback(data, cb.from?.id);
+  } catch (err) {
+    console.error(`[telegram] order ${data}: ${err?.message || err}`);
+    return answer("Lỗi máy chủ – bấm lại sau ít giây.", true);
+  }
+  if (out.edit && cb.message?.chat?.id && cb.message?.message_id) {
+    await tg("editMessageText", {
+      chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: out.edit, parse_mode: "HTML",
+      disable_web_page_preview: true, reply_markup: { inline_keyboard: [] },
+    }).catch(() => {});
+  }
+  if (out.reply && cb.message?.chat?.id) await sendTo(String(cb.message.chat.id), out.reply);
+  return answer(out.answer, Boolean(out.alert));
+}
+
+/** Lenh canh bao gia: loi DB / nguon -> bao ngan gon. */
+async function replyAlerts(chatId, make) {
+  if (!throttle(`alerts:${chatId}`, 20, 600_000).ok) return trySend(chatId, "Bạn thao tác hơi nhanh – thử lại sau ít phút.");
+  try {
+    const r = await make();
+    await sendTo(String(chatId), r);
+  } catch (err) {
+    console.error(`[telegram] alerts: ${err?.message || err}`);
+    await trySend(chatId, "⚠️ Cảnh báo giá tạm thời chưa sẵn sàng, vui lòng thử lại sau.");
+  }
 }
 
 const SUB_RESULT = {
@@ -167,6 +203,8 @@ async function onMessage(msg) {
   if (text.startsWith("/start")) {
     const payload = text.split(/\s+/)[1] || "";
     if (payload === "nhantin") return replyNewsletter(chatId, () => subscribeReply(chatId));
+    if (payload === "canhbao") return replyAlerts(chatId, () => alertCommand(chatId, ""));
+    if (payload === "pro") return replyAlerts(chatId, () => proCommand(chatId));
     if (payload) {
       const pending = await beginLoginConfirm(payload, msg.from);
       if (!pending) {
@@ -183,6 +221,7 @@ async function onMessage(msg) {
       `Đăng ký tài khoản để lưu dữ liệu: mở ${html(accountUrl())} → “Đăng ký / đăng nhập bằng Telegram”, rồi chờ admin duyệt.`,
       "Lệnh: /taikhoan – xem trạng thái tài khoản.",
       "Bản tin sáng (giá vàng, USD, lãi suất – tối đa 1 tin/ngày): /nhantin · xem ngay: /homnay · ngừng: /huy",
+      "🔔 Cảnh báo khi giá vàng / ngoại tệ chạm mức bạn đặt: /canhbao · gói Pro: /pro",
       "Hỗ trợ / yêu cầu xem, sửa, xoá dữ liệu: /hotro &lt;nội dung&gt;",
     ].join("\n"));
     return;
@@ -197,6 +236,14 @@ async function onMessage(msg) {
   }
 
   if (/^\/(hotro|support)\b/i.test(text)) return onSupport(msg, text.replace(/^\/\S+\s*/, ""));
+
+  const argsOf = () => text.replace(/^\/\S+\s*/, "").slice(0, 200);
+  if (/^\/(canhbao|alert)(@\w+)?\b/i.test(text)) return replyAlerts(chatId, () => alertCommand(chatId, argsOf()));
+  if (/^\/xoa(@\w+)?\b/i.test(text)) return replyAlerts(chatId, () => deleteCommand(chatId, argsOf()));
+  if (/^\/(pro|goi)(@\w+)?\b/i.test(text)) return replyAlerts(chatId, () => proCommand(chatId));
+  const isAdmin = Boolean(adminTelegramId()) && String(msg.from.id) === adminTelegramId();
+  if (isAdmin && /^\/cap\b/i.test(text)) return replyAlerts(chatId, () => grantCommand(argsOf()));
+  if (isAdmin && /^\/doanhthu\b/i.test(text)) return replyAlerts(chatId, () => revenueCommand());
 
   if (/^\/(taikhoan|vip)\b/i.test(text)) {
     const user = await getUserByTelegram(msg.from.id);
