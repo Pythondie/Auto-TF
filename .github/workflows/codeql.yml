@@ -1,5 +1,6 @@
 name: CodeQL
-# Quet lo hong ma nguon (repo public -> mien phi, khong tinh phut Actions). Bo truy van security-extended (nhieu hon mac dinh).
+# Quet lo hong ma nguon (repo public -> mien phi). Bo truy van MANH NHAT: security-and-quality
+# (= security-extended + truy van chat luong ma: bien thua, so sanh luon dung / sai, ma chet...). Chay moi PR, push main, hang ngay.
 # Ket qua: tab Security > Code scanning. Ngon ngu: JS/TS (web + tien ich), workflow GitHub Actions, Java (app Android),
 # Python (cong cu tao khoa APK, toi uu font). build-mode none: khong build, khong chay code cua PR.
 on:
@@ -7,7 +8,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "23 4 * * 1"
+    - cron: "23 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,7 +41,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-          queries: security-extended
+          queries: security-and-quality # bao gom security-extended
           config: |
             paths-ignore:
               - "**/node_modules/**"

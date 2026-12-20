@@ -4,10 +4,15 @@ name: Security
 #   secret that trong repo · chuoi cung ung npm (lockfile tu registry chinh thuc + sha512, khong script cai dat la) ·
 #   workflow ghim ma commit / co permissions / khong chen du lieu nguoi ngoai vao script.
 # Repo PUBLIC: them quet TUNG COMMIT cua PR (secret them roi xoa van con trong lich su sau merge) + dependency review.
+# Them (phut Actions mien phi): actionlint (cu phap / bieu thuc / shellcheck trong workflow), zizmor (tan cong vao workflow:
+# template injection, trigger nguy hiem, quyen rong, action co lo hong - ket qua len tab Code scanning),
+# npm audit (/web) - va chay HANG NGAY de bat lo hong / action bi thu hoi moi cong bo du khong ai sua code.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "7 2 * * *" # 09:07 gio VN
   workflow_dispatch:
 
 permissions:
@@ -74,5 +79,105 @@ jobs:
         if: ${{ steps.probe.outputs.ready == 'true' }}
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          fail-on-severity: high
+          fail-on-severity: moderate
           comment-summary-in-pr: never
+          warn-on-openssf-scorecard-level: 3
+
+  # Lint workflow: actionlint ban phat hanh chinh thuc (tai tu GitHub Releases, kiem SHA-256 ghim san -> khong tin ban tai ve).
+  # shellcheck co san tren ubuntu-latest -> actionlint kiem luon cac khoi run:.
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cai actionlint 1.7.12 (kiem SHA-256)
+        env:
+          VER: "1.7.12"
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 3 -o /tmp/al.tgz "https://github.com/rhysd/actionlint/releases/download/v${VER}/actionlint_${VER}_linux_amd64.tar.gz"
+          echo "${SHA256}  /tmp/al.tgz" | sha256sum -c -
+          tar -xzf /tmp/al.tgz -C /tmp actionlint
+          /tmp/actionlint -version
+          shellcheck --version | head -2
+
+      - name: actionlint
+        # SC2129 (gom nhieu lenh >> "$GITHUB_OUTPUT") chi la goi y phong cach; con lai: canh bao tro len deu chan
+        env:
+          SHELLCHECK_OPTS: --severity=warning --exclude=SC2129
+        run: |
+          set +e
+          out="$(/tmp/actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}}::{{$err.Message}} [{{$err.Kind}}]\n{{end}}' 2>&1)"
+          rc=$?
+          printf '%s\n' "$out"
+          # rc 2 / 3 = loi cau hinh / loi nghiem trong cua chinh actionlint -> hien ro tren trang run
+          if [ "$rc" -ge 2 ]; then echo "::error title=actionlint rc=$rc::$(printf '%s' "$out" | head -c 1500 | tr '\n' ' ')"; fi
+          exit "$rc"
+
+  # zizmor: phan tich bao mat workflow (online: doi chieu action co lo hong / tag gia mao qua API GitHub).
+  # Muc medium tro len -> chan; moi muc (ke ca thap) len tab Security > Code scanning (tru PR tu fork: token chi doc).
+  zizmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cai zizmor 1.33.1 (pip --require-hashes)
+        run: |
+          python3 -m venv /tmp/zz
+          printf '%s\n' "zizmor==1.33.1 --hash=sha256:49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151" > /tmp/zz-req.txt
+          /tmp/zz/bin/pip install --quiet --only-binary=:all: --require-hashes -r /tmp/zz-req.txt
+          /tmp/zz/bin/zizmor --version
+
+      - name: zizmor (SARIF cho Code scanning)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: /tmp/zz/bin/zizmor --format sarif .github/ > zizmor.sarif || true
+
+      - name: Tai SARIF len Code scanning
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: zizmor.sarif
+          category: zizmor
+
+      - name: zizmor (chan muc medium tro len)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: /tmp/zz/bin/zizmor --format github --min-severity medium .github/
+
+  # Lo hong thu vien npm cua website (ca dev) - lockfile tu registry chinh thuc. Muc high tro len -> do.
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: web
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: npm audit (/web)
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+          npm audit --audit-level=high || { echo "::error title=npm audit::Có lỗ hổng mức high/critical trong web/package-lock.json – chạy 'npm audit' để xem"; exit 1; }
+          npm audit signatures || echo "::warning title=npm audit signatures::Chữ ký / attestation registry không xác minh được (xem log)"

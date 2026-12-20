@@ -126,9 +126,19 @@ export async function checkSharedStreams(now = Date.now()) {
 // ---------------------------------------------------------------------------- 3. thong ke workflow 24h
 export async function workflowStats24h(now = Date.now()) {
   const since = new Date(now - 24 * 60 * 60_000).toISOString();
-  const res = await github(`/actions/runs?per_page=100&created=${encodeURIComponent(`>=${since}`)}`);
-  if (!res.ok) return { error: `GitHub HTTP ${res.status}` };
-  const { workflow_runs: runs = [] } = await res.json();
+  // Repo public chay workflow day dac (Uptime 10 phut, tick 15 phut, snapshot moi gio...) -> >100 run / 24h:
+  // doc nhieu trang (toi da 10 x 100) de thong ke khong bi cat.
+  const runs = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const res = await github(`/actions/runs?per_page=100${page > 1 ? `&page=${page}` : ""}&created=${encodeURIComponent(`>=${since}`)}`);
+    if (!res.ok) {
+      if (page === 1) return { error: `GitHub HTTP ${res.status}` };
+      break;
+    }
+    const { workflow_runs: batch = [], total_count: total } = await res.json();
+    runs.push(...batch);
+    if (batch.length < 100 || (Number.isFinite(total) && runs.length >= total)) break;
+  }
   const { automations } = await discoverAutomations();
   const nameOf = new Map(automations.map((a) => [`.github/workflows/${a.file}`, a.name]));
   const per = {};

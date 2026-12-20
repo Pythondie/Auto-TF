@@ -1,8 +1,20 @@
 name: Lighthouse (production)
 
-# Do Lighthouse MOBILE tren ban production (chay tay). Ket qua: Job Summary + annotation (notice).
+# Do Lighthouse MOBILE. Ket qua: Job Summary + annotation (notice / warning).
+#   - Hang ngay 08:15 gio VN: do ban production (SITE_URL).
+#   - Moi PR dung toi web/: build PR (ban merge thu) + main tren CUNG runner, do xen ke A/B -> bang chenh lech,
+#     canh bao (khong chan merge) khi Performance tut > 5 diem hoac Accessibility / Best Practices / SEO giam.
+#   - Chay tay: chon site, so lan, trang phu, build_ref / base_ref (so sanh A/B khong can deploy).
 # Moi trang chay N lan, lay trung vi Performance; nghi giua cac lan de khong cham rate limit 60 trang/phut/IP.
 on:
+  schedule:
+    - cron: "15 1 * * *"
+  pull_request:
+    paths:
+      - "web/**"
+      - "!web/tests/**"
+      - "!web/extension/**"
+      - ".github/workflows/lighthouse.yml"
   workflow_dispatch:
     inputs:
       site:
@@ -30,36 +42,43 @@ permissions:
   contents: read
 
 concurrency:
-  group: lighthouse-${{ inputs.build_ref || 'site' }}
+  group: lighthouse-${{ github.event.pull_request.number || inputs.build_ref || github.event_name }}
   cancel-in-progress: true
 
 jobs:
   lighthouse:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      # PR: B = commit merge thu cua PR (github.sha), A = commit goc cua nhanh dich. Lich: do production.
+      B_REF: ${{ inputs.build_ref || (github.event_name == 'pull_request' && github.sha) || '' }}
+      A_REF: ${{ (inputs.build_ref != '' && inputs.base_ref) || (github.event_name == 'pull_request' && github.event.pull_request.base.sha) || '' }}
+      SITE_IN: ${{ inputs.site || vars.SITE_URL || 'https://diejj.vercel.app' }}
+      RUNS: ${{ inputs.runs || (github.event_name == 'pull_request' && '3') || '5' }}
+      PAGES: ${{ inputs.pages }}
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       - name: Lay ma nguon B (build_ref)
-        if: inputs.build_ref != ''
+        if: env.B_REF != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
-          ref: ${{ inputs.build_ref }}
+          ref: ${{ env.B_REF }}
           path: b
 
       - name: Lay ma nguon A (base_ref)
-        if: inputs.build_ref != '' && inputs.base_ref != ''
+        if: env.B_REF != '' && env.A_REF != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
-          ref: ${{ inputs.base_ref }}
+          ref: ${{ env.A_REF }}
           path: a
 
       - name: Build + chay local (B cong 3000, A cong 3001)
-        if: inputs.build_ref != ''
+        if: env.B_REF != ''
         env:
           GH_PAT: dummy-gh-pat
           TELEGRAM_BOT_TOKEN: dummy-telegram
@@ -70,7 +89,7 @@ jobs:
             [ -d "$1/web" ] || return 0
             (cd "$1/web" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "::error::build $1 loi"; exit 1; }
             (cd "$1/web" && nohup npx next start -p "$2" > "../../next-$1.log" 2>&1 &)
-            for i in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$2/gioi-thieu" && break; sleep 1; done
+            for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$2/gioi-thieu" && break; sleep 1; done
             curl -s -o /dev/null -w "$1 (:$2): %{http_code}\n" "http://localhost:$2/"
           }
           serve b 3000
@@ -80,13 +99,10 @@ jobs:
         run: npm i -g --ignore-scripts lighthouse@12.8.2 >/dev/null 2>&1 && lighthouse --version
 
       - name: Do
-        env:
-          SITE: ${{ inputs.build_ref != '' && 'http://localhost:3000' || inputs.site }}
-          SITE_A: ${{ inputs.build_ref != '' && inputs.base_ref != '' && 'http://localhost:3001' || '' }}
-          RUNS: ${{ inputs.runs }}
-          PAGES: ${{ inputs.pages }}
         run: |
           set -u
+          SITE="${B_REF:+http://localhost:3000}"; SITE="${SITE:-$SITE_IN}"
+          SITE_A=""; [ -n "$B_REF" ] && [ -n "$A_REF" ] && SITE_A="http://localhost:3001"
           mkdir -p lh
           lh() { # $1 = url, $2 = ten file
             lighthouse "$1" --form-factor=mobile --only-categories=performance,accessibility,best-practices,seo \
@@ -105,10 +121,8 @@ jobs:
           for p in ${PAGES:-/gioi-thieu /cinema /quyen-gop /arcade}; do measure "$p" 2; done
 
       - name: Vi pham CSP / Trusted Types (console Chrome, UA di dong nhu Lighthouse)
-        env:
-          SITE: ${{ inputs.build_ref != '' && 'http://localhost:3000' || inputs.site }}
-          PAGES: ${{ inputs.pages }}
         run: |
+          SITE="${B_REF:+http://localhost:3000}"; SITE="${SITE:-$SITE_IN}"
           UA="Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
           for p in / ${PAGES:-/gioi-thieu /cinema /quyen-gop /arcade}; do
             timeout 60 google-chrome --headless=new --no-sandbox --disable-gpu --enable-logging=stderr --v=0 --window-size=412,823 \
@@ -170,11 +184,32 @@ jobs:
             });
           }
           const rows = ["| Trang | n | Perf (trung vi) | A11y | BP | SEO | FCP | LCP | TBT | CLS | SI |", "|---|---|---|---|---|---|---|---|---|---|---|"];
+          const med = {};
           for (const [path, runs] of Object.entries(by)) {
             runs.sort((x, y) => x.perf - y.perf);
             const m = runs[Math.floor(runs.length / 2)];
+            med[path] = m;
             rows.push(`| ${path} | ${runs.length} | **${m.perf}** (${runs.map((r) => r.perf).join("/")}) | ${m.a11y} | ${m.bp} | ${m.seo} | ${m.fcp}ms | ${m.lcp}ms | ${m.tbt}ms | ${m.cls} | ${m.si}ms |`);
             console.log(`::notice title=Lighthouse ${path}::perf=${m.perf} [${runs.map((r) => r.perf).join("/")}] a11y=${m.a11y} bp=${m.bp} seo=${m.seo} fcp=${m.fcp} lcp=${m.lcp} tbt=${m.tbt} cls=${m.cls} si=${m.si} bfcache=${m.bf} a11y-loi=${m.a11yFail.join(",") || "-"} · LCP=${m.el} · pha=${JSON.stringify(m.phases)} · bp-loi=${m.bpFail.join(",") || "-"} · cpu=${m.boot.join(" ")} · ${m.obs}`);
           }
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n`);
+          // So sanh A/B (PR hoac chay tay co base_ref): B = ban moi, A = ban goc. Chi CANH BAO, khong lam do job.
+          const ab = ["| Trang | Perf A → B | A11y | BP | SEO | LCP | TBT |", "|---|---|---|---|---|---|---|"];
+          const d = (a, b, unit = "") => `${a}${unit} → ${b}${unit}${b === a ? "" : ` (${b > a ? "+" : ""}${b - a})`}`;
+          for (const [path, b] of Object.entries(med)) {
+            const a = med["A(base) " + path];
+            if (!a || path.startsWith("A(base)")) continue;
+            ab.push(`| ${path} | ${d(a.perf, b.perf)} | ${d(a.a11y, b.a11y)} | ${d(a.bp, b.bp)} | ${d(a.seo, b.seo)} | ${d(a.lcp, b.lcp, "ms")} | ${d(a.tbt, b.tbt, "ms")} |`);
+            const bad = [];
+            if (b.perf < a.perf - 5) bad.push(`Performance ${a.perf} → ${b.perf}`);
+            for (const k of ["a11y", "bp", "seo"]) if (b[k] < a[k]) bad.push(`${k} ${a[k]} → ${b[k]}`);
+            if (bad.length) console.log(`::warning title=Lighthouse tụt ${path}::${bad.join(" · ")} (B = bản mới, A = bản gốc; trung vị ${by[path].length} lần đo)`);
+          }
+          // Nguong tuyet doi cho ban production / ban moi (khong tinh A)
+          for (const [path, m] of Object.entries(med)) {
+            if (path.startsWith("A(base)")) continue;
+            const low = [["a11y", 95], ["bp", 95], ["seo", 95]].filter(([k, min]) => m[k] < min).map(([k, min]) => `${k}=${m[k]} < ${min}`);
+            if (low.length) console.log(`::warning title=Lighthouse dưới ngưỡng ${path}::${low.join(" · ")}`);
+          }
+          const abText = ab.length > 2 ? `\n### So sánh A (gốc) → B (mới)\n\n${ab.join("\n")}\n` : "";
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse mobile – ${new Date().toISOString()}\n\n${rows.join("\n")}\n${abText}`);
           EOF

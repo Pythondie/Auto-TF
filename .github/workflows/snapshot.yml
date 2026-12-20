@@ -1,7 +1,9 @@
 name: Data snapshot
 
 # Kho lich su gia (spec v5 Phase 2.4) - huong dan: docs/data/cron.md
-#   - Moi 3 gio (repo private: 8 lan/ngay ~240 phut Actions/thang, trong quota 2.000): GET /api/cron/snapshot (Bearer CRON_SECRET) -> upsert 1 dong / item / ngay vao Turso.
+#   - Moi gio (repo public -> phut Actions mien phi; truoc: 3 gio / lan): GET /api/cron/snapshot (Bearer CRON_SECRET) -> upsert 1 dong / item / ngay vao Turso
+#     (dong cua ngay duoc cap nhat lien tuc -> gia trong lich su sat gia dong cua that hon).
+#     Lam nong Monid van 3 gio / lan (00, 03, 06... UTC) - moi lan co the ton luot Monid tra phi.
 #     Chi 1 lenh curl (~5 giay). Route chua co tren production (truoc khi merge) -> 404 -> bo qua, khong bao do.
 #   - Chay tay (workflow_dispatch):
 #       snapshot   = goi production ngay (tuy chon resource)
@@ -11,7 +13,7 @@ name: Data snapshot
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"
   # Chi de GitHub dang ky workflow khi file doi tren nhanh chua merge (de chay tay duoc). Moi job deu bo qua -> 0 phut.
   push:
     paths:
@@ -78,11 +80,13 @@ jobs:
 
       - name: Làm nóng Monid (Rạp phim + Xu hướng)
         # Route tra 202 ngay, viec lam nong chay nen tren Vercel -> ~1 giay. Loi o day khong lam hong job snapshot.
+        # Chi 3 gio / lan (gio UTC chia het cho 3) du snapshot chay moi gio -> khong tang luot Monid.
         if: always() && github.event_name == 'schedule'
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
+          if [ $(( 10#$(date -u +%H) % 3 )) -ne 0 ]; then echo "Bỏ qua làm nóng (chỉ giờ UTC chia hết cho 3)"; exit 0; fi
           token="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
           if [ -z "$token" ]; then
             pat="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"

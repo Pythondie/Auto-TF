@@ -63,7 +63,7 @@ test("secret-scan --range: bat secret them roi xoa trong cung PR; chi in commit 
 test("workflow bao mat cho repo public: CodeQL, Scorecard, dependency review, quet lich su PR, CI moi PR", () => {
   const codeql = read(".github/workflows/codeql.yml");
   for (const lang of ["javascript-typescript", "actions", "java-kotlin", "python"]) assert.match(codeql, new RegExp(lang));
-  assert.match(codeql, /security-extended/);
+  assert.match(codeql, /queries: security-(extended|and-quality)/); // security-and-quality bao gom security-extended
   assert.match(codeql, /security-events: write/);
   const sc = read(".github/workflows/scorecard.yml");
   assert.match(sc, /ossf\/scorecard-action@[0-9a-f]{40}/);
@@ -99,4 +99,54 @@ test("repo-hardening.yml: chi chay tay, khong checkout / khong chay code PR, tok
     assert.ok(w.includes(p), p);
   }
   assert.match(w, /permissions\.admin/, "kiem tra quyen truoc khi doi");
+});
+
+// Task 46 (repo public -> phut Actions mien phi): bat het cong suat nhung KHONG noi long bao mat
+test("Actions toi da: lich day hon, kiem them, van giu quyen toi thieu + check bat buoc 'verify'", async (t) => {
+  // js-yaml co san qua eslint (devDependency) - thieu thi bo qua thay vi them thu vien moi
+  const yaml = await import("js-yaml").then((m) => m.default).catch(() => null);
+  if (!yaml) return t.skip("khong co js-yaml");
+  const wf = (f) => yaml.load(read(`.github/workflows/${f}`));
+  const crons = (w) => (w.on.schedule || []).map((s) => s.cron);
+  // tick 15 phut, khong con cong ATF_TICK; snapshot moi gio; CodeQL / Scorecard hang ngay
+  const auto = wf("automation.yml");
+  assert.ok(crons(auto).includes("5,20,35,50 * * * *"));
+  assert.ok(!/vars\.ATF_TICK/.test(read(".github/workflows/automation.yml")));
+  assert.deepEqual(crons(wf("snapshot.yml")), ["17 * * * *"]);
+  assert.match(read(".github/workflows/snapshot.yml"), /% 3 \)\) -ne 0/, "lam nong Monid van 3 gio / lan");
+  for (const f of ["codeql.yml", "scorecard.yml", "security.yml", "ci.yml", "extension-e2e.yml", "lighthouse.yml"]) {
+    assert.ok(crons(wf(f)).some((c) => / \* \* \*$/.test(c)), `${f} chay hang ngay`);
+  }
+  assert.match(read(".github/workflows/codeql.yml"), /queries: security-and-quality/);
+  // CI: 'verify' giu nguyen ten (check bat buoc), them compat Node 24/26; extension e2e moi PR; Lighthouse A/B moi PR web
+  const ci = wf("ci.yml");
+  assert.ok(ci.jobs.verify && ci.jobs.compat);
+  assert.equal(ci.on.push.paths, undefined, "push main khong loc duong dan");
+  assert.equal(wf("extension-e2e.yml").on.pull_request, null, "moi PR");
+  const lh = wf("lighthouse.yml");
+  assert.ok(lh.on.pull_request.paths.includes("web/**"));
+  assert.match(lh.jobs.lighthouse.env.A_REF, /pull_request\.base\.sha/);
+  // Security: actionlint (SHA-256 ghim) + zizmor (pip --require-hashes) + npm audit
+  const sec = wf("security.yml");
+  for (const j of ["scan", "dependency-review", "actionlint", "zizmor", "npm-audit"]) assert.ok(sec.jobs[j], j);
+  assert.match(read(".github/workflows/security.yml"), /sha256sum -c -/);
+  assert.match(read(".github/workflows/security.yml"), /--require-hashes/);
+  // Uptime: 10 phut, quyen ghi issue CHI o cap job
+  const up = wf("uptime.yml");
+  assert.deepEqual(crons(up), ["*/10 * * * *"]);
+  assert.deepEqual(up.permissions, { contents: "read" });
+  assert.equal(up.jobs.probe.permissions.issues, "write");
+  // Deploy: deployments:write chuyen xuong job deploy
+  const dep = wf("deploy.yml");
+  assert.deepEqual(dep.permissions, { contents: "read" });
+  assert.equal(dep.jobs.deploy.permissions.deployments, "write");
+  // Dependabot: hang tuan, npm /web + gradle, KHONG nhay phien ban lon
+  const db = yaml.load(read(".github/dependabot.yml"));
+  for (const dir of ["/web", "/android"]) {
+    const u = db.updates.find((x) => x.directory === dir);
+    assert.equal(u.schedule.interval, "weekly", dir);
+    assert.ok(u.ignore.some((i) => i["update-types"]?.includes("version-update:semver-major")), `${dir} bo qua major`);
+    assert.ok(u.cooldown["default-days"] >= 7);
+  }
+  assert.equal(db.updates.find((x) => x["package-ecosystem"] === "github-actions").schedule.interval, "weekly");
 });

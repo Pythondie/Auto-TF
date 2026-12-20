@@ -1,13 +1,15 @@
 name: Extension e2e
 
 # Kiem thu tien ich An danh trong Chrome THAT (Chrome for Testing nap tien ich chua dong goi) voi trang TikTok /
-# Instagram GIA tren may chu HTTPS cuc bo (tests/e2e/extension-e2e.mjs). Chi chay khi tien ich doi -> ~2 phut Actions.
+# Instagram GIA tren may chu HTTPS cuc bo (tests/e2e/extension-e2e.mjs).
+# Repo public -> chay MOI PR + push main + hang ngay (bat loi chap chon / phu thuoc ngay gio som, khong cho toi luc sua tien ich).
+# Chrome ghim theo puppeteer (Chrome ban thuong da bo co --load-extension tu ban 137 -> khong dung chrome he thong).
 on:
   pull_request:
-    paths:
-      - "web/extension/**"
-      - "web/tests/e2e/**"
-      - ".github/workflows/extension-e2e.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "50 22 * * *" # 05:50 gio VN
   workflow_dispatch:
 
 permissions:

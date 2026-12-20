@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
   group: vercel-${{ inputs.preview && 'preview' || 'production' }}
@@ -31,6 +30,9 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write # chi job deploy (moi truong production) can - khong cap cho job http-check
     timeout-minutes: 25
     environment:
       name: production
