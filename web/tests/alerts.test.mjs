@@ -231,6 +231,6 @@ test("noi day: bot, cron moi 10 phut, trang /canh-bao, an trong ban cua hang", (
   const page = readFileSync(new URL("../app/canh-bao/page.js", import.meta.url), "utf8");
   assert.match(page, /donationConfig\(\)/, "dung tai khoan quyen gop san co");
   const srv = readFileSync(new URL("../lib/alerts/server.ts", import.meta.url), "utf8");
-  assert.match(srv, /img\.vietqr\.io\/image\//);
+  assert.ok(srv.includes("`https://img.vietqr.io/image/${"), "anh VietQR co dinh host");
   assert.match(srv, /addInfo/);
 });
