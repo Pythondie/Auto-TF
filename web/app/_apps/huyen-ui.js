@@ -8,13 +8,15 @@ import { profile as buildProfile } from "@/lib/tuvi";
 import { useStoredState } from "../_lib/storage";
 import { api } from "../_lib/api";
 import Button, { buttonClass } from "../_ui/Button";
+import GlassThumb from "../_components/glass/GlassThumb";
 
 export const INPUT = "h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-sm text-stone-100 placeholder:text-stone-600 [color-scheme:dark] focus:border-accent-400/50 focus:outline-none";
 export const TEXTAREA = "min-h-[96px] w-full resize-y rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm leading-relaxed text-stone-100 placeholder:text-stone-600 focus:border-accent-400/50 focus:outline-none";
 
 export function Segmented({ value, onChange, options, label, className = "" }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`inline-flex max-w-full overflow-x-auto rounded-full border border-white/[0.07] bg-black/30 p-0.5 [scrollbar-width:none] ${className}`}>
+    <div role="radiogroup" aria-label={label} className={`lg-seg inline-flex max-w-full overflow-x-auto rounded-full border border-white/[0.07] bg-black/30 p-0.5 [scrollbar-width:none] ${className}`}>
+      <GlassThumb />
       {options.map((o) => (
         <button
           key={o.id}

@@ -9,6 +9,7 @@ import { clearTable, putItem, removeItem, useTable } from "../_lib/vault";
 import { fadeVariants } from "../_components/motion";
 import { EmptyState } from "../_ui/States";
 import Tooltip from "../_ui/Tooltip";
+import GlassThumb from "../_components/glass/GlassThumb";
 
 const MODES = Object.keys(BASES);
 const OPS = { "÷": "÷", "×": "×", "−": "-", "+": "+" };
@@ -187,7 +188,8 @@ export default function Calculator({ payload }) {
     <div className="flex h-full flex-col gap-3 p-3">
       {/* He co so */}
       <div className="flex items-center gap-2">
-        <div role="radiogroup" aria-label="Hệ cơ số" className="inline-flex flex-1 rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+        <div role="radiogroup" aria-label="Hệ cơ số" className="lg-seg inline-flex flex-1 rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+          <GlassThumb />
           {MODES.map((m) => (
             <button
               key={m}

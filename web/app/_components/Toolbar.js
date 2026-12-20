@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
+import GlassThumb from "./glass/GlassThumb";
 
 export const FILTERS = [
   { id: "all", label: "Tất cả" },
@@ -15,8 +16,9 @@ export default function Toolbar({ filter, onFilter, counts, query, onQuery }) {
       <div
         role="radiogroup"
         aria-label="Lọc theo trạng thái"
-        className="lg-field inline-flex w-full rounded-full p-1 sm:w-auto"
+        className="lg-field lg-seg inline-flex w-full rounded-full p-1 sm:w-auto"
       >
+        <GlassThumb />
         {FILTERS.map((f) => {
           const on = filter === f.id;
           return (

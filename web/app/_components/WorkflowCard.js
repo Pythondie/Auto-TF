@@ -63,8 +63,7 @@ export function ScheduleToggle({ automation, state, ui = {}, onToggle, onDisarm 
       >
         <span
           className={[
-            "grid size-[18px] place-items-center rounded-full bg-gradient-to-b shadow-[0_2px_6px_rgb(var(--shade)/0.6),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_60%,transparent)]",
-            "transition-transform duration-300 ease-liquid",
+            "lg-knob grid size-[18px] place-items-center rounded-full bg-gradient-to-b",
             enabled ? "translate-x-[21px] from-emerald-100 to-emerald-300" : "translate-x-[3px] from-stone-300 to-stone-500",
           ].join(" ")}
         >

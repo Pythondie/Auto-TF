@@ -11,6 +11,7 @@ import { FormatChip, Glass, PosterCard, PosterSkeleton, TmdbNotice } from "./ui"
 import { libraryTitles } from "./library";
 import Button from "../../_ui/Button";
 import { EmptyState } from "../../_ui/States";
+import GlassThumb from "../../_components/glass/GlassThumb";
 
 const TYPES = [
   { id: "all", label: "Tất cả" },
@@ -198,7 +199,8 @@ export default function CinemaHome({ initialTrending = null, initialLibrary = nu
             />
             {state.loading && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-accent-200/70" />}
           </label>
-          <div role="tablist" aria-label="Loại phim" className="flex gap-1 rounded-xl bg-black/30 p-1">
+          <div role="tablist" aria-label="Loại phim" className="lg-seg flex gap-1 rounded-xl bg-black/30 p-1">
+            <GlassThumb />
             {TYPES.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => setType(t.id)}
                 className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:flex-none ${type === t.id ? "bg-gradient-to-b from-white/[0.12] to-white/[0.04] text-accent-50 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_12%,transparent),0_0_18px_-8px_color-mix(in_srgb,var(--color-accent-400)_80%,transparent)]" : "text-stone-400 hover:text-stone-200"}`}

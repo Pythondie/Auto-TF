@@ -20,7 +20,7 @@ export default function ClusterPage({ id }) {
       <section aria-labelledby="ds-h" className="mt-10">
         <h2 id="ds-h" className={H2}>Công cụ trong nhóm</h2>
         {tools.length > 0 ? (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="cluster-tools">
+          <ul className="lg-stagger mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="cluster-tools">
             {tools.map((t) => <LinkCard key={t.slug} href={`/${t.slug}`} label={t.name} note={t.description} icon={t.icon} />)}
           </ul>
         ) : (

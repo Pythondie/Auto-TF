@@ -49,14 +49,37 @@
   --glass-shadow-1: 0 2px 8px -2px rgb(0 0 0 / 0.28), 0 12px 24px -16px rgb(0 0 0 / 0.5);
   --glass-shadow-2: 0 2px 8px -2px rgb(0 0 0 / 0.3), 0 24px 48px -24px rgb(0 0 0 / 0.6);
   --glass-shadow-3: 0 4px 12px -4px rgb(0 0 0 / 0.34), 0 40px 80px -32px rgb(0 0 0 / 0.7);
-  --glass-radius: 20px;
-  --glass-radius-lg: 28px;
+  --glass-radius: 24px;      /* the */
+  --glass-radius-lg: 28px;   /* panel, menu, hop thoai */
+  --glass-radius-xl: 32px;   /* sheet mobile */
   --glass-radius-pill: 999px;
-  --glass-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --glass-dur-fast: 140ms;
-  --glass-dur: 220ms;
-  --glass-dur-slow: 380ms;
-  --glass-press: 0.985;
+
+  /* ---- MOTION SYSTEM (v5). Duong cong: --ease-spring (lo xo that, linear() o globals.css) cho xuat hien / tha nut /
+     vien chi bao; --ease-out-soft cho phan hoi + mo dan; --ease-in-out-soft cho di chuyen giua 2 trang thai.
+     Thoi luong: phan hoi cham 120-200 · doi trang thai 280-400 · mo lop phu / chuyen trang 450-650 (khong qua 700). */
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-press: 120ms;
+  --dur-fast: 160ms;
+  --dur-base: 320ms;
+  --dur-slow: 560ms;
+  --stagger-step: 40ms;      /* danh sach xuat hien so le, toi da 8 phan tu dau */
+  --enter-y: 12px;           /* phan tu xuat hien: truot len 12px + gian tu .97 */
+  --enter-scale: 0.97;
+  --glass-ease: var(--ease-out-soft);
+  --glass-dur-fast: var(--dur-fast);
+  --glass-dur: var(--dur-base);
+  --glass-dur-slow: var(--dur-slow);
+  --glass-press: 0.97;       /* nhan: thu .97 (lo xo nay ve 1 khi tha) */
+  --glass-lift: -2px;        /* hover (chi thiet bi co con tro): nang 2px */
+
+  /* ---- Ten token chuan Liquid Glass -> ALIAS vao he san co. KHONG ghi de --glass-bg / --glass-border: day la mau
+     theme nguoi dung tuy chinh o /settings/theme (vat lieu .lg tron chung voi bong toi de giu AA). */
+  --glass-bg-strong: var(--glass-bg-3);       /* lop kinh thu 2 / menu / toast: dac hon de chu doc ro */
+  --glass-shadow: var(--glass-shadow-2);
+  --glass-highlight: var(--glass-bevel);
+  --text-primary: var(--color-stone-100);
+  --text-secondary: var(--glass-text-2);
   --glass-ring: var(--color-accent-300);
   /* Chu tren kinh sang hon 1 bac (nen kinh co the sang theo hinh nen phia sau) - giu AA */
   --glass-text-2: var(--color-stone-300);
@@ -195,10 +218,34 @@
   }
 
   /* ---- 1.6 chuyen dong: nhan "lun" (scale + bevel dam), bo goc "cang" theo con tro (<= 6px, JS ghi --lg-r*) */
+  /* Tha: lo xo (--ease-spring, vuot nhe roi lang) ve scale 1 / translate 0. Nhan: thu nhanh 120ms + nen kinh sang hon.
+     Nut / lien ket / the role=button con co vat ly cham JS (_lib/pressPhysics ghi scale theo luc an) - no ghi de scale
+     o day trong luc nhan va tra lai khi xong, 2 lop khong danh nhau. */
   .lg-i {
-    transition: scale var(--glass-dur-fast) var(--glass-ease), border-radius 320ms var(--glass-ease);
+    transition:
+      scale var(--dur-base) var(--ease-spring),
+      translate var(--dur-base) var(--ease-spring),
+      box-shadow var(--dur-base) var(--ease-out-soft),
+      border-radius var(--dur-base) var(--ease-out-soft);
   }
-  .lg-i:active { scale: var(--glass-press); transition-duration: 90ms; }
+  .lg-i:active {
+    scale: var(--glass-press);
+    --glass-tint: rgb(var(--lg-spec) / 0.12);
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out-soft);
+  }
+  /* Hover chi tren thiet bi co con tro that (khong dinh hover sau khi cham tren dien thoai) */
+  @media (hover: hover) and (pointer: fine) {
+    .lg-i:hover { translate: 0 var(--glass-lift); --_shadow: var(--glass-shadow-2); }
+    .lg-i.lg-2:hover, .lg-i.lg-3:hover { --_shadow: var(--glass-shadow-3); }
+    .lg-i:active { translate: 0 0; }
+  }
+  /* Trang thai chon / dang hoat dong: kinh dac hon + vien sang ro hon, chuyen mem (khong doi mau dot ngot) */
+  :is(.lg, .lg-shell):is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"], [data-active]) {
+    --_bg: var(--glass-bg-strong);
+    --glass-stroke-strong: rgb(var(--lg-spec) / 0.75);
+    --glass-tint: rgb(var(--lg-spec) / 0.1);
+  }
 
   /* ---- 1.9 focus: vong accent 2px + vong trang mo ben ngoai (ro tren ca kinh sang lan toi) */
   :is(.lg, .lg-shell, [data-glass]):focus-visible,
@@ -209,13 +256,15 @@
   }
 
   /* ---- Nav "condense" khi cuon: chi doi opacity lop phu + translate (khong animate blur / shadow / height) */
-  .lg-nav { transition: translate var(--glass-dur) var(--glass-ease); }
+  .lg-nav { transition: translate var(--glass-dur) var(--glass-ease), scale var(--glass-dur) var(--glass-ease); }
   .lg-nav > .lg-nav-dense { position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none;
     background: linear-gradient(var(--_bg), var(--_bg)); box-shadow: inset 0 -1px 0 var(--glass-stroke-weak); transition: opacity var(--glass-dur) var(--glass-ease); }
-  .lg-nav[data-condensed] { translate: 0 -2px; }
+  /* Cuon xuong: dac dan + thu nhe 1.5% (scale, khong doi chieu cao -> khong reflow); len dau trang: gian lai */
+  .lg-nav[data-condensed] { translate: 0 -2px; scale: 0.985; }
   .lg-nav[data-condensed] > .lg-nav-dense { opacity: 1; }
   @supports (animation-timeline: scroll()) {
     .lg-nav > .lg-nav-dense { animation: lg-dense linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
+    .lg-nav { animation: lg-nav-shrink linear both; animation-timeline: scroll(root); animation-range: 0 120px; }
   }
 
   /* ---- Signature: khoi kinh hero co quang sang troi cham ben trong */
@@ -225,7 +274,88 @@
 }
 
 @keyframes lg-dense { to { opacity: 1; } }
+@keyframes lg-nav-shrink { to { translate: 0 -2px; scale: 0.985; } }
 @keyframes lg-blob { 0% { transform: translate(-10%, -6%) scale(1); } 50% { transform: translate(14%, 8%) scale(1.15); } 100% { transform: translate(-4%, 12%) scale(0.95); } }
+
+/* ==========================================================================
+   MOTION SYSTEM v5 - tien ich dung chung (chi transform / opacity; reduced-motion o cuoi file)
+   ========================================================================== */
+@layer components {
+  /* ---- Xuat hien: mo dan + truot len --enter-y + gian tu --enter-scale ve 1 bang lo xo */
+  .lg-enter { animation: lg-enter var(--dur-slow) var(--ease-spring) both; }
+
+  /* ---- Danh sach so le: 8 phan tu dau cach nhau --stagger-step, phan con lai hien NGAY (khong bat cho) */
+  .lg-stagger > * { animation: lg-enter var(--dur-slow) var(--ease-spring) both; }
+  .lg-stagger > :nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
+  .lg-stagger > :nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
+  .lg-stagger > :nth-child(4) { animation-delay: calc(var(--stagger-step) * 3); }
+  .lg-stagger > :nth-child(5) { animation-delay: calc(var(--stagger-step) * 4); }
+  .lg-stagger > :nth-child(6) { animation-delay: calc(var(--stagger-step) * 5); }
+  .lg-stagger > :nth-child(7) { animation-delay: calc(var(--stagger-step) * 6); }
+  .lg-stagger > :nth-child(8) { animation-delay: calc(var(--stagger-step) * 7); }
+  .lg-stagger > :nth-child(n + 9) { animation: none; }
+
+  /* ---- Segmented control / tab: "vien kinh" chi bao truot giua cac muc (GlassThumb - FLIP bang transform).
+     Khi thumb da gan (data-thumb), nen rieng cua muc dang chon bi bo -> chi con 1 vien kinh di chuyen. Chua co JS:
+     muc dang chon van giu nen cu (tang cuong tien bo). */
+  .lg-seg { position: relative; isolation: isolate; }
+  .lg-seg-thumb {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: -1;
+    border-radius: var(--lg-seg-r, var(--glass-radius-pill));
+    transform-origin: 0 0;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(120% 90% at 30% 0%, rgb(var(--lg-spec) / 0.22), transparent 60%), /* vet sang tren num */
+      linear-gradient(180deg, rgb(var(--lg-spec) / 0.14), rgb(var(--lg-spec) / 0.05));
+    box-shadow:
+      inset 0 1px 0 rgb(var(--lg-spec) / 0.4),
+      inset 0 -1px 0 rgb(0 0 0 / 0.18),
+      inset 0 0 0 1px rgb(var(--lg-spec) / 0.1),
+      0 4px 14px -6px rgb(var(--shade) / 0.9);
+  }
+  .lg-seg-thumb[data-ready] { opacity: 1; }
+  /* lo xo mem (~2% vuot): vien kinh "chay" toi muc moi, khong nay kieu hoat hinh */
+  .lg-seg-thumb[data-moving] { transition: transform var(--dur-base) var(--ease-spring-soft); }
+  .lg-seg[data-thumb] > :is([aria-checked="true"], [aria-selected="true"]) {
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  /* ---- Nut co ban (_ui/Button): nang / ha + scale bang lo xo, mau + bong mem. Dat SAU .lg-i -> thang ca nut kinh */
+  .ui-btn {
+    transition:
+      translate var(--dur-base) var(--ease-spring),
+      scale var(--dur-base) var(--ease-spring),
+      background-color var(--dur-fast) var(--ease-out-soft),
+      border-color var(--dur-fast) var(--ease-out-soft),
+      color var(--dur-fast) var(--ease-out-soft),
+      opacity var(--dur-fast) var(--ease-out-soft),
+      box-shadow var(--dur-base) var(--ease-out-soft),
+      border-radius var(--dur-base) var(--ease-out-soft);
+  }
+
+  /* ---- Num cong tac: kinh + vet sang, truot bang lo xo */
+  .lg-knob {
+    background-image: radial-gradient(110% 90% at 35% 15%, rgb(255 255 255 / 0.7), transparent 60%); /* mau num: utility bg-* */
+    box-shadow: 0 2px 6px rgb(var(--shade) / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.8), inset 0 -1px 1px rgb(0 0 0 / 0.15);
+    transition: translate var(--dur-base) var(--ease-spring), scale var(--dur-fast) var(--ease-out-soft);
+  }
+  :active > .lg-knob { scale: 1.12 0.94; } /* nhan: num "chay" ngang nhu giot nuoc */
+
+  /* ---- O nhap tren kinh: vien sang ro khi focus (khong dua vao bong mo), chuyen mem */
+  .lg-field { transition: box-shadow var(--dur-fast) var(--ease-out-soft), background-color var(--dur-fast) var(--ease-out-soft); }
+  .lg-field:focus-within, .lg-field:focus {
+    box-shadow: inset 0 2px 6px rgb(var(--shade) / 0.55), inset 0 0 0 1px rgb(var(--lg-spec) / 0.55), 0 0 0 3px rgb(var(--lg-spec) / 0.12);
+  }
+}
+
+@keyframes lg-enter {
+  from { opacity: 0; translate: 0 var(--enter-y); scale: var(--enter-scale); }
+}
 
 /* Bo goc theo con tro: khong nam trong @layer de thang class bo goc cua Tailwind CHI khi dang re */
 [data-glass-interactive][data-glass-hot] { border-radius: var(--lg-r-tl) var(--lg-r-tr) var(--lg-r-br) var(--lg-r-bl); }
@@ -264,11 +394,18 @@
 :root[data-glass-tier="3"] :is(.lg, .lg-shell)::before { display: none; }
 :root[data-glass-tier="3"] :is(.lg-i, .lg-nav, .lg-nav-dense) { transition: none; scale: none; }
 :root[data-glass-tier="3"] .lg-blob { animation: none; }
+:root[data-glass-tier="3"] :is(.lg-enter, .lg-stagger > *) { animation: none; }
+:root[data-glass-tier="3"] .lg-seg-thumb[data-moving] { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(.lg, .lg-shell)::before { display: none; }
   :is(.lg-i, .lg-nav, .lg-nav-dense) { transition: none; scale: none; }
   .lg-i:active { scale: none; }
   .lg-blob, .lg-nav > .lg-nav-dense { animation: none; }
+  .lg-nav, .lg-nav[data-condensed] { animation: none; scale: none; translate: none; }
+  @media (hover: hover) and (pointer: fine) { .lg-i:hover { translate: none; } }
+  .lg-enter, .lg-stagger > * { animation: none; } /* hien ngay */
+  .lg-seg-thumb[data-moving], .lg-knob { transition: none; }
+  :active > .lg-knob { scale: none; }
 }
 
 /* Chuyen trang (dieu huong tai lai trang day du, Chromium): cross-fade mac dinh cua View Transitions - trinh duyet
