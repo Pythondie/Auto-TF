@@ -72,7 +72,7 @@ jobs:
 
       - name: Kiem tra noi dung zip
         run: |
-          cd msstore
+          cd msstore || exit 1
           for z in *.zip; do
             echo "== $z"; unzip -l "$z"
             unzip -l "$z" | grep -qiE '\.msixbundle|\.msix' || { echo "::error::Zip khong co file .msix/.msixbundle"; exit 1; }

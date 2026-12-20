@@ -1,6 +1,6 @@
 # Cron snapshot – kho lịch sử giá (spec v5 Phase 2.4)
 
-`.github/workflows/snapshot.yml` gọi `GET /api/cron/snapshot` **mỗi 3 giờ** (phút 17: 07:17, 10:17 … 22:17, 01:17, 04:17 giờ VN). Mỗi lần gọi upsert 1 dòng cho mỗi mục mỗi ngày vào bảng `data_snapshot` (Turso). Hiện có 67 mục: vàng 8, ngoại tệ 23, lãi suất 36.
+`.github/workflows/snapshot.yml` gọi `GET /api/cron/snapshot` **mỗi giờ** (phút 17: 00:17, 01:17 … 23:17 giờ VN). Mỗi lần gọi upsert 1 dòng cho mỗi mục mỗi ngày vào bảng `data_snapshot` (Turso). Hiện có 67 mục: vàng 8, ngoại tệ 23, lãi suất 36.
 
 | | |
 |---|---|
@@ -26,9 +26,9 @@
 >
 > Trong khoảng giữa merge và lúc deploy xong, route trả 404 → job ghi *notice "Snapshot bỏ qua"* và kết thúc xanh.
 >
-> Repo **giữ private** nên chỉ có 2.000 phút Actions/tháng. Mỗi job tính tròn lên 1 phút: `*/30` sẽ tốn khoảng 1.440 phút/tháng và chặn CI/deploy khi hết quota, nên lịch là **mỗi 3 giờ ≈ 240 phút/tháng**.
+> Repo đã **public** nên phút Actions miễn phí: lịch tăng từ 3 giờ/lần lên **mỗi giờ**. Bước làm nóng Monid (cùng job) vẫn chỉ chạy 3 giờ/lần (giờ UTC chia hết cho 3) để không tốn thêm lượt Monid trả phí.
 >
-> Lịch sử vẫn đủ: mỗi mục chỉ giữ 1 dòng/ngày (lần chạy cuối trong ngày VN, 22:17, đè lên các lần trước). Lần chạy giữa ngày chỉ giúp bản last-good trong DB mới hơn khi nguồn chết; khi nguồn sống, trang vẫn lấy số mới qua cache 10–15 phút (Phase 1).
+> Mỗi mục vẫn chỉ giữ 1 dòng/ngày (lần chạy cuối trong ngày VN, 23:17, đè lên các lần trước), nên giá trong lịch sử sát giá đóng cửa hơn. Các lần chạy giữa ngày giúp bản last-good trong DB luôn mới (tối đa 1 giờ) khi nguồn chết; khi nguồn sống, trang vẫn lấy số mới qua cache 10–15 phút (Phase 1).
 
 ## 2. Chạy tay
 

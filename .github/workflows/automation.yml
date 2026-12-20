@@ -1,11 +1,12 @@
 name: Zero-Touch Automation
 
-# Bao tri + autopilot cho Website cua Trong Dai. Moi job chi la 1 lenh curl (~10 giay) -> re phut Actions (repo private).
+# Bao tri + autopilot cho Website cua Trong Dai. Moi job chi la 1 lenh curl (~10 giay).
 #   - 00:00 UTC (07:00 gio VN) moi ngay: /api/cron/maintenance
 #       xoa OTP het han, kiem tra suc khoe luong mo (tu chuyen nguon du phong), lich hen + tu chay lai,
 #       bao cao Telegram admin (workflow thanh cong / that bai 24h, luong song / chet).
-#   - Moi gio phut 05 KHI co lich hen dang cho (bien repo ATF_TICK=1 do website tu dat): /api/cron/tick.
-#     Khong co lich -> job bi bo qua (0 phut Actions).
+#   - Moi 15 phut (repo public -> phut Actions mien phi): /api/cron/tick -> lich hen chay tre toi da ~15 phut
+#     (truoc: moi gio va chi khi bien ATF_TICK=1), run that bai duoc tu chay lai nhanh hon.
+#     Tick chi bao Telegram khi THAT SU co lich chay / run duoc chay lai -> khong spam.
 #   - Ngay khi 1 workflow khac ket thuc THAT BAI: /api/cron/tick -> tu chay lai job loi (neu admin bat).
 #   - Chay tay (workflow_dispatch): chon task.
 # Xac thuc: Authorization: Bearer <token>. token = secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT)
@@ -14,8 +15,8 @@ name: Zero-Touch Automation
 on:
   schedule:
     - cron: "0 0 * * *"
-    - cron: "5 * * * *"
-  workflow_run: # workflow-audit: da-xet-duyet (khong checkout / khong chay code PR; chi curl, chan repo fork)
+    - cron: "5,20,35,50 * * * *"
+  workflow_run: # workflow-audit: da-xet-duyet (khong checkout / khong chay code PR; chi curl, chan repo fork) # zizmor: ignore[dangerous-triggers]
     workflows: ["Deploy to Vercel", "Lighthouse (production)", "CI"]
     types: [completed]
   workflow_dispatch:
@@ -42,11 +43,10 @@ env:
 
 jobs:
   call:
-    # Bo qua (khong ton phut Actions): nhip moi gio khi khong co lich hen; workflow_run khong that bai
-    # hoac den tu PR cua fork (repo public: nguoi la khong kich hoat duoc tick)
+    # Bo qua: workflow_run khong that bai hoac den tu PR cua fork (repo public: nguoi la khong kich hoat duoc tick)
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '0 0 * * *') ||
-      (github.event_name == 'schedule' && github.event.schedule == '5 * * * *' && vars.ATF_TICK == '1') ||
+      (github.event_name == 'schedule' && github.event.schedule == '5,20,35,50 * * * *') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository) ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

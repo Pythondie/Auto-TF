@@ -1,0 +1,102 @@
+name: Uptime
+
+# Giam sat production moi 10 phut (repo public -> phut Actions mien phi). Nhe: ~8 request, ~20 giay, khong can secret.
+#   - Trang chinh 200 + co CSP, /gia-vang co dong "Nguồn:", API du lieu vang tra mang hop le, robots / manifest 200,
+#     chung chi TLS con > 14 ngay, thoi gian phan hoi (canh bao > 3 giay).
+#   - Moi muc loi duoc thu lai 1 lan sau 15 giay (cold start / chap chon mang) truoc khi tinh la loi.
+#   - Loi -> mo (hoac binh luan vao) issue nhan "uptime" -> GitHub bao qua email / app di dong. Hoi phuc -> tu dong issue.
+# Bucket rate limit "main" cua middleware: 20 request / phut / IP -> 8 request / lan la an toan.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # mo / dong issue "uptime"
+    steps:
+      - name: Kiểm tra production
+        id: check
+        run: |
+          set -u
+          BASE="${SITE_URL%/}"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0 Safari/537.36"
+          fails=(); rows=("| | Mục | Kết quả |" "|---|---|---|")
+          ok() { rows+=("| ✅ | $1 | $2 |"); echo "PASS $1 — $2"; }
+          bad() { rows+=("| ❌ | $1 | $2 |"); fails+=("$1: $2"); echo "::error title=Uptime $1::$2"; }
+          # $1 = ten, $2 = path, $3 = ma mong doi, $4 = (tuy chon) chuoi phai co trong body, $5.. = tham so curl them
+          probe() {
+            local name="$1" path="$2" want="$3" must="${4:-}"; shift 4
+            local try out code t
+            for try in 1 2; do
+              out=$(curl -sS -o /tmp/body -D /tmp/head -w '%{http_code} %{time_total}' -A "$UA" --max-time 30 "$@" "$BASE$path" 2>&1) || true
+              code="${out%% *}"; t="${out##* }"
+              if [ "$code" = "$want" ] && { [ -z "$must" ] || grep -qF -- "$must" /tmp/body; }; then
+                ok "$name" "HTTP $code · ${t}s$([ "$try" = 2 ] && echo ' (lần thử 2)')"
+                awk -v t="$t" 'BEGIN { exit !(t > 3) }' && echo "::warning title=Uptime chậm::$name ${t}s"
+                return 0
+              fi
+              [ "$try" = 1 ] && { echo "… $name: HTTP $code, thử lại sau 15s"; sleep 15; }
+            done
+            bad "$name" "HTTP $code (mong đợi $want)$([ -n "$must" ] && echo " · thiếu «$must»") · ${t:-?}s"
+          }
+          probe "Trang chủ" / 200 ""
+          grep -qi '^content-security-policy:' /tmp/head && ok "CSP trang chủ" "có header" || bad "CSP trang chủ" "thiếu header Content-Security-Policy"
+          probe "Rạp phim" /cinema 200 ""
+          probe "Giá vàng" /gia-vang 200 "Nguồn: "
+          probe "Tỷ giá" /ty-gia 200 ""
+          probe "API vàng" /api/data/gold 200 '"data":[' -H "x-requested-with: AutoTF-Dashboard"
+          probe "robots.txt" /robots.txt 200 ""
+          probe "Manifest" /manifest.webmanifest 200 ""
+          # Chung chi TLS: con bao nhieu ngay
+          host="$(printf '%s' "$BASE" | sed -E 's#^https?://##; s#/.*$##')"
+          end="$(echo | timeout 15 openssl s_client -servername "$host" -connect "$host:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)"
+          if [ -n "$end" ]; then
+            days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+            [ "$days" -gt 14 ] && ok "Chứng chỉ TLS" "còn $days ngày" || bad "Chứng chỉ TLS" "chỉ còn $days ngày ($end)"
+          else
+            bad "Chứng chỉ TLS" "không đọc được chứng chỉ của $host"
+          fi
+          { echo "## Uptime $BASE – $(date -u +%FT%TZ)"; echo; printf '%s\n' "${rows[@]}"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ ${#fails[@]} -gt 0 ]; then
+            { echo "report<<ATF_EOF"; printf -- '- %s\n' "${fails[@]}"; echo "ATF_EOF"; } >> "$GITHUB_OUTPUT"
+            echo "down=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "down=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mở / cập nhật issue khi lỗi, đóng khi hồi phục
+        if: always() && steps.check.outputs.down != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DOWN: ${{ steps.check.outputs.down }}
+          REPORT: ${{ steps.check.outputs.report }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -u
+          gh label create uptime --color B60205 --description "Production lỗi (workflow Uptime)" --force > /dev/null 2>&1 || true
+          num="$(gh issue list --label uptime --state open --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)"
+          now="$(TZ=Asia/Ho_Chi_Minh date '+%H:%M %d/%m/%Y')"
+          if [ "$DOWN" = true ]; then
+            body="$(printf '**%s** (giờ VN) – %s lỗi:\n\n%s\n\nChi tiết: %s' "$now" "$SITE_URL" "$REPORT" "$RUN_URL")"
+            if [ -n "$num" ]; then gh issue comment "$num" --body "$body" > /dev/null
+            else gh issue create --label uptime --title "🔴 Production lỗi: $SITE_URL" --body "$body" > /dev/null; fi
+            exit 1
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "✅ $now (giờ VN) – $SITE_URL đã hoạt động lại. $RUN_URL" > /dev/null
+          fi

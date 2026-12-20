@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           cp web/scripts/store-shots.mjs "$RUNNER_TEMP/shots/"
-          cd "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/shots" || exit 1
           npm init -y > /dev/null
           npm i --no-audit --no-fund --ignore-scripts puppeteer-core@24.43.1 > /dev/null
           sudo apt-get install -y -qq fonts-noto-core > /dev/null 2>&1 || true

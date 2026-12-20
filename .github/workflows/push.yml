@@ -2,7 +2,7 @@ name: Morning push
 
 # Ban tin sang (spec v5 Phase 4.1) - huong dan: docs/data/push.md
 #   - 07:30 gio VN (00:30 UTC) moi ngay: GET /api/cron/push (Bearer CRON_SECRET) -> gui toi da 1 tin / nguoi / ngay
-#     cho nguoi da xac nhan (Telegram; email neu co RESEND_API_KEY). Chi 1 lenh curl (~10 giay, ~5 phut Actions/thang).
+#     cho nguoi da xac nhan (Telegram; email neu co RESEND_API_KEY). Chi 1 lenh curl (~10 giay).
 #     Chay lai trong ngay -> route tra "skip: already sent" (khong gui trung).
 #   - Route chua co tren production (truoc khi merge) -> 404 -> bo qua, khong bao do.
 # Token: secret CRON_SECRET neu co, khong thi sha256("atf-cron:" + GH_PAT) - cung cong thuc voi lib/cron.js.

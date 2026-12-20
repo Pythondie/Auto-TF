@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Nhip autopilot - goi tu automation.yml: moi gio (phut 05) KHI co lich hen dang cho (bien repo ATF_TICK=1)
+ * Nhip autopilot - goi tu automation.yml: moi 15 phut (phut 05/20/35/50)
  * va ngay sau khi 1 workflow ket thuc that bai (workflow_run). Chay lich den han + tu chay lai run loi.
  */
 export async function POST(request) {

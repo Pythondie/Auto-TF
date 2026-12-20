@@ -48,7 +48,6 @@ export default function AutopilotPanel({ automations, runs, states, autopilot, c
   const settings = autopilot?.settings || {};
   const schedules = (autopilot?.schedules || []).filter((s) => s.status === "pending");
   const recent = (autopilot?.schedules || []).filter((s) => s.status !== "pending" && s.lastRunAt).slice(-3);
-  const tickVar = autopilot?.state?.ATF_TICK?.value;
 
   const say = (ok, text) => setNotice({ ok, text });
 
@@ -188,7 +187,7 @@ export default function AutopilotPanel({ automations, runs, states, autopilot, c
             </Button>
           </Section>
 
-          <Section icon={CalendarPlus} title="Hẹn giờ chạy" hint={`Giờ theo máy bạn · hiển thị ${TZ_LABEL}. Chạy đúng giờ khi Sảnh đang mở; nếu không, nhịp GitHub Actions mỗi giờ (phút 05).`}>
+          <Section icon={CalendarPlus} title="Hẹn giờ chạy" hint={`Giờ theo máy bạn · hiển thị ${TZ_LABEL}. Chạy đúng giờ khi Sảnh đang mở; nếu không, nhịp GitHub Actions mỗi 15 phút.`}>
             {unavailable ? (
               <p className="text-xs text-stone-500">{unavailable}</p>
             ) : (
@@ -237,9 +236,6 @@ export default function AutopilotPanel({ automations, runs, states, autopilot, c
                     {s.status === "done" ? "✓" : "✗"} {nameOf(s.workflow)} · {formatDateTime(s.lastRunAt)}{s.lastError ? ` · ${s.lastError}` : ""}
                   </p>
                 ))}
-                {schedules.length > 0 && tickVar !== "1" && (
-                  <p className="mt-2 text-xs text-accent-200/80">Chưa bật được nhịp mỗi giờ (biến ATF_TICK) – lịch vẫn chạy khi bảo trì hằng ngày hoặc khi mở Sảnh.</p>
-                )}
               </>
             )}
           </Section>

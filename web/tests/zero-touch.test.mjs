@@ -216,6 +216,20 @@ test("autopilot: tu chay lai job loi theo gioi han so lan", async () => {
 });
 
 // ---------------------------------------------------------------------------------------------- 4. bao cao
+test("workflowStats24h: doc nhieu trang khi >100 run / 24h (repo public chay workflow day dac)", async () => {
+  const run = (conclusion) => ({ path: ".github/workflows/deploy.yml", status: "completed", conclusion });
+  githubTable({
+    "GET /actions/runs?per_page=100&page=2&created=*": [200, { total_count: 130, workflow_runs: [...Array(29).fill(run("success")), run("failure")] }],
+    "GET /actions/runs?per_page=100&created=*": [200, { total_count: 130, workflow_runs: Array(100).fill(run("success")) }],
+  });
+  const { workflowStats24h } = await import("../lib/maintenance.js");
+  const w = await workflowStats24h();
+  assert.equal(w.total, 130);
+  assert.equal(w.success, 129);
+  assert.equal(w.failure, 1);
+  assert.equal(globalThis.__ghCalls.filter((c) => c.startsWith("GET /actions/runs?")).length, 2, "dung lai khi du total_count");
+});
+
 test("runMaintenance: gop OTP + luong + workflow 24h -> 1 tin Telegram", async () => {
   githubTable({
     "GET /actions/runs?per_page=100&created=*": [200, { workflow_runs: [

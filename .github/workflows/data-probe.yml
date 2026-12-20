@@ -58,7 +58,7 @@ jobs:
           H=(-sS -A "Mozilla/5.0 (X11; Linux x86_64) Chrome/130" -H "x-requested-with: AutoTF-Dashboard")
           # 1) Phim chua co cache: lan dau phai tra nhanh (pending), poll toi khi du
           t0=$(date +%s%3N); log=""
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             s=$(date +%s%3N)
             code=$(curl "${H[@]}" -o s.json -w '%{http_code}' --max-time 60 "$SITE/api/movies/$FILM/social" || echo 000)
             e=$(( $(date +%s%3N) - s )); at=$(( ($(date +%s%3N) - t0) / 1000 ))
@@ -123,7 +123,7 @@ jobs:
               s=$(date +%s); code=$(curl "${A[@]}" -H "Idempotency-Key: $ik" -o r.json -w '%{http_code}' -X POST https://api.monid.ai/v1/run -d "$body" || echo 000)
               rid=$(jq -r '.runId // empty' r.json 2>/dev/null)
               # 202 = bat dong bo -> hoi GET /v1/runs/{id} toi khi xong (toi da ~120 s)
-              for i in $(seq 1 40); do
+              for _ in $(seq 1 40); do
                 st=$(jq -r '.status // empty' r.json 2>/dev/null)
                 case "$st" in RUNNING|PENDING|QUEUED|READY|STOPPING) ;; *) break;; esac
                 [ -n "$rid" ] || break
@@ -136,7 +136,7 @@ jobs:
               list='(.output.posts // .output.reels // .output.items // .output.media // .output.comments // [])'
               summary="$summary $ep $(echo "$b" | jq -c .) HTTP $code $(( $(date +%s)-s ))s n=$(jq "$list|if type==\"array\" then length else 0 end" r.json 2>/dev/null) cost=$(jq -c '.billing.reportedCost.value // .errorCode // null' r.json 2>/dev/null);"
               if [ "${code%%/*}" = 200 ]; then
-                note "shape $ep" "$(jq -c "if ($list|type)==\"array\" and ($list|length)>0 then {keys:(.output|keys?), first:$list[0]} else {output:(.output|with_entries(.value|=(if type==\"string\" then .[:160] else . end)))} end" r.json | head -c 1800)"
+                note "shape $ep" "$(jq -c "if ($list|type)==\"array\" and ($list|length)>0 then {keys:(.output|keys?), first:${list}[0]} else {output:(.output|with_entries(.value|=(if type==\"string\" then .[:160] else . end)))} end" r.json | head -c 1800)"
               fi
               [ "$(jq "$list|length" r.json 2>/dev/null || echo 0)" = 0 ] && summary="$summary [rong: $(jq -c '{o:(.output|tostring|.[:200]),e:.error}' r.json 2>/dev/null)]"
             done < bodies.txt
@@ -179,7 +179,7 @@ jobs:
         if: ${{ inputs.target == 'history' }}
         run: |
           bash web/scripts/history-probe.sh history-out
-          tail -n +2 history-out/report.tsv | while IFS=$'\t' read -r n c t b s cf u; do
+          tail -n +2 history-out/report.tsv | while IFS=$'\t' read -r n c t b s cf _; do
             echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf"
           done
           if [ "${{ inputs.commit }}" = "true" ]; then
@@ -202,7 +202,7 @@ jobs:
         if: ${{ inputs.target == 'phase3' }}
         run: |
           bash web/scripts/phase3-probe.sh p3-out
-          tail -n +2 p3-out/report.tsv | while IFS=$'\t' read -r n c t b s cf u; do
+          tail -n +2 p3-out/report.tsv | while IFS=$'\t' read -r n c t b s cf _; do
             echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf"
           done
           if [ "${{ inputs.commit }}" = "true" ]; then
@@ -228,7 +228,7 @@ jobs:
       - name: Annotations
         if: ${{ inputs.target == 'sources' }}
         run: |
-          tail -n +2 probe-out/report.tsv | while IFS=$'\t' read -r n m c t b s cf u; do
+          tail -n +2 probe-out/report.tsv | while IFS=$'\t' read -r n _ c t b s cf u; do
             echo "::notice title=$n::http=$c type=$t bytes=$b t=${s}s cf=$cf url=$u"
           done
       - name: Commit samples

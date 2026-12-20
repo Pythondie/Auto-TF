@@ -1,8 +1,8 @@
 // "Autopilot" cho Sanh Automation: hen lich chay, tu chay lai khi that bai, chay hang loat. Chi server.
 //
 // Luu tren Turso (bang automation_settings / automation_schedules). Bo thuc thi = tick():
-//   - GitHub Actions `automation.yml` goi /api/cron/tick moi gio (phut 05) KHI co lich cho (bien repo ATF_TICK=1,
-//     job bi bo qua -> khong ton phut Actions khi khong co lich), ngay khi 1 workflow that bai (workflow_run)
+//   - GitHub Actions `automation.yml` goi /api/cron/tick moi 15 phut (phut 05/20/35/50 - repo public, khong con
+//     phu thuoc bien ATF_TICK; bien van duoc dong bo de hien trang thai), ngay khi 1 workflow that bai (workflow_run)
 //     va trong bao tri hang ngay;
 //   - Sanh Automation (admin dang mo) cung "tick" nhe moi lan lam moi (toi da 1 lan / phut / instance).
 import "server-only";
