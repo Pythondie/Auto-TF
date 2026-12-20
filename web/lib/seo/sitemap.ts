@@ -1,6 +1,6 @@
-// Sitemap chia nho (spec v5 3.5): /sitemap.xml = sitemap index -> 5 file con, moi file <= 5.000 URL. Ham thuan (test duoc):
+// Sitemap chia nho (spec v5 3.5): /sitemap.xml = sitemap index -> 6 file con (lich-su: trang luu tru theo ngay), moi file <= 5.000 URL. Ham thuan (test duoc):
 // lastmod = thoi diem THAT (commit noi dung / gio du lieu), khong dung now(). Chi muc indexable moi duoc dua vao.
-export const SITEMAP_FILES = ["static", "tools", "gia-vang", "ty-gia", "lai-suat"] as const;
+export const SITEMAP_FILES = ["static", "tools", "gia-vang", "ty-gia", "lai-suat", "lich-su"] as const;
 export type SitemapFile = (typeof SITEMAP_FILES)[number];
 export const MAX_URLS = 5000;
 

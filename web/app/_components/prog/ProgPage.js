@@ -12,6 +12,8 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { DISCLAIMER } from "@/lib/seo/programmatic/common";
 import { progLd } from "@/lib/seo/programmatic/ld";
 import FinanceOffers from "../finance/FinanceOffers";
+import AdSlot from "../ads/AdSlot";
+import { adsenseClient, adsenseSlot } from "@/lib/ads";
 
 const H2 = "font-display text-2xl text-stone-100";
 
@@ -69,10 +71,13 @@ export default function ProgPage({ model: m }) {
       {/* 4b. Uu dai tai chinh (lien ket tiep thi admin dan; khong co -> khong hien) */}
       <FinanceOffers />
 
+      {/* 4c. O quang cao co dinh (chi khi bat ADSENSE_SLOT) */}
+      <AdSlot client={adsenseClient()} slot={adsenseSlot()} className="max-w-3xl" />
+
       <div className="mt-12 grid max-w-3xl gap-12">
         {/* 5. Phan tich tu du lieu */}
         <section aria-labelledby="phan-tich-h">
-          <h2 id="phan-tich-h" className={H2}>Phân tích hôm nay</h2>
+          <h2 id="phan-tich-h" className={H2}>{m.analysisHeading || "Phân tích hôm nay"}</h2>
           <div className="mt-4 space-y-3 leading-relaxed text-stone-300" data-testid="prog-analysis">
             <p>{m.analysis.join(" ")}</p>
           </div>

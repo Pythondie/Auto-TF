@@ -1,0 +1,82 @@
+name: IndexNow
+
+# SEO (Task 47 phan 2) - bao Bing / Yandex / Seznam / Naver (giao thuc IndexNow) trang moi ngay sau khi ngay VN ket thuc:
+#   - 00:40 gio VN (17:40 UTC): /gia-vang/ngay/<hom-qua>, /ty-gia/ngay/<hom-qua>, 2 trang muc luc + trang du lieu chinh.
+#   - Chay tay voi all=true: gui TOAN BO URL trong sitemap-lich-su.xml + sitemap-gia-vang/ty-gia/lai-suat (<= 10.000).
+#   - Chi gui URL tra 200 (trang chua co / 404 -> bo). Khoa cong khai = web/public/<key>.txt (IndexNow yeu cau file o goc).
+# Google khong dung IndexNow - Google doc sitemap (robots.txt -> /sitemap.xml).
+
+on:
+  schedule:
+    - cron: "40 17 * * *"
+  push:
+    paths:
+      - ".github/workflows/indexnow.yml"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Gửi toàn bộ URL trong sitemap (lịch sử + dữ liệu)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://diejj.vercel.app' }}
+  INDEXNOW_KEY: 3fea92e0656fedbe5686c48fb56bfb5b
+
+jobs:
+  submit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Gửi IndexNow
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.all || false }}
+        run: |
+          site="${SITE_URL%/}"
+          host="${site#https://}"
+          ua="Mozilla/5.0 (compatible; AutoTF-IndexNow/1.0; +${site})"
+          key_body=$(curl -sS --max-time 20 -A "$ua" "${site}/${INDEXNOW_KEY}.txt" || true)
+          if [ "$key_body" != "$INDEXNOW_KEY" ]; then
+            echo "::notice title=IndexNow bỏ qua::${site}/${INDEXNOW_KEY}.txt chưa có trên production (chưa deploy)"
+            exit 0
+          fi
+          : > urls.txt
+          if [ "$ALL" = "true" ]; then
+            for f in lich-su gia-vang ty-gia lai-suat; do
+              curl -sS --max-time 30 -A "$ua" "${site}/sitemap-${f}.xml" | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g' >> urls.txt || true
+            done
+          else
+            d=$(TZ=Asia/Ho_Chi_Minh date -d yesterday +%d-%m-%Y)
+            for p in "/gia-vang/ngay/${d}" "/ty-gia/ngay/${d}" /gia-vang/ngay /ty-gia/ngay /gia-vang /ty-gia /lai-suat /gia-vang/vang-mieng-sjc /ty-gia/usd; do
+              echo "${site}${p}" >> urls.txt
+            done
+          fi
+          : > ok.txt
+          while read -r u; do
+            [ -n "$u" ] || continue
+            if [ "$ALL" = "true" ]; then echo "$u" >> ok.txt; continue; fi
+            c=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -A "$ua" "$u" || echo 000)
+            if [ "$c" = 200 ]; then echo "$u" >> ok.txt; else echo "bỏ $u (HTTP $c)"; fi
+          done < urls.txt
+          sort -u ok.txt | head -n 10000 > list.txt
+          n=$(wc -l < list.txt)
+          if [ "$n" -eq 0 ]; then echo "::notice title=IndexNow::Không có URL nào để gửi"; exit 0; fi
+          jq -nR --arg host "$host" --arg key "$INDEXNOW_KEY" --arg loc "${site}/${INDEXNOW_KEY}.txt" \
+            '{host: $host, key: $key, keyLocation: $loc, urlList: [inputs | select(length > 0)]}' list.txt > body.json
+          code=$(curl -sS -o resp.txt -w '%{http_code}' --max-time 60 -H 'Content-Type: application/json; charset=utf-8' \
+            --data @body.json https://api.indexnow.org/indexnow || echo 000)
+          echo "IndexNow: gửi $n URL -> HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          head -c 300 resp.txt || true
+          case "$code" in
+            200|202) ;;
+            429) echo "::warning title=IndexNow 429::Gửi quá dày, thử lại lần sau" ;;
+            *) echo "::error title=IndexNow lỗi::HTTP $code"; exit 1 ;;
+          esac

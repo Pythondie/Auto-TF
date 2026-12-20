@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { GlassNav } from "../glass";
 import SiteFooter from "../../_ui/SiteFooter";
+import AdLoader from "../ads/AdLoader";
 
 /** crumbs: [{ name, href? }] - muc cuoi la trang hien tai (khong link). */
 export default function ToolShell({ kicker, title, crumbs = [], children }) {
@@ -41,6 +42,8 @@ export default function ToolShell({ kicker, title, crumbs = [], children }) {
         </div>
       </header>
       {children}
+      {/* AdSense Auto ads: chi khi bat ADSENSE_CLIENT (lib/ads); kenh app cua hang tu bo qua */}
+      <AdLoader />
     </main>
     {/* Chan trang NGOAI <main>: dung landmark contentinfo, khong tinh vao noi dung chinh cua trang (cung le / khoang cach cu) */}
     <div className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-8">
