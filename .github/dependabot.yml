@@ -1,5 +1,6 @@
 # Dependabot: chi cap nhat ma commit da ghim cua GitHub Actions (1 PR gop / thang -> it ton phut Actions).
 # Thu vien npm KHONG tu nang (quy tac: khong nhay phien ban lon); canh bao lo hong npm van co o buoc "Dependency audit" cua Deploy.
+# Rieng /.github/tools/vercel co muc npm voi limit 0 (chi de bo qua cac ban va that bai, xem duoi).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,3 +16,19 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "chore(actions)"
+
+  # Vercel CLI cua job Deploy: khong mo PR nang phien ban (limit 0 = chi con cap nhat bao mat).
+  # 4 thu vien duoi day chi va duoc bang nhay phien ban lon ben trong builder @vercel/* -> Dependabot that bai lien tuc;
+  # da va phan con lai bang "overrides" trong package.json. Xem lai khi nang vercel.
+  - package-ecosystem: npm
+    directory: "/.github/tools/vercel"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "tar"
+      - dependency-name: "minimatch"
+      - dependency-name: "@fastify/busboy"
+      - dependency-name: "undici"

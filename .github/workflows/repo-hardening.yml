@@ -50,7 +50,7 @@ jobs:
             local code; code=$(api "$@")
             case "$code" in
               2*) echo "::notice title=OK::$name (HTTP $code)" ;;
-              *) fails=$((fails + 1)); echo "::error title=Lỗi::$name - HTTP $code $(jq -r '.message // empty' "$RUNNER_TEMP/b.json" 2>/dev/null | head -c 200)" ;;
+              *) fails=$((fails + 1)); echo "::error title=Lỗi::$name - HTTP $code $(jq -r '[.message, (.errors // [] | map(if type == "string" then . else (.message // tostring) end) | join("; "))] | map(select(. != null and . != "")) | join(" · ")' "$RUNNER_TEMP/b.json" 2>/dev/null | head -c 400)" ;;
             esac
           }
 
@@ -73,19 +73,28 @@ jobs:
               '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}'
             step "PR từ fork của người ngoài phải được duyệt mới chạy workflow" PUT /actions/permissions/fork-pr-contributor-approval \
               '{"approval_policy":"all_external_contributors"}'
-            step "Chỉ cho action của GitHub + gradle/* + ossf/scorecard-action" PUT /actions/permissions/selected-actions \
-              '{"github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":["gradle/*","ossf/scorecard-action@*"]}'
+            # Thu tu bat buoc: chuyen allowed_actions=selected TRUOC, roi moi dat danh sach (neu nguoc lai GitHub tra 409 Conflict)
             code=$(api PUT /actions/permissions '{"enabled":true,"allowed_actions":"selected","sha_pinning_required":true}')
-            if [ "${code:0:1}" = 2 ]; then echo "::notice title=OK::Action phải ghim mã commit đầy đủ (HTTP $code)"; else
+            if [ "${code:0:1}" = 2 ]; then echo "::notice title=OK::Chỉ dùng action đã chọn + phải ghim mã commit đầy đủ (HTTP $code)"; else
               step "Chỉ dùng action đã chọn (GitHub chưa hỗ trợ bắt ghim SHA qua API)" PUT /actions/permissions '{"enabled":true,"allowed_actions":"selected"}'
             fi
+            step "Chỉ cho action của GitHub + gradle/* + ossf/scorecard-action" PUT /actions/permissions/selected-actions \
+              '{"github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":["gradle/*","ossf/scorecard-action@*"]}'
             # Ruleset main: lay dung file tren commit dang chay (nhanh main), tao moi hoac cap nhat theo ten
             rs="$(curl -s -m 20 -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github.raw" "$A/contents/docs/security/ruleset-main.json?ref=$SHA")"
             name=$(jq -r '.name' <<< "$rs" 2>/dev/null)
             if [ -z "$name" ] || [ "$name" = null ]; then fails=$((fails + 1)); echo "::error title=Lỗi::không đọc được docs/security/ruleset-main.json"; else
               api GET "/rulesets?per_page=100" > /dev/null
               id=$(jq -r --arg n "$name" '.[]? | select(.name == $n) | .id' "$RUNNER_TEMP/b.json" | head -1)
-              if [ -n "$id" ]; then step "Cập nhật ruleset '$name'" PUT "/rulesets/$id" "$rs"; else step "Tạo ruleset '$name'" POST /rulesets "$rs"; fi
+              if [ -n "$id" ]; then m=PUT; p="/rulesets/$id"; else m=POST; p=/rulesets; fi
+              code=$(api "$m" "$p" "$rs")
+              if [ "${code:0:1}" = 2 ]; then echo "::notice title=OK::Ruleset '$name' (đủ luật, HTTP $code)"
+              elif [ "$code" = 422 ]; then
+                # Repo ca nhan: GitHub co the khong cho them app GitHub Actions vao danh sach bypass.
+                # Khong co bypass thi bat check bat buoc se chan data-probe push len main -> chi giu luat cam xoa + cam force-push.
+                echo "::warning title=Ruleset rút gọn::GitHub từ chối bản đầy đủ ($(jq -r '[.message, (.errors // [] | map(if type == "string" then . else (.message // tostring) end) | join("; "))] | map(select(. != null and . != "")) | join(" · ")' "$RUNNER_TEMP/b.json" 2>/dev/null | head -c 300)). Áp bản chỉ cấm xoá + cấm force-push main."
+                step "Ruleset '$name' (cấm xoá + cấm force-push)" "$m" "$p" "$(jq -c '.bypass_actors = [] | .rules |= map(select(.type != "required_status_checks"))' <<< "$rs")"
+              else step "Ruleset '$name'" "$m" "$p" "$rs"; fi
             fi
           fi
 
