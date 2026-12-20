@@ -109,7 +109,6 @@ export function buildGoldDayPage(inp: DayInput<GoldItem>, now: number): PageMode
   const xau = byId(cur.items, "world:XAU");
   const pSjc = prev ? byId(prev.items, "pnj:SJC") : undefined;
   const isWorld = (id: string) => id === "world:XAU";
-  const money = (id: string, n: number) => (isWorld(id) ? `${num(n, 2)} USD` : `${trieu(n)} đồng`);
   const st = statsAt(series, day);
 
   const dSjc = goldOk(pSjc) ? sjc.sell - pSjc.sell : null;

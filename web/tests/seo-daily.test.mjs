@@ -142,16 +142,28 @@ test("AdSense: TAT mac dinh, chi nhan ca-pub hop le, ads.txt dung dinh dang IAB,
   assert.equal(ADS.adsenseClient(env), "ca-pub-1234567890123456");
   assert.equal(ADS.adsenseSlot(env), "9876543210");
   assert.equal(ADS.adsTxt(env), "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
-  const js = ADS.adsLoaderScript("ca-pub-1234567890123456");
+  const js = ADS.ADS_LOADER;
   assert.ok(js.includes('getAttribute("data-ch")'), "khong nap trong app cua hang");
-  assert.ok(js.includes("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456"));
-  assert.equal(ADS.adsLoaderScript("bad"), "");
+  assert.ok(js.includes('getAttribute("data-client")') && !js.includes("ca-pub-1"), "noi dung co dinh, khong ghep ma");
+  assert.ok(js.includes('"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client="+encodeURIComponent(c)'));
+  // chay that trong vm: kenh web -> chen script; kenh app / ma sai -> khong
+  const run = (client, ch) => {
+    const added = [];
+    const doc = { documentElement: { getAttribute: () => ch }, currentScript: { getAttribute: () => client }, getElementById: () => null, createElement: () => ({}), head: { appendChild: (x) => added.push(x) } };
+    new Function("document", js)(doc);
+    return added;
+  };
+  assert.equal(run("ca-pub-1234567890123456", null)[0].src, "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456");
+  assert.equal(run("ca-pub-1234567890123456", "store").length, 0);
+  assert.equal(run("ca-pub-1\"x", null).length, 0);
+  const loader = readFileSync(new URL("../app/_components/ads/AdLoader.js", import.meta.url), "utf8");
+  assert.match(loader, /data-client=\{client\}/);
   const slot = readFileSync(new URL("../app/_components/ads/AdSlot.js", import.meta.url), "utf8");
   assert.ok(!/style=\{/.test(slot), "khong style inline (CSP)");
   assert.match(slot, /data-store-hide/);
   const privacy = readFileSync(new URL("../app/chinh-sach-bao-mat/page.js", import.meta.url), "utf8");
   assert.match(privacy, /adsEnabled\(\)/);
-  assert.match(privacy, /adssettings\.google\.com/);
+  assert.ok(privacy.includes("https://adssettings.google.com"));
 });
 
 test("IndexNow: file khoa o goc public khop workflow, chay sau khi ngay VN ket thuc", () => {
@@ -161,5 +173,5 @@ test("IndexNow: file khoa o goc public khop workflow, chay sau khi ngay VN ket t
   assert.equal(readFileSync(new URL(`../public/${key}.txt`, import.meta.url), "utf8"), key);
   assert.match(wf, /cron: "40 17 \* \* \*"/);
   assert.match(wf, /permissions:\n {2}contents: read/);
-  assert.match(wf, /api\.indexnow\.org\/indexnow/);
+  assert.ok(wf.includes("https://api.indexnow.org/indexnow"));
 });

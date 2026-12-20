@@ -25,9 +25,9 @@ export function adsTxt(env = process.env) {
   return c ? `google.com, ${c.replace(/^ca-/, "")}, DIRECT, f08c47fec0942fa0\n` : null;
 }
 
-/** Script nap AdSense (chay voi nonce CSP; 'strict-dynamic' cho phep script no tao ra). Bo qua o kenh app cua hang. */
-export function adsLoaderScript(client) {
-  if (!CLIENT_RE.test(String(client || ""))) return "";
-  const src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
-  return `(function(){var h=document.documentElement;if(h.getAttribute("data-ch")||document.getElementById("atf-ads"))return;var s=document.createElement("script");s.id="atf-ads";s.async=true;s.crossOrigin="anonymous";s.src=${JSON.stringify(src)};document.head.appendChild(s);})();`;
-}
+/**
+ * Script nap AdSense - noi dung CO DINH (khong ghep chuoi vao code): ma ca-pub doc tu thuoc tinh data-client cua chinh the
+ * <script> (document.currentScript), kiem lai dinh dang roi tao <script src=adsbygoogle.js>. Chay voi nonce CSP
+ * ('strict-dynamic' cho phep script no tao ra). Kenh app cua hang (html[data-ch]) -> bo qua.
+ */
+export const ADS_LOADER = '(function(){var h=document.documentElement,t=document.currentScript,c=t&&t.getAttribute("data-client");if(!c||!/^ca-pub-\\d{10,20}$/.test(c)||h.getAttribute("data-ch")||document.getElementById("atf-ads"))return;var s=document.createElement("script");s.id="atf-ads";s.async=true;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client="+encodeURIComponent(c);document.head.appendChild(s);})();';
