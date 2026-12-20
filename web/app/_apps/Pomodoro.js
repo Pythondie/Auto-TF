@@ -15,6 +15,7 @@ import {
 import { readStore, useStoredState, writeStore } from "../_lib/storage";
 import { toast } from "../_ui/toast";
 import Button from "../_ui/Button";
+import GlassThumb from "../_components/glass/GlassThumb";
 
 const TIMER_KEY = "pomodoro.timer";
 const IDLE = { phase: "focus", running: false, endAt: 0, left: null, round: 0 };
@@ -364,7 +365,8 @@ export default function Pomodoro({ mini, active }) {
       <div className={`grid flex-1 gap-3 p-3 ${fullscreen ? "place-items-center" : "md:grid-cols-[1fr_300px]"}`}>
         {/* ---- dong ho ---- */}
         <section className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-          <div role="radiogroup" aria-label="Pha" className="inline-flex rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+          <div role="radiogroup" aria-label="Pha" className="lg-seg inline-flex rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+            <GlassThumb />
             {Object.entries(PHASES).map(([id, ph]) => (
               <button
                 key={id}
@@ -403,7 +405,8 @@ export default function Pomodoro({ mini, active }) {
           </div>
           <div className="flex items-center gap-2 text-xs text-stone-500">
             <span>Âm nền khi tập trung:</span>
-            <div role="radiogroup" aria-label="Âm nền" className="inline-flex rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+            <div role="radiogroup" aria-label="Âm nền" className="lg-seg inline-flex rounded-full border border-white/[0.07] bg-black/30 p-0.5">
+              <GlassThumb />
               {AMBIENTS.map((a) => (
                 <button key={a.id} type="button" role="radio" aria-checked={settings.ambient === a.id} onClick={() => patchSettings({ ambient: a.id })}
                   className={`rounded-full px-2.5 py-0.5 transition-colors ${settings.ambient === a.id ? "bg-white/[0.1] text-stone-100" : "hover:text-stone-200"}`}>

@@ -7,11 +7,12 @@
 //     (Framer Motion ghi style qua CSSOM - CSP cho phep).
 //   - KHONG dung <AnimatePresence mode="popLayout">: no chen the <style> dong -> bi CSP style-src chan.
 
-// Chuyen dong chuan: tween 150-300ms cubic-bezier(0.4, 0, 0.2, 1) (= --ease-standard) cho fade / bien mat;
-// Liquid Glass (kieu macOS 26): lo xo THAT cho phan tu xuat hien / phong to - vuot nhe (~5-8%) roi lang,
-// khop --ease-spring trong globals.css. prefers-reduced-motion: globals.css + MotionConfig rut ve ~0.
-export const EASE = [0.4, 0, 0.2, 1];
-export const DUR = { fast: 0.15, base: 0.22, slow: 0.3 };
+// Motion system v5 (khop token trong app/glass.css): tween --ease-out-soft cho mo dan / bien mat (160-320ms);
+// Liquid Glass: lo xo THAT cho phan tu xuat hien / phong to - vuot nhe (~5-8%) roi lang, khop --ease-spring.
+// prefers-reduced-motion: globals.css + MotionConfig rut ve ~0.
+export const EASE = [0.16, 1, 0.3, 1]; // --ease-out-soft
+export const EASE_IN_OUT = [0.65, 0, 0.35, 1]; // --ease-in-out-soft
+export const DUR = { fast: 0.16, base: 0.32, slow: 0.56 };
 export const tween = (duration = DUR.base, extra = {}) => ({ type: "tween", duration, ease: EASE, ...extra });
 const spring = (stiffness, damping, mass = 1) => ({ type: "spring", stiffness, damping, mass, restDelta: 0.001 });
 
@@ -30,10 +31,10 @@ export const nudgeVariants = {
   hover: { x: 2, y: -2, transition: glassSpring },
 };
 
-/** Phan tu xuat hien / bien mat. */
+/** Phan tu xuat hien / bien mat: truot len 12px + gian tu .97. */
 export const fadeVariants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: glassSpring },
+  hidden: { opacity: 0, y: 12, scale: 0.97 },
+  show: { opacity: 1, y: 0, scale: 1, transition: glassSpring },
   exit: { opacity: 0, y: -6, transition: tween(DUR.fast) },
 };
 

@@ -5,6 +5,7 @@ export { default as GlassSurface, glassClass, GlassShellLayers, GLASS_PANEL } fr
 export { default as GlassNav } from "./GlassNav";
 export { default as GlassModal } from "./GlassModal";
 export { default as GlassTooltip } from "./GlassTooltip";
+export { default as GlassThumb } from "./GlassThumb";
 
 /** Panel noi dung lon (khuc xa vien). */
 export function GlassPanel({ as = "section", level = 2, radius = "lg", ...props }) {

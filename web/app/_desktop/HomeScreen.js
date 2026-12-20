@@ -17,8 +17,9 @@ import Clock from "./Clock";
 import DailyQuote from "./DailyQuote";
 
 // Xuat hien lan luot (CSS thuan, chay ngay tu HTML server - khong cho JS). Lop literal de Tailwind sinh ra.
+// 8 icon dau so le 40ms (--stagger-step); tu icon thu 9 hien ngay, khong bat nguoi dung cho.
 const DELAYS = ["[animation-delay:60ms]", "[animation-delay:100ms]", "[animation-delay:140ms]", "[animation-delay:180ms]",
-  "[animation-delay:220ms]", "[animation-delay:260ms]", "[animation-delay:300ms]", "[animation-delay:340ms]", "[animation-delay:380ms]"];
+  "[animation-delay:220ms]", "[animation-delay:260ms]", "[animation-delay:300ms]", "[animation-delay:340ms]"];
 
 function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, index }) {
   return (
@@ -28,9 +29,9 @@ function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, ind
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
       data-testid={testId}
-      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 motion-safe:animate-icon-in sm:w-24 ${DELAYS[index] || DELAYS.at(-1)}`}
+      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 sm:w-24 ${index < DELAYS.length ? `motion-safe:animate-icon-in ${DELAYS[index]}` : ""}`}
     >
-      <span className="lg lg-flat grid size-14 place-items-center overflow-hidden rounded-tile transition-transform duration-[var(--glass-dur)] ease-[var(--glass-ease)] group-hover/icon:scale-105 group-focus-visible/icon:scale-105 group-active/icon:scale-[0.985] motion-reduce:!scale-100 sm:size-16">
+      <span className="lg lg-flat grid size-14 place-items-center overflow-hidden rounded-tile transition-transform duration-[var(--dur-base)] ease-[var(--ease-spring)] group-hover/icon:scale-105 group-focus-visible/icon:scale-105 group-active/icon:scale-[0.96] group-active/icon:duration-[var(--dur-press)] motion-reduce:!scale-100 sm:size-16">
         <span aria-hidden="true" className="absolute inset-x-1.5 top-px h-1/2 rounded-[calc(var(--radius-tile)-3px)] rounded-b-[50%] bg-gradient-to-b from-[rgb(var(--lg-spec)/0.22)] to-transparent" />
         <Icon className={`relative size-7 ${tint} drop-shadow-[0_0_10px_currentColor] sm:size-8`} strokeWidth={1.4} aria-hidden="true" />
       </span>

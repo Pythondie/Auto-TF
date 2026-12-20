@@ -34,7 +34,7 @@ function Toggle({ id, icon: Icon, label, hint, checked, onChange, disabled }) {
         <span
           aria-hidden="true"
           className={[
-            "inline-block size-4 rounded-full bg-stone-100 shadow transition-transform duration-300 ease-[var(--ease-spring)]",
+            "lg-knob inline-block size-4 rounded-full bg-stone-100",
             checked ? "translate-x-[22px]" : "translate-x-[3px]",
           ].join(" ")}
         />

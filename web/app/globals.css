@@ -85,11 +85,11 @@
     from { opacity: 0; transform: translateY(32px); }
   }
   @keyframes icon-in {
-    from { opacity: 0; transform: translateY(10px) scale(0.94); }
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
   }
   @keyframes rise {
-    from { opacity: 0; translate: 0 12px; }
-    to   { opacity: 1; translate: 0 0; }
+    from { opacity: 0; translate: 0 12px; scale: 0.97; }
+    to   { opacity: 1; translate: 0 0; scale: 1; }
   }
   @keyframes fade-in {
     from { opacity: 0.01; }
@@ -191,13 +191,23 @@
   --shadow-float: 0 30px 80px -24px rgb(var(--shade) / 0.9), 0 0 0 1px var(--hairline);
 }
 
-/* Signature "modal morph": giot kinh phong ra tu bo goc tron hon (+12px) ve ban kinh token (border-radius chi repaint) */
+/* Signature "modal morph": giot kinh phong ra tu bo goc tron hon (+12px) ve ban kinh token (border-radius chi repaint).
+   Diem neo: Modal.js dat --ui-origin = tam nut da mo (toa do trong hop thoai) + --ui-from-scale nho hon -> hop thoai
+   "gian ra tu nut", dong thi thu ve dung diem do. Khong co nut mo (mo bang code): tu giua, scale .92. */
 @keyframes ui-modal-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.92); border-radius: calc(var(--glass-radius-lg) + 12px); }
+  from { opacity: 0; transform: translateY(10px) scale(var(--ui-from-scale, 0.92)); border-radius: calc(var(--glass-radius-lg) + 12px); }
   40% { opacity: 1; }
 }
 @keyframes ui-modal-out {
-  to { opacity: 0; transform: translateY(4px) scale(0.95); }
+  to { opacity: 0; transform: translateY(4px) scale(var(--ui-to-scale, 0.95)); }
+}
+/* Sheet (dien thoai): truot len tu mep duoi nhu iOS (giam chan toi han - khong nay ho khe duoi), keo xuong de dong */
+@keyframes ui-sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes ui-sheet-out {
+  from { transform: translateY(var(--ui-drag, 0px)); }
+  to { transform: translateY(100%); }
 }
 @keyframes ui-fade-out {
   to { opacity: 0; }
@@ -205,8 +215,9 @@
 @keyframes ui-toast-in {
   from { opacity: 0; transform: translateY(-8px) scale(0.98); }
 }
+/* Toast tu thu ve phia no den (tren), khong truot ngang ngang qua noi dung */
 @keyframes ui-toast-out {
-  to { opacity: 0; transform: translateX(16px); }
+  to { opacity: 0; transform: translateY(-10px) scale(0.96); }
 }
 @keyframes ui-shimmer {
   to { transform: translateX(100%); }
@@ -226,17 +237,53 @@
     border-radius: var(--glass-radius-lg);
     color: var(--color-stone-200);
     overflow: hidden;
-    transform-origin: 50% 60%;
+    transform-origin: var(--ui-origin, 50% 60%);
   }
   .ui-dialog[data-size="sm"] { --ui-dialog-w: 24rem; }
   .ui-dialog[data-size="lg"] { --ui-dialog-w: 40rem; }
-  .ui-dialog[open] { animation: ui-modal-in 460ms var(--ease-spring); }
-  .ui-dialog[data-closing] { animation: ui-modal-out 160ms var(--ease-standard) forwards; }
+  .ui-dialog[open] { animation: ui-modal-in 520ms var(--ease-spring); }
+  .ui-dialog[data-closing] { animation: ui-modal-out 220ms var(--ease-in-out-soft) forwards; }
+  /* Nen phia sau: toi + mo nhe (lop phu mo dan bang opacity, KHONG animate ban kinh blur) */
   .ui-dialog::backdrop {
-    background: rgb(var(--shade) / 0.55);
-    animation: fade-in 200ms var(--ease-standard);
+    background: rgb(var(--shade) / 0.5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    animation: fade-in var(--dur-base) var(--ease-out-soft);
   }
-  .ui-dialog[data-closing]::backdrop { animation: ui-fade-out 160ms var(--ease-standard) forwards; }
+  .ui-dialog[data-closing]::backdrop { animation: ui-fade-out 220ms var(--ease-in-out-soft) forwards; }
+  /* Tay nam keo (chi sheet dien thoai): vung cham 44px, vach 36x5 */
+  .ui-sheet-grip { display: none; }
+  @media (max-width: 639px) {
+    .ui-dialog {
+      margin: auto 0 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: 92dvh;
+      border-radius: var(--glass-radius-xl) var(--glass-radius-xl) 0 0;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .ui-dialog[open] { animation: ui-sheet-in var(--dur-slow) var(--ease-out-soft); }
+    .ui-dialog[data-closing] { animation: ui-sheet-out 260ms var(--ease-in-out-soft) forwards; }
+    .ui-sheet-grip {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 22px;
+      margin-bottom: -6px;
+      touch-action: none;
+      cursor: grab;
+    }
+    .ui-sheet-grip::before {
+      content: "";
+      width: 36px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgb(var(--lg-spec) / 0.35);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ui-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(var(--shade) / 0.72); }
+  }
 
   /* Tooltip thuan CSS: hien khi hover (tre 300ms) / focus ban phim, an bang Esc (data-hide) */
   .ui-tip {
@@ -317,8 +364,8 @@
   }
 
   /* Toast */
-  .ui-toast { animation: ui-toast-in 440ms var(--ease-spring); }
-  .ui-toast[data-leaving] { animation: ui-toast-out 180ms var(--ease-standard) forwards; }
+  .ui-toast { animation: ui-toast-in 480ms var(--ease-spring); transform-origin: 50% 0; }
+  .ui-toast[data-leaving] { animation: ui-toast-out 200ms var(--ease-in-out-soft) forwards; }
 }
 
 @media (prefers-reduced-motion: reduce) {

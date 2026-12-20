@@ -2,13 +2,14 @@
 //   variant: primary (mau nhan theme) · danger · secondary (kinh) · ghost
 //   size:    sm (36px) · md (44px - vung cham toi thieu) · lg (48px) · icon (44x44, BAT BUOC aria-label)
 //   busy:    spinner + aria-busy + khoa nut. as="a": render the <a> (link trong suot nhu nut).
-// Hover: nang nhe + glow; nhan: lun theo luc an + lo xo (vat ly cham toan site, _lib/pressPhysics). Moi thoi gian 150-200ms, --ease-standard; reduced-motion: khong dich.
+// Hover (thiet bi co con tro): nang 2px + glow; nhan: lun theo luc an + lo xo (vat ly cham toan site, _lib/pressPhysics).
+// Chuyen dong: .ui-btn (glass.css) - nang / ha bang --ease-spring, mau --ease-out-soft; reduced-motion: khong dich.
 import { Loader2 } from "lucide-react";
 
 const BASE = [
   "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold",
-  "rounded-control outline-offset-2 transition-[transform,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-standard)]",
-  "motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0",
+  "ui-btn rounded-control outline-offset-2",
+  "motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0",
   "disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:pointer-events-none aria-disabled:opacity-55",
 ].join(" ");
 

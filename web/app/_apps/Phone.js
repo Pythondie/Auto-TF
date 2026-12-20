@@ -14,6 +14,7 @@ import { usePlan } from "../_lib/plan";
 import { readStore, writeStore } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { useFormGuard } from "../_lib/form-guard";
+import GlassThumb from "../_components/glass/GlassThumb";
 
 const KEY = "phone.v1";
 const LIMITS = { notes: 50, contacts: 100, calls: 30, note: 2000 };
@@ -502,7 +503,8 @@ export default function Phone() {
   ];
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-4" data-testid="phone-app">
-      <div role="tablist" aria-label="Điện thoại ảo" className="mx-auto flex rounded-full border border-white/10 bg-black/30 p-1">
+      <div role="tablist" aria-label="Điện thoại ảo" className="lg-seg mx-auto flex rounded-full border border-white/10 bg-black/30 p-1">
+        <GlassThumb />
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`phone-tab-${t.id}`}
             className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors ${tab === t.id ? "bg-white/10 text-stone-50" : "text-stone-400 hover:text-stone-200"}`}>
