@@ -55,7 +55,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # Dependency graph chua bat (Settings > Advanced Security) -> API tra 403: ghi chu, KHONG chan PR. Bat roi -> chan that.
+      - name: Dependency graph da bat?
+        id: probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/dependency-graph/compare/$BASE...$HEAD" || true)
+          if [ "$code" = 200 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice title=Dependency review tam bo qua::HTTP $code - bat Dependency graph trong Settings > Advanced Security (xem docs/security/public-repo.md)"
+          fi
+
       - name: Dependency review
+        if: ${{ steps.probe.outputs.ready == 'true' }}
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
