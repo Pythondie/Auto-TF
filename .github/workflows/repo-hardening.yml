@@ -1,0 +1,110 @@
+name: Repo hardening
+# Bat cai dat bao mat cua repo public bang token cua CHU REPO (secret GH_PAT) - token cua tro ly / GITHUB_TOKEN khong co
+# quyen quan tri (403). Chay tay (workflow_dispatch: chi nguoi co quyen ghi bam duoc), khong checkout, khong chay code PR.
+# Lam lai bao nhieu lan cung duoc (idempotent). mode=check: chi doc + bao cao, khong doi gi.
+# Danh sach cai dat: docs/security/public-repo.md. Ruleset main: docs/security/ruleset-main.json (doc tu nhanh main).
+# GH_PAT can: classic "repo" (+ "workflow"), hoac fine-grained repo nay voi Administration: Read and write.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "apply = bật cài đặt · check = chỉ kiểm tra"
+        type: choice
+        options: [apply, check]
+        default: apply
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-hardening
+  cancel-in-progress: false
+
+jobs:
+  harden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_PAT: ${{ secrets.GH_PAT }}
+      REPO: ${{ github.repository }}
+      MODE: ${{ inputs.mode }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Kiểm tra token + áp dụng
+        run: |
+          set -uo pipefail
+          tok="$(printf '%s' "$GH_PAT" | tr -d '[:space:]')"
+          [ -n "$tok" ] || { echo "::error title=Thiếu GH_PAT::Thêm secret GH_PAT (token của chủ repo) rồi chạy lại"; exit 1; }
+          echo "::add-mask::$tok"
+          A="https://api.github.com/repos/$REPO"
+          # api METHOD PATH [JSON] -> in HTTP code, than o $RUNNER_TEMP/b.json (khong bao gio in token)
+          api() {
+            local args=(-s -m 30 -o "$RUNNER_TEMP/b.json" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $tok"
+              -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+            [ $# -ge 3 ] && args+=(-H "Content-Type: application/json" --data "$3")
+            curl "${args[@]}" "$A$2" || echo 000
+          }
+          fails=0
+          step() { # step "ten" METHOD PATH [JSON]
+            local name="$1"; shift
+            local code; code=$(api "$@")
+            case "$code" in
+              2*) echo "::notice title=OK::$name (HTTP $code)" ;;
+              *) fails=$((fails + 1)); echo "::error title=Lỗi::$name - HTTP $code $(jq -r '.message // empty' "$RUNNER_TEMP/b.json" 2>/dev/null | head -c 200)" ;;
+            esac
+          }
+
+          code=$(api GET "")
+          admin=$(jq -r '.permissions.admin // false' "$RUNNER_TEMP/b.json" 2>/dev/null)
+          scopes=$(curl -s -m 20 -o /dev/null -D - -H "Authorization: Bearer $tok" "$A" | tr -d '\r' | sed -n 's/^x-oauth-scopes: //Ip' | head -1)
+          echo "::notice title=Token::HTTP $code · quyền admin=$admin · scope (token classic): ${scopes:-không có / fine-grained}"
+          if [ "$code" != 200 ] || [ "$admin" != true ]; then
+            echo "::error title=GH_PAT không có quyền quản trị repo::Tạo token classic có scope repo + workflow (hoặc fine-grained: repo này, Administration Read and write) rồi cập nhật secret GH_PAT"
+            exit 1
+          fi
+
+          if [ "$MODE" = apply ]; then
+            step "Secret scanning + push protection + mẫu không theo nhà cung cấp + kiểm tra hiệu lực, tắt Projects / Wiki, gợi ý cập nhật nhánh PR" PATCH "" \
+              '{"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"},"secret_scanning_non_provider_patterns":{"status":"enabled"},"secret_scanning_validity_checks":{"status":"enabled"}},"has_projects":false,"has_wiki":false,"allow_update_branch":true}'
+            step "Dependabot alerts (bật kèm Dependency graph)" PUT /vulnerability-alerts
+            step "Dependabot security updates" PUT /automated-security-fixes
+            step "Báo lỗ hổng kín (private vulnerability reporting)" PUT /private-vulnerability-reporting
+            step "Token workflow mặc định chỉ đọc, không tự duyệt PR" PUT /actions/permissions/workflow \
+              '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}'
+            step "PR từ fork của người ngoài phải được duyệt mới chạy workflow" PUT /actions/permissions/fork-pr-contributor-approval \
+              '{"approval_policy":"all_external_contributors"}'
+            step "Chỉ cho action của GitHub + gradle/* + ossf/scorecard-action" PUT /actions/permissions/selected-actions \
+              '{"github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":["gradle/*","ossf/scorecard-action@*"]}'
+            code=$(api PUT /actions/permissions '{"enabled":true,"allowed_actions":"selected","sha_pinning_required":true}')
+            if [ "${code:0:1}" = 2 ]; then echo "::notice title=OK::Action phải ghim mã commit đầy đủ (HTTP $code)"; else
+              step "Chỉ dùng action đã chọn (GitHub chưa hỗ trợ bắt ghim SHA qua API)" PUT /actions/permissions '{"enabled":true,"allowed_actions":"selected"}'
+            fi
+            # Ruleset main: lay dung file tren commit dang chay (nhanh main), tao moi hoac cap nhat theo ten
+            rs="$(curl -s -m 20 -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github.raw" "$A/contents/docs/security/ruleset-main.json?ref=$SHA")"
+            name=$(jq -r '.name' <<< "$rs" 2>/dev/null)
+            if [ -z "$name" ] || [ "$name" = null ]; then fails=$((fails + 1)); echo "::error title=Lỗi::không đọc được docs/security/ruleset-main.json"; else
+              api GET "/rulesets?per_page=100" > /dev/null
+              id=$(jq -r --arg n "$name" '.[]? | select(.name == $n) | .id' "$RUNNER_TEMP/b.json" | head -1)
+              if [ -n "$id" ]; then step "Cập nhật ruleset '$name'" PUT "/rulesets/$id" "$rs"; else step "Tạo ruleset '$name'" POST /rulesets "$rs"; fi
+            fi
+          fi
+
+          # Bao cao trang thai hien tai (ca 2 che do)
+          api GET "" > /dev/null
+          sa=$(jq -c '.security_and_analysis // {} | with_entries(.value |= .status)' "$RUNNER_TEMP/b.json")
+          va=$(api GET /vulnerability-alerts); pvr=$(api GET /private-vulnerability-reporting > /dev/null; jq -r '.enabled // "?"' "$RUNNER_TEMP/b.json")
+          wf=$(api GET /actions/permissions/workflow > /dev/null; jq -c . "$RUNNER_TEMP/b.json")
+          fork=$(api GET /actions/permissions/fork-pr-contributor-approval > /dev/null; jq -r '.approval_policy // "?"' "$RUNNER_TEMP/b.json")
+          ap=$(api GET /actions/permissions > /dev/null; jq -c '{allowed_actions, sha_pinning_required}' "$RUNNER_TEMP/b.json")
+          rules=$(api GET "/rulesets?per_page=100" > /dev/null; jq -r '[.[]? | "\(.name) (\(.enforcement))"] | join(", ")' "$RUNNER_TEMP/b.json")
+          cs=$(api GET /code-scanning/default-setup > /dev/null; jq -r '.state // "?"' "$RUNNER_TEMP/b.json")
+          {
+            echo "### Cài đặt bảo mật repo (chế độ: $MODE)"
+            echo "- security_and_analysis: \`$sa\`"
+            echo "- Dependabot alerts: $([ "$va" = 204 ] && echo bật || echo "tắt (HTTP $va)") · báo lỗ hổng kín: $pvr"
+            echo "- Token workflow: \`$wf\` · PR từ fork cần duyệt: $fork"
+            echo "- Actions: \`$ap\`"
+            echo "- Ruleset: ${rules:-chưa có}"
+            echo "- CodeQL default setup: $cs (đúng là not-configured – dùng workflow codeql.yml)"
+          } | tee -a "$GITHUB_STEP_SUMMARY" | sed 's/^/::notice title=Trạng thái::/'
+          [ "$fails" = 0 ] || exit 1

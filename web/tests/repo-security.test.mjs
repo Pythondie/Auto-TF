@@ -85,3 +85,18 @@ test("workflow bao mat cho repo public: CodeQL, Scorecard, dependency review, qu
   assert.deepEqual(checks.sort(), ["scan", "verify"], "chi check chay o MOI PR (check loc theo duong dan se ket PR mai)");
   assert.ok(rs.bypass_actors.every((b) => b.actor_type === "Integration" && b.actor_id === 15368), "chi bot GitHub Actions (data-probe ghi thang main)");
 });
+
+test("repo-hardening.yml: chi chay tay, khong checkout / khong chay code PR, token chu repo qua env + che log", () => {
+  const w = read(".github/workflows/repo-hardening.yml");
+  const on = /^on:\n([\s\S]*?)\n\S/m.exec(w)[1];
+  assert.match(on, /workflow_dispatch/);
+  assert.doesNotMatch(on, /pull_request|push|schedule|workflow_run|issue/, "chi nguoi co quyen ghi bam chay");
+  assert.doesNotMatch(w, /actions\/checkout|uses:/, "khong checkout, khong action ngoai");
+  assert.match(w, /GH_PAT: \$\{\{ secrets\.GH_PAT \}\}/);
+  assert.match(w, /::add-mask::\$tok/);
+  assert.doesNotMatch(w, /echo[^\n]*\$tok\b(?!")/, "khong in token");
+  for (const p of ["/vulnerability-alerts", "/private-vulnerability-reporting", "/actions/permissions/workflow", "/actions/permissions/fork-pr-contributor-approval", "/rulesets", "secret_scanning_push_protection"]) {
+    assert.ok(w.includes(p), p);
+  }
+  assert.match(w, /permissions\.admin/, "kiem tra quyen truoc khi doi");
+});
