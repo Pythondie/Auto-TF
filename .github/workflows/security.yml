@@ -111,7 +111,7 @@ jobs:
           SHELLCHECK_OPTS: --severity=warning --exclude=SC2129
         run: |
           set +e
-          out="$(/tmp/actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}}::{{$err.Message}} [{{$err.Kind}}]{{"\n"}}{{end}}' 2>&1)"
+          out="$(/tmp/actionlint -format '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}}::{{$err.Message}} [{{$err.Kind}}]\n{{end}}' 2>&1)"
           rc=$?
           printf '%s\n' "$out"
           # rc 2 / 3 = loi cau hinh / loi nghiem trong cua chinh actionlint -> hien ro tren trang run
