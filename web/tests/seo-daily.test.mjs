@@ -163,7 +163,8 @@ test("AdSense: TAT mac dinh, chi nhan ca-pub hop le, ads.txt dung dinh dang IAB,
   assert.match(slot, /data-store-hide/);
   const privacy = readFileSync(new URL("../app/chinh-sach-bao-mat/page.js", import.meta.url), "utf8");
   assert.match(privacy, /adsEnabled\(\)/);
-  assert.ok(privacy.includes("https://adssettings.google.com"));
+  const hosts = (txt) => (txt.match(/https:\/\/[^\s"'<>]+/g) ?? []).map((u) => new URL(u).hostname);
+  assert.ok(hosts(privacy).includes("adssettings.google.com"), "link tat quang cao ca nhan hoa");
 });
 
 test("IndexNow: file khoa o goc public khop workflow, chay sau khi ngay VN ket thuc", () => {
@@ -173,5 +174,6 @@ test("IndexNow: file khoa o goc public khop workflow, chay sau khi ngay VN ket t
   assert.equal(readFileSync(new URL(`../public/${key}.txt`, import.meta.url), "utf8"), key);
   assert.match(wf, /cron: "40 17 \* \* \*"/);
   assert.match(wf, /permissions:\n {2}contents: read/);
-  assert.ok(wf.includes("https://api.indexnow.org/indexnow"));
+  const ep = (wf.match(/https:\/\/[^\s"'<>]+/g) ?? []).map((u) => new URL(u)).find((u) => u.pathname === "/indexnow");
+  assert.equal(ep?.hostname, "api.indexnow.org");
 });
