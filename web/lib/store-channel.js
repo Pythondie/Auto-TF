@@ -5,7 +5,7 @@
 //  - cinema (IPTV / phim), arcade (game - o VN can giay phep G1-G4), phone (Cloud Android)
 //  - chatai / aiwrite + nut "Luan giai bang AI" + cau trich AI o sanh (DailyQuote): Google Play bat buoc nut bao cao noi dung AI trong app -> them sau
 //  - vault (kho du lieu Cloud cua thanh vien), automation (quan tri)
-//  - quyen-gop (thanh toan ngoai Google Play), tai-khoan (dang ky tai khoan -> bat buoc chuc nang xoa tai khoan)
+//  - quyen-gop, canh-bao (thanh toan ngoai Google Play), tai-khoan (dang ky tai khoan -> bat buoc chuc nang xoa tai khoan)
 //  - hop "Uu dai tai chinh" (vay / the tin dung -> chinh sach dich vu tai chinh) -> [data-store-hide]
 //
 // Cach nhan biet: app mo dung start_url "/?ch=store" (TWA Android + manifest Microsoft Store) hoac referrer
@@ -51,6 +51,7 @@ export const STORE_HIDDEN_PATHS = Object.freeze([
   "/cinema",
   "/tai-ve",
   "/quyen-gop",
+  "/canh-bao",
   "/pricing",
   "/tai-khoan",
   "/ai-viet",

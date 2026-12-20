@@ -21,6 +21,7 @@ export const TOOL_LINKS = [
   { path: "/cinema", name: "Rạp phim", short: "Tra cứu phim, phát link do bạn dán" },
   { path: "/an-danh", name: "Xem story ẩn danh", short: "Tiện ích trình duyệt: story Instagram, Facebook, TikTok không báo “đã xem”, tải video TikTok" },
   { path: "/nhan-tin", name: "Bản tin sáng", short: "Nhận tóm tắt mỗi sáng qua Telegram hoặc email" },
+  { path: "/canh-bao", name: "Cảnh báo giá", short: "Telegram báo khi giá vàng, tỷ giá chạm mức bạn đặt" },
 ];
 
 /** Deep link mo ung dung tren Sanh (giu dinh dang cu). */

@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/tai-chinh", label: "Công cụ tài chính" },
   { href: "/tai-khoan", label: "Tài khoản" },
   { href: "/nhan-tin", label: "Bản tin sáng" },
+  { href: "/canh-bao", label: "Cảnh báo giá" },
   { href: "/quyen-gop", label: "Quyên góp" },
   { href: "/dieu-khoan", label: "Điều khoản sử dụng" },
   { href: "/chinh-sach-bao-mat", label: "Chính sách quyền riêng tư" },
