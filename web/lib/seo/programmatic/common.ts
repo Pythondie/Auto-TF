@@ -38,6 +38,8 @@ export interface PageModel {
   chart: { label: string; unit: string; points: SeriesPoint[]; summary: string } | null;
   /** 5. Phan tich sinh tu du lieu 150-250 chu */
   analysis: string[];
+  /** Tieu de khoi phan tich (mac dinh "Phan tich hom nay"; trang luu tru theo ngay dung ngay cu the). */
+  analysisHeading?: string;
   /** 6. Huong dan / giai thich theo loai trang (+ mo ta muc) */
   guide: Guide;
   /** 7. FAQ 5-8 cau */

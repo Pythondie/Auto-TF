@@ -1,6 +1,7 @@
 // Chinh sach bao mat (server component tinh). Viet ngan, khong neu chi tiet ky thuat / ten nha cung cap / ten cookie.
 // Sua cach thu thap du lieu thi kiem tra lai trang nay cho dung su that.
 import { LEGAL_UPDATED, legalContact } from "@/lib/legal";
+import { adsEnabled } from "@/lib/ads";
 import { pageMeta } from "@/lib/seo";
 import { B, Bullets, ContactLine, LegalDoc } from "../_components/LegalDoc";
 
@@ -12,6 +13,8 @@ export const metadata = pageMeta({
 
 export default function PrivacyPage() {
   const contact = legalContact();
+  // Noi dung phai dung su that: chi noi ve quang cao Google khi AdSense dang bat (ADSENSE_CLIENT)
+  const ads = adsEnabled();
   const sections = [
     {
       id: "pham-vi", title: "Phạm vi",
@@ -25,6 +28,7 @@ export default function PrivacyPage() {
           "Khi bạn nhờ AI trả lời, nội dung bạn gửi chỉ được dùng để tạo câu trả lời, không gắn với danh tính và không được lưu lại.",
           "Khi đăng ký tài khoản: định danh Telegram công khai và trạng thái duyệt tài khoản. Không có mật khẩu, số điện thoại hay danh bạ.",
           "Khi quyên góp: giao dịch diễn ra giữa bạn và ngân hàng – website không nhận số thẻ hay mã OTP ngân hàng.",
+          "Khi dùng Cảnh báo giá qua Telegram: định danh Telegram, các mức giá bạn đặt và đơn gói Pro (mã đơn, số tiền, thời hạn). Thanh toán là chuyển khoản ngân hàng – website không nhận số thẻ hay OTP.",
           "Một số thông tin kỹ thuật tối thiểu để giữ an toàn cho hệ thống.",
         ]} />
       ),
@@ -48,13 +52,20 @@ export default function PrivacyPage() {
           "Vận hành các tiện ích, đăng nhập và lưu dữ liệu cho tài khoản đã duyệt.",
           "Bảo vệ hệ thống và người dùng khỏi lạm dụng.",
           "Hỗ trợ khi bạn liên hệ.",
-          <>Chúng tôi <B>không</B> bán dữ liệu, <B>không</B> quảng cáo theo dõi.</>,
+          ads
+            ? <>Chúng tôi <B>không</B> bán dữ liệu. Một số trang trên website hiển thị quảng cáo do Google cung cấp (xem mục Cookie).</>
+            : <>Chúng tôi <B>không</B> bán dữ liệu, <B>không</B> quảng cáo theo dõi.</>,
         ]} />
       ),
     },
     {
       id: "cookie", title: "Cookie",
-      body: <p>Chỉ dùng cookie cần thiết để website hoạt động và ghi nhớ lựa chọn của bạn. Không có cookie quảng cáo.</p>,
+      body: ads ? (
+        <>
+          <p>Website dùng cookie cần thiết để hoạt động và ghi nhớ lựa chọn của bạn.</p>
+          <p className="mt-3">Một số trang (giá vàng, tỷ giá, lãi suất, công cụ) hiển thị quảng cáo của <B>Google AdSense</B>. Google và đối tác có thể dùng cookie để hiển thị quảng cáo dựa trên các lần bạn truy cập website này và website khác. Bạn có thể tắt quảng cáo cá nhân hoá tại <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">adssettings.google.com</a>; xem cách Google dùng dữ liệu tại <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">policies.google.com</a>. Ứng dụng trên Google Play / Microsoft Store không hiển thị quảng cáo.</p>
+        </>
+      ) : <p>Chỉ dùng cookie cần thiết để website hoạt động và ghi nhớ lựa chọn của bạn. Không có cookie quảng cáo.</p>,
     },
     {
       id: "chia-se", title: "Chia sẻ dữ liệu",

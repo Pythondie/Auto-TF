@@ -41,6 +41,8 @@ export const SNAPSHOT_SCHEMA: readonly string[] = [
   "CREATE UNIQUE INDEX IF NOT EXISTS data_snapshot_day_uidx ON data_snapshot (resource, item_key, captured_day)",
   "CREATE INDEX IF NOT EXISTS data_snapshot_lookup_idx ON data_snapshot (resource, item_key, captured_at DESC)",
   "CREATE INDEX IF NOT EXISTS data_snapshot_latest_idx ON data_snapshot (resource, captured_at)",
+  // Trang luu tru theo ngay (/gia-vang/ngay/..): doc 1 ngay cua 1 resource + danh sach ngay -> khong quet ca bang
+  "CREATE INDEX IF NOT EXISTS data_snapshot_day_idx ON data_snapshot (resource, captured_day)",
 ];
 
 const schemaReady = new WeakMap<SqlExecutor, Promise<unknown>>();

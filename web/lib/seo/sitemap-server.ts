@@ -6,6 +6,8 @@ import { staticEntries, toolEntries } from "@/lib/tools/sitemap";
 import { programmaticSitemap } from "@/lib/registry/programmatic";
 import { loadInputs } from "@/lib/seo/programmatic/server";
 import { monidEnabled } from "@/lib/monid/server";
+import { archiveDays, fxDayPath, goldDayPath } from "@/lib/seo/programmatic/daily";
+import { daysOf } from "@/lib/seo/programmatic/daily-server";
 import { indexXml, newest, SITEMAP_FILES, urlsetXml, type SitemapFile, type UrlEntry } from "./sitemap";
 
 /** Lan sua noi dung trang /xu-huong gan nhat (du lieu ben trong doi vai gio / lan). */
@@ -23,6 +25,20 @@ export async function entriesOf(file: SitemapFile): Promise<UrlEntry[]> {
       list.push({ path: "/xu-huong", lastModified: XU_HUONG_UPDATED_AT, changeFrequency: "daily", priority: 0.6 });
       list.push({ path: "/mang-xa-hoi", lastModified: MANG_XA_HOI_UPDATED_AT, changeFrequency: "monthly", priority: 0.6 });
     }
+    return list;
+  }
+  if (file === "lich-su") {
+    // Trang luu tru theo ngay: CHI ngay da qua co ban chup that; lastmod = cuoi ngay do (gio VN) - ban chup cuoi cung
+    const now = Date.now();
+    const [g, f] = await Promise.all([daysOf("gold"), daysOf("fx")]);
+    const end = (d: string) => `${d}T16:59:59Z`;
+    const list: UrlEntry[] = [];
+    const gd = archiveDays(g, now);
+    const fd = archiveDays(f, now);
+    if (gd.length) list.push({ path: "/gia-vang/ngay", lastModified: end(gd[0]), changeFrequency: "daily", priority: 0.6 });
+    if (fd.length) list.push({ path: "/ty-gia/ngay", lastModified: end(fd[0]), changeFrequency: "daily", priority: 0.6 });
+    for (const d of gd) list.push({ path: goldDayPath(d), lastModified: end(d), changeFrequency: "yearly", priority: 0.5 });
+    for (const d of fd) list.push({ path: fxDayPath(d), lastModified: end(d), changeFrequency: "yearly", priority: 0.5 });
     return list;
   }
   const inp = await loadInputs();

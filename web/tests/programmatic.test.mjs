@@ -112,7 +112,7 @@ test("JSON-LD: BreadcrumbList + WebPage + FAQPage (khop FAQ hien thi) + Dataset,
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(ld)));
 });
 
-test("sitemap: index -> 5 file, moi file <= 5000 URL, lastmod = gio du lieu that (khong now), chi trang indexable", () => {
+test("sitemap: index -> 6 file (them lich-su), moi file <= 5000 URL, lastmod = gio du lieu that (khong now), chi trang indexable", () => {
   const sm = programmaticSitemap(INPUTS, NOW);
   assert.equal(sm.length, refs.length);
   for (const e of sm) {
@@ -124,7 +124,8 @@ test("sitemap: index -> 5 file, moi file <= 5000 URL, lastmod = gio du lieu that
   assert.equal((xml.match(/<url>/g) || []).length, sm.length);
   assert.ok(sm.length <= MAX_URLS);
   const idx = indexXml("https://x.test", SITEMAP_FILES.map((file) => ({ file, lastModified: newest([{ path: "/", lastModified: INPUTS.gold.fetchedAt, changeFrequency: "hourly" }]) })));
-  assert.equal((idx.match(/<sitemap>/g) || []).length, 5);
+  assert.equal((idx.match(/<sitemap>/g) || []).length, 6);
+  assert.ok(idx.includes("https://x.test/sitemap-lich-su.xml"));
   assert.ok(idx.includes("https://x.test/sitemap-lai-suat.xml") && idx.includes(`<lastmod>${new Date(INPUTS.gold.fetchedAt).toISOString()}</lastmod>`));
   assert.ok(urlsetXml("https://x.test", [{ path: "/a&b", lastModified: INPUTS.gold.fetchedAt, changeFrequency: "daily" }]).includes("/a&amp;b"));
 });
