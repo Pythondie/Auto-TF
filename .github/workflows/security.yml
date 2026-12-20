@@ -3,6 +3,7 @@ name: Security
 # Kiem tra bao mat NHANH (~15 giay, khong cai thu vien) cho MOI pull request / push main - ke ca PR chi sua workflow:
 #   secret that trong repo · chuoi cung ung npm (lockfile tu registry chinh thuc + sha512, khong script cai dat la) ·
 #   workflow ghim ma commit / co permissions / khong chen du lieu nguoi ngoai vao script.
+# Repo PUBLIC: them quet TUNG COMMIT cua PR (secret them roi xoa van con trong lich su sau merge) + dependency review.
 on:
   push:
     branches: [main]
@@ -25,12 +26,37 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # khong de token git trong .git/config (script / thu vien doc trom duoc)
+          fetch-depth: 0 # can lich su de quet tung commit cua PR
 
       - name: Secret scan (moi file duoc git theo doi)
         run: bash web/scripts/secret-scan.sh
+
+      - name: Secret scan (tung commit cua PR)
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash web/scripts/secret-scan.sh --range "$BASE..$HEAD"
 
       - name: Supply chain (lockfile npm)
         run: node web/scripts/supply-chain.mjs
 
       - name: Workflow audit (GitHub Actions)
         run: node web/scripts/workflow-audit.mjs
+
+  # Chan PR them thu vien co lo hong muc cao (npm, Gradle, Actions) hoac giay phep doc quyen. Chi doc, khong binh luan PR.
+  dependency-review:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
