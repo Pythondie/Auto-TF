@@ -1,1 +1,1 @@
-{"name":"ci-tools","private":true,"dependencies":{"vercel":"69.5.0"}}
+{"name":"ci-tools","private":true,"dependencies":{"vercel":"69.5.0"},"overrides":{"zod@4":"4.6.7","smol-toml":"1.9.1","minimatch@10":"10.2.6","path-to-regexp@6":"6.3.0","path-to-regexp@8":"8.4.2","semver@6":"6.3.2","semver@7":"7.8.6","js-yaml@4":"4.3.3","ajv@8":"8.20.0"}}

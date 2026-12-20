@@ -9,6 +9,7 @@ Không hệ thống nào "không thể hack". Mục tiêu: mỗi kiểu tấn c�
 | Lockfile chỉ từ `registry.npmjs.org` + sha512, không gói mới có script cài đặt | `web/scripts/supply-chain.mjs` | Lockfile injection, tarball bị tráo, gói bị chiếm quyền thêm postinstall |
 | Action ghim **mã commit 40 ký tự** | mọi `uses:` + `web/scripts/workflow-audit.mjs` | Tag `@v7` bị đổi sang mã độc (vụ tj-actions 2025) |
 | Vercel CLI ghim cả cây phụ thuộc | `.github/tools/vercel/package-lock.json` | `vercel@latest` bị chiếm quyền trong job giữ mọi secret |
+| Vá thư viện con có lỗ hổng của Vercel CLI (`overrides`, chỉ trong cùng phiên bản lớn) | `.github/tools/vercel/package.json` | zod, smol-toml, semver, path-to-regexp, js-yaml, ajv, minimatch cũ. Còn lại (`tar` 7, `undici` 5, `minimatch` 10 trong builder `@vercel/*`) chỉ vá được khi nhảy phiên bản lớn; CI chỉ chạy `vercel deploy` (build trên máy chủ Vercel) nên builder không chạy trên runner |
 | `persist-credentials: false` | mọi checkout không cần push | Script / thư viện đọc trộm token git trong `.git/config` |
 | Token qua `env`, không chèn `${{ }}` vào script | workflow + audit | Chèn lệnh shell qua tiêu đề PR / tên nhánh |
 | Quyền token tối thiểu (`permissions:`) | mọi workflow (audit bắt buộc) | Token bị lộ cũng không ghi được repo |

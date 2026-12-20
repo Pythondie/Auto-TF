@@ -1,8 +1,14 @@
 # Repo public – cài đặt bảo mật (bấm 1 lần, ~5 phút)
 
 Repo chuyển public ngày 12/2026. Code, **toàn bộ lịch sử commit, log và artifact của Actions** ai cũng xem được.
-Phần làm được bằng code đã có trong repo (xem mục cuối). Phần dưới đây là **cài đặt chỉ chủ repo bấm được**
-(token của trợ lý không có quyền quản trị repo – GitHub trả 403).
+Phần làm được bằng code đã có trong repo (xem mục cuối). Phần dưới đây là **cài đặt cần quyền quản trị repo**
+(token của trợ lý không có – GitHub trả 403).
+
+**Cách nhanh:** Actions › **Repo hardening** › Run workflow (`apply`). Workflow dùng secret `GH_PAT` (token của chủ repo)
+để bật mục 1–3 bên dưới rồi in bảng trạng thái; chạy `check` để kiểm lại bất cứ lúc nào. Nếu báo *GH_PAT không có quyền
+quản trị*: tạo token classic scope `repo` + `workflow` (hoặc fine-grained: chỉ repo này, *Administration: Read and write*
+và các quyền cũ), cập nhật secret `GH_PAT` – **và cả biến `GH_PAT` trên Vercel** nếu không đặt `CRON_SECRET`
+(token cron suy ra từ `GH_PAT`) – rồi chạy lại. Hoặc bấm tay theo các mục dưới.
 
 ## 1. Settings › Advanced Security (Code security)
 Bật hết (repo public: miễn phí):
