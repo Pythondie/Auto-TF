@@ -10,9 +10,10 @@ const CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base
 export function GET(): Response {
   // README dung URL tuyet doi; xem truoc dung URL cung goc va ep tung che do (khong phu thuoc prefers-color-scheme)
   const md = readme(ghConfig, "");
-  const pane = (theme: "dark" | "light") => md
-    .replace(/<!--[^]*?-->/g, "")
-    .replace(/<source[^>]*>/g, "")
+  // Bo dong chu thich dau README (loc theo dong, khong regex tren HTML) + bo <source> de ep che do
+  const body = md.split("\n").filter((l) => !l.startsWith("<!--")).join("\n");
+  const pane = (theme: "dark" | "light") => body
+    .replace(/<source media="\(prefers-color-scheme: dark\)" srcset="[^"]*">/g, "")
     .replace(/-light\.svg/g, `-${theme}.svg`)
     .replace(/\n\n/g, "<br>");
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>GitHub profile - xem truoc</title><style>
