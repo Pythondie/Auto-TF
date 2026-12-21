@@ -1,11 +1,12 @@
 // Dung tai nguyen tinh cho the GitHub profile (web/lib/gh-profile) - chay tay khi doi anh / stack / ten:
-//   cd tools/gh-profile && npm ci && npm run build
+//   cd tools/gh-profile && npm ci && npm run build [-- duong/dan/anh.jpg]
 // Dau vao : web/lib/gh-profile/config.json, tools/gh-profile/avatar.jpg (tuy chon - thieu -> ve hinh nguoi mau "Sample photo")
 // Dau ra  : web/lib/gh-profile/assets.generated.json
 //   - fonts : JetBrains Mono 400/700, cat con dung bo ky tu can (ASCII in duoc + moi ky tu trong config), base64 woff2,
 //             tach 2 mat latin / vietnamese kem unicode-range (trinh duyet tu ghep)
 //   - icons : path SVG (viewBox 24) cua simple-icons cho stack + links
-//   - avatar: luoi 40x40, moi o 0 = nen, 1..7 = do sang (1 toi nhat); the header tu dao bang mau theo che do sang / toi
+//   - avatar: luoi 40x40, moi o 0 = nen, 1..7 = do sang (1 toi nhat); the header tu dao bang mau theo che do sang / toi.
+//             Nen: loang mau tu vien (nen tron) hoac config "avatarMask": "ellipse" (giu oval quanh dau - nen lon xon)
 // Thu vien chi dung o day (khong vao bundle web): sharp, simple-icons, subset-font, @fontsource/jetbrains-mono.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -94,7 +95,15 @@ async function avatarCells(file) {
   const avg = [0, 1, 2].map((k) => border.reduce((s, i) => s + px(i)[k], 0) / border.length);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const bg = new Uint8Array(GRID * GRID);
-  const queue = border.filter((i) => dist(px(i), avg) < 42);
+  if (cfg.avatarMask === "ellipse") {
+    // Anh nen khong tron (tuong / goi gan mau da): bo loang mau, giu hinh oval quanh dau - cat sat toc toi cam truoc
+    for (let i = 0; i < GRID * GRID; i++) {
+      const x = i % GRID;
+      const y = (i - x) / GRID;
+      if (((x - 19.5) / 18.5) ** 2 + ((y - 20) / 20.5) ** 2 > 1) bg[i] = 1;
+    }
+  }
+  const queue = cfg.avatarMask === "ellipse" ? [] : border.filter((i) => dist(px(i), avg) < 42);
   queue.forEach((i) => { bg[i] = 1; });
   while (queue.length) {
     const i = queue.pop();
@@ -132,12 +141,13 @@ function silhouette() {
   return out;
 }
 
-const avatarFile = join(here, "avatar.jpg");
+// Anh: tham so dong lenh (node build-assets.mjs duong/dan/anh.jpg) hoac tools/gh-profile/avatar.jpg
+const avatarFile = process.argv[2] || join(here, "avatar.jpg");
 const hasAvatar = existsSync(avatarFile);
 const avatar = { size: GRID, sample: !hasAvatar, cells: hasAvatar ? await avatarCells(avatarFile) : silhouette() };
 
 writeFileSync(join(libDir, "assets.generated.json"), `${JSON.stringify({ fonts, icons: iconOut, avatar })}\n`);
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 console.log(`fonts: ${Object.entries(fonts).map(([w, f]) => `${w}=${f.map((x) => `${x.subset}:${kb(x.woff2.length)}`).join("+")}`).join(" ")}`);
-console.log(`icons: ${Object.keys(iconOut).length}  avatar: ${hasAvatar ? "avatar.jpg" : "sample silhouette"}`);
+console.log(`icons: ${Object.keys(iconOut).length}  avatar: ${hasAvatar ? avatarFile : "sample silhouette"}`);
 for (let y = 0; y < GRID; y += 2) console.log(avatar.cells.slice(y * GRID, y * GRID + GRID).replace(/0/g, " "));

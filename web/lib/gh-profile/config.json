@@ -63,5 +63,6 @@
     { "label": "Telegram", "icon": "telegram", "url": "https://diejj.vercel.app/canh-bao" },
     { "label": "Donate", "icon": "heart", "url": "https://diejj.vercel.app/quyen-gop" }
   ],
-  "avatarCrop": null
+  "avatarCrop": { "left": 0.016, "top": 0.064, "size": 0.968 },
+  "avatarMask": "ellipse"
 }
