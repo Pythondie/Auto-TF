@@ -1,0 +1,67 @@
+{
+  "username": "Pythondie",
+  "name": "TRONGDAI",
+  "role": "Web Developer",
+  "location": "Nghệ An, Việt Nam",
+  "about": [
+    { "message": "feat: Telegram price alerts + daily gold/FX archive pages", "when": "today" },
+    { "message": "style: Liquid Glass UI across the whole web app", "when": "this week" },
+    { "message": "ship: Android app, browser extension and 16 CI workflows", "when": "last month" },
+    { "message": "init: first commit - learning by shipping real things", "when": "2022" }
+  ],
+  "stack": [
+    { "name": "Next.js", "icon": "nextdotjs" },
+    { "name": "React", "icon": "react" },
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "JavaScript", "icon": "javascript" },
+    { "name": "Node.js", "icon": "nodedotjs" },
+    { "name": "Tailwind", "icon": "tailwindcss" },
+    { "name": "Framer", "icon": "framer" },
+    { "name": "Vercel", "icon": "vercel" },
+    { "name": "Turso", "icon": "turso" },
+    { "name": "SQLite", "icon": "sqlite" },
+    { "name": "Actions", "icon": "githubactions" },
+    { "name": "Android", "icon": "android" },
+    { "name": "Java", "icon": "code" },
+    { "name": "Python", "icon": "python" },
+    { "name": "Telegram", "icon": "telegram" },
+    { "name": "Chrome Ext", "icon": "googlechrome" }
+  ],
+  "projects": [
+    {
+      "name": "Auto-TF",
+      "url": "https://github.com/Pythondie/Auto-TF",
+      "description": "Monorepo: Next.js super-app, Telegram bot, Android app and a fully automated CI.",
+      "language": "JavaScript",
+      "tags": ["nextjs", "monorepo", "ci"]
+    },
+    {
+      "name": "diejj web",
+      "url": "https://diejj.vercel.app",
+      "description": "Tarot, gold and FX prices, tools and games in one Liquid Glass web app.",
+      "language": "TypeScript",
+      "tags": ["web", "pwa", "seo"]
+    },
+    {
+      "name": "Price alerts",
+      "url": "https://diejj.vercel.app/canh-bao",
+      "description": "Telegram alerts when gold or USD hits your price. Pro plan paid via VietQR.",
+      "language": "TypeScript",
+      "tags": ["telegram", "cron", "vietqr"]
+    },
+    {
+      "name": "Gold archive",
+      "url": "https://diejj.vercel.app/gia-vang/ngay",
+      "description": "A page for every day of gold prices, generated from hourly GitHub Actions snapshots.",
+      "language": "TypeScript",
+      "tags": ["data", "actions", "indexnow"]
+    }
+  ],
+  "links": [
+    { "label": "GitHub", "icon": "github", "url": "https://github.com/Pythondie" },
+    { "label": "Website", "icon": "vercel", "url": "https://diejj.vercel.app" },
+    { "label": "Telegram", "icon": "telegram", "url": "https://diejj.vercel.app/canh-bao" },
+    { "label": "Donate", "icon": "heart", "url": "https://diejj.vercel.app/quyen-gop" }
+  ],
+  "avatarCrop": null
+}

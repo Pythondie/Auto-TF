@@ -30,8 +30,9 @@ import { SIG_ERROR_CODE, SIG_HEADER, SIG_NONCE_HEADER, SIG_TS_HEADER, SIG_WINDOW
 export const config = {
   runtime: "nodejs",
   // Bo qua file tinh da hash (_next/static), anh toi uu va file PWA (service worker, manifest, icon):
-  // khong can rate limit / CSP, khong ton luot rate limit cua nguoi dung
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap|sw.js|manifest.webmanifest|store.webmanifest|tarot.webmanifest|icons/|screenshots/|fonts/|space/|icon.svg|apple-icon.png|tai-ve/).*)"],
+  // khong can rate limit / CSP, khong ton luot rate limit cua nguoi dung. gh-card: the SVG cho README GitHub profile
+  // (GitHub camo tai phia server, CDN cache 4 gio; route tu dat CSP rieng)
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap|sw.js|manifest.webmanifest|store.webmanifest|tarot.webmanifest|icons/|screenshots/|fonts/|space/|icon.svg|apple-icon.png|tai-ve/|gh-card).*)"],
 };
 
 // ---------------------------------------------------------------------------
