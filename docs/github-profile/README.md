@@ -30,10 +30,11 @@ Không cần workflow trong repo profile: số liệu tự cập nhật (cache d
 - **Chữ / stack / dự án / liên kết:** `web/lib/gh-profile/config.json` → PR → merge, thẻ tự vẽ lại. Đổi số dự án / liên kết thì dán lại README.
 - **Ảnh mặt / logo stack mới / ký tự mới:** đặt ảnh rõ mặt, nền trơn sáng tại `tools/gh-profile/avatar.jpg` (**không commit**, đã ignore), rồi:
   ```bash
-  cd tools/gh-profile && npm ci && npm run build
+  cd tools/gh-profile && npm ci && npm run build -- /duong/dan/anh.jpg
   ```
   Script tính lưới 40×40, cắt font JetBrains Mono (base64 woff2, tách latin / tiếng Việt) và lấy logo simple-icons vào `web/lib/gh-profile/assets.generated.json`. Mặt chưa rõ → đặt `"avatarCrop": { "left": 0.2, "top": 0.05, "size": 0.6 }` (tỉ lệ cạnh ngắn, cắt từ tóc tới cằm) rồi chạy lại.
 - Chưa có ảnh thì header vẽ hình người mẫu, gắn nhãn **Sample photo**.
+- Nền ảnh lộn xộn hoặc gần màu da (tường, gối) thì đặt `"avatarMask": "ellipse"`: giữ hình oval quanh đầu thay vì loang màu từ viền. Ảnh hiện tại dùng cách này: cắt `{ left: 0.016, top: 0.064, size: 0.968 }`.
 
 ## Kỹ thuật
 
