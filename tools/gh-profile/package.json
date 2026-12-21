@@ -1,0 +1,13 @@
+{
+  "name": "gh-profile-assets",
+  "private": true,
+  "type": "module",
+  "description": "Dung 1 lan (khi doi anh / stack): tinh luoi anh 40x40, cat font JetBrains Mono, lay logo -> web/lib/gh-profile/assets.generated.json",
+  "scripts": { "build": "node build-assets.mjs" },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "sharp": "0.35.6",
+    "simple-icons": "16.41.0",
+    "subset-font": "2.10.0"
+  }
+}

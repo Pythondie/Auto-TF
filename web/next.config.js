@@ -117,6 +117,8 @@ const nextConfig = {
         ],
       },
       // Font tu host (ten file khong hash -> 30 ngay + SWR thay vi immutable)
+      // The README GitHub profile: camo (GitHub) tai cheo goc
+      { source: "/gh-card/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }] },
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       // Texture hinh nen vu tru (Trai Dat NASA Blue / Black Marble) - doi noi dung thi doi ten file
       { source: "/space/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
