@@ -7,6 +7,7 @@
 //   - icons : path SVG (viewBox 24) cua simple-icons cho stack + links
 //   - avatar: luoi 40x40, moi o 0 = nen, 1..7 = do sang (1 toi nhat); the header tu dao bang mau theo che do sang / toi.
 //             Nen: loang mau tu vien (nen tron) hoac config "avatarMask": "ellipse" (giu oval quanh dau - nen lon xon)
+//             Muc sang: can bang histogram (anh chup) hoac "avatarLevels": "linear" (anh hoat hinh, mau phang)
 // Thu vien chi dung o day (khong vao bundle web): sharp, simple-icons, subset-font, @fontsource/jetbrains-mono.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -120,7 +121,12 @@ async function avatarCells(file) {
   const fg = [];
   for (let i = 0; i < GRID * GRID; i++) if (!bg[i]) fg.push(lum(i));
   fg.sort((a, b) => a - b);
-  const cut = [1, 2, 3, 4, 5, 6].map((k) => fg[Math.floor((k / 7) * (fg.length - 1))] ?? 0);
+  // "avatarLevels": "linear" -> chia deu khoang sang (hop anh hoat hinh mang mau phang: khong khuech dai nhieu tren mat)
+  const lo = fg[Math.floor(fg.length * 0.02)] ?? 0;
+  const hi = fg[Math.floor(fg.length * 0.98)] ?? 255;
+  const cut = cfg.avatarLevels === "linear"
+    ? [1, 2, 3, 4, 5, 6].map((k) => lo + ((hi - lo) * k) / 7)
+    : [1, 2, 3, 4, 5, 6].map((k) => fg[Math.floor((k / 7) * (fg.length - 1))] ?? 0);
   let out = "";
   for (let i = 0; i < GRID * GRID; i++) out += bg[i] ? "0" : String(1 + cut.filter((c) => lum(i) > c).length);
   return out;
