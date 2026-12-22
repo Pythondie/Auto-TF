@@ -34,7 +34,8 @@ Không cần workflow trong repo profile: số liệu tự cập nhật (cache d
   ```
   Script tính lưới 40×40, cắt font JetBrains Mono (base64 woff2, tách latin / tiếng Việt) và lấy logo simple-icons vào `web/lib/gh-profile/assets.generated.json`. Mặt chưa rõ → đặt `"avatarCrop": { "left": 0.2, "top": 0.05, "size": 0.6 }` (tỉ lệ cạnh ngắn, cắt từ tóc tới cằm) rồi chạy lại.
 - Chưa có ảnh thì header vẽ hình người mẫu, gắn nhãn **Sample photo**.
-- Nền ảnh lộn xộn hoặc gần màu da (tường, gối) thì đặt `"avatarMask": "ellipse"`: giữ hình oval quanh đầu thay vì loang màu từ viền. Ảnh hiện tại dùng cách này: cắt `{ left: 0.016, top: 0.064, size: 0.968 }`.
+- Nền ảnh lộn xộn hoặc gần màu da (tường, gối) thì đặt `"avatarMask": "ellipse"`: giữ hình oval quanh đầu thay vì loang màu từ viền. Ảnh hiện tại (Loopy) dùng cách này: cắt `{ left: 0.146, top: 0, size: 0.833 }`.
+- Ảnh hoạt hình, mảng màu phẳng: thêm `"avatarLevels": "linear"` để chia đều 7 mức sáng. Mặc định cân bằng histogram sẽ khuếch đại nhiễu trên mảng màu phẳng.
 
 ## Kỹ thuật
 
