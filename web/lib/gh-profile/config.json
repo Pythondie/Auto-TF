@@ -63,7 +63,8 @@
     { "label": "Telegram", "icon": "telegram", "url": "https://diejj.vercel.app/canh-bao" },
     { "label": "Donate", "icon": "heart", "url": "https://diejj.vercel.app/quyen-gop" }
   ],
-  "avatarCrop": { "left": 0.146, "top": 0, "size": 0.833 },
-  "avatarMask": "ellipse",
-  "avatarLevels": "linear"
+  "avatarCrop": { "left": 0.1417, "top": -0.0538, "size": 0.858 },
+  "avatarMask": { "keep": "#D6A29D", "tol": 55, "light": true },
+  "avatarLevels": "linear",
+  "avatarErase": [[8, 0, 30, 5], [0, 0, 39, 1], [1, 2, 1, 2], [7, 2, 7, 2], [31, 2, 31, 2], [38, 2, 39, 2]]
 }

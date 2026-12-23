@@ -6,7 +6,8 @@
 //             tach 2 mat latin / vietnamese kem unicode-range (trinh duyet tu ghep)
 //   - icons : path SVG (viewBox 24) cua simple-icons cho stack + links
 //   - avatar: luoi 40x40, moi o 0 = nen, 1..7 = do sang (1 toi nhat); the header tu dao bang mau theo che do sang / toi.
-//             Nen: loang mau tu vien (nen tron) hoac config "avatarMask": "ellipse" (giu oval quanh dau - nen lon xon)
+//             Nen: loang mau tu vien (nen tron), "avatarMask": "ellipse" (giu oval quanh dau - nen lon xon) hoac
+//             "avatarMask": { "keep": "#D6A29D", "tol": 55, "light": true } (giu chu the theo mau - anh hoat hinh)
 //             Muc sang: can bang histogram (anh chup) hoac "avatarLevels": "linear" (anh hoat hinh, mau phang)
 // Thu vien chi dung o day (khong vao bundle web): sharp, simple-icons, subset-font, @fontsource/jetbrains-mono.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -85,7 +86,13 @@ async function avatarCells(file) {
     // avatarCrop: { left, top, size } theo ti le 0..1 cua canh ngan - cat sat tu toc toi cam
     const s = Math.min(w, h);
     const size = Math.round(cfg.avatarCrop.size * s);
-    img = img.extract({ left: Math.round(cfg.avatarCrop.left * w), top: Math.round(cfg.avatarCrop.top * h), width: size, height: size });
+    // top / left am: them le (mau den, nam ngoai chu the) de dua chu the vao giua khi anh bi cat sat mep
+    const top = Math.round(cfg.avatarCrop.top * h);
+    const left = Math.round(cfg.avatarCrop.left * w);
+    const padT = Math.max(0, -top);
+    const padL = Math.max(0, -left);
+    if (padT || padL) img = sharp(await img.extend({ top: padT, left: padL, background: { r: 0, g: 0, b: 0 } }).toBuffer());
+    img = img.extract({ left: left + padL, top: top + padT, width: size, height: size });
     img = sharp(await img.toBuffer());
   }
   const { data } = await img.resize(GRID, GRID, { fit: "cover", position: sharp.strategy.attention }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -104,7 +111,41 @@ async function avatarCells(file) {
       if (((x - 19.5) / 18.5) ** 2 + ((y - 20) / 20.5) ** 2 > 1) bg[i] = 1;
     }
   }
-  const queue = cfg.avatarMask === "ellipse" ? [] : border.filter((i) => dist(px(i), avg) < 42);
+  const lum = (i) => { const [r, g, b] = px(i); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const N4 = (i) => {
+    const x = i % GRID;
+    const y = (i - x) / GRID;
+    return [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < GRID && b < GRID).map(([a, b]) => b * GRID + a);
+  };
+  if (cfg.avatarMask && typeof cfg.avatarMask === "object") {
+    // Mat na theo MAU chu the (hop anh hoat hinh, nen lon xon): o gan mau "keep" (+ o rat sang neu "light", vd tai trang)
+    // la chu the; vung khong phai chu the ma khong cham vien (mat, mui, mieng) duoc lap lai; chi giu mang lien thong lon nhat
+    const keep = [1, 3, 5].map((k) => parseInt(cfg.avatarMask.keep.slice(k, k + 2), 16));
+    const tol = cfg.avatarMask.tol ?? 55;
+    const subject = (i) => dist(px(i), keep) < tol || (cfg.avatarMask.light && lum(i) > 205);
+    const q = border.filter((i) => !subject(i));
+    q.forEach((i) => { bg[i] = 1; });
+    while (q.length) for (const j of N4(q.pop())) if (!bg[j] && !subject(j)) { bg[j] = 1; q.push(j); }
+    const comp = new Int32Array(GRID * GRID).fill(-1);
+    const sizes = [];
+    for (let i = 0; i < GRID * GRID; i++) {
+      if (bg[i] || comp[i] >= 0) continue;
+      const id = sizes.length;
+      let n = 0;
+      const st = [i];
+      comp[i] = id;
+      while (st.length) { const c = st.pop(); n++; for (const j of N4(c)) if (!bg[j] && comp[j] < 0) { comp[j] = id; st.push(j); } }
+      sizes.push(n);
+    }
+    const big = sizes.indexOf(Math.max(...sizes));
+    for (let i = 0; i < GRID * GRID; i++) if (comp[i] !== big) bg[i] = 1;
+  }
+  // "avatarErase": [[x0, y0, x1, y1], ...] (o luoi, gom ca 2 dau) -> xoa thanh nen. Vd anh cat mat dinh dau: khoet giua
+  // 2 tai de tai noi thanh 2 u tron thay vi dinh lien vao dau
+  for (const [x0, y0, x1, y1] of cfg.avatarErase ?? []) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) bg[y * GRID + x] = 1;
+  }
+  const queue = cfg.avatarMask ? [] : border.filter((i) => dist(px(i), avg) < 42);
   queue.forEach((i) => { bg[i] = 1; });
   while (queue.length) {
     const i = queue.pop();
@@ -117,7 +158,6 @@ async function avatarCells(file) {
     }
   }
   // Do sang -> 7 muc theo phan vi (can bang histogram) de mat ro net du anh toi / sang
-  const lum = (i) => { const [r, g, b] = px(i); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const fg = [];
   for (let i = 0; i < GRID * GRID; i++) if (!bg[i]) fg.push(lum(i));
   fg.sort((a, b) => a - b);
