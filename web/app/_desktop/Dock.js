@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Command, Gamepad2, Lock } from "lucide-react";
+import { Command, Gamepad2, Lock, SquareX } from "lucide-react";
 import { APPS } from "../_apps/registry";
 import { usePlan } from "../_lib/plan";
 import { useDealsHidden } from "../_lib/deals";
@@ -213,7 +213,7 @@ function ProfileChip({ plan, compact, floating = false }) {
 }
 
 /** Dock kinh neon: Automation Control + ung dung, command palette, Tram Game, ho so. Chi render phia client. */
-export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
+export default function Dock({ windows, topId, onApp, onPalette, onPrefetch, onCloseAll }) {
   const router = useRouter();
   const plan = usePlan();
   const dealsHidden = useDealsHidden();
@@ -283,6 +283,19 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
             tint="text-stone-300"
             state="closed"
             onClick={onPalette}
+          />
+        )}
+        {/* Don man hinh 1 cham: chi hien khi dang co cua so (P0-2) */}
+        {onCloseAll && windows.length > 0 && (
+          <DockItem
+            reduce={reduce}
+            base={base}
+            label={`Đóng tất cả cửa sổ (${windows.length})`}
+            icon={SquareX}
+            tint="text-rose-300"
+            state="closed"
+            testId="dock-close-all"
+            onClick={onCloseAll}
           />
         )}
         {!store && (
