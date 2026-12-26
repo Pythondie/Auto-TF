@@ -231,8 +231,10 @@ function LazyTab({ id, ...props }) {
   return <Comp {...props} />;
 }
 
-export default function HuyenHoc({ payload }) {
+export default function HuyenHoc({ payload, onTab }) {
   const [tab, setTab] = useStoredState("huyenhoc.tab", TABS.some((t) => t.id === payload?.tab) ? payload.tab : "tuvi");
+  // Bao tab dang xem cho Sanh -> URL / tieu de trang theo tab (P0-3)
+  useEffect(() => { onTab?.(tab); }, [tab, onTab]);
   const [form, setForm, p] = useProfile();
   // Mo tu bang lenh voi tab cu the (payload.tab) -> uu tien hon tab da luu
   useEffect(() => {

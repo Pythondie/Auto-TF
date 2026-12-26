@@ -14,7 +14,7 @@ import { posterSources } from "@/lib/poster";
 export function CinemaShell({ title, kicker, actions, serif = false, tarotBack = true, children }) {
   return (
     <>
-    <main id="noi-dung" tabIndex={-1} data-touch-scope="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-10">
+    <main id="noi-dung" tabIndex={-1} data-touch-scope="" data-dock-pad="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-10">
       {/* Thanh dieu huong kinh dinh tren, "co lai" khi cuon (GlassNav) */}
       <GlassNav label="Rạp phim" className="sticky top-3 z-40 mb-8 flex items-center justify-between gap-3 p-1.5">
         <Link href="/" prefetch={false}

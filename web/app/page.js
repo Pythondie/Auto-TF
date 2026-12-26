@@ -4,15 +4,13 @@ import HomeScreen from "./_desktop/HomeScreen";
 import { peekDailyQuote } from "@/lib/daily-quote";
 import { peekAffiliateMeta } from "@/lib/affiliate";
 import JsonLd from "./_components/JsonLd";
-import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { HOME_TITLE, OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { cookies } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, themeMeta } from "@/lib/themes";
 import { appMeta } from "@/lib/app-meta";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
-// Tieu de trang chu theo brief: "Website của Trọng Đại - Mọi tiện ích trong một trang" (absolute: bo template layout)
-const HOME_TITLE = `${SITE_NAME} - Mọi tiện ích trong một trang`;
 // Deep link /?app=<id>[&tab=] -> tieu de + mo ta rieng cua ung dung (het trung tieu de, xem truoc chia se dung);
 // canonical van "/" (cung mot trang Sanh). App la / khong co -> meta trang chu.
 export async function generateMetadata({ searchParams }) {

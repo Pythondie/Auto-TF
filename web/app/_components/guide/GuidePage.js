@@ -12,6 +12,9 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { appHref, relatedLinks } from "@/lib/guides";
 import { toolPageLd } from "@/lib/tool-pages";
 import { faqLd } from "@/lib/tools/ld";
+import { routeByPath } from "@/lib/app-routes";
+import Desktop from "../../_desktop/Desktop";
+import OpenAppLink from "../../_desktop/OpenAppLink";
 
 export const H2 = "font-heading text-3xl font-semibold text-stone-100";
 const CARD = "rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3";
@@ -20,7 +23,14 @@ const CARD = "rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3";
  * guide: phan tu GUIDES (lib/guides). intro: 1-2 cau. uses: [{ title, text }]. steps: [string]. notes: [string].
  * faq: [{ q, a }]. related: duong dan cac trang lien quan. icon: lucide icon cho nut mo. disclaimer: dong cuoi trang.
  */
-export default function GuidePage({ guide, description, intro, icon: Icon, uses, steps, notes = [], faq = [], related = [], features = [], category = "UtilitiesApplication", disclaimer = "", children }) {
+export default function GuidePage(props) {
+  // Trang co duong dan dep cua ung dung (P0-3: /ngay-tot, /que-sang, /ai-viet, /ghi-chu): boc Desktop -> mo trang la
+  // mo luon cua so ung dung (Dock + Back + dong bo URL); noi dung huong dan van render tu may chu ben duoi cho SEO.
+  const page = <GuideContent {...props} />;
+  return routeByPath(props.guide.path) ? <Desktop>{page}</Desktop> : page;
+}
+
+function GuideContent({ guide, description, intro, icon: Icon, uses, steps, notes = [], faq = [], related = [], features = [], category = "UtilitiesApplication", disclaimer = "", children }) {
   const href = appHref(guide);
   const ld = toolPageLd({ siteUrl: SITE_URL, siteName: SITE_NAME, path: guide.path, name: guide.name, description, appPath: href, category, features });
   const links = relatedLinks(related, guide.path);
@@ -31,9 +41,9 @@ export default function GuidePage({ guide, description, intro, icon: Icon, uses,
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300">{intro}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={href} prefetch={false} className={buttonClass({ variant: "primary" })} data-testid="guide-open">
+          <OpenAppLink app={guide.app} tab={guide.tab} href={href} className={buttonClass({ variant: "primary" })} data-testid="guide-open">
             {Icon && <Icon className="size-4" aria-hidden="true" />} Mở tiện ích
-          </Link>
+          </OpenAppLink>
         </div>
       </div>
 
@@ -62,9 +72,9 @@ export default function GuidePage({ guide, description, intro, icon: Icon, uses,
           ))}
         </ol>
         <div className="mt-6">
-          <Link href={href} prefetch={false} className={buttonClass({ variant: "secondary" })}>
+          <OpenAppLink app={guide.app} tab={guide.tab} href={href} className={buttonClass({ variant: "secondary" })}>
             {Icon && <Icon className="size-4" aria-hidden="true" />} Mở {guide.name}
-          </Link>
+          </OpenAppLink>
         </div>
       </section>
 

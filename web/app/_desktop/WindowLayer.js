@@ -1,6 +1,7 @@
 "use client";
 
 // Lop cua so ung dung (tai rieng, xem layers.js): AnimatePresence + AppWindow cho moi ung dung dang mo.
+import { useCallback } from "react";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import { findApp, setAppFallback } from "../_apps/registry";
 import AppFallback from "./AppFallback";
@@ -14,9 +15,16 @@ function CrashProbe({ scope }) {
   return null;
 }
 
+// Boc ung dung: callback bao tab on dinh theo tung ung dung (khong tao ham moi moi lan ve -> effect bao tab trong
+// ung dung khong chay lai vo ich)
+function AppHost({ App, appId, setAppTab, ...props }) {
+  const onTab = useCallback((t) => setAppTab?.(appId, t), [appId, setAppTab]);
+  return <App {...props} onTab={onTab} />;
+}
+
 setAppFallback(AppFallback); // ung dung chi render ben trong lop nay -> fallback luon san sang khi can
 
-export default function WindowLayer({ windows, topApp, compact, constraintsRef, focusApp, closeApp, minimizeApp, toggleMaximize, toggleMini, patch }) {
+export default function WindowLayer({ windows, topApp, compact, constraintsRef, focusApp, closeApp, minimizeApp, toggleMaximize, toggleMini, patch, setAppTab }) {
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
@@ -41,7 +49,7 @@ export default function WindowLayer({ windows, topApp, compact, constraintsRef, 
             >
               <AppErrorBoundary appId={w.app} title={app.title} onClose={() => closeApp(w.app)}>
                 {process.env.NEXT_PUBLIC_E2E === "1" && <CrashProbe scope={`app:${w.app}`} />}
-                <App payload={w.payload} active={active} mini={w.mini && !compact} onMini={() => toggleMini(w.app)} />
+                <AppHost App={App} appId={w.app} setAppTab={setAppTab} payload={w.payload} active={active} mini={w.mini && !compact} onMini={() => toggleMini(w.app)} />
               </AppErrorBoundary>
             </AppWindow>
           );

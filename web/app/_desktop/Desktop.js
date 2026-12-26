@@ -13,14 +13,21 @@ import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
 import { enforceLimit, restoreWindows, windowLimit } from "@/lib/desktop-windows";
 import { SquareX } from "lucide-react";
+import { appFromLocation, routeByPath, routeFor } from "@/lib/app-routes";
+import { appMeta } from "@/lib/app-meta";
+import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 
 let seq = 0;
 
 const HUYENHOC_TABS = ["tuvi", "phongthuy", "tarot", "kinhdich", "ngaytot", "hoptuoi", "giaimong", "nhatky"];
 
 /** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=calculator&expr=... */
-function appPayload(app, params) {
+function appPayload(app, params, tabOverride) {
   const url = params.get("url"), expr = params.get("expr");
+  if (tabOverride && !params.get("tab")) {
+    params = new URLSearchParams(params);
+    params.set("tab", tabOverride);
+  }
   if (app === "calculator" && expr) return { expr };
   if (app === "cinema" && url) return { url };
   // /?app=huyenhoc&tab=tarot (lien ket chia se / manifest shortcut)
@@ -63,7 +70,7 @@ export default function Desktop({ children, dealsMeta = null }) {
       params.delete("onboarding");
       const qs = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
-    } else if (params.has("app") || isOnboarded() || isStoreMode()) return undefined; // ban cua hang: huong dan noi toi tinh nang chi co tren web
+    } else if (appFromLocation(window.location.pathname, params) || isOnboarded() || isStoreMode()) return undefined; // ban cua hang: huong dan noi toi tinh nang chi co tren web
     // Chua co trang thai trong localStorage -> tai chunk huong dan ngay + hien o khung hinh ke tiep sau hydrate (khong cho load + 2.5s)
     onboardingLayer.get().catch(() => {});
     const raf = window.requestAnimationFrame(() => setOnboarding(true));
@@ -159,9 +166,10 @@ export default function Desktop({ children, dealsMeta = null }) {
     setWindows((list) => {
       const max = list.reduce((m, w) => Math.max(m, w.z), 0);
       const payload = data ? { seq: ++seq, ...data } : null;
+      const tab = typeof payload?.tab === "string" ? payload.tab : undefined;
       if (list.some((w) => w.app === app)) {
         return list.map((w) => (w.app === app
-          ? { ...w, z: max + 1, minimized: false, payload: payload || w.payload }
+          ? { ...w, z: max + 1, minimized: false, payload: payload || w.payload, ...(tab ? { tab } : {}) }
           : w));
       }
       // Vi tri xep tang, can giua theo chieu ngang khi man hinh rong
@@ -170,18 +178,28 @@ export default function Desktop({ children, dealsMeta = null }) {
       const x = Math.max(8, Math.min(vw - 420, Math.round(vw * 0.12) + n * 36));
       const y = Math.max(8, 56 + n * 30);
       // Man hinh nho: giu toi da N cua so, dong cua so lau khong dung nhat (du lieu ung dung van nam trong localStorage)
-      return enforceLimit([...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload }], windowLimit(vw), app);
+      return enforceLimit([...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload, tab }], windowLimit(vw), app);
     });
   }, []);
 
-  // Loi tat tu bieu tuong ung dung da cai (manifest shortcuts): /?app=cinema -> mo Rap phim
+  // Deep link (P0-3): duong dan dep /gia-vang, /ngay-tot... (trang do boc Desktop) hoac /?app=<id>&tab= (loi tat
+  // manifest, lien ket cu) -> mo dung ung dung, dua len TREN CUNG ke ca khi dang co cua so khac.
+  // URL sau do do hieu ung dong bo ben duoi viet lai ve dang chuan (replaceState).
+  const base = useRef(null); // { path, title, desc } cua trang luc tai: dich den khi khong con cua so nao
   useEffect(() => {
     const url = new URL(window.location.href);
-    const app = url.searchParams.get("app");
-    if (!url.searchParams.has("app") && !url.searchParams.has("source")) return;
-    if (app && findApp(app)) openApp(app, appPayload(app, url.searchParams));
-    for (const k of ["app", "source", "q", "url", "expr", "section", "tab"]) url.searchParams.delete(k);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    const meta = document.querySelector('meta[name="description"]');
+    // Trang chu: luon dung meta Sanh (mo tu /?app=... thi tieu de luc tai la cua ung dung, khong phai cua Sanh)
+    // Trang tuyen (/gia-vang...): meta cua ung dung tuyen do (tieu de trang co the con dang stream luc nay)
+    const own = routeByPath(url.pathname);
+    const ownMeta = own ? appMeta({ app: own.app, tab: own.tab }) : null;
+    base.current = url.pathname === "/"
+      ? { path: "/", title: HOME_TITLE, desc: SITE_DESCRIPTION }
+      : ownMeta
+        ? { path: url.pathname, title: `${ownMeta.name} - ${SITE_NAME}`, desc: ownMeta.desc }
+        : { path: url.pathname, title: document.title, desc: meta?.getAttribute("content") || "" };
+    const target = appFromLocation(url.pathname, url.searchParams);
+    if (target && findApp(target.app)) openApp(target.app, appPayload(target.app, url.searchParams, target.tab));
   }, [openApp]);
 
   // Bam thong bao day (Que sang) khi trang dang mo: service worker gui URL -> mo dung ung dung / tab, khong tai lai trang
@@ -198,6 +216,56 @@ export default function Desktop({ children, dealsMeta = null }) {
     };
     sw.addEventListener("message", onMsg);
     return () => sw.removeEventListener("message", onMsg);
+  }, [openApp]);
+
+  // Ung dung bao tab dang xem (HuyenHoc, TienIch, AiViet, GhiChu) -> URL / tieu de theo tab. Khong doi -> giu nguyen mang.
+  const setAppTab = useCallback((app, tab) => {
+    if (typeof tab !== "string") return;
+    setWindows((list) => (list.some((w) => w.app === app && w.tab !== tab)
+      ? list.map((w) => (w.app === app ? { ...w, tab } : w))
+      : list));
+  }, []);
+
+  // Dong bo URL + tieu de + meta description voi cua so tren cung (P0-3):
+  //  - mo / dua len ung dung khac -> pushState (nut Back quay lai ung dung truoc / man hinh chinh);
+  //  - doi tab trong cung ung dung, dong / thu gon cua so, lan dong bo dau, sau Back -> replaceState (khong rac lich su).
+  const topKey = top ? routeFor(top.app, top.tab ?? top.payload?.tab) : "";
+  const visible = windows.filter((w) => !w.minimized).length;
+  const prevTop = useRef({ app: null, visible: 0, first: true });
+  const fromPop = useRef(false);
+  useEffect(() => {
+    const b = base.current;
+    if (!mounted || !b) return;
+    const prev = prevTop.current;
+    prevTop.current = { app: top?.app || null, visible, first: false };
+    const want = topKey || b.path;
+    const loc = window.location;
+    if (want !== loc.pathname + loc.search) {
+      const push = !prev.first && !fromPop.current && Boolean(top) && top.app !== prev.app && visible >= prev.visible;
+      // state null: Next.js (App Router) tu gan trang thai noi bo -> Back / Forward giu nguyen trang, khong tai lai
+      window.history[push ? "pushState" : "replaceState"](null, "", `${want}${loc.hash}`);
+    }
+    fromPop.current = false;
+    const m = top ? appMeta({ app: top.app, tab: top.tab ?? top.payload?.tab }) : null;
+    document.title = m ? `${m.name} - ${SITE_NAME}` : b.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", m ? m.desc : b.desc);
+    // top / visible doc qua topKey + visible (cung doi khi top doi)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, topKey, visible]);
+
+  // Back / Forward: URL -> mo dung ung dung; ve duong dan khong gan ung dung -> thu gon het (khong mat trang thai)
+  useEffect(() => {
+    let t = 0;
+    const onPop = () => {
+      fromPop.current = true;
+      clearTimeout(t);
+      t = setTimeout(() => { fromPop.current = false; }, 300); // khong co thay doi nao -> khong de co lai cho lan sau
+      const target = appFromLocation(window.location.pathname, window.location.search);
+      if (target && findApp(target.app)) openApp(target.app, target.tab ? { tab: target.tab } : undefined);
+      else setWindows((list) => (list.some((w) => !w.minimized) ? list.map((w) => ({ ...w, minimized: true })) : list));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => { clearTimeout(t); window.removeEventListener("popstate", onPop); };
   }, [openApp]);
 
   const closeApp = useCallback((app) => setWindows((list) => list.filter((w) => w.app !== app)), []);
@@ -245,7 +313,7 @@ export default function Desktop({ children, dealsMeta = null }) {
   }, []);
 
   const ctx = useMemo(() => ({
-    windows, authed, setAuthed, openApp, openPalette, registerCommands, prefetchApp,
+    windows, authed, setAuthed, openApp, openPalette, registerCommands, prefetchApp, inDesktop: true,
   }), [windows, authed, openApp, openPalette, registerCommands]);
 
   return (
@@ -268,6 +336,7 @@ export default function Desktop({ children, dealsMeta = null }) {
               toggleMaximize={toggleMaximize}
               toggleMini={toggleMini}
               patch={patch}
+              setAppTab={setAppTab}
             />
           )}
           {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} onCloseAll={closeAll} />}

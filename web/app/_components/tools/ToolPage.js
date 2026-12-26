@@ -11,6 +11,9 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { clusterById, relatedLinks, toolBySlug } from "@/lib/tools/registry";
 import { toolLd } from "@/lib/tools/ld";
 import FinanceOffers from "../finance/FinanceOffers";
+import { routeByPath } from "@/lib/app-routes";
+import Desktop from "../../_desktop/Desktop";
+import OpenAppLink from "../../_desktop/OpenAppLink";
 
 export const TOOL_ICONS = { coins: Coins, landmark: Landmark, ruler: Ruler, calculator: Calculator, image: ImageIcon, file: FileText };
 
@@ -54,7 +57,15 @@ export function Faq({ items }) {
 
 const H2 = "font-display text-2xl text-stone-100";
 
-export default function ToolPage({ slug, children, aside = null }) {
+export default function ToolPage(props) {
+  // /gia-vang, /ty-gia (P0-3): boc Desktop -> lien ket chia se mo luon cua so Giá vàng / Tỷ giá tren cung (ke ca khi
+  // dang co cua so khac); bang gia render tu may chu ben duoi van giu nguyen cho SEO / khong JS.
+  const r = routeByPath(`/${props.slug}`);
+  const page = <ToolContent {...props} route={r} />;
+  return r ? <Desktop>{page}</Desktop> : page;
+}
+
+function ToolContent({ slug, children, aside = null, route = null }) {
   const tool = toolBySlug(slug);
   if (!tool) throw new Error(`thieu cong cu ${slug} trong registry`);
   const cluster = clusterById(tool.cluster);
@@ -69,9 +80,9 @@ export default function ToolPage({ slug, children, aside = null }) {
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300" data-testid="tool-intro">{tool.intro}</p>
         <p className="mt-4">
-          <Link href={tool.appHref} prefetch={false} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent-200 underline-offset-4 hover:text-accent-100 hover:underline">
+          <OpenAppLink app={route?.app} tab={route?.tab} href={tool.appHref} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent-200 underline-offset-4 hover:text-accent-100 hover:underline">
             Mở dạng cửa sổ trên Sảnh <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          </OpenAppLink>
         </p>
       </div>
 

@@ -552,6 +552,16 @@
   }
 }
 
+/* Trang noi dung co Dock (trang huong dan / cong cu boc Desktop - P0-3):
+   - chua cho Dock o cuoi trang (padding tren body -> ca chan trang sau <main> cung khong nam duoi Dock);
+   - thanh dieu huong dinh (sticky z-40) xuong duoi lop cua so ung dung (z 31+) nhung van tren noi dung trang. */
+html[data-dock] body:has(main[data-dock-pad]) {
+  padding-bottom: var(--dock-safe);
+}
+html[data-dock] main[data-dock-pad] nav.sticky {
+  z-index: 25;
+}
+
 html.is-dragging,
 html.is-dragging * {
   user-select: none;
