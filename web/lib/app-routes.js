@@ -9,7 +9,7 @@ export const APP_ROUTES = Object.freeze([
   { path: "/gia-vang", app: "tienich", tab: "vang" },
   { path: "/ty-gia", app: "tienich", tab: "tygia" },
   { path: "/ngay-tot", app: "huyenhoc", tab: "ngaytot" },
-  { path: "/que-sang", app: "huyenhoc", tab: "nhatky" },
+  { path: "/que-sang", app: "huyenhoc", tab: "quesang" },
   { path: "/tarot", app: "huyenhoc", tab: "tarot" },
   { path: "/ai-viet", app: "aiwrite" },
   { path: "/ghi-chu", app: "notes" },

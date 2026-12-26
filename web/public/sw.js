@@ -175,7 +175,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || "" }; }
-  const url = typeof data.url === "string" && sameOrigin(data.url) ? data.url : "/?app=huyenhoc&tab=nhatky";
+  const url = typeof data.url === "string" && sameOrigin(data.url) ? data.url : "/?app=huyenhoc&tab=quesang";
   event.waitUntil(self.registration.showNotification(String(data.title || "Website của Trọng Đại").slice(0, 120), {
     body: String(data.body || "").slice(0, 300),
     icon: "/icons/icon-192.png",

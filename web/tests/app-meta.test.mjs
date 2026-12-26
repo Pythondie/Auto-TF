@@ -15,7 +15,8 @@ test("app-meta: moi ung dung trong registry deu co meta (khong thieu, khong thua
 
 test("app-meta: tab rieng, app khong tab, app / tab la, mang tham so", () => {
   assert.equal(appMeta({ app: "tienich", tab: "vang" }).name, "Giá vàng hôm nay");
-  assert.equal(appMeta({ app: "huyenhoc", tab: "nhatky" }).name, "Quẻ sáng");
+  assert.equal(appMeta({ app: "huyenhoc", tab: "quesang" }).name, "Quẻ sáng");
+  assert.equal(appMeta({ app: "huyenhoc", tab: "nhatky" }).name, "Nhật ký xem bói");
   assert.equal(appMeta({ app: "aiwrite" }).name, "AI Viết");
   assert.equal(appMeta({ app: "tienich", tab: "khongco" }).name, "Giá vàng · Tỷ giá · Đổi đơn vị");
   assert.equal(appMeta({ app: ["notes", "x"] }).name, "Ghi chú & Việc cần làm");
@@ -31,7 +32,7 @@ test("app-meta: deep link cua trang huong dan co meta; ten / mo ta khong trung n
   const metas = [];
   for (const id of APP_META_IDS) {
     metas.push(appMeta({ app: id }));
-    for (const tab of ["nhatky", "ngaytot", "tuvi", "tarot", "kinhdich", "hoptuoi", "giaimong", "vang", "tygia", "donvi"]) {
+    for (const tab of ["quesang", "nhatky", "ngaytot", "tuvi", "tarot", "kinhdich", "hoptuoi", "giaimong", "vang", "tygia", "donvi"]) {
       const m = appMeta({ app: id, tab });
       if (m && m.name !== appMeta({ app: id }).name) metas.push(m);
     }

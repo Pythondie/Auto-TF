@@ -139,7 +139,7 @@ const SPREAD_GROUPS = [...new Set(Object.values(SPREADS).map((s) => s.group))];
 /** Bo chon kieu trai: chip theo nhom, kem so la. */
 function SpreadPicker({ value, onChange }) {
   return (
-    <div role="radiogroup" aria-label="Kiểu trải bài" className="mt-3 flex flex-col gap-2">
+    <div role="radiogroup" aria-label="Kiểu trải bài" className="mt-1.5 flex flex-col gap-2">
       {SPREAD_GROUPS.map((g) => (
         <div key={g} className="flex flex-wrap items-center gap-1.5">
           <span className="w-[72px] shrink-0 text-[10px] uppercase tracking-[0.14em] text-stone-500">{g}</span>
@@ -234,9 +234,10 @@ export default function Tarot({ daily = true }) {
     <div className="flex flex-col gap-3">
       {daily && <DailyCard />}
       <Panel>
+        {/* Luong rut bai DUY NHAT (P0-5): 1. cau hoi -> 2. kieu trai -> 3. "Xào & rút bài" (cham bo bai = cung hanh dong) */}
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs text-stone-400">
-            Câu hỏi của bạn (không bắt buộc)
+            1 · Câu hỏi của bạn (không bắt buộc)
             <input
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -246,10 +247,16 @@ export default function Tarot({ daily = true }) {
               className="h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-sm text-stone-100 placeholder:text-stone-600 focus:border-accent-400/50 focus:outline-none"
             />
           </label>
-          <Button variant="primary" size="sm" icon={Shuffle} onClick={shuffleDraw}>Xào & rút bài</Button>
           <Button variant="ghost" size="sm" icon={History} aria-label="Lịch sử rút bài" aria-pressed={showHistory} onClick={() => setShowHistory((s) => !s)} />
         </div>
+        <p className="mt-3 text-xs text-stone-400">2 · Chọn kiểu trải</p>
         <SpreadPicker value={SPREADS[spread] ? spread : "three"} onChange={setSpread} />
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button variant="primary" icon={Shuffle} onClick={shuffleDraw} className="max-sm:w-full" data-testid="tarot-draw">
+            3 · Xào & rút {SPREADS[spread]?.positions.length || 3} lá
+          </Button>
+          <span className="text-xs text-stone-500">hoặc chạm vào bộ bài bên dưới</span>
+        </div>
       </Panel>
 
       {showHistory ? (
@@ -372,7 +379,7 @@ export function DailyCard() {
           type="button"
           onClick={pick}
           disabled={!!drawn}
-          aria-label={drawn ? `Lá hôm nay: ${drawn.name}${daily.reversed ? " (ngược)" : ""}` : "Rút lá bài hôm nay"}
+          aria-label={drawn ? `Lá hôm nay: ${drawn.name}${daily.reversed ? " (ngược)" : ""}` : "Lật lá bài hôm nay"}
           className="aspect-[7/12] w-20 shrink-0 overflow-hidden rounded-lg bg-black ring-1 ring-amber-300/50 shadow-[0_0_18px_-4px_rgba(251,191,36,0.55)] transition-transform enabled:hover:-translate-y-0.5 disabled:cursor-default"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- webp tinh da toi uu */}
@@ -388,8 +395,12 @@ export function DailyCard() {
           </motion.div>
         ) : (
           <div className="min-w-0 flex-1">
-            <p className="text-sm leading-relaxed text-stone-300">Hít một hơi thật sâu, nghĩ về ngày hôm nay của bạn rồi chạm vào lá bài.</p>
-            <Button size="sm" variant="primary" icon={Sparkles} className="mt-3" onClick={pick} data-testid="tarot-daily-draw">Rút lá hôm nay</Button>
+            {/* Khong con nut CTA rieng (trung voi "Xào & rút bài" - P0-5): cham vao la de lat, moi ngay 1 lan */}
+            <p className="text-sm leading-relaxed text-stone-300">Hít một hơi thật sâu, nghĩ về ngày hôm nay của bạn rồi chạm vào lá bài để lật.</p>
+            <button type="button" onClick={pick} data-testid="tarot-daily-draw"
+              className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-sm text-amber-200 underline-offset-4 hover:text-amber-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+              <Sparkles className="size-4" aria-hidden="true" /> Lật lá hôm nay
+            </button>
           </div>
         )}
       </div>

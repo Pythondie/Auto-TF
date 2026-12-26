@@ -71,14 +71,14 @@ function AppLink({ q, onOpen, onPrefetch, className, children, testId }) {
 }
 
 const CTAS = [
-  { app: "huyenhoc", tab: "nhatky", label: "Xem Quẻ sáng", icon: BookHeart, primary: true },
+  { app: "huyenhoc", tab: "quesang", label: "Xem Quẻ sáng", icon: BookHeart, primary: true },
   { app: "tienich", tab: "vang", label: "Xem giá vàng", icon: Coins },
   { app: "aiwrite", label: "Dùng AI Viết", icon: PenLine },
 ];
 
 // 3 tien ich chinh (the lon) + phan con lai o "Tiện ích khác"
 const TOP = [
-  { app: "huyenhoc", tab: "nhatky", label: "Quẻ sáng", note: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", icon: BookHeart },
+  { app: "huyenhoc", tab: "quesang", label: "Quẻ sáng", note: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", icon: BookHeart },
   { app: "tienich", tab: "vang", label: "Giá vàng", note: "SJC, nhẫn trơn, vàng thế giới – ghi rõ nguồn và giờ", icon: Coins },
   { app: "huyenhoc", tab: "ngaytot", label: "Ngày tốt", note: "Lịch vạn sự, giờ hoàng đạo, chọn ngày theo việc", icon: CalendarDays },
 ];

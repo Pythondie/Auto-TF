@@ -21,7 +21,7 @@ export default function manifest() {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Quẻ sáng · Nhật ký", url: "/?app=huyenhoc&tab=nhatky", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Quẻ sáng", url: "/?app=huyenhoc&tab=quesang", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "AI Viết", url: "/?app=aiwrite", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Ghi chú", url: "/?app=notes", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Giá vàng · Tỷ giá", url: "/?app=tienich", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },

@@ -29,7 +29,7 @@ const GROUPS = [
       { icon: CalendarDays, name: "Ngày tốt · Lịch vạn sự", tint: "text-amber-200", href: "/?app=huyenhoc&tab=ngaytot", text: "Hoàng đạo, giờ tốt, tuổi xung; tìm ngày cưới hỏi, khai trương, động thổ, xuất hành theo tuổi bạn." },
       { icon: HeartHandshake, name: "Hợp tuổi", tint: "text-rose-300", href: "/?app=huyenhoc&tab=hoptuoi", text: "Chấm điểm riêng cho đôi lứa, bạn bè, đối tác làm ăn; xem năm cưới Kim Lâu, Tam Tai." },
       { icon: CloudMoon, name: "Giải mộng", tint: "text-sky-300", href: "/?app=huyenhoc&tab=giaimong", text: "Từ điển giấc mơ và AI giải theo dân gian lẫn tâm lý học." },
-      { icon: BookHeart, name: "Nhật ký · Quẻ sáng", tint: "text-stone-200", href: "/?app=huyenhoc&tab=nhatky", text: "Lưu mọi lần xem, nhận quẻ sáng 7:00 mỗi ngày qua thông báo." },
+      { icon: BookHeart, name: "Nhật ký · Quẻ sáng", tint: "text-stone-200", href: "/?app=huyenhoc&tab=quesang", text: "Lưu mọi lần xem, nhận quẻ sáng 7:00 mỗi ngày qua thông báo." },
     ],
   },
   {
@@ -117,7 +117,7 @@ export default function AboutPage() {
             <LayoutGrid className="size-4" aria-hidden="true" /> Vào sảnh tiện ích
           </Link>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/?app=huyenhoc&tab=nhatky" className={buttonClass({ variant: "secondary" })}>
+          <a href="/?app=huyenhoc&tab=quesang" className={buttonClass({ variant: "secondary" })}>
             <Sparkles className="size-4" aria-hidden="true" /> Quẻ sáng hôm nay
           </a>
         </div>

@@ -11,7 +11,8 @@ const APPS = {
     name: "Tử vi · Tarot · Kinh Dịch",
     desc: "Xem tử vi, rút bài Tarot, gieo quẻ Kinh Dịch, xem ngày tốt, hợp tuổi và giải mộng – miễn phí, chỉ mang tính tham khảo.",
     tabs: {
-      nhatky: { name: "Quẻ sáng", desc: "Mỗi sáng một lá Tarot kèm tóm tắt ngày tốt – xấu và nhật ký ngắn. Chỉ mang tính tham khảo." },
+      quesang: { name: "Quẻ sáng", desc: "Mỗi sáng một lá Tarot kèm tóm tắt ngày tốt – xấu và giờ hoàng đạo. Chỉ mang tính tham khảo." },
+      nhatky: { name: "Nhật ký xem bói", desc: "Xem lại các lần rút Tarot, gieo quẻ, giải mộng, hợp tuổi, xem ngày – lưu trên máy, có ghi chú và đánh dấu sao." },
       ngaytot: { name: "Xem ngày tốt", desc: "Lịch vạn sự, giờ hoàng đạo và chọn ngày theo việc cần làm. Chỉ mang tính tham khảo." },
       tuvi: { name: "Tử vi", desc: "Xem tử vi theo ngày sinh: mệnh, con giáp và luận giải. Chỉ mang tính tham khảo." },
       tarot: { name: "Tarot", desc: "Rút bài Tarot online và đọc ý nghĩa từng lá. Chỉ mang tính tham khảo." },

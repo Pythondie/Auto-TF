@@ -94,7 +94,7 @@ test("support: email / url tu ENV duoc kiem tra, rac -> null", () => {
 
 test("guides: deep link giu dinh dang cu, lien ket lien quan bo trang hien tai, sitemap co 4 trang moi", () => {
   assert.deepEqual(G.GUIDES.map((g) => [g.path, G.appHref(g)]), [
-    ["/que-sang", "/?app=huyenhoc&tab=nhatky"],
+    ["/que-sang", "/?app=huyenhoc&tab=quesang"],
     ["/ngay-tot", "/?app=huyenhoc&tab=ngaytot"],
     ["/ai-viet", "/?app=aiwrite"],
     ["/ghi-chu", "/?app=notes"],

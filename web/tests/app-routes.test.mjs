@@ -8,7 +8,8 @@ test("routeFor: duong dan dep cho 8 tuyen trong checklist", () => {
   assert.equal(routeFor("tienich", "vang"), "/gia-vang");
   assert.equal(routeFor("tienich", "tygia"), "/ty-gia");
   assert.equal(routeFor("huyenhoc", "ngaytot"), "/ngay-tot");
-  assert.equal(routeFor("huyenhoc", "nhatky"), "/que-sang");
+  assert.equal(routeFor("huyenhoc", "quesang"), "/que-sang");
+  assert.equal(routeFor("huyenhoc", "nhatky"), "/?app=huyenhoc&tab=nhatky");
   assert.equal(routeFor("huyenhoc", "tarot"), "/tarot");
   assert.equal(routeFor("aiwrite"), "/ai-viet");
   assert.equal(routeFor("notes"), "/ghi-chu");

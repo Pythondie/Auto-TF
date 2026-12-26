@@ -21,9 +21,9 @@ const USES = [
 ];
 
 const STEPS = [
-  "Bấm “Mở tiện ích”: Sảnh sẽ mở cửa sổ Tử vi · Tarot · Kinh Dịch ở mục Nhật ký, quẻ sáng của hôm nay nằm trên cùng.",
+  "Bấm “Mở tiện ích”: Sảnh mở cửa sổ Tử vi · Tarot · Kinh Dịch ở đúng mục Quẻ sáng của hôm nay.",
   "Đọc lá bài, thông điệp và lời khuyên; phần dưới cho biết can chi, mức tốt – xấu và giờ hoàng đạo của ngày.",
-  "Muốn quẻ theo tuổi: chuyển sang mục Tử vi, nhập ngày sinh rồi quay lại Nhật ký.",
+  "Muốn quẻ theo tuổi: chuyển sang mục Tử vi, nhập ngày sinh rồi quay lại Quẻ sáng.",
   "Bấm “Bật quẻ sáng 7:00” để nhận thông báo mỗi sáng trên trình duyệt (có thể tắt bất cứ lúc nào), hoặc đăng ký Bản tin sáng qua Telegram / email.",
 ];
 

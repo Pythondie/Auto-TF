@@ -6,7 +6,7 @@
 // (dung chung voi trang /tarot = app "Tarot Oi").
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookHeart, CalendarDays, CloudMoon, Coins, Compass, HeartHandshake, MoonStar, Sparkles, Star } from "lucide-react";
+import { BookHeart, CalendarDays, CloudMoon, Coins, Compass, HeartHandshake, MoonStar, Sparkles, Star, Sunrise } from "lucide-react";
 import { lunarInfo } from "@/lib/lunar";
 import { dailyFortune } from "@/lib/tuvi";
 import { useStoredState } from "../_lib/storage";
@@ -24,6 +24,7 @@ const TABS = [
   { id: "ngaytot", label: "Ngày tốt", icon: CalendarDays },
   { id: "hoptuoi", label: "Hợp tuổi", icon: HeartHandshake },
   { id: "giaimong", label: "Giải mộng", icon: CloudMoon },
+  { id: "quesang", label: "Quẻ sáng", icon: Sunrise },
   { id: "nhatky", label: "Nhật ký", icon: BookHeart },
 ];
 
@@ -223,6 +224,7 @@ const LAZY_TABS = {
   hoptuoi: lazyModule(() => import("./HopTuoi")),
   giaimong: lazyModule(() => import("./GiaiMong")),
   nhatky: lazyModule(() => import("./NhatKy")),
+  quesang: lazyModule(() => import("./NhatKy").then((m) => m.QueSang)),
 };
 
 function LazyTab({ id, ...props }) {
