@@ -4,7 +4,7 @@ import { CalendarDays } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
 import { guideByPath } from "@/lib/guides";
-import { ACTIVITIES, dayDetail, findGoodDays } from "@/lib/ngay-tot";
+import { ACTIVITIES, dayAdvice, dayDetail, findGoodDays } from "@/lib/ngay-tot";
 import { vnToday } from "@/lib/tool-pages";
 
 const GUIDE = guideByPath("/ngay-tot");
@@ -47,6 +47,7 @@ const dmy = (s) => `${s.weekday}, ${pad(s.d)}/${pad(s.m)}/${s.y}`;
 export default function NgayTotPage() {
   const today = vnToday();
   const day = dayDetail(today);
+  const adv = dayAdvice(day);
   const from = new Date(today.y, today.m - 1, today.d);
   const picks = PICK.map((id) => ({ act: ACTIVITIES.find((a) => a.id === id), days: findGoodDays(id, { from, days: 30, limit: 3 }) }));
   return (
@@ -71,7 +72,11 @@ export default function NgayTotPage() {
           {" "}{day.than.good ? "Hoàng đạo" : "Hắc đạo"} {day.than.name}, trực {day.truc.name}, sao {day.sao.name} ({day.sao.good ? "tốt" : "xấu"}).
           {day.ky.length > 0 && <> Phạm {day.ky.map((k) => k.name).join(", ")}.</>}
         </p>
+        {adv.note && <p className="mt-2 max-w-3xl text-sm text-red-200/90">{adv.note}</p>}
         <p className="mt-2 max-w-3xl text-sm text-stone-400">Giờ hoàng đạo: {day.goodHours.map((h) => `${h.chi} (${h.hours})`).join(", ")}.</p>
+        <p className="mt-3 max-w-3xl rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-stone-100" data-testid="ngaytot-verdict">
+          <span className="font-semibold">Kết luận cuối · </span>{adv.verdict.text}
+        </p>
       </section>
 
       <section className="mt-10" aria-labelledby="sapToi-h" data-testid="ngaytot-upcoming">
