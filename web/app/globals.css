@@ -129,8 +129,15 @@
    Base
    ========================================================================== */
 @layer base {
+  /* Vung an toan cua Dock (P0-1): chieu cao Dock + khoang tho. Dock do that bang ResizeObserver va ghi de bien nay
+     (Dock.js); gia tri mac dinh dung truoc khi Dock mount / trang khong co Dock. */
+  :root {
+    --dock-safe: calc(100px + env(safe-area-inset-bottom));
+  }
   html {
     background-color: var(--bg);
+    /* Tab / cuon toi anchor: phan tu duoc focus khong nam duoi Dock */
+    scroll-padding-bottom: var(--dock-safe);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     scrollbar-width: thin;
   }

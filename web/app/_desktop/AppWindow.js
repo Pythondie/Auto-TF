@@ -18,6 +18,12 @@ import { liquidSpring, tween } from "../_components/motion";
 
 export const windowSpring = liquidSpring;
 
+/** Khoang danh cho Dock o day man hinh (px) - doc tu bien CSS --dock-safe (Dock.js do that), mac dinh 100. */
+export function dockSafe() {
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-safe"));
+  return Number.isFinite(v) && v > 0 ? v : 100;
+}
+
 // Lop ngoai chi can nhan dung ten variant de truyen xuong lop trong (AnimatePresence cho exit cua lop trong)
 const shellVariants = { hidden: {}, shown: {}, minimized: {}, exit: {} };
 // Dung scaleX / scaleY rieng (khong "scale") de Genie co the ep 2 truc khac nhau va khoi phuc dung ve 1.
@@ -109,7 +115,7 @@ export default function AppWindow({
   useLayoutEffect(() => {
     const el = shellRef.current;
     if (!el || max || mini) return;
-    const maxY = window.innerHeight - 96 - el.offsetHeight;
+    const maxY = window.innerHeight - dockSafe() - el.offsetHeight;
     const maxX = window.innerWidth - 8 - el.offsetWidth;
     const nx = Math.max(8, Math.min(x.get(), maxX));
     const ny = Math.max(8, Math.min(y.get(), maxY));
@@ -122,20 +128,42 @@ export default function AppWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Doi kich thuoc man hinh (xoay may, thu nho trinh duyet, Dock doi chieu cao): keo cua so ve lai vung nhin thay,
+  // mep duoi khong lan xuong Dock
+  useEffect(() => {
+    if (max || mini) return undefined;
+    let raf = 0;
+    const clamp = () => {
+      raf = 0;
+      const el = shellRef.current;
+      if (!el) return;
+      const ny = Math.max(8, Math.min(y.get(), window.innerHeight - dockSafe() - el.offsetHeight));
+      const nx = Math.max(8, Math.min(x.get(), window.innerWidth - 8 - el.offsetWidth));
+      if (nx !== x.get() || ny !== y.get()) {
+        x.set(nx);
+        y.set(ny);
+        saved.current = { x: nx, y: ny };
+      }
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(clamp); };
+    window.addEventListener("resize", kick);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", kick); };
+  }, [max, mini, x, y]);
+
   const setGlassRef = (el) => {
     glassRef.current = el;
   };
 
   const shellFrame = max
-    ? "left-2 top-2 right-2 bottom-[92px] sm:left-4 sm:top-4 sm:right-4 sm:bottom-[100px]"
+    ? "left-2 top-2 right-2 bottom-[var(--dock-safe)] sm:left-4 sm:top-4 sm:right-4"
     : mini
-      ? "right-4 bottom-[100px] w-[min(360px,calc(100vw-2rem))]"
+      ? "right-4 bottom-[var(--dock-safe)] w-[min(360px,calc(100vw-2rem))]"
       : "left-0 top-0";
   const glassFrame = max
     ? "size-full"
     : mini
       ? "w-full"
-      : `resize ${app.size} max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-7.5rem)] min-w-[300px] min-h-[220px]`;
+      : `resize ${app.size} max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-var(--dock-safe)-0.5rem)] min-w-[300px] min-h-[220px]`;
 
   return (
     <motion.section

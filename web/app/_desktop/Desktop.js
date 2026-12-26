@@ -240,7 +240,7 @@ export default function Desktop({ children, dealsMeta = null }) {
       {mounted && (
         <>
           {/* Vung gioi han keo tha cua so (chua Dock) */}
-          <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[88px]" />
+          <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[var(--dock-safe)]" />
           {WindowLayer && (
             <WindowLayer
               windows={windows}
