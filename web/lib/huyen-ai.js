@@ -6,7 +6,7 @@ import "server-only";
 import { AiError, aiChat, parseJsonObject } from "./ai";
 import { clip } from "./ai-core";
 import { HUMOR, TarotInputError } from "./tarot-ai";
-import { ACTIVITIES, dayDetail } from "./ngay-tot";
+import { ACTIVITIES, dayAdvice, dayDetail } from "./ngay-tot";
 import { lookupDream } from "./dream-dict";
 
 const str = (v, n) => clip(typeof v === "string" ? v : "", n);
@@ -163,9 +163,13 @@ const DAY_SYSTEM = [
 
 export function dayMessages(q, opts = {}) {
   const det = dayDetail(q.date, q.person);
+  const adv = dayAdvice(det);
   const user = [
     `Ngày ${det.solar.d}/${det.solar.m}/${det.solar.y} (${det.solar.weekday}), âm lịch ${det.lunar.day}/${det.lunar.month}${det.lunar.leap ? " nhuận" : ""}, ngày ${det.canChi}, tiết ${det.term}.`,
-    `${det.than.good ? "Hoàng đạo" : "Hắc đạo"} ${det.than.name} (${det.than.note}). Trực ${det.truc.name}: nên ${det.truc.good}; kỵ ${det.truc.bad}.`,
+    // Ngay ky thang "Nên" cua truc (dayAdvice) -> AI khong khuyen cuoi hoi vao ngay Tam Nuong
+    `${det.than.good ? "Hoàng đạo" : "Hắc đạo"} ${det.than.name} (${det.than.note}). Trực ${det.truc.name}: nên ${adv.nen.filter((n) => !n.blockedBy).map((n) => n.text).join(", ") || "không có việc lớn nào"}; kỵ ${adv.ky.join(", ")}.`,
+    adv.note || "",
+    `Kết luận cuối (bắt buộc tôn trọng): ${adv.verdict.text}`,
     `Sao ${det.sao.full} (${det.sao.good ? "tốt" : "xấu"}): ${det.sao.note}. ${det.rel.name}: ${det.rel.text}. Nạp âm ngày: ${det.napAm.name}.`,
     det.ky.length ? `Ngày kỵ: ${det.ky.map((k) => `${k.name} (${k.note})`).join("; ")}.` : "Không phạm ngày kỵ lớn.",
     `Giờ hoàng đạo: ${det.goodHours.map((h) => `${h.chi} ${h.hours} (${h.than.name})`).join(", ")}.`,

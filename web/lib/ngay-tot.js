@@ -101,6 +101,54 @@ export function badDays(lunar) {
   return out;
 }
 
+// ------------------------------------------------------------------ loi khuyen cuoi (P0-4)
+// Ngay ky (Tam Nuong, Nguyet Ky, Duong Cong Ky) THANG muc "Nên" cua truc: truc Khai "nên cưới hỏi" nhung ngay
+// pham Tam Nuong thi cuoi hoi phai bi gach khoi "Nên". Moi ngay ky chan cac viec sau (so khop theo cum tu):
+const BIG = ["cưới hỏi", "khai trương", "xuất hành", "đi xa", "khởi công", "động thổ", "xây dựng", "chuyển nhà"];
+const KY_BLOCKS = {
+  "Tam Nương": ["cưới hỏi", "khai trương", "xuất hành", "đi xa", "khởi công", "động thổ", "xây dựng"],
+  "Nguyệt Kỵ": BIG,
+  "Dương Công Kỵ": [...BIG, "nhậm chức", "ký kết", "nhập học", "mua bán", "cầu tài", "nhập kho", "lập khế ước", "giao dịch"],
+};
+const split = (txt) => String(txt || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Loi khuyen da hop nhat cho 1 ngay (ket qua dayDetail):
+ *  - nen: [{ text, blockedBy }] - viec trong "Nên" cua truc; blockedBy = ten ngay ky chan viec do (null = van nen);
+ *  - ky: viec nen tranh (truc ky + viec bi ngay ky chan, khong trung);
+ *  - note: 1 cau giai thich vi sao gach (null neu khong gach gi);
+ *  - verdict: { tone: "tot" | "xau" | "trung-tinh", label, avoid, text } - dong "Kết luận cuối".
+ */
+export function dayAdvice(det) {
+  const blockers = (det.ky || []).map((k) => ({ name: k.name, words: KY_BLOCKS[k.name] || [] }));
+  const blockOf = (item) => blockers.find((b) => b.words.some((w) => item.toLowerCase().includes(w)))?.name || null;
+  const nen = split(det.truc?.good).map((text) => ({ text, blockedBy: blockOf(text) }));
+  const struck = nen.filter((n) => n.blockedBy);
+  const tranh = [...new Set([...struck.map((n) => n.text), ...split(det.truc?.bad)])];
+  let note = null;
+  if (struck.length) {
+    const by = [...new Set(struck.map((n) => n.blockedBy))].join(", ");
+    note = `Hôm nay phạm ${by} nên “${struck.map((n) => n.text).join(", ")}” bị gạch khỏi mục Nên, dù trực ${det.truc.name} vốn hợp ${struck.length > 1 ? "các việc này" : "việc này"}.`;
+  }
+  // Viec quan trong nhat can tranh: ngay ky lon nhat > viec bi gach > ky cua truc
+  const worst = (det.ky || []).find((k) => k.name === "Dương Công Kỵ") || (det.ky || [])[0];
+  const avoid = worst
+    ? (worst.name === "Dương Công Kỵ" ? "mọi việc trọng đại" : (KY_BLOCKS[worst.name] || []).slice(0, 3).join(", "))
+    : split(det.truc?.bad)[0] || "";
+  const lv = det.level?.id;
+  let tone = "trung-tinh";
+  if (lv === "xau" || lv === "rat-xau" || (det.ky || []).some((k) => k.name === "Dương Công Kỵ")) tone = "xau";
+  else if ((lv === "tot" || lv === "rat-tot") && !(det.ky || []).length) tone = "tot";
+  const label = tone === "tot" ? "Ngày tốt" : tone === "xau" ? "Ngày xấu" : "Trung tính";
+  const lead = tone === "tot"
+    ? "hợp làm việc quan trọng"
+    : tone === "xau"
+      ? "nên hoãn việc lớn"
+      : (det.ky || []).length ? `việc nhỏ thường ngày vẫn ổn, việc lớn nên chọn ngày khác (phạm ${det.ky.map((k) => k.name).join(", ")})` : "làm việc thường ngày được, việc lớn nên cân nhắc";
+  const text = `${label}: ${lead}${avoid ? `. Tránh nhất: ${avoid}` : ""}.`;
+  return { nen, ky: tranh, note, verdict: { tone, label, avoid, text } };
+}
+
 // ------------------------------------------------------------------ can chi ngay + huong
 function canChiRelation(can, chi) {
   const a = CAN_EL[can];

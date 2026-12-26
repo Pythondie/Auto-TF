@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { ACTIVITIES, dayDetail, findGoodDays, monthDays } from "@/lib/ngay-tot";
+import { ACTIVITIES, dayAdvice, dayDetail, findGoodDays, monthDays } from "@/lib/ngay-tot";
 import { CHI } from "@/lib/lunar";
 import { fadeVariants } from "../_components/motion";
 import Button from "../_ui/Button";
@@ -80,7 +80,33 @@ function MonthGrid({ view, setView, selected, onPick, person }) {
   );
 }
 
+const VERDICT_TONE = {
+  tot: "border-emerald-300/30 bg-emerald-400/[0.07] text-emerald-50",
+  "trung-tinh": "border-amber-200/25 bg-amber-300/[0.06] text-amber-50",
+  xau: "border-red-300/30 bg-red-500/[0.08] text-red-100",
+};
+
+/** Truc: "Nên" da loc theo ngay ky (viec bi ngay ky chan -> gach ngang + ghi ro ky gi) + "Kỵ" + 1 cau giai thich. */
+function TrucAdvice({ adv }) {
+  return (
+    <span className="text-xs">
+      Nên:{" "}
+      {adv.nen.map((n, i) => (
+        <span key={n.text}>
+          {i > 0 && ", "}
+          {n.blockedBy
+            ? <><s className="text-stone-500 decoration-red-300/80">{n.text}</s> <span className="text-red-300">(kỵ {n.blockedBy})</span></>
+            : n.text}
+        </span>
+      ))}
+      {" · "}Kỵ: {adv.ky.join(", ")}
+      {adv.note && <span className="mt-1 block text-red-200/90" data-testid="ngaytot-ky-note">{adv.note}</span>}
+    </span>
+  );
+}
+
 function DayPanel({ det }) {
+  const adv = useMemo(() => dayAdvice(det), [det]);
   return (
     <Panel title={`${det.solar.weekday}, ${det.solar.d}/${det.solar.m}/${det.solar.y}`}>
       <div className="flex items-center gap-3">
@@ -100,7 +126,7 @@ function DayPanel({ det }) {
         </div>
       </div>
       <div className="mt-3 divide-y divide-white/[0.05]">
-        <Row k={`Trực ${det.truc.name}`}><span className="text-xs">Nên: {det.truc.good} · Kỵ: {det.truc.bad}</span></Row>
+        <Row k={`Trực ${det.truc.name}`}><TrucAdvice adv={adv} /></Row>
         <Row k={`Sao ${det.sao.name} (${det.sao.good ? "tốt" : "xấu"})`}><span className="text-xs">{det.sao.note}</span></Row>
         <Row k={det.rel.name}><span className="text-xs">{det.rel.text}</span></Row>
         {det.ky.map((k) => <Row key={k.name} k={<span className="text-red-300">{k.name}</span>}><span className="text-xs">{k.note}</span></Row>)}
@@ -109,6 +135,10 @@ function DayPanel({ det }) {
         <Row k="Tuổi hợp ngày">{det.ageMatch.join(", ")}</Row>
         <Row k="Tuổi xung ngày"><span className="text-red-200/90">{det.ageClash.join(", ") || "–"}</span></Row>
       </div>
+      {/* Ket luan cuoi (P0-4): tot / xau / trung tinh + viec quan trong nhat can tranh; ngay ky luon thang "Nên" */}
+      <p className={`mt-3 rounded-xl border px-3 py-2 text-sm ${VERDICT_TONE[adv.verdict.tone]}`} data-testid="ngaytot-verdict">
+        <span className="font-semibold">Kết luận cuối · </span>{adv.verdict.text}
+      </p>
       {det.personal && (
         <p className={`mt-2 rounded-xl px-3 py-2 text-xs ${det.personal.clash ? "bg-blood-500/[0.08] text-red-200" : det.personal.delta > 0 ? "bg-white/[0.06] text-stone-100" : "bg-black/20 text-stone-300"}`}>
           Theo tuổi bạn: {det.personal.notes.join("; ")}.

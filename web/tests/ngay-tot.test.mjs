@@ -68,3 +68,41 @@ test("monthDays: du ngay, co am lich; levelOf theo nguong", () => {
   assert.equal(levelOf(9).id, "rat-tot");
   assert.equal(levelOf(2).id, "rat-xau");
 });
+
+// P0-4: ngay ky thang "Nên" + Kết luận cuối
+const { dayAdvice } = await import("../lib/ngay-tot.js");
+
+test("dayAdvice: Tam Nương gach cưới hỏi khoi Nên (26/12/2026 - am 18, truc Khai)", () => {
+  const det = dayDetail({ y: 2026, m: 12, d: 26 });
+  assert.equal(det.lunar.day, 18);
+  assert.ok(det.ky.some((k) => k.name === "Tam Nương"));
+  const a = dayAdvice(det);
+  const cuoi = a.nen.find((n) => n.text === "cưới hỏi");
+  assert.equal(cuoi?.blockedBy, "Tam Nương");
+  assert.ok(a.ky.includes("cưới hỏi"));
+  assert.match(a.note, /Tam Nương/);
+  assert.equal(a.note.split(/[.!?](\s|$)/).filter((x) => x && x.trim()).length, 1); // 1 cau
+  assert.notEqual(a.verdict.tone, "tot");
+  assert.match(a.verdict.text, /^Trung tính|^Ngày xấu/);
+  assert.match(a.verdict.text, /Tránh nhất: .*cưới hỏi/);
+});
+
+test("dayAdvice: ngay khong pham ky -> khong gach, ket luan theo diem", () => {
+  // quet 1 nam: moi ngay deu co ket luan; ngay khong ky thi khong viec nao bi gach; Dương Công Kỵ luon xau
+  for (let i = 0; i < 365; i += 1) {
+    const dt = new Date(2026, 0, 1 + i);
+    const det = dayDetail(dt);
+    const a = dayAdvice(det);
+    assert.ok(["tot", "xau", "trung-tinh"].includes(a.verdict.tone));
+    assert.ok(a.verdict.text.length > 10);
+    if (!det.ky.length) {
+      assert.ok(a.nen.every((n) => !n.blockedBy));
+      assert.equal(a.note, null);
+    } else {
+      assert.notEqual(a.verdict.tone, "tot");
+      // khong con viec lon nao trong Nên ma ngay ky chan
+      for (const n of a.nen.filter((x) => !x.blockedBy)) assert.ok(!/cưới hỏi|khai trương|xuất hành|động thổ/.test(n.text), `${dt.toDateString()} ${n.text}`);
+    }
+    if (det.ky.some((k) => k.name === "Dương Công Kỵ")) assert.equal(a.verdict.tone, "xau");
+  }
+});
