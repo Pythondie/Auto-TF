@@ -160,8 +160,10 @@ function Result({ r, onNote }) {
   );
 }
 
-export default function AiViet({ payload }) {
+export default function AiViet({ payload, onTab }) {
   const [tab, setTab] = useStoredState("aiwrite.tab", "caption");
+  // Bao tab dang xem cho Sanh -> URL / tieu de trang theo tab (P0-3)
+  useEffect(() => { onTab?.(tab); }, [tab, onTab]);
   const [texts, setTexts] = useStoredState("aiwrite.drafts", {});
   const [o, setO] = useStoredState("aiwrite.opts", { platform: "facebook", tone: "vui", lang: "en", length: "vua", goal: "haynhat", emoji: true, hashtags: true });
   const [history, setHistory] = useStoredState("aiwrite.history", []);

@@ -208,8 +208,10 @@ function Notes({ notes, setNotes }) {
   );
 }
 
-export default function GhiChu({ payload }) {
+export default function GhiChu({ payload, onTab }) {
   const [tab, setTab] = useStoredState("notes.tab", "todo");
+  // Bao tab dang xem cho Sanh -> URL / tieu de trang theo tab (P0-3)
+  useEffect(() => { onTab?.(tab); }, [tab, onTab]);
   const [notes, setNotes] = useStoredState("notes.items", []);
   useEffect(() => {
     if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);

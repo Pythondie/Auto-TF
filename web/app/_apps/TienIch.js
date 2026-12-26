@@ -280,8 +280,10 @@ export function FxTool({ initial = null }) {
   );
 }
 
-export default function TienIch({ payload }) {
+export default function TienIch({ payload, onTab }) {
   const [tab, setTab] = useStoredState("tienich.tab", "vang");
+  // Bao tab dang xem cho Sanh -> URL / tieu de trang theo tab (P0-3)
+  useEffect(() => { onTab?.(tab); }, [tab, onTab]);
   useEffect(() => {
     if (TABS.some((t) => t.id === payload?.tab)) setTab(payload.tab);
   }, [payload, setTab]);

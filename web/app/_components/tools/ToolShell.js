@@ -10,7 +10,7 @@ import AdLoader from "../ads/AdLoader";
 export default function ToolShell({ kicker, title, crumbs = [], children }) {
   return (
     <>
-    <main id="noi-dung" tabIndex={-1} data-touch-scope="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-10">
+    <main id="noi-dung" tabIndex={-1} data-touch-scope="" data-dock-pad="" className="outline-none relative mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-10">
       <GlassNav label="Điều hướng công cụ" className="sticky top-3 z-40 mb-8 flex items-center justify-between gap-3 p-1.5">
         <Link href="/" prefetch={false}
           className="inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm text-stone-200 transition-colors hover:bg-white/[0.07] hover:text-accent-100"

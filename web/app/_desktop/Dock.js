@@ -98,6 +98,7 @@ function useDockSafeArea(ref) {
       root.style.setProperty("--dock-safe", `${Math.ceil(h - top + DOCK_GAP)}px`);
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    root.dataset.dock = ""; // trang noi dung [data-dock-pad] chua khoang cho Dock (globals.css)
     measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(kick) : null;
     ro?.observe(el);
@@ -105,6 +106,7 @@ function useDockSafeArea(ref) {
     window.visualViewport?.addEventListener("resize", kick);
     return () => {
       cancelAnimationFrame(raf);
+      delete root.dataset.dock;
       ro?.disconnect();
       window.removeEventListener("resize", kick);
       window.visualViewport?.removeEventListener("resize", kick);
