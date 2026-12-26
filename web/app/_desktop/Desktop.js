@@ -11,6 +11,8 @@ import { isOnboarded } from "../_lib/onboarding";
 import { isStoreMode } from "../_lib/channel";
 import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
+import { enforceLimit, restoreWindows, windowLimit } from "@/lib/desktop-windows";
+import { SquareX } from "lucide-react";
 
 let seq = 0;
 
@@ -68,15 +70,10 @@ export default function Desktop({ children, dealsMeta = null }) {
     return () => window.cancelAnimationFrame(raf);
   }, []);
 
-  // Khoi phuc bo cuc cua so lan truoc (khong luu payload)
+  // Tai lai trang: CHI khoi phuc cua so dang dung lan truoc (khong luu payload) - khong bao gio quay lai man hinh
+  // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
   useEffect(() => {
-    const saved = readStore("desktop.windows", []);
-    if (Array.isArray(saved)) {
-      setWindows(saved.filter((w) => w && findApp(w.app)).map((w) => ({
-        app: w.app, z: Number(w.z) || 1, x: Number(w.x) || 40, y: Number(w.y) || 56,
-        minimized: Boolean(w.minimized), maximized: Boolean(w.maximized), mini: Boolean(w.mini), payload: null,
-      })));
-    }
+    setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id))));
   }, []);
 
   useEffect(() => {
@@ -128,7 +125,14 @@ export default function Desktop({ children, dealsMeta = null }) {
   useEffect(() => {
     setMounted(true);
     const mq = window.matchMedia("(max-width: 639px)");
-    const update = () => setCompact(mq.matches);
+    const update = () => {
+      setCompact(mq.matches);
+      // Thu nho man hinh (xoay may / chia doi cua so): cat bot cua so vuot gioi han, giu cua so tren cung
+      setWindows((list) => {
+        const keep = list.reduce((t, w) => (!t || w.z > t.z ? w : t), null)?.app;
+        return enforceLimit(list, windowLimit(window.innerWidth), keep);
+      });
+    };
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
@@ -165,7 +169,8 @@ export default function Desktop({ children, dealsMeta = null }) {
       const vw = window.innerWidth;
       const x = Math.max(8, Math.min(vw - 420, Math.round(vw * 0.12) + n * 36));
       const y = Math.max(8, 56 + n * 30);
-      return [...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload }];
+      // Man hinh nho: giu toi da N cua so, dong cua so lau khong dung nhat (du lieu ung dung van nam trong localStorage)
+      return enforceLimit([...list, { app, z: max + 1, x, y, minimized: false, maximized: false, mini: false, payload }], windowLimit(vw), app);
     });
   }, []);
 
@@ -196,6 +201,7 @@ export default function Desktop({ children, dealsMeta = null }) {
   }, [openApp]);
 
   const closeApp = useCallback((app) => setWindows((list) => list.filter((w) => w.app !== app)), []);
+  const closeAll = useCallback(() => setWindows([]), []);
   const minimizeApp = useCallback((app) => patch(app, () => ({ minimized: true })), [patch]);
   const toggleMaximize = useCallback((app) => patch(app, (w) => ({ maximized: !w.maximized, mini: false })), [patch]);
   const toggleMini = useCallback((app) => patch(app, (w) => ({ mini: !w.mini, maximized: false })), [patch]);
@@ -211,6 +217,15 @@ export default function Desktop({ children, dealsMeta = null }) {
   const registerCommands = useCallback((source, list) => {
     setCommandSets((s) => (s[source] === list ? s : { ...s, [source]: list }));
   }, []);
+
+  // Lenh he thong cua Sanh trong Ctrl+K: dong tat ca cua so (chi khi dang co cua so)
+  const hasWindows = windows.length > 0;
+  useEffect(() => {
+    registerCommands("desktop", hasWindows ? [{
+      id: "desktop:close-all", group: "Cửa sổ", icon: SquareX, title: "Đóng tất cả cửa sổ", subtitle: "Về màn hình chính",
+      keywords: "dong tat ca cua so close all windows don dep man hinh chinh", run: closeAll,
+    }] : []);
+  }, [hasWindows, registerCommands, closeAll]);
 
   const commands = useMemo(() => Object.values(commandSets).flat(), [commandSets]);
   const openPalette = useCallback(() => { setPaletteWanted(true); setPaletteOpen(true); }, []);
@@ -255,7 +270,7 @@ export default function Desktop({ children, dealsMeta = null }) {
               patch={patch}
             />
           )}
-          {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} />}
+          {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} onCloseAll={closeAll} />}
           {CommandPalette && <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />}
           {Onboarding && onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
         </>
