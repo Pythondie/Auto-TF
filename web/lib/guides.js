@@ -6,7 +6,7 @@
 
 /** @type {Guide[]} */
 export const GUIDES = [
-  { path: "/que-sang", name: "Quẻ sáng", short: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", app: "huyenhoc", tab: "nhatky" },
+  { path: "/que-sang", name: "Quẻ sáng", short: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", app: "huyenhoc", tab: "quesang" },
   { path: "/ngay-tot", name: "Xem ngày tốt", short: "Lịch vạn sự, giờ hoàng đạo, chọn ngày theo việc", app: "huyenhoc", tab: "ngaytot" },
   { path: "/ai-viet", name: "AI Viết", short: "Viết caption, tóm tắt, dịch, sửa câu chữ", app: "aiwrite" },
   { path: "/ghi-chu", name: "Ghi chú & Việc cần làm", short: "Ghi chú, danh sách việc, hạn và mức ưu tiên", app: "notes" },

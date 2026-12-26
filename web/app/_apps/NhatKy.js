@@ -165,7 +165,20 @@ function Entry({ e, meta, setMeta, onRemove }) {
   );
 }
 
-export default function NhatKy({ p }) {
+/** Tab "Quẻ sáng" rieng (P0-5): que hom nay + nut bat thong bao 7:00; nhat ky xem boi o tab Nhat ky. */
+export function QueSang({ p, onTab }) {
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-3" data-testid="que-sang-tab">
+      <MorningCard p={p} />
+      <button type="button" onClick={() => onTab?.("nhatky")}
+        className="inline-flex min-h-11 items-center justify-center gap-2 self-center rounded-full px-4 text-sm text-stone-300 underline-offset-4 transition hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+        <BookHeart className="size-4" aria-hidden="true" /> Xem nhật ký các lần xem
+      </button>
+    </div>
+  );
+}
+
+export default function NhatKy({ p, onTab }) {
   const [entries, remove] = useEntries();
   const [meta, setMeta] = useStoredState("huyenhoc.journalMeta", {});
   const [filter, setFilter] = useState("all");
@@ -191,7 +204,11 @@ export default function NhatKy({ p }) {
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col gap-3">
-        <MorningCard p={p} />
+        {/* Que sang da co tab rieng (P0-5): o day chi con loi tat sang tab do */}
+        <button type="button" onClick={() => onTab?.("quesang")} data-testid="nhatky-to-quesang"
+          className="lg lg-flat flex min-h-11 items-center justify-between gap-2 rounded-[var(--glass-radius)] px-4 py-3 text-left text-sm text-stone-200 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          <span>Quẻ sáng hôm nay</span><span aria-hidden="true">→</span>
+        </button>
         <Panel title="Thống kê">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-white/[0.03] p-2"><div className="font-display text-2xl text-white">{entries.length}</div><div className="text-[11px] text-stone-500">Tổng số lần</div></div>

@@ -36,6 +36,6 @@ export function morningReading(date, person = null) {
     day,
     title: `🌅 Quẻ sáng ${date.d}/${date.m} · ${card.name}${reversed ? " (ngược)" : ""}`,
     body: `${keywords.join(" · ")}. Ngày ${day.canChi} – ${day.level.label.toLowerCase()}${personal}. Giờ tốt: ${hours}.`,
-    url: "/?app=huyenhoc&tab=nhatky",
+    url: "/?app=huyenhoc&tab=quesang",
   };
 }

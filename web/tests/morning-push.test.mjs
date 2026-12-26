@@ -22,7 +22,7 @@ test("morningReading: cung ngay cung nguoi -> cung la bai (trinh duyet = thong b
   assert.ok(a.card.keywords.length >= 1 && a.card.keywords.length <= 3);
   assert.match(a.title, /Quẻ sáng 28\/11/);
   assert.ok(a.body.length < 240);
-  assert.equal(a.url, "/?app=huyenhoc&tab=nhatky");
+  assert.equal(a.url, "/?app=huyenhoc&tab=quesang");
   const ids = new Set(Array.from({ length: 30 }, (_, i) => morningReading({ y: 2026, m: 12, d: i + 1 }).card.id));
   assert.ok(ids.size > 10, "moi ngay 1 la khac nhau");
 });

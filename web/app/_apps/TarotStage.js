@@ -603,7 +603,7 @@ export default function TarotStage({ reading, flipped, pending, onDealt, onFlip,
         {!reading ? (
           <div className="flex flex-col items-center gap-4">
             <DeckFan onClick={onShuffle} />
-            <p className="text-center font-serif text-sm italic tracking-wide text-stone-300/90">Tĩnh tâm, nghĩ về câu hỏi… rồi chạm vào bộ bài</p>
+            <p className="text-center font-serif text-sm italic tracking-wide text-stone-300/90">Tĩnh tâm, nghĩ về câu hỏi… rồi chạm vào bộ bài để xào & rút</p>
           </div>
         ) : phase === "shuffle" || phase === "idle" ? (
           <Shuffling key={at} />

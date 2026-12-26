@@ -19,7 +19,7 @@ import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 
 let seq = 0;
 
-const HUYENHOC_TABS = ["tuvi", "phongthuy", "tarot", "kinhdich", "ngaytot", "hoptuoi", "giaimong", "nhatky"];
+const HUYENHOC_TABS = ["tuvi", "phongthuy", "tarot", "kinhdich", "ngaytot", "hoptuoi", "giaimong", "quesang", "nhatky"];
 
 /** Du lieu kem khi mo ung dung tu URL (bang lenh o trang con, manifest shortcuts): ?app=calculator&expr=... */
 function appPayload(app, params, tabOverride) {
