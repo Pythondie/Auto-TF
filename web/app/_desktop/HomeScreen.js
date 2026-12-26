@@ -218,7 +218,7 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
   const prefetch = (id) => prefetchApp?.(id);
 
   return (
-    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-36 pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
+    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-[calc(var(--dock-safe)+2.5rem)] pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
       <div className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
         <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 xl:items-start">
           <Clock />
@@ -228,7 +228,7 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
         <QuickCard onOpen={open} onPrefetch={prefetch} />
         <WhyUse />
 
-        {/* Lien ket phap ly / ho tro + ghi chu thu nghiem: luon thay duoc tu sanh (nam tren Dock nho pb-36 cua main) */}
+        {/* Lien ket phap ly / ho tro + ghi chu thu nghiem: luon thay duoc tu sanh (nam tren Dock nho padding-bottom = --dock-safe cua main) */}
         <footer className="w-full max-w-md text-xs text-stone-400">
           <nav aria-label="Thông tin" className="flex flex-wrap justify-center gap-x-1 xl:justify-start">
             {FOOTER.map((l) => (

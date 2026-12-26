@@ -78,6 +78,40 @@ function useMagnify(containerRef, base, reduce) {
   }, [containerRef, base, reduce]);
 }
 
+/**
+ * Do chieu cao that cua Dock (doi theo kich thuoc icon, xuong dong, safe-area iOS) -> ghi bien CSS --dock-safe tren
+ * <html> = khoang tu mep tren Dock toi day man hinh + 16px khoang tho. Trang chu, cua so (phong to / mini / gioi han
+ * keo tha / max-height) deu dung bien nay -> noi dung cuoi khong bao gio nam duoi Dock.
+ */
+export const DOCK_GAP = 16;
+function useDockSafeArea(ref) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const root = document.documentElement;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const top = el.getBoundingClientRect().top;
+      const h = window.innerHeight;
+      if (!(top > 0 && top < h)) return;
+      root.style.setProperty("--dock-safe", `${Math.ceil(h - top + DOCK_GAP)}px`);
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    measure();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(kick) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", kick);
+    window.visualViewport?.addEventListener("resize", kick);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener("resize", kick);
+      window.visualViewport?.removeEventListener("resize", kick);
+    };
+  }, [ref]);
+}
+
 // Mo ung dung tu Dock: icon nay 2 nhip kieu macOS (nhip 2 thap hon), co nhe khi cham day
 const BOUNCE = [
   { transform: "translateY(0) scale(1, 1)" },
@@ -189,6 +223,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   const ref = useRef(null);
   const [base, setBase] = useState(46);
   useMagnify(ref, base, reduce);
+  useDockSafeArea(ref);
 
     useEffect(() => {
     // >= 44px de cham (WCAG 2.5.5); man hinh hep: hang icon cuon ngang ben trong Dock (trang khong cuon ngang)
@@ -207,7 +242,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch }) {
   return (
     <nav
       aria-label="Dock ứng dụng"
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-[60] flex justify-center px-3 motion-safe:animate-dock-in"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[60] flex justify-center px-3 motion-safe:animate-dock-in"
     >
       {/* Signature "giot nuoc": vo kinh level 2 co khuc xa vien (T0) + specular bam con tro + phong to lo xo */}
       <div
