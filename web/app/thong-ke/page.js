@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/server";
 import { CTA_IDS } from "@/lib/metrics";
 import { metricsReport, utilityTable } from "@/lib/metrics-db";
 import { metricsStore } from "@/lib/metrics-server";
+import { waitlistStats } from "@/lib/waitlist-db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Thống kê", robots: { index: false, follow: false } };
@@ -66,12 +67,13 @@ export default async function ThongKePage({ searchParams }) {
   }
   const days = RANGES.includes(Number(q?.days)) ? Number(q.days) : 30;
   let data = null;
+  let wl = null;
   let error = "";
   let durable = true;
   try {
     const store = await metricsStore();
     durable = store.durable;
-    data = await metricsReport(store.exec, days);
+    [data, wl] = await Promise.all([metricsReport(store.exec, days), waitlistStats(store.exec)]);
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
@@ -113,6 +115,18 @@ export default async function ThongKePage({ searchParams }) {
             <Card title="Bấm CTA kiếm tiền" note="Số lần mở form / bấm nút.">
               <Rows rows={cta} />
             </Card>
+            {wl && (
+              <Card title={`Waitlist: ${fmt(wl.total)} đăng ký`} note={`Tổng tích lũy (không theo khoảng ngày), không hiện email.${wl.test ? ` Email kiểm thử sau deploy: ${wl.test} (không tính).` : ""}`}>
+                <ul className="space-y-2 text-sm">
+                  {wl.sources.map((s) => (
+                    <li key={s.source}>
+                      <div className="flex justify-between gap-3"><span className="text-stone-200">{s.label}</span><span className="tabular-nums text-stone-100" data-testid={`wl-${s.source}`}>{fmt(s.n)}</span></div>
+                      <div className="text-xs text-stone-400">{s.plans.map((p) => `${p.label}: ${fmt(p.n)}`).join(" · ")}</div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
             <Card title="Nguồn truy cập" note="Theo trang giới thiệu (chỉ tên miền) hoặc utm_source.">
               <Rows rows={src} />
             </Card>

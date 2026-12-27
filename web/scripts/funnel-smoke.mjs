@@ -38,6 +38,12 @@ const tk = await fetch(`${site}/thong-ke`, { headers: { "user-agent": UA } });
 const tkHtml = await tk.text();
 check(tk.ok && tkHtml.includes("chỉ dành cho quản trị viên"), `/thong-ke an so lieu voi khach (${tk.status})`);
 
+// 3) Waitlist: gui 1 email KIEM THU (dem rieng, khong tinh vao so that) -> doc lai so dem tu phan hoi
+const wl = await post("/api/waitlist", { source: "aiviet-premium", email: "smoke@kiem-thu.diejj.vercel.app", plan: "thang" });
+check(wl.status === 200 && wl.data.ok && (wl.data.stats?.test || 0) >= 1, `/api/waitlist ghi nhan email test (${wl.status}, test=${wl.data.stats?.test ?? "?"}, that=${wl.data.stats?.total ?? "?"})`);
+const wlBad = await post("/api/waitlist", { source: "aiviet-premium", email: "khong-phai-email", plan: "thang" });
+check(wlBad.status === 400, `/api/waitlist tu choi email sai (${wlBad.status})`);
+
 console.log(ok.map((x) => `✓ ${x}`).join("\n"));
 if (bad.length) {
   console.log(bad.map((x) => `✗ ${x}`).join("\n"));

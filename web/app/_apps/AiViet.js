@@ -13,6 +13,7 @@ import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { toast } from "../_ui/toast";
 import { AiStatus, INPUT, Panel, Segmented, TEXTAREA } from "./huyen-ui";
+import WaitlistCta from "../_components/WaitlistCta";
 
 const TABS = [
   { id: "caption", label: "Caption", icon: Sparkles },
@@ -250,6 +251,16 @@ export default function AiViet({ payload, onTab }) {
               {text && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setText("")}>Xóa</Button>}
             </div>
           </Panel>
+          {/* Han muc hien tai ro rang + waitlist Premium (do nhu cau, chua thu tien - Monetization buoc 2) */}
+          <p className="px-1 text-xs text-stone-400" data-testid="aiwrite-quota">
+            {quota?.unlimited
+              ? "Tài khoản đã duyệt: dùng không giới hạn."
+              : `Miễn phí: ${quota?.limit || 10} lượt/ngày cho AI Viết${limited ? ` · hôm nay còn ${quota.remaining}` : ""} · làm mới lúc 00:00 (giờ VN).`}
+          </p>
+          <WaitlistCta source="aiviet-premium" title="AI Viết Premium – sắp ra mắt" cta="Giữ chỗ"
+            desc="Nhiều lượt hơn, văn bản dài hơn, ưu tiên tốc độ. Đăng ký để được báo đầu tiên.">
+            Hiện tại: <b className="text-stone-100">miễn phí {quota?.limit || 10} lượt/ngày</b>{limited ? <> (hôm nay còn {quota.remaining})</> : null}, làm mới lúc 00:00. Premium chưa mở bán – giá sẽ báo trước qua email, bạn tự quyết có mua hay không.
+          </WaitlistCta>
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <AiStatus k={k} onRetry={run} loadingText="AI đang viết…" />
