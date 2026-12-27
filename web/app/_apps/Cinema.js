@@ -325,6 +325,7 @@ export default function Cinema({ payload, mini, onMini }) {
   const emptyMsg = (text, extra = {}) => <EmptyState compact icon={Clapperboard} title={extra.title || "Màn chiếu còn tối"} description={text} action={extra.action} />;
   const listSkeleton = (label) => (
     <LoadingRegion label={label} className="space-y-2 px-3 py-2">
+      <span aria-hidden="true" className="flex items-center gap-1.5 pb-1 text-xs text-stone-400" data-testid="cinema-loading-label"><Loader2 className="size-3.5 shrink-0 animate-spin" />{label}</span>
       {Array.from({ length: 7 }, (_, i) => (
         <span key={i} className="flex items-center gap-2.5"><Skeleton className="size-10 shrink-0" rounded="rounded-lg" /><span className="flex-1 space-y-1.5"><Skeleton className="h-3 w-3/5" /><Skeleton className="h-2.5 w-2/5" /></span></span>
       ))}
@@ -518,7 +519,14 @@ export default function Cinema({ payload, mini, onMini }) {
               <div className="flex items-center gap-1.5 px-3 pb-1.5 text-xs text-stone-500">
                 <span className="font-mono" data-testid="tv-count">{tvChannels.length.toLocaleString("vi-VN")} kênh</span>
                 {filterActive && <button type="button" onClick={() => setFilters({ group: "", origin: "", country: "" })} className="text-stone-500 hover:text-stone-200">bỏ lọc</button>}
-                {ch.loading && <span className="inline-flex items-center gap-1 font-mono text-xs"><Loader2 className="size-3 animate-spin" aria-hidden="true" />{ch.progress.done}/{ch.progress.total}</span>}
+                {/* Trang thai tai nguon (Monetization buoc 7): dang tai / nguon cham khong phai loi -> noi ro, khong de "0 kenh" trong nhu hong */}
+                <span role="status" aria-live="polite" className="inline-flex min-w-0 items-center gap-1 truncate text-xs" data-testid="tv-source-status">
+                  {ch.loading
+                    ? <><Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />đang tải nguồn {ch.progress.done}/{ch.progress.total}</>
+                    : ch.progress.failed > 0
+                      ? <span className="text-stone-500">· {ch.progress.failed}/{ch.progress.total} nguồn chưa phản hồi</span>
+                      : null}
+                </span>
                 {checking && <Activity className="size-3 animate-pulse text-accent-300/80" aria-label="đang kiểm tra" />}
                 <span className="flex-1" />
                 <Chip active={autoCheck} onClick={() => setAutoCheck(!autoCheck)} title="Tự kiểm tra kênh đang hiện trên màn hình (4 giây / nguồn)">
@@ -542,11 +550,11 @@ export default function Cinema({ payload, mini, onMini }) {
                 onRange={onRange}
                 resetKey={`${tvQuery}|${filters.group}|${filters.origin}|${filters.country}`}
                 empty={ch.loading || !ch.ready
-                  ? listSkeleton(`Đang tải playlist ${ch.progress.done}/${ch.progress.total}…`)
+                  ? listSkeleton(`Đang tải nguồn kênh ${ch.progress.done}/${ch.progress.total}… (vài giây, không phải lỗi)`)
                   : ch.channels.length
                     ? emptyMsg("Không có kênh nào khớp từ khóa / bộ lọc.", { title: "Không kênh nào đáp lời", action: <Button size="sm" onClick={() => { setFilters({ group: "", origin: "", country: "" }); setQuery(""); }}>Bỏ lọc</Button> })
                     : ch.enabled.size
-                      ? <ErrorState compact title="Mọi nguồn playlist đều im lặng" description="Không tải được nguồn nào – có thể mạng chập chờn." onRetry={ch.reload} busy={ch.loading} />
+                      ? emptyMsg(`${ch.enabled.size} nguồn playlist công khai bên ngoài (iptv-org, Free-TV…) chưa trả danh sách – thường do mạng hoặc nguồn đang bận, không phải lỗi website. Thử lại sau ít phút.`, { title: "Nguồn kênh chưa phản hồi", action: <Button size="sm" icon={RefreshCw} busy={ch.loading} onClick={ch.reload} data-testid="tv-sources-retry">Thử lại</Button> })
                       : emptyMsg("Bật ít nhất một nguồn playlist để xem kênh truyền hình.", { title: "Chưa thắp nguồn nào", action: <Button size="sm" variant="primary" icon={Layers} onClick={() => setPanel("sources")}>Chọn nguồn</Button> })}
               />
               {deadChannels.length > 0 && (

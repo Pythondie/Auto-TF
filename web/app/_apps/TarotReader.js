@@ -18,6 +18,8 @@ import Button, { buttonClass } from "../_ui/Button";
 import TarotStage from "./TarotStage";
 import { Panel } from "./huyen-ui";
 import ShareStory from "./ShareStory";
+import WaitlistCta from "../_components/WaitlistCta";
+import DonateCta from "../_components/DonateCta";
 
 const Chip = ({ children, tone = "stone" }) => (
   <span className={`rounded-full border px-2 py-0.5 text-[11px] ${tone === "red" ? "border-blood-500/30 text-red-200" : "border-amber-300/25 text-amber-100"}`}>{children}</span>
@@ -336,6 +338,17 @@ export default function Tarot({ daily = true }) {
           <div className="flex flex-col gap-3">
             {reading.cards.map((item, i) => flipped[i] && <CardDetail key={`d-${reading.at}-${i}`} item={item} />)}
           </div>
+          {/* Do nhu cau bao cao chuyen sau (Monetization buoc 3): chi hien khi da lat het bai - luc nguoi dung quan tam nhat */}
+          {allOpen && (
+            <>
+              <WaitlistCta source="tarot-report" title="Báo cáo chuyên sâu cá nhân hóa" cta="Giữ chỗ"
+                desc="Phân tích dài theo câu hỏi & bối cảnh riêng của bạn, kèm gợi ý hành động. Sắp ra mắt."
+                disclaimer="Báo cáo chỉ mang tính tham khảo, giải trí – không thay cho tư vấn chuyên môn và không cam kết bất kỳ kết quả nào.">
+                Báo cáo sẽ đọc kỹ từng lá theo vị trí trong trải bài và câu hỏi của bạn. Hiện <b className="text-stone-100">rút bài + giải nghĩa vẫn miễn phí</b>; báo cáo chuyên sâu chưa mở bán – giá sẽ báo trước qua email.
+              </WaitlistCta>
+              <DonateCta from="tarot" />
+            </>
+          )}
           </>
           )}
         </>
