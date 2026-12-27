@@ -17,15 +17,21 @@ export const SITE_KEYWORDS = [
 export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 630, alt: "Website của Trọng Đại – mọi tiện ích trong một trang web" };
 
 /** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Website của Trọng Đại"), canonical, OG/Twitter. */
+// Tien ich co anh chia se rieng 1200x630 (route /og/<tien-ich>, lib/seo/utility-og.tsx)
+export const UTILITY_OG_PATHS = Object.freeze(["/gia-vang", "/ngay-tot", "/que-sang", "/tarot", "/ai-viet"]);
+
 export function pageMeta({ title, description, path, index = true, dash = false }) {
   // dash: tieu de day du "<Tên> - Website của Trọng Đại" (trang huong dan tien ich) thay cho template " · "
   const full = dash ? `${title} - ${SITE_NAME}` : `${title} · ${SITE_NAME}`;
+  const own = UTILITY_OG_PATHS.includes(path);
+  const ogImage = own ? { url: `/og${path}`, width: 1200, height: 630, alt: full } : OG_IMAGE;
+  const twImage = own ? `/og${path}` : OG_IMAGE.url;
   return {
     title: dash ? { absolute: full } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { title: full, description, url: path, siteName: SITE_NAME, locale: "vi_VN", type: "website", images: [OG_IMAGE] },
-    twitter: { card: "summary_large_image", title: full, description, images: [OG_IMAGE.url] },
+    openGraph: { title: full, description, url: path, siteName: SITE_NAME, locale: "vi_VN", type: "website", images: [ogImage] },
+    twitter: { card: "summary_large_image", title: full, description, images: [twImage] },
     ...(index ? {} : { robots: { index: false, follow: true } }),
   };
 }
