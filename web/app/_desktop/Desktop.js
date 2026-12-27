@@ -79,7 +79,11 @@ export default function Desktop({ children, dealsMeta = null }) {
 
   // Tai lai trang: CHI khoi phuc cua so dang dung lan truoc (khong luu payload) - khong bao gio quay lai man hinh
   // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
+  // Den bang nut Back/Forward (vd. tu /?app=... ve /) -> KHONG khoi phuc: neu khong cua so cu mo lai va URL bi viet
+  // thanh /<ung-dung>, trong nhu Back khong chay (bay Back giua 2 trang).
   useEffect(() => {
+    const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
+    if (nav?.type === "back_forward") return;
     setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id))));
   }, []);
 
@@ -232,6 +236,20 @@ export default function Desktop({ children, dealsMeta = null }) {
   const topKey = top ? routeFor(top.app, top.tab ?? top.payload?.tab) : "";
   const visible = windows.filter((w) => !w.minimized).length;
   const prevTop = useRef({ app: null, visible: 0, first: true });
+  // Metadata cua Next (stream sau hydrate, vd. "Mở Tỷ giá…" khi vao /?app=) co the ghi de tieu de vua dong bo
+  // -> theo doi <head>, ghi lai tieu de / mo ta mong muon (bang nhau thi khong ghi -> khong lap vo han)
+  const wantMeta = useRef(null);
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      const w = wantMeta.current;
+      if (!w) return;
+      if (document.title !== w.title) document.title = w.title;
+      const d = document.querySelector('meta[name="description"]');
+      if (d && d.getAttribute("content") !== w.desc) d.setAttribute("content", w.desc);
+    });
+    obs.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["content"] });
+    return () => obs.disconnect();
+  }, []);
   const fromPop = useRef(false);
   useEffect(() => {
     const b = base.current;
@@ -247,8 +265,9 @@ export default function Desktop({ children, dealsMeta = null }) {
     }
     fromPop.current = false;
     const m = top ? appMeta({ app: top.app, tab: top.tab ?? top.payload?.tab }) : null;
-    document.title = m ? `${m.name} - ${SITE_NAME}` : b.title;
-    document.querySelector('meta[name="description"]')?.setAttribute("content", m ? m.desc : b.desc);
+    wantMeta.current = { title: m ? `${m.name} - ${SITE_NAME}` : b.title, desc: m ? m.desc : b.desc };
+    document.title = wantMeta.current.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", wantMeta.current.desc);
     // top / visible doc qua topKey + visible (cung doi khi top doi)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, topKey, visible]);

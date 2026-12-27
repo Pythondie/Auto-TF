@@ -9,20 +9,25 @@ import { cookies } from "next/headers";
 import { preload } from "react-dom";
 import { THEME_COOKIE, themeMeta } from "@/lib/themes";
 import { appMeta } from "@/lib/app-meta";
+import { routeFor } from "@/lib/app-routes";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
 // Deep link /?app=<id>[&tab=] -> tieu de + mo ta rieng cua ung dung (het trung tieu de, xem truoc chia se dung);
-// canonical van "/" (cung mot trang Sanh). App la / khong co -> meta trang chu.
+// canonical: tien ich co duong dan rieng (/gia-vang, /tarot...) -> tro ve duong dan do (gom tin hieu SEO, khong trung
+// noi dung); con lai "/" (cung mot trang Sanh). App la / khong co -> meta trang chu.
 export async function generateMetadata({ searchParams }) {
-  const app = appMeta(await searchParams);
+  const sp = await searchParams;
+  const app = appMeta(sp);
+  const pretty = app ? routeFor(String(sp?.app || ""), typeof sp?.tab === "string" ? sp.tab : undefined) : "/";
+  const canonical = pretty.startsWith("/?") ? "/" : pretty.split("?")[0];
   // "Mở <Tên>": khac trang huong dan cung ten (/que-sang "Quẻ sáng - ...") -> khong trung tieu de
   const title = app ? `Mở ${app.name} - ${SITE_NAME}` : HOME_TITLE;
   const description = app ? app.desc : SITE_DESCRIPTION;
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: "/" },
-    openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: "/", title, description, images: [OG_IMAGE] },
+    alternates: { canonical },
+    openGraph: { type: "website", locale: "vi_VN", siteName: SITE_NAME, url: canonical, title, description, images: [OG_IMAGE] },
     twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
   };
 }
