@@ -29,6 +29,7 @@ export default function PrivacyPage() {
           "Khi đăng ký tài khoản: định danh Telegram công khai và trạng thái duyệt tài khoản. Không có mật khẩu, số điện thoại hay danh bạ.",
           "Khi quyên góp: giao dịch diễn ra giữa bạn và ngân hàng – website không nhận số thẻ hay mã OTP ngân hàng.",
           "Khi dùng Cảnh báo giá qua Telegram: định danh Telegram, các mức giá bạn đặt và đơn gói Pro (mã đơn, số tiền, thời hạn). Thanh toán là chuyển khoản ngân hàng – website không nhận số thẻ hay OTP.",
+          "Thống kê lượt dùng ẩn danh: chỉ là bộ đếm gộp theo ngày (ví dụ “Giá vàng được mở 42 lần”, nguồn truy cập theo tên miền giới thiệu). Không dùng cookie theo dõi, không lưu IP hay mã định danh. Trình duyệt bật Do Not Track / Global Privacy Control sẽ không được đếm.",
           "Một số thông tin kỹ thuật tối thiểu để giữ an toàn cho hệ thống.",
         ]} />
       ),

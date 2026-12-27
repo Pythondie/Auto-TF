@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/seo";
 // + trang cai dat. API con tra X-Robots-Tag noindex + chan bot o middleware.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/arcade/play", "/settings/"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/arcade/play", "/settings/", "/thong-ke"] }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

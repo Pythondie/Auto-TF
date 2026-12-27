@@ -10,6 +10,7 @@
 //   - my_chat_member "kicked" (nguoi dung chan bot)  : ngung gui ban tin
 //   - "/canhbao", "/xoa", "/pro", "/start canhbao|pro" + callback_query "po_*" : canh bao gia tra phi (lib/alerts)
 //   - (admin) "/cap <telegram_id> <so ngay>", "/doanhthu"  : tang ngay Pro / xem doanh thu
+//   - (admin) "/thongke [so ngay]"                  : bao cao do luong (lib/metrics) - luot vao, tien ich, CTA, nguon
 import "server-only";
 import { beginLoginConfirm, decideRegistration, finishLoginConfirm, getUserByTelegram } from "./members";
 import { SUB_CALLBACK_RE, confirmCallback, markBlocked, subscribeReply, todayReply, unsubscribeReply } from "./newsletter/bot";
@@ -17,6 +18,7 @@ import { REG_CALLBACK_RE, accountUrl, memberDecisionText, registrationKeyboard, 
 import { adminTelegramId, html, tg } from "./telegram";
 import { ORDER_CB_RE, alertCommand, deleteCommand, grantCommand, orderCallback, proCommand, revenueCommand, sendTo } from "./alerts/server";
 import { throttle } from "./throttle";
+import { statsReply } from "./metrics-server";
 
 const LEGACY_PAYMENT_RE = /^(approve|reject)_[A-Z2-9]{8}$/;
 const LOGIN_CB_RE = /^lg_(\d{2}|x|ok)_([a-f0-9]{32})$/;
@@ -244,6 +246,7 @@ async function onMessage(msg) {
   const isAdmin = Boolean(adminTelegramId()) && String(msg.from.id) === adminTelegramId();
   if (isAdmin && /^\/cap\b/i.test(text)) return replyAlerts(chatId, () => grantCommand(argsOf()));
   if (isAdmin && /^\/doanhthu\b/i.test(text)) return replyAlerts(chatId, () => revenueCommand());
+  if (isAdmin && /^\/thongke\b/i.test(text)) return replyAlerts(chatId, () => statsReply(Number(argsOf().split(/\s+/)[0]) || 7));
 
   if (/^\/(taikhoan|vip)\b/i.test(text)) {
     const user = await getUserByTelegram(msg.from.id);
