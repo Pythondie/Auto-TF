@@ -11,6 +11,9 @@ import Button from "../_ui/Button";
 import { EmptyState } from "../_ui/States";
 import { Maintenance, SourceLine, StaleBanner } from "../_components/data/DataStatus";
 import { INPUT, Panel, Segmented } from "./huyen-ui";
+import WaitlistCta from "../_components/WaitlistCta";
+import DonateCta from "../_components/DonateCta";
+import { updatedAt } from "@/lib/data/format";
 
 const TABS = [
   { id: "vang", label: "Giá vàng", icon: Coins },
@@ -129,7 +132,24 @@ function Gold({ m, homeLink = false }) {
       <DataFoot m={m} kind="gold" />
       <p className="text-xs leading-relaxed text-stone-400">Giá mang tính tham khảo, có thể khác giá mua – bán thực tế tại cửa hàng.</p>
       <GoldCalc gold={gold} />
+      <GoldAlertCta m={m} sjc={sjc} />
+      <DonateCta from="giavang" />
     </div>
+  );
+}
+
+// Do nhu cau canh bao gia vang qua email (Monetization buoc 4): CHI thu dang ky, KHONG gui email tu dong (ton phi).
+// Ghi ro nguon + gio cua gia dang xem; muon nhan ngay -> canh bao Telegram mien phi san co (/canh-bao).
+function GoldAlertCta({ m, sjc }) {
+  const d = m.data || {};
+  const at = d.goldAt || d.at;
+  const src = sjc?.source || (d.gold || [])[0]?.source || "";
+  return (
+    <WaitlistCta source="gold-alert" icon="bell" title="Báo khi giá vàng biến động" cta="Đăng ký nhận báo"
+      desc="Email khi giá tăng/giảm mạnh hoặc tóm tắt mỗi sáng. Đang đo nhu cầu – chưa gửi email tự động.">
+      Giá đang xem: {src ? <>nguồn <b className="text-stone-100">{src}</b></> : "nguồn công khai"}{at ? <>, cập nhật <span className="tabular-nums text-stone-100">{updatedAt(at)}</span></> : null}.
+      {" "}Giá chỉ mang tính tham khảo. Cần báo ngay? Dùng <a href="/canh-bao" className="text-stone-100 underline underline-offset-4 hover:text-white">cảnh báo qua Telegram</a> (miễn phí 1 cảnh báo).
+    </WaitlistCta>
   );
 }
 

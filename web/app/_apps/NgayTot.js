@@ -11,6 +11,8 @@ import { CHI } from "@/lib/lunar";
 import { fadeVariants } from "../_components/motion";
 import Button from "../_ui/Button";
 import { useStoredState } from "../_lib/storage";
+import WaitlistCta from "../_components/WaitlistCta";
+import DonateCta from "../_components/DonateCta";
 import { AiActions, AiBox, AiList, AiPara, AiStatus, INPUT, Panel, ProfileForm, Punchline, Row, Segmented, journalEntry, JOURNAL_KEY, personOf, pushJournal, useAiKind } from "./huyen-ui";
 
 const WEEK = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -259,6 +261,13 @@ export default function NgayTot({ form, setForm, p }) {
         </Panel>
         <AiStatus k={k} onRetry={ask} loadingText="AI đang xem ngày…" />
         {k.ai.status === "done" && k.ai.data && <DayAi data={k.ai.data} />}
+        {/* Do nhu cau bao cao ca nhan hoa (Monetization buoc 3) */}
+        <WaitlistCta source="ngaytot-report" title="Báo cáo chuyên sâu cá nhân hóa" cta="Giữ chỗ"
+          desc="Chọn ngày, giờ theo tuổi của bạn cho việc lớn (cưới hỏi, khai trương, động thổ…). Sắp ra mắt."
+          disclaimer="Báo cáo chỉ mang tính tham khảo, giải trí – không thay cho tư vấn chuyên môn và không cam kết bất kỳ kết quả nào.">
+          Báo cáo dựa trên lịch vạn sự truyền thống (trực, sao, hoàng đạo, tuổi xung/hợp) – là văn hóa dân gian để tham khảo. Hiện <b className="text-stone-100">xem ngày vẫn miễn phí</b>; báo cáo chưa mở bán – giá sẽ báo trước qua email.
+        </WaitlistCta>
+        <DonateCta from="ngaytot" />
       </motion.div>
     </div>
   );

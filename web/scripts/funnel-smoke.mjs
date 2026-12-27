@@ -1,5 +1,5 @@
 // Kiem tra pheu kiem tien tren production sau moi lan deploy (job http-check): do luong /api/ev nhan su kien,
-// bao cao /api/admin/metrics chi admin. Goi API giong trinh duyet: lay CSRF tu /api/session, ky HMAC tung request.
+// bao cao /api/admin/metrics chi admin, waitlist 4 nguon, QR ung ho, anh chia se + canonical tung tien ich. Goi API giong trinh duyet: lay CSRF tu /api/session, ky HMAC tung request.
 // Dung: node web/scripts/funnel-smoke.mjs https://diejj.vercel.app
 import { createHmac, randomBytes } from "node:crypto";
 
@@ -16,7 +16,15 @@ const csrf = (await s.json().catch(() => ({}))).csrfToken || "";
 const cookie = (s.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");
 check(s.ok && csrf, `/api/session cap CSRF (${s.status})`);
 
+// Waitlist co rate limit 5 / phut / IP (middleware) -> 429 thi doi het cua so roi thu lai 1 lan (chay lai job lien tuc)
 async function post(path, body) {
+  const r = await postOnce(path, body);
+  if (r.status !== 429) return r;
+  await new Promise((ok) => setTimeout(ok, 62_000));
+  return postOnce(path, body);
+}
+
+async function postOnce(path, body) {
   const ts = Date.now();
   const nonce = randomBytes(16).toString("base64url");
   const sig = createHmac("sha256", csrf).update(`POST\n${path}\n${ts}\n${nonce}`).digest("base64url");
@@ -43,6 +51,28 @@ const wl = await post("/api/waitlist", { source: "aiviet-premium", email: "smoke
 check(wl.status === 200 && wl.data.ok && (wl.data.stats?.test || 0) >= 1, `/api/waitlist ghi nhan email test (${wl.status}, test=${wl.data.stats?.test ?? "?"}, that=${wl.data.stats?.total ?? "?"})`);
 const wlBad = await post("/api/waitlist", { source: "aiviet-premium", email: "khong-phai-email", plan: "thang" });
 check(wlBad.status === 400, `/api/waitlist tu choi email sai (${wlBad.status})`);
+
+// 4) Waitlist buoc 3-4: moi nguon con lai nhan email kiem thu (dem rieng)
+for (const [source, plan] of [["tarot-report", "le"], ["ngaytot-report", "le"], ["gold-alert", "bien-dong"]]) {
+  // Email kiem thu rieng tung nguon: route gioi han 5 lan / gio / email -> nhieu deploy trong 1 gio van qua
+  const r = await post("/api/waitlist", { source, email: `smoke-${source}@kiem-thu.diejj.vercel.app`, plan });
+  check(r.status === 200 && r.data.ok, `/api/waitlist ${source} (${r.status})`);
+}
+
+// 5) Ung ho (buoc 6): dung CHINH QR /quyen-gop - API cong khai tra cau hinh, anh QR tu img.vietqr.io
+const dn = await fetch(`${site}/api/donate`, { headers: BASE });
+const dnj = await dn.json().catch(() => ({}));
+check(dn.ok && dnj.configured === true && /^[A-Z0-9]+$/.test(dnj.bankId || "") && Boolean(dnj.accountNo), `/api/donate co cau hinh QR (${dn.status}, ${dnj.bankName || "?"})`);
+const qg = await (await fetch(`${site}/quyen-gop`, { headers: { "user-agent": UA } })).text();
+check(qg.includes("img.vietqr.io/image/") && (!dnj.accountNo || qg.includes(dnj.accountNo)), "/quyen-gop hien cung QR voi nut Ung ho");
+
+// 6) SEO buoc 5: anh chia se rieng tung tien ich + og:image tro dung
+for (const slug of ["gia-vang", "ngay-tot", "que-sang", "tarot", "ai-viet"]) {
+  const img = await fetch(`${site}/og/${slug}`, { headers: { "user-agent": UA } });
+  check(img.ok && (img.headers.get("content-type") || "").startsWith("image/png"), `/og/${slug} la PNG (${img.status})`);
+  const html = await (await fetch(`${site}/${slug}`, { headers: { "user-agent": UA } })).text();
+  check(html.includes(`/og/${slug}"`) && new RegExp(`rel="canonical" href="https://[^"/]+/${slug}"`).test(html), `/${slug} co og:image + canonical rieng`);
+}
 
 console.log(ok.map((x) => `✓ ${x}`).join("\n"));
 if (bad.length) {

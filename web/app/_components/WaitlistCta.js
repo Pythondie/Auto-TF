@@ -2,6 +2,7 @@
 // CTA + form waitlist dung chung (Monetization buoc 2-4): bam nut -> mo form ngay tai cho (khong modal -> khong bi Dock
 // che tren mobile), nhap email + chon goi quan tam -> POST /api/waitlist. Chua thu tien, chua gui email tu dong.
 // Mo form = 1 su kien "cta" (do luong); da dang ky -> nho tren may (localStorage) de hien "Đã đăng ký".
+// Ban app cua hang (Microsoft Store / Google Play / app Tarot): an han (chinh sach thanh toan cua cua hang).
 import { useId, useState } from "react";
 import { BellRing, Check, Lock, Sparkles, X } from "lucide-react";
 import { api } from "@/app/_lib/api";
@@ -58,7 +59,8 @@ export default function WaitlistCta({ source, title, desc, cta, icon = "sparkles
   };
 
   return (
-    <section className={`rounded-2xl border border-accent-300/20 bg-[linear-gradient(135deg,rgb(56_189_248/0.08),rgb(129_140_248/0.06))] p-3 ${className}`} data-testid={`waitlist-${source}`}>
+    <section className={`rounded-2xl border border-accent-300/20 bg-[linear-gradient(135deg,rgb(56_189_248/0.08),rgb(129_140_248/0.06))] p-3 ${className}`} data-testid={`waitlist-${source}`}
+      data-store-hide="" data-ch-hide="tarot">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Icon className="size-5 shrink-0 text-sky-200" aria-hidden="true" />
         <div className="min-w-0 flex-1">

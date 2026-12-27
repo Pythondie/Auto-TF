@@ -13,6 +13,7 @@ import { useStoredState } from "../_lib/storage";
 import Button from "../_ui/Button";
 import { toast } from "../_ui/toast";
 import { AiStatus, INPUT, Panel, Segmented, TEXTAREA } from "./huyen-ui";
+import DonateCta from "../_components/DonateCta";
 import WaitlistCta from "../_components/WaitlistCta";
 
 const TABS = [
@@ -261,6 +262,7 @@ export default function AiViet({ payload, onTab }) {
             desc="Nhiều lượt hơn, văn bản dài hơn, ưu tiên tốc độ. Đăng ký để được báo đầu tiên.">
             Hiện tại: <b className="text-stone-100">miễn phí {quota?.limit || 10} lượt/ngày</b>{limited ? <> (hôm nay còn {quota.remaining})</> : null}, làm mới lúc 00:00. Premium chưa mở bán – giá sẽ báo trước qua email, bạn tự quyết có mua hay không.
           </WaitlistCta>
+          <DonateCta from="aiviet" />
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <AiStatus k={k} onRetry={run} loadingText="AI đang viết…" />

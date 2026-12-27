@@ -40,3 +40,12 @@ test("sitemap co du 5 tien ich", async () => {
   const paths = new Set(sitemapEntries().map((e) => e.path));
   for (const d of PAGES) assert.ok(paths.has(`/${d}`), `/${d} trong sitemap`);
 });
+
+test("JSON-LD trang tien ich khai bao anh chia se rieng", async () => {
+  const { toolPageLd } = await import("../lib/tool-pages.js");
+  const ld = toolPageLd({ siteUrl: "https://x.vn", siteName: "S", path: "/tarot", name: "Tarot", description: "d", appPath: "/tarot" });
+  assert.equal(ld[0].image, "https://x.vn/og/tarot");
+  assert.equal(ld[1].image, "https://x.vn/og/tarot");
+  const other = toolPageLd({ siteUrl: "https://x.vn", siteName: "S", path: "/tu-vi", name: "Tử vi", description: "d", appPath: "/tu-vi" });
+  assert.equal(other[0].image, undefined);
+});

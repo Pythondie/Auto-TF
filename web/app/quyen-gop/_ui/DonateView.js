@@ -1,15 +1,14 @@
 "use client";
 
 // Trang /quyen-gop: ung ho tu nguyen bang VietQR. So tien tuy chon (bo trong = nguoi ung ho tu nhap trong app ngan hang).
-// Anh QR tai thang tu img.vietqr.io (Quick Link, khong can khoa) - khong qua may chu cua site, khong luu giao dich.
+// Anh QR: lib/vietqr (img.vietqr.io, dung chung voi nut "Ủng hộ" trong tien ich) - khong qua may chu site, khong luu giao dich.
 import { useMemo, useState } from "react";
 import { Check, Copy, HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
+import { DONATE_MAX_AMOUNT as MAX_AMOUNT, DONATE_MEMO as MEMO, vietQrUrl } from "@/lib/vietqr";
 
 const AMOUNTS = [20_000, 50_000, 100_000, 200_000];
-const MEMO = "UNG HO TRONG DAI";
-const MAX_AMOUNT = 50_000_000;
 const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
 
 function Panel({ className = "", children, ...props }) {
@@ -48,14 +47,7 @@ export default function DonateView({ bank }) {
   const [amount, setAmount] = useState(0); // 0 = khong dien san
   const [custom, setCustom] = useState("");
 
-  const qr = useMemo(() => {
-    if (!bank?.configured) return "";
-    const url = new URL(`https://img.vietqr.io/image/${encodeURIComponent(bank.bankId)}-${encodeURIComponent(bank.accountNo)}-compact2.png`);
-    if (amount > 0) url.searchParams.set("amount", String(amount));
-    url.searchParams.set("addInfo", MEMO);
-    url.searchParams.set("accountName", bank.accountName);
-    return url.href;
-  }, [bank, amount]);
+  const qr = useMemo(() => vietQrUrl(bank, amount), [bank, amount]);
 
   function pick(n) {
     setCustom("");
