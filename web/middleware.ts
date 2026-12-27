@@ -220,6 +220,7 @@ const HEAVY_ROUTES = [
   "/api/tv/health",
   "/api/push",
   "/api/subscribe", // dang ky ban tin (gui thu xac nhan) + link xac nhan / huy (chong do token)
+  "/api/waitlist", // waitlist do nhu cau (ghi email) - chong spam
   "/api/admin/affiliate/autofill",
   "/api/admin/sandbox/launch",
   "/api/workflows/batch",

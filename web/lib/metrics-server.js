@@ -51,7 +51,8 @@ export function selfHost(request) {
 export async function statsReply(days = 7) {
   const { metricsReport, utilityTable } = await import("@/lib/metrics-db");
   const { exec, durable } = await metricsStore();
-  const r = await metricsReport(exec, days);
+  const { waitlistStats } = await import("@/lib/waitlist-db");
+  const [r, wl] = await Promise.all([metricsReport(exec, days), waitlistStats(exec)]);
   const n = (v) => Number(v || 0).toLocaleString("vi-VN");
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const lines = [
@@ -63,6 +64,9 @@ export async function statsReply(days = 7) {
     "",
     "<b>CTA</b>",
     ...((r.by.cta || []).map((c) => `• ${esc(c.dim)}: ${n(c.n)}`)),
+    "",
+    `<b>Waitlist</b> (tích lũy): ${n(wl.total)}`,
+    ...wl.sources.filter((s) => s.n > 0).map((s) => `• ${esc(s.label)}: ${n(s.n)} (${s.plans.map((p) => `${esc(p.label)} ${n(p.n)}`).join(", ")})`),
     "",
     "<b>Nguồn</b>",
     ...((r.by.visit || []).slice(0, 8).map((s) => `• ${esc(s.dim)}: ${n(s.n)}`)),
