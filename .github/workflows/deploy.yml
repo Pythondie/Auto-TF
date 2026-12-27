@@ -738,3 +738,5 @@ jobs:
           sparse-checkout: web/scripts
       - name: HTTP checks (production)
         run: bash web/scripts/http-check.sh "$SITE_URL"
+      - name: Funnel smoke (do luong + waitlist)
+        run: node web/scripts/funnel-smoke.mjs "$SITE_URL"

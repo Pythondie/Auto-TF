@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 import { preload } from "react-dom";
+import { Suspense } from "react";
 import { THEME_COOKIE, normalizeTheme, themeMeta } from "@/lib/themes";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
 import { siteVerification } from "@/lib/site-verification";
@@ -12,6 +13,7 @@ import ThemeProvider from "./_theme/ThemeProvider";
 import Toaster from "./_ui/Toaster";
 import GlobalPalette from "./_components/GlobalPalette";
 import PwaBoot from "./_components/PwaBoot";
+import TrackBoot from "./_components/TrackBoot";
 import IntentPrefetch from "./_components/IntentPrefetch";
 import TouchBoot from "./_components/TouchBoot";
 import SpaceWallpaper from "./_components/SpaceWallpaper";
@@ -78,6 +80,8 @@ export default async function RootLayout({ children }) {
           <Toaster />
           <GlobalPalette />
           <PwaBoot />
+          {/* Do luong 0 dong, khong cookie (Monetization buoc 1) */}
+          <Suspense fallback={null}><TrackBoot /></Suspense>
           <IntentPrefetch />
           <TouchBoot />
           <GlassProvider />
