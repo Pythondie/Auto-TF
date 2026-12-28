@@ -1,10 +1,11 @@
 // /tu-vi - trang SEO rieng cho cong cu Tu vi (cua so Huyen hoc tren Sanh): lich am + ngay tot / xau HOM NAY
 // render san tu server (gio Viet Nam) -> co noi dung that cho cong cu tim kiem, nut mo thang cong cu.
-import { CalendarDays, CloudMoon, Coins, HeartHandshake, MoonStar, Sparkles } from "lucide-react";
+import { CalendarDays, CloudMoon, Coins, HeartHandshake, MoonStar, Sparkles, Sun } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import { buttonClass } from "../_ui/Button";
 import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { dayDetail } from "@/lib/ngay-tot";
 import { monthCanChi, yearCanChi } from "@/lib/lunar";
 import { toolPageLd, vnToday } from "@/lib/tool-pages";
@@ -13,15 +14,17 @@ const PATH = "/tu-vi";
 const APP = "/?app=huyenhoc&tab=tuvi";
 const DESCRIPTION = "Xem tử vi online miễn phí: mệnh nạp âm, con giáp, tam hợp – tứ hành xung, cung phi Bát trạch, hướng và màu hợp mệnh, vận trình hôm nay. Kèm lịch âm, giờ hoàng đạo, tuổi hợp – tuổi xung của ngày.";
 
-export const metadata = pageMeta({ title: "Tử vi · Lịch âm hôm nay", description: DESCRIPTION, path: PATH });
+export const metadata = pageMeta({ ...PAGE_SEO[PATH], path: PATH });
 // Lich am / ngay tot doi theo ngay (gio VN) + JSON-LD can nonce CSP -> render theo request
 export const dynamic = "force-dynamic";
 
 const FEATURES = ["Mệnh nạp âm, con giáp", "Tam hợp, tứ hành xung", "Cung phi Bát trạch, hướng tốt – xấu", "Màu và con số hợp mệnh", "Vận trình hôm nay theo tuổi"];
+// href: trang rieng (crawl duoc, co huong dan) neu co; con lai mo thang tab trong ung dung Huyen hoc
 const MORE = [
-  { tab: "tarot", label: "Tarot", icon: Sparkles },
+  { tab: "tarot", label: "Bói bài Tarot", icon: Sparkles, href: "/tarot" },
+  { tab: "ngaytot", label: "Xem ngày tốt", icon: CalendarDays, href: "/ngay-tot" },
+  { tab: "quesang", label: "Quẻ sáng", icon: Sun, href: "/que-sang" },
   { tab: "kinhdich", label: "Kinh Dịch", icon: Coins },
-  { tab: "ngaytot", label: "Xem ngày tốt", icon: CalendarDays },
   { tab: "hoptuoi", label: "Hợp tuổi", icon: HeartHandshake },
   { tab: "giaimong", label: "Giải mộng", icon: CloudMoon },
 ];
@@ -82,10 +85,10 @@ export default function TuViPage() {
       <section className="mt-10" aria-labelledby="khac-h">
         <h2 id="khac-h" className="font-display text-2xl text-stone-100">Cùng nhóm Huyền học</h2>
         <ul className="mt-4 flex flex-wrap gap-2">
-          {MORE.map(({ tab, label, icon: Icon }) => (
+          {MORE.map(({ tab, label, icon: Icon, href }) => (
             <li key={tab}>
               { }
-              <a href={`/?app=huyenhoc&tab=${tab}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+              <a href={href || `/?app=huyenhoc&tab=${tab}`} className={buttonClass({ variant: "secondary", size: "sm" })} data-testid={`tuvi-more-${tab}`}>
                 <Icon className="size-4" aria-hidden="true" /> {label}
               </a>
             </li>

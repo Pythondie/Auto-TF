@@ -8,7 +8,7 @@ export const SITE_TAGLINE = "Mọi tiện ích trong một trang web";
 // Tieu de trang chu theo brief (absolute, bo template layout) - dung chung page.js va Desktop (dong bo tieu de khi dong cua so)
 export const HOME_TITLE = `${SITE_NAME} - Mọi tiện ích trong một trang`;
 export const SITE_DESCRIPTION =
-  "Website của Trọng Đại: trang web đa tiện ích chạy ngay trong trình duyệt – Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game, điện thoại Android trên mây và nhiều hơn nữa. Không cần cài đặt.";
+  "Tiện ích miễn phí ngay trên trình duyệt: giá vàng, tỷ giá hôm nay, xem ngày tốt, bói Tarot, tử vi, AI viết caption, ghi chú. Không cần cài đặt hay tài khoản.";
 export const SITE_KEYWORDS = [
   "Website của Trọng Đại", "web tiện ích", "tiện ích online", "tử vi", "tarot", "kinh dịch", "xem ngày tốt", "lịch vạn niên",
   "hợp tuổi", "giải mộng", "AI viết caption", "dịch thuật AI", "ghi chú", "pomodoro", "giá vàng", "tỷ giá", "đổi đơn vị",

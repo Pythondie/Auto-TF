@@ -11,7 +11,7 @@ import AutoRefresh from "./AutoRefresh";
 
 const DESCRIPTION = "Video và bài viết đang được xem nhiều theo chủ đề Công nghệ, Giải trí, Tài chính từ YouTube, TikTok, Reddit và Instagram – cập nhật vài giờ một lần, ghi rõ nguồn và thời điểm lấy dữ liệu.";
 
-export const metadata = pageMeta({ title: "Xu hướng mạng xã hội", description: DESCRIPTION, path: "/xu-huong", dash: true });
+export const metadata = pageMeta({ title: "Xu hướng mạng xã hội", description: DESCRIPTION, path: "/xu-huong" });
 // CSP nonce -> render theo request; du lieu lay tu Data Cache (8 gio) nen khong ton luot Monid moi lan xem
 export const dynamic = "force-dynamic";
 // KHONG dat maxDuration rieng: moi gia tri moi = 1 nhom function moi tren Vercel (Hobby toi da 12 / deployment).

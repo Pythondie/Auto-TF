@@ -21,7 +21,7 @@ export async function generateMetadata({ searchParams }) {
   const pretty = app ? routeFor(String(sp?.app || ""), typeof sp?.tab === "string" ? sp.tab : undefined) : "/";
   const canonical = pretty.startsWith("/?") ? "/" : pretty.split("?")[0];
   // "Mở <Tên>": khac trang huong dan cung ten (/que-sang "Quẻ sáng - ...") -> khong trung tieu de
-  const title = app ? `Mở ${app.name} - ${SITE_NAME}` : HOME_TITLE;
+  const title = app ? `Mở ${app.name} · ${SITE_NAME}` : HOME_TITLE;
   const description = app ? app.desc : SITE_DESCRIPTION;
   return {
     title: { absolute: title },

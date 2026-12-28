@@ -1,13 +1,13 @@
 "use client";
 // Nut "Ủng hộ" trong tien ich (Monetization buoc 6): dung lai CHINH QR quyen gop cua /quyen-gop (BIDV qua VietQR,
 // cau hinh ENV BANK_*). Bam -> mo QR ngay tai cho (khong modal -> khong bi Dock che o 360px). Chua cau hinh -> an han.
-// Tu nguyen, khong mo khoa tinh nang, khong luu giao dich; bam mo = 1 su kien "cta:donate" (do luong).
+// Tu nguyen, khong mo khoa tinh nang, khong luu giao dich; bam mo = 1 su kien "cta:donate", sao chep = "cta:donate-copy".
 // Ban app cua hang / app Tarot: an han (chinh sach thanh toan cua cua hang). Rap phim: KHONG dat (chua ro ban quyen).
 import { useEffect, useId, useState } from "react";
 import { Check, Copy, HeartHandshake, X } from "lucide-react";
 import Link from "next/link";
 import { api } from "@/app/_lib/api";
-import { track } from "@/app/_lib/track";
+import { track, trackOnce } from "@/app/_lib/track";
 import Button from "@/app/_ui/Button";
 import { DONATE_MEMO, vietQrUrl } from "@/lib/vietqr";
 
@@ -21,6 +21,7 @@ function CopyLine({ label, value }) {
   const [ok, setOk] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(String(value)); setOk(true); setTimeout(() => setOk(false), 1500); } catch { /* trinh duyet chan clipboard */ }
+    trackOnce("cta", "donate-copy"); // y dinh chuyen khoan (1 lan / lan tai trang), khong ghi gia tri
   };
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5">

@@ -3,13 +3,14 @@
 import { PenLine } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { guideByPath } from "@/lib/guides";
 import { kindLimit } from "@/lib/tarot-quota";
 
 const GUIDE = guideByPath("/ai-viet");
 const DESCRIPTION = "AI Viết miễn phí bằng tiếng Việt: viết caption Facebook, TikTok, Instagram, Threads, Shopee; tóm tắt văn bản dài; dịch 11 ngôn ngữ; viết lại cho gọn, chuyên nghiệp hoặc sửa chính tả.";
 
-export const metadata = pageMeta({ title: GUIDE.name, description: DESCRIPTION, path: GUIDE.path, dash: true });
+export const metadata = pageMeta({ ...PAGE_SEO[GUIDE.path], path: GUIDE.path });
 export const dynamic = "force-dynamic";
 
 const MODES = [

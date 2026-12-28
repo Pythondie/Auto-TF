@@ -8,7 +8,7 @@
 //   Khong bia so lieu / nguon, khong hua loi nhuan.
 
 export type ClusterId = "tai-chinh" | "anh-pdf";
-export type IconName = "coins" | "landmark" | "ruler" | "calculator" | "image" | "file";
+export type IconName = "coins" | "landmark" | "ruler" | "calculator" | "image" | "file" | "bell" | "calendar";
 
 export interface Faq { q: string; a: string }
 export interface Link { href: string; label: string; note: string; icon: IconName }
@@ -54,13 +54,16 @@ export interface Cluster {
 
 const DONVI: Link = { href: "/?app=tienich&tab=donvi", label: "Đổi đơn vị", note: "Lượng, chỉ, gam, ounce và hơn chục nhóm đơn vị khác.", icon: "ruler" };
 const MAYTINH: Link = { href: "/?app=calculator", label: "Máy tính", note: "Máy tính khoa học và đổi hệ cơ số ngay trên trình duyệt.", icon: "calculator" };
+// Lien ket theo ngu canh (Task 52): nguoi xem gia hay can bao khi gia cham muc; chon ngay tot truoc khi mua tai san (vang)
+const CANH_BAO: Link = { href: "/canh-bao", label: "Cảnh báo giá qua Telegram", note: "Bot nhắn khi giá vàng, tỷ giá chạm mức bạn đặt; 1 cảnh báo miễn phí.", icon: "bell" };
+const NGAY_TOT: Link = { href: "/ngay-tot", label: "Xem ngày tốt", note: "Chọn ngày hợp để mua tài sản, ký hợp đồng, khai trương theo lịch vạn sự.", icon: "calendar" };
 const HUB_TAICHINH: Link = { href: "/tai-chinh", label: "Tất cả công cụ tài chính", note: "Giá vàng, tỷ giá và các công cụ tính toán tiền bạc miễn phí.", icon: "landmark" };
 
 export const TOOLS: Tool[] = [
   {
     slug: "gia-vang",
     cluster: "tai-chinh",
-    title: "Giá vàng hôm nay – SJC, PNJ",
+    title: "Giá vàng hôm nay: SJC, nhẫn 9999",
     h1: "Giá vàng hôm nay",
     description: "Giá vàng hôm nay: vàng miếng SJC, nhẫn trơn 9999 và vàng nữ trang PNJ (mua vào, bán ra, chênh lệch), giá vàng thế giới quy đổi và máy tính tiền vàng.",
     keywords: ["giá vàng hôm nay", "giá vàng SJC", "giá vàng nhẫn 9999", "giá vàng PNJ", "giá vàng thế giới"],
@@ -97,12 +100,12 @@ export const TOOLS: Tool[] = [
       { q: "Tôi có thể dùng giá trên trang để mua bán thật không?", a: "Đây là giá tham khảo để bạn nắm mặt bằng chung trước khi giao dịch. Mỗi cửa hàng, chi nhánh có thể niêm yết khác nhau và thay đổi trong ngày. Trước khi mua hoặc bán, hãy hỏi giá chốt trực tiếp tại nơi giao dịch và giữ hoá đơn đầy đủ." },
       { q: "Dùng công cụ có mất phí hay cần tài khoản không?", a: "Không. Trang xem giá vàng và máy tính tiền vàng hoàn toàn miễn phí, không cần đăng ký hay cài ứng dụng. Mọi phép tính chạy ngay trong trình duyệt của bạn, số liệu bạn nhập không được gửi lên máy chủ." },
     ],
-    related: [HUB_TAICHINH, DONVI, MAYTINH],
+    related: [CANH_BAO, NGAY_TOT, HUB_TAICHINH, DONVI, MAYTINH],
   },
   {
     slug: "ty-gia",
     cluster: "tai-chinh",
-    title: "Tỷ giá ngoại tệ hôm nay",
+    title: "Tỷ giá USD và ngoại tệ hôm nay",
     h1: "Tỷ giá ngoại tệ hôm nay",
     description: "Tỷ giá ngoại tệ hôm nay so với VND: USD, EUR, JPY, CNY, KRW, AUD và hơn 10 đồng tiền khác, kèm máy đổi tiền hai chiều. Miễn phí, xem ngay, không cần cài đặt.",
     keywords: ["tỷ giá ngoại tệ hôm nay", "tỷ giá hôm nay", "tỷ giá USD", "tỷ giá ngoại tệ", "đổi tiền", "tỷ giá yên nhật", "tỷ giá won"],
@@ -137,7 +140,7 @@ export const TOOLS: Tool[] = [
       { q: "Tôi đi du lịch thì nên đổi tiền ở đâu?", a: "Trang không khuyến nghị nơi đổi cụ thể. Bạn có thể dùng công cụ để biết số tiền cần mang theo, rồi so bảng tỷ giá của vài ngân hàng hoặc điểm đổi tiền được cấp phép, chú ý phí rút tiền và phí chuyển đổi ngoại tệ khi dùng thẻ ở nước ngoài." },
       { q: "Có thể xem tỷ giá khi mất mạng không?", a: "Khi mở công cụ trên Sảnh, lần tải gần nhất được lưu trong trình duyệt nên bạn vẫn xem lại được tỷ giá cũ khi mạng chập chờn. Thời điểm cập nhật luôn hiện cạnh nút làm mới để bạn biết số liệu đã cũ bao lâu." },
     ],
-    related: [HUB_TAICHINH, DONVI, MAYTINH],
+    related: [CANH_BAO, HUB_TAICHINH, DONVI, MAYTINH],
   },
 ];
 

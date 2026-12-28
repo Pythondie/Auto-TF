@@ -3,13 +3,14 @@
 import { NotebookPen } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { guideByPath } from "@/lib/guides";
 import { linesToTasks } from "@/lib/todo-text";
 
 const GUIDE = guideByPath("/ghi-chu");
 const DESCRIPTION = "Ghi chú và danh sách việc cần làm online miễn phí: đặt hạn, mức ưu tiên, ghim ghi chú, tìm kiếm, tách gạch đầu dòng thành việc, nối với Pomodoro để tập trung. Không cần tài khoản.";
 
-export const metadata = pageMeta({ title: GUIDE.name, description: DESCRIPTION, path: GUIDE.path, dash: true });
+export const metadata = pageMeta({ ...PAGE_SEO[GUIDE.path], path: GUIDE.path });
 export const dynamic = "force-dynamic";
 
 const SAMPLE = "Chuẩn bị đi Đà Lạt cuối tuần\n- Đặt phòng homestay\n- Mua vé xe giường nằm\n* Sạc pin dự phòng\n1. Gọi mẹ báo lịch\nNhớ mang áo khoác";

@@ -3,6 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { guideByPath } from "@/lib/guides";
 import { ACTIVITIES, dayAdvice, dayDetail, findGoodDays } from "@/lib/ngay-tot";
 import { vnToday } from "@/lib/tool-pages";
@@ -10,7 +11,7 @@ import { vnToday } from "@/lib/tool-pages";
 const GUIDE = guideByPath("/ngay-tot");
 const DESCRIPTION = "Xem ngày tốt xấu theo lịch vạn sự: trực, sao, Hoàng đạo / Hắc đạo, ngày kỵ và giờ hoàng đạo. Gợi ý ngày tốt cho cưới hỏi, khai trương, chuyển nhà, động thổ, xuất hành – miễn phí, có lọc theo tuổi.";
 
-export const metadata = pageMeta({ title: GUIDE.name, description: DESCRIPTION, path: GUIDE.path, dash: true });
+export const metadata = pageMeta({ ...PAGE_SEO[GUIDE.path], path: GUIDE.path });
 export const dynamic = "force-dynamic";
 
 const PICK = ["cuoi", "khaitruong", "nhaptrach"];
@@ -60,7 +61,7 @@ export default function NgayTotPage() {
       steps={STEPS}
       notes={NOTES}
       faq={FAQ}
-      related={["/que-sang", "/tu-vi", "/ghi-chu", "/ai-viet"]}
+      related={["/que-sang", "/tarot", "/tu-vi", "/gia-vang", "/ghi-chu"]}
       features={["Chọn ngày theo việc", "Lịch tháng tốt – xấu", "Lọc theo tuổi", "Giờ hoàng đạo", "Ngày kỵ"]}
       category="LifestyleApplication"
       disclaimer="Thông tin ngày tốt, giờ hoàng đạo chỉ mang tính tham khảo theo quan niệm dân gian; hãy cân nhắc hoàn cảnh thực tế khi quyết định."

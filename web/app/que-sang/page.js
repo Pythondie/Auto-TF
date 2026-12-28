@@ -3,13 +3,14 @@
 import { BookHeart } from "lucide-react";
 import GuidePage, { H2 } from "../_components/guide/GuidePage";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { guideByPath } from "@/lib/guides";
 import { morningReading, vnDate } from "@/lib/morning";
 
 const GUIDE = guideByPath("/que-sang");
 const DESCRIPTION = "Quẻ sáng mỗi ngày: một lá Tarot kèm thông điệp, lời khuyên và tóm tắt ngày tốt – xấu theo lịch vạn sự, giờ hoàng đạo. Miễn phí, xem ngay trên trình duyệt, có thể bật nhắc lúc 7:00.";
 
-export const metadata = pageMeta({ title: GUIDE.name, description: DESCRIPTION, path: GUIDE.path, dash: true });
+export const metadata = pageMeta({ ...PAGE_SEO[GUIDE.path], path: GUIDE.path });
 // Que doi theo ngay (gio VN) + JSON-LD can nonce CSP -> render theo request
 export const dynamic = "force-dynamic";
 

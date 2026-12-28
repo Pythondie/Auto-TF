@@ -7,10 +7,10 @@ import EmailForm from "./_ui/EmailForm";
 import { loadDigest, emailConfigured } from "@/lib/newsletter/server";
 import { telegramLink } from "@/lib/newsletter/subscribe";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 
 export const metadata = pageMeta({
-  title: "Bản tin sáng",
-  description: "Nhận bản tin sáng miễn phí qua Telegram: giá vàng SJC, tỷ giá USD/VND và lãi suất tiết kiệm cao nhất – tối đa 1 tin mỗi ngày, không quảng cáo, huỷ bất cứ lúc nào.",
+  ...PAGE_SEO["/nhan-tin"],
   path: "/nhan-tin",
 });
 export const dynamic = "force-dynamic";

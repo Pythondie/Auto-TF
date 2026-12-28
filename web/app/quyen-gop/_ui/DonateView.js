@@ -7,6 +7,7 @@ import { Check, Copy, HeartHandshake } from "lucide-react";
 import Link from "next/link";
 import { GLASS_PANEL, GlassShellLayers } from "../../_components/glass";
 import { DONATE_MAX_AMOUNT as MAX_AMOUNT, DONATE_MEMO as MEMO, vietQrUrl } from "@/lib/vietqr";
+import { trackOnce } from "@/app/_lib/track";
 
 const AMOUNTS = [20_000, 50_000, 100_000, 200_000];
 const vnd = (n) => `${Number(n || 0).toLocaleString("vi-VN")}đ`;
@@ -28,6 +29,7 @@ function CopyRow({ label, value }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch { /* trinh duyet chan clipboard */ }
+    trackOnce("cta", "donate-copy"); // do luong: chi dem lan bam (1 lan / lan tai trang), khong ghi gia tri
   }
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2">
@@ -50,6 +52,7 @@ export default function DonateView({ bank }) {
   const qr = useMemo(() => vietQrUrl(bank, amount), [bank, amount]);
 
   function pick(n) {
+    trackOnce("cta", "donate-amount"); // chi dem lan bam, KHONG gui so tien
     setCustom("");
     setAmount((a) => (a === n ? 0 : n));
   }
@@ -57,6 +60,7 @@ export default function DonateView({ bank }) {
     const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
     setCustom(digits);
     const n = Number(digits);
+    if (digits) trackOnce("cta", "donate-amount");
     setAmount(n >= 1_000 && n <= MAX_AMOUNT ? n : 0);
   }
 
