@@ -3,6 +3,7 @@
 @import "./theme-tokens.css";
 @import "./themes.css";
 @import "./glass.css";
+@import "./scrolltide.css";
 
 /* ==========================================================================
    DESIGN SYSTEM — moi gia tri lay tu bien CSS (theme ghi de tren <html data-theme>)

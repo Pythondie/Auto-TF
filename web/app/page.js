@@ -10,6 +10,8 @@ import { preload } from "react-dom";
 import { THEME_COOKIE, themeMeta } from "@/lib/themes";
 import { appMeta } from "@/lib/app-meta";
 import { routeFor } from "@/lib/app-routes";
+import { homeStory } from "@/lib/home-story";
+import { kindLimit } from "@/lib/tarot-quota";
 
 // openGraph cua trang THAY the (khong tron) openGraph cua layout -> khai bao day du
 // Deep link /?app=<id>[&tab=] -> tieu de + mo ta rieng cua ung dung (het trung tieu de, xem truoc chia se dung);
@@ -59,11 +61,14 @@ export default async function Home() {
   // Song song: loi sam (<= 250ms) + co hien Goc Deal khong (<= 150ms, ghi nho 30 giay / instance)
   const [q, dealsMeta] = await Promise.all([peekDailyQuote(250), peekAffiliateMeta(150)]);
   const initialQuote = q?.quote ? { quote: q.quote, author: q.author, date: q.date, source: q.source } : null;
+  // Mach ke chuyen "Một ngày" (Scrolltide): so lieu that hom nay, tinh thuan tu lich (khong mang). Loi -> van hien chu, bo hien vat.
+  let story = null;
+  try { story = homeStory({ writeFree: kindLimit("write") }); } catch { story = null; }
   return (
     <Desktop dealsMeta={dealsMeta}>
       <JsonLd data={LD} />
       <LazyRain />
-      <HomeScreen initialQuote={initialQuote} dealsMeta={dealsMeta} />
+      <HomeScreen initialQuote={initialQuote} dealsMeta={dealsMeta} story={story} />
     </Desktop>
   );
 }
