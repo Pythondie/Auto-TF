@@ -11,12 +11,12 @@ import { CinemaShell } from "../cinema/_ui/ui";
 import { buttonClass } from "../_ui/Button";
 import { THEMES } from "@/lib/themes";
 import { SITE_NAME, SITE_URL, pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { serviceFacts } from "@/lib/legal";
 import JsonLd from "../_components/JsonLd";
 
 export const metadata = pageMeta({
-  title: "Giới thiệu – mọi tiện ích trong một trang web",
-  description: "Website của Trọng Đại là trang web đa tiện ích: Tử vi, Tarot, Kinh Dịch, xem ngày tốt, hợp tuổi, giải mộng, AI viết caption / tóm tắt / dịch, ghi chú & việc cần làm, Pomodoro, giá vàng, tỷ giá, đổi đơn vị, rạp phim, trạm game và điện thoại Android trên mây. Miễn phí, không cần cài đặt.",
+  ...PAGE_SEO["/gioi-thieu"],
   path: "/gioi-thieu",
 });
 

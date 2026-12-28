@@ -6,8 +6,10 @@ import { Layers, Sparkles } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import TarotTool from "./TarotTool";
+import RelatedLinks from "../_components/guide/RelatedLinks";
 import { DECK, SPREADS, SUITS } from "@/lib/tarot";
 import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { toolPageLd } from "@/lib/tool-pages";
 import { TAROT_HOME } from "@/lib/store-channel";
 
@@ -16,7 +18,7 @@ const SPREAD_COUNT = Object.keys(SPREADS).length;
 const DESCRIPTION = `Bói bài Tarot online miễn phí: rút bài từ bộ 78 lá Rider–Waite, ${SPREAD_COUNT} kiểu trải (1 lá, Có / Không, tình yêu, sự nghiệp, Celtic Cross…), giải nghĩa từng lá, AI luận giải theo câu hỏi của bạn và lá bài mỗi ngày.`;
 
 export const metadata = {
-  ...pageMeta({ title: "Bói bài Tarot online miễn phí · 78 lá", description: DESCRIPTION, path: PATH }),
+  ...pageMeta({ ...PAGE_SEO["/tarot"], path: PATH }),
   manifest: "/tarot.webmanifest",
   appleWebApp: { capable: true, title: "Tarot Ơi", statusBarStyle: "black-translucent" },
 };
@@ -107,6 +109,9 @@ export default function TarotPage() {
         </dl>
         <p className="mt-8 text-xs leading-relaxed text-stone-500">Kết quả Tarot và lời luận giải của AI chỉ mang tính tham khảo, giải trí; không thay thế tư vấn y tế, pháp lý hay tài chính.</p>
       </section>
+
+      {/* Cung ngu canh huyen hoc (Task 52). App Tarot Ơi (kenh tarot) chi co Tarot -> an */}
+      <RelatedLinks paths={["/que-sang", "/ngay-tot", "/tu-vi"]} current={PATH} className="mt-14" data-ch-hide="tarot" />
     </CinemaShell>
   );
 }

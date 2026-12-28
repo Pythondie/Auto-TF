@@ -12,7 +12,7 @@ import MangXaHoi from "../_apps/MangXaHoi";
 const GUIDE = { path: "/mang-xa-hoi", name: "TikTok · Instagram", app: "social" };
 const DESCRIPTION = "Xem hồ sơ, video và Reels của tài khoản TikTok, Instagram công khai; số liệu, bình luận và lời thoại của một bài; tìm video TikTok theo từ khóa – miễn phí, không cần đăng nhập.";
 
-export const metadata = pageMeta({ title: "Tra cứu TikTok, Instagram", description: DESCRIPTION, path: GUIDE.path, dash: true });
+export const metadata = pageMeta({ title: "Tra cứu TikTok, Instagram", description: DESCRIPTION, path: GUIDE.path });
 // CSP nonce -> render theo request
 export const dynamic = "force-dynamic";
 

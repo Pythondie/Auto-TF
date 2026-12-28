@@ -16,6 +16,7 @@ import { SquareX } from "lucide-react";
 import { appFromLocation, routeByPath, routeFor } from "@/lib/app-routes";
 import { appMeta } from "@/lib/app-meta";
 import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
+import { pageSeoFor } from "@/lib/page-seo";
 
 let seq = 0;
 
@@ -197,10 +198,14 @@ export default function Desktop({ children, dealsMeta = null }) {
     // Trang tuyen (/gia-vang...): meta cua ung dung tuyen do (tieu de trang co the con dang stream luc nay)
     const own = routeByPath(url.pathname);
     const ownMeta = own ? appMeta({ app: own.app, tab: own.tab }) : null;
+    // Trang co tieu de SEO rieng (lib/page-seo) -> dung DUNG chuoi cua HTML server (khong ghi de bang ten ung dung)
+    const seo = pageSeoFor(url.pathname);
     base.current = url.pathname === "/"
       ? { path: "/", title: HOME_TITLE, desc: SITE_DESCRIPTION }
-      : ownMeta
-        ? { path: url.pathname, title: `${ownMeta.name} - ${SITE_NAME}`, desc: ownMeta.desc }
+      : seo
+        ? { path: url.pathname, ...seo }
+        : ownMeta
+        ? { path: url.pathname, title: `${ownMeta.name} · ${SITE_NAME}`, desc: ownMeta.desc }
         : { path: url.pathname, title: document.title, desc: meta?.getAttribute("content") || "" };
     const target = appFromLocation(url.pathname, url.searchParams);
     if (target && findApp(target.app)) openApp(target.app, appPayload(target.app, url.searchParams, target.tab));
@@ -264,8 +269,12 @@ export default function Desktop({ children, dealsMeta = null }) {
       window.history[push ? "pushState" : "replaceState"](null, "", `${want}${loc.hash}`);
     }
     fromPop.current = false;
-    const m = top ? appMeta({ app: top.app, tab: top.tab ?? top.payload?.tab }) : null;
-    wantMeta.current = { title: m ? `${m.name} - ${SITE_NAME}` : b.title, desc: m ? m.desc : b.desc };
+    // Cua so tren cung co trang rieng (/gia-vang, /tarot...) -> tieu de / mo ta trung HTML server cua trang do
+    // "/ai-viet?tab=dich" -> van la trang /ai-viet; deep link "/?app=..." (khong co trang rieng) -> bo qua
+    const topPath = topKey ? topKey.split("?")[0] : "";
+    const seo = topPath && topPath !== "/" ? pageSeoFor(topPath) : null;
+    const m = top && !seo ? appMeta({ app: top.app, tab: top.tab ?? top.payload?.tab }) : null;
+    wantMeta.current = seo || { title: m ? `${m.name} · ${SITE_NAME}` : b.title, desc: m ? m.desc : b.desc };
     document.title = wantMeta.current.title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", wantMeta.current.desc);
     // top / visible doc qua topKey + visible (cung doi khi top doi)

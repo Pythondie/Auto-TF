@@ -10,6 +10,7 @@ import JsonLd from "../_components/JsonLd";
 import { Faq } from "../_components/tools/ToolPage";
 import { buttonClass } from "../_ui/Button";
 import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 import { faqLd } from "@/lib/tools/ld";
 import { ZIP_NAME } from "@/lib/extension-pack";
 import manifest from "@/extension/an-danh/manifest.json";
@@ -20,7 +21,7 @@ const PATH = "/an-danh";
 const DOWNLOAD = `/tai-ve/${ZIP_NAME}`;
 const DESCRIPTION = "Tải tiện ích Diejj134 cho Chrome, Cốc Cốc, Edge: xem story Instagram, Facebook, TikTok không gửi báo “đã xem”, tải video TikTok 1 chạm không logo. Miễn phí, kèm hướng dẫn cài từng bước.";
 
-export const metadata = pageMeta({ title: "Xem story ẩn danh, tải video TikTok – tiện ích", description: DESCRIPTION, path: PATH, dash: true });
+export const metadata = pageMeta({ ...PAGE_SEO[PATH], path: PATH });
 // CSP nonce -> render theo request
 export const dynamic = "force-dynamic";
 

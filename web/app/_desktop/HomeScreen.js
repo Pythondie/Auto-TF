@@ -5,7 +5,7 @@
 // (mo tu the / icon / Dock / Ctrl K); the dung lien ket deep link that /?app=... (giu dinh dang cu).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, AtSign, BookHeart, CalendarDays, Check, Clapperboard, Coins, Gamepad2, MoonStar, NotebookPen, PenLine } from "lucide-react";
+import { ArrowRight, AtSign, BookHeart, CalendarDays, Check, Clapperboard, Coins, Gamepad2, MoonStar, NotebookPen, PenLine, Sparkles } from "lucide-react";
 import { buttonClass } from "../_ui/Button";
 import { BETA_NOTE, REFERENCE_NOTE } from "../_ui/site-notes";
 import { APPS } from "../_apps/registry";
@@ -76,11 +76,13 @@ const CTAS = [
   { app: "aiwrite", label: "Dùng AI Viết", icon: PenLine },
 ];
 
-// 3 tien ich chinh (the lon) + phan con lai o "Tiện ích khác"
+// 4 tien ich chinh (the lon) + phan con lai o "Tiện ích khác". Task 52: them Tarot (truoc day chi nam chung
+// "Tử vi · Tarot" va mo tab Tu vi -> khong co loi vao Tarot nao tren Sanh); AI Viết + Giá vàng da co nut o hero.
 const TOP = [
   { app: "huyenhoc", tab: "quesang", label: "Quẻ sáng", note: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", icon: BookHeart },
   { app: "tienich", tab: "vang", label: "Giá vàng", note: "SJC, nhẫn trơn, vàng thế giới – ghi rõ nguồn và giờ", icon: Coins },
   { app: "huyenhoc", tab: "ngaytot", label: "Ngày tốt", note: "Lịch vạn sự, giờ hoàng đạo, chọn ngày theo việc", icon: CalendarDays },
+  { app: "huyenhoc", tab: "tarot", label: "Bói bài Tarot", note: "Rút bài 78 lá, giải nghĩa từng lá, lá bài hôm nay", icon: Sparkles },
 ];
 const OTHER = [
   { app: "aiwrite", label: "AI Viết", icon: PenLine },
@@ -88,7 +90,7 @@ const OTHER = [
   { app: "social", label: "TikTok · IG", icon: AtSign },
   { app: "cinema", label: "Rạp phim", icon: Clapperboard },
   { app: "tienich", tab: "tygia", label: "Tỷ giá", icon: Coins },
-  { app: "huyenhoc", tab: "tuvi", label: "Tử vi · Tarot", icon: MoonStar },
+  { app: "huyenhoc", tab: "tuvi", label: "Tử vi", icon: MoonStar },
 ];
 
 const WHY = [
@@ -100,6 +102,7 @@ const WHY = [
 const GUIDE_LINKS = [
   { href: "/que-sang", label: "Quẻ sáng" },
   { href: "/ngay-tot", label: "Ngày tốt" },
+  { href: "/tarot", label: "Tarot" },
   { href: "/ai-viet", label: "AI Viết" },
   { href: "/ghi-chu", label: "Ghi chú" },
   { href: "/gia-vang", label: "Giá vàng" },
@@ -133,12 +136,12 @@ function Hero({ onOpen, onPrefetch }) {
   );
 }
 
-/** 3 the tien ich chinh + "Tiện ích khác" + lien ket trang huong dan. */
+/** 4 the tien ich chinh + "Tiện ích khác" + lien ket trang huong dan. */
 function QuickCard({ onOpen, onPrefetch }) {
   return (
     <section aria-labelledby="quick-h" data-testid="home-quick"
       className="lg lg-2 w-full max-w-md rounded-[var(--glass-radius-lg)] p-4 text-left motion-safe:animate-icon-in [animation-delay:120ms]">
-      <h2 id="quick-h" className="font-medium text-stone-100">Dùng nhiều nhất</h2>
+      <h2 id="quick-h" className="font-medium text-stone-100">Tiện ích chính</h2>
       <ul className="mt-3 grid grid-cols-1 gap-2">
         {TOP.map((q) => (
           <li key={q.label}>

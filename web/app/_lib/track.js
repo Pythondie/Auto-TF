@@ -41,6 +41,15 @@ export function track(n, d, extra) {
   else if (!timer) timer = setTimeout(flush, FLUSH_MS);
 }
 
+const once = new Set();
+/** Nhu track nhung toi da 1 lan / lan tai trang cho moi cap (n, d) - vd. sao chep 4 dong STK chi tinh 1 lan bam. */
+export function trackOnce(n, d) {
+  const k = `${n}\u0000${d || ""}`;
+  if (once.has(k)) return;
+  once.add(k);
+  track(n, d);
+}
+
 /** Luot vao: 1 lan / phien tab. Chi gui HOST cua trang gioi thieu + utm_source (khong gui URL day du). */
 export function trackVisit() {
   if (optedOut()) return;

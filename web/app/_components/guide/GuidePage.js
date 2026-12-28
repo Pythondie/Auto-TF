@@ -2,19 +2,18 @@
 // render san tu may chu (khong phu thuoc JS). Thu tu: H1 -> gioi thieu ngan + nut "Mở tiện ích" -> noi dung song
 // (children, vd. que / lich hom nay) -> Dùng để làm gì -> Cách dùng -> Lưu ý -> FAQ -> Tiện ích liên quan.
 // KHONG tu chuyen huong sang /?app=... : nut mo ung dung la lien ket thuong; canonical = duong dan trang nay.
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { CinemaShell } from "../../cinema/_ui/ui";
 import JsonLd from "../JsonLd";
 import { Faq } from "../tools/ToolPage";
 import { buttonClass } from "../../_ui/Button";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
-import { appHref, relatedLinks } from "@/lib/guides";
+import { appHref } from "@/lib/guides";
 import { toolPageLd } from "@/lib/tool-pages";
 import { faqLd } from "@/lib/tools/ld";
 import { routeByPath } from "@/lib/app-routes";
 import Desktop from "../../_desktop/Desktop";
 import OpenAppLink from "../../_desktop/OpenAppLink";
+import RelatedLinks from "./RelatedLinks";
 
 export const H2 = "font-heading text-3xl font-semibold text-stone-100";
 const CARD = "rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3";
@@ -33,7 +32,6 @@ export default function GuidePage(props) {
 function GuideContent({ guide, description, intro, icon: Icon, uses, steps, notes = [], faq = [], related = [], features = [], category = "UtilitiesApplication", disclaimer = "", children }) {
   const href = appHref(guide);
   const ld = toolPageLd({ siteUrl: SITE_URL, siteName: SITE_NAME, path: guide.path, name: guide.name, description, appPath: href, category, features });
-  const links = relatedLinks(related, guide.path);
   return (
     <CinemaShell kicker={`${SITE_NAME} · Hướng dẫn`} title={guide.name} serif>
       <JsonLd data={faq.length ? [...ld, faqLd(faq)] : ld} />
@@ -94,24 +92,7 @@ function GuideContent({ guide, description, intro, icon: Icon, uses, steps, note
         </section>
       )}
 
-      {links.length > 0 && (
-        <section className="mt-12" aria-labelledby="lienquan-h">
-          <h2 id="lienquan-h" className={H2}>Tiện ích liên quan</h2>
-          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {links.map((l) => (
-              <li key={l.path}>
-                <Link href={l.path} prefetch={false} className="lg lg-flat lg-i group flex h-full min-h-11 items-start gap-3 rounded-[var(--glass-radius)] p-4">
-                  <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block font-medium text-stone-100 group-hover:text-accent-100">{l.name}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-stone-400">{l.short}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RelatedLinks paths={related} current={guide.path} />
 
       {disclaimer && <p className="mt-10 max-w-3xl text-xs leading-relaxed text-stone-500">{disclaimer}</p>}
     </CinemaShell>

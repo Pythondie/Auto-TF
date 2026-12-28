@@ -53,6 +53,8 @@ export async function statsReply(days = 7) {
   const { exec, durable } = await metricsStore();
   const { waitlistStats } = await import("@/lib/waitlist-db");
   const [r, wl] = await Promise.all([metricsReport(exec, days), waitlistStats(exec)]);
+  const { CTA_LABEL, conversionRows } = await import("@/lib/metrics");
+  const conv = conversionRows(r);
   const n = (v) => Number(v || 0).toLocaleString("vi-VN");
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const lines = [
@@ -63,7 +65,11 @@ export async function statsReply(days = 7) {
     ...utilityTable(r).filter((u) => u.n > 0).map((u) => `• ${esc(u.label)}: ${n(u.n)}`),
     "",
     "<b>CTA</b>",
-    ...((r.by.cta || []).map((c) => `• ${esc(c.dim)}: ${n(c.n)}`)),
+    ...((r.by.cta || []).map((c) => `• ${esc(CTA_LABEL[c.dim] || c.dim)}: ${n(c.n)}`)),
+    "",
+    `<b>Waitlist ${r.days} ngày</b>: bấm ${n(conv.waitlistTotal.open)} → đăng ký ${n(conv.waitlistTotal.submit)}`,
+    ...conv.waitlist.filter((w) => w.open || w.submit).map((w) => `• ${esc(w.label)}: ${n(w.open)} → ${n(w.submit)}`),
+    `<b>Ủng hộ ${r.days} ngày</b>: xem trang ${n(conv.donate.page)} · mở QR ${n(conv.donate.open)} · chọn số tiền ${n(conv.donate.amount)} · sao chép ${n(conv.donate.copy)}`,
     "",
     `<b>Waitlist</b> (tích lũy): ${n(wl.total)}`,
     ...wl.sources.filter((s) => s.n > 0).map((s) => `• ${esc(s.label)}: ${n(s.n)} (${s.plans.map((p) => `${esc(p.label)} ${n(p.n)}`).join(", ")})`),

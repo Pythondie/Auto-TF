@@ -9,6 +9,7 @@
 //   cta   : bam nut kiem tien - nhan thuoc CTA_IDS
 //   wl    : gui form waitlist thanh cong (server tu ghi, client khong gui duoc) - nhan = nguon waitlist
 import { appFromLocation } from "./app-routes";
+import { WAITLIST_SOURCES } from "./waitlist";
 
 /** Nut kiem tien duoc do (them nut moi -> them id vao day, server bo qua id la). */
 export const CTA_IDS = Object.freeze([
@@ -16,8 +17,21 @@ export const CTA_IDS = Object.freeze([
   "tarot-report", // mo form "Báo cáo chuyên sâu cá nhân hóa" o Tarot
   "ngaytot-report", // ... o Ngày tốt
   "gold-alert", // mo form dang ky canh bao gia vang
-  "donate", // bam nut ung ho
+  "donate", // bam nut "Ủng hộ" trong tien ich (mo QR)
+  "donate-copy", // bam sao chep STK / noi dung chuyen khoan (nut Ủng hộ trong tien ich hoac trang /quyen-gop)
+  "donate-amount", // chon / nhap so tien tren /quyen-gop (chi dem lan bam, KHONG luu so tien)
 ]);
+
+/** Nhan hien thi cho /thong-ke + lenh /thongke (id la -> hien nguyen id). */
+export const CTA_LABEL = Object.freeze({
+  "aiviet-premium": "AI Viết Premium (mở form)",
+  "tarot-report": "Báo cáo Tarot (mở form)",
+  "ngaytot-report": "Báo cáo Ngày tốt (mở form)",
+  "gold-alert": "Cảnh báo giá vàng (mở form)",
+  donate: "Ủng hộ: mở QR trong tiện ích",
+  "donate-copy": "Ủng hộ: sao chép STK / nội dung",
+  "donate-amount": "Ủng hộ: chọn số tiền (/quyen-gop)",
+});
 
 /** Tien ich chinh can bao cao rieng (nhan "use" -> ten hien thi). Nhan khac van dem, hien o muc "Khác". */
 export const UTILITIES = Object.freeze({
@@ -115,4 +129,28 @@ export function aggregate(rawEvents, ctx) {
     out.set(k, (out.get(k) || 0) + 1);
   }
   return out;
+}
+
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+
+/**
+ * Pheu chuyen doi trong khoang ngay cua bao cao (Task 52) - tu bo dem gop, khong du lieu ca nhan:
+ *  waitlist: moi nguon = bam mo form (cta:<nguon>) -> dang ky thanh cong (wl:<nguon>, server ghi, bo email kiem thu).
+ *  donate  : xem /quyen-gop (pv) + mo QR trong tien ich + chon so tien + sao chep STK / noi dung.
+ * @param {{ by?: Record<string, { dim: string, n: number }[]> } | null} report ket qua metricsReport
+ */
+export function conversionRows(report) {
+  const get = (name, dim) => report?.by?.[name]?.find((x) => x.dim === dim)?.n || 0;
+  const waitlist = Object.entries(WAITLIST_SOURCES).map(([source, def]) => {
+    const open = get("cta", source);
+    const submit = get("wl", source);
+    return { source, label: def.label, open, submit, rate: pct(submit, open) };
+  });
+  const sum = (k) => waitlist.reduce((a, r) => a + r[k], 0);
+  const total = { open: sum("open"), submit: sum("submit") };
+  return {
+    waitlist,
+    waitlistTotal: { ...total, rate: pct(total.submit, total.open) },
+    donate: { page: get("pv", "/quyen-gop"), open: get("cta", "donate"), amount: get("cta", "donate-amount"), copy: get("cta", "donate-copy") },
+  };
 }

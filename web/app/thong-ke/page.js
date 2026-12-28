@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { isAdmin } from "@/lib/server";
-import { CTA_IDS } from "@/lib/metrics";
+import { CTA_IDS, CTA_LABEL, conversionRows } from "@/lib/metrics";
 import { metricsReport, utilityTable } from "@/lib/metrics-db";
 import { metricsStore } from "@/lib/metrics-server";
 import { waitlistStats } from "@/lib/waitlist-db";
@@ -12,13 +12,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Thống kê", robots: { index: false, follow: false } };
 
 const RANGES = [7, 30, 90];
-const CTA_LABEL = {
-  "aiviet-premium": "AI Viết Premium (mở form)",
-  "tarot-report": "Báo cáo Tarot (mở form)",
-  "ngaytot-report": "Báo cáo Ngày tốt (mở form)",
-  "gold-alert": "Cảnh báo giá vàng (mở form)",
-  donate: "Nút ủng hộ",
-};
 const SRC_LABEL = { "truc-tiep": "Trực tiếp / không rõ", "noi-bo": "Nội bộ", khac: "Khác" };
 // CSP chan thuoc tinh style inline -> do rong thanh theo 11 nac lop Tailwind co san (0%, 10%, ... 100%)
 const BAR = ["w-0", "w-[10%]", "w-[20%]", "w-[30%]", "w-[40%]", "w-1/2", "w-[60%]", "w-[70%]", "w-[80%]", "w-[90%]", "w-full"];
@@ -79,6 +72,8 @@ export default async function ThongKePage({ searchParams }) {
   }
   const util = data ? utilityTable(data).map((u) => ({ key: u.dim, label: u.label, n: u.n })) : [];
   const cta = CTA_IDS.map((id) => ({ key: id, label: CTA_LABEL[id] || id, n: data?.by?.cta?.find((c) => c.dim === id)?.n || 0 }));
+  const conv = data ? conversionRows(data) : null;
+  const rate = (r) => (r === null ? "–" : `${r.toLocaleString("vi-VN")}%`);
   const src = (data?.by?.visit || []).slice(0, 15).map((s) => ({ key: s.dim, label: SRC_LABEL[s.dim] || s.dim, n: s.n }));
   const pages = (data?.by?.pv || []).slice(0, 15).map((p) => ({ key: p.dim, label: p.dim, n: p.n }));
 
@@ -114,6 +109,32 @@ export default async function ThongKePage({ searchParams }) {
             </Card>
             <Card title="Bấm CTA kiếm tiền" note="Số lần mở form / bấm nút.">
               <Rows rows={cta} />
+            </Card>
+            <Card title={`Waitlist trong ${days} ngày: ${fmt(conv.waitlistTotal.open)} bấm → ${fmt(conv.waitlistTotal.submit)} đăng ký`}
+              note={`Bấm = mở form; đăng ký = gửi thành công (bỏ email kiểm thử). Tỷ lệ chung: ${rate(conv.waitlistTotal.rate)}.`}>
+              <table className="w-full text-left text-sm" data-testid="conv-waitlist">
+                <thead className="text-xs text-stone-400"><tr><th className="py-1 font-normal">Nguồn</th><th className="py-1 text-right font-normal">Bấm</th><th className="py-1 text-right font-normal">Đăng ký</th><th className="py-1 text-right font-normal">Tỷ lệ</th></tr></thead>
+                <tbody>
+                  {conv.waitlist.map((r) => (
+                    <tr key={r.source} className="border-t border-white/5">
+                      <td className="py-1.5 text-stone-200">{r.label}</td>
+                      <td className="py-1.5 text-right tabular-nums text-stone-100" data-testid={`conv-open-${r.source}`}>{fmt(r.open)}</td>
+                      <td className="py-1.5 text-right tabular-nums text-stone-100" data-testid={`conv-submit-${r.source}`}>{fmt(r.submit)}</td>
+                      <td className="py-1.5 text-right tabular-nums text-stone-300">{rate(r.rate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+            <Card title={`Ủng hộ trong ${days} ngày`} note="Chỉ đếm lượt bấm (sao chép / chọn số tiền tối đa 1 lần mỗi lần tải trang). Không lưu số tiền, không lưu giao dịch.">
+              <dl className="grid grid-cols-2 gap-2 text-sm" data-testid="conv-donate">
+                {[["Xem trang /quyen-gop", conv.donate.page, "page"], ["Mở QR trong tiện ích", conv.donate.open, "open"], ["Chọn số tiền", conv.donate.amount, "amount"], ["Sao chép STK / nội dung", conv.donate.copy, "copy"]].map(([label, n, k]) => (
+                  <div key={k} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                    <dt className="text-xs text-stone-400">{label}</dt>
+                    <dd className="mt-0.5 text-lg font-semibold tabular-nums text-stone-100" data-testid={`conv-donate-${k}`}>{fmt(n)}</dd>
+                  </div>
+                ))}
+              </dl>
             </Card>
             {wl && (
               <Card title={`Waitlist: ${fmt(wl.total)} đăng ký`} note={`Tổng tích lũy (không theo khoảng ngày), không hiện email.${wl.test ? ` Email kiểm thử sau deploy: ${wl.test} (không tính).` : ""}`}>

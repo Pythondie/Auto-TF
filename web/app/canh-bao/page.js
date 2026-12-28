@@ -7,10 +7,10 @@ import { alertsLink, loadMarket } from "@/lib/alerts/server";
 import { currentValue, fmtValue, fmtVnd, FREE_LIMIT, plans, PRO_LIMIT } from "@/lib/alerts/core";
 import { donationConfig } from "@/lib/donation";
 import { pageMeta } from "@/lib/seo";
+import { PAGE_SEO } from "@/lib/page-seo";
 
 export const metadata = pageMeta({
-  title: "Cảnh báo giá vàng, tỷ giá qua Telegram",
-  description: "Đặt cảnh báo giá vàng SJC, nhẫn 999.9, vàng thế giới và tỷ giá USD, EUR, JPY… – bot Telegram nhắn ngay khi giá chạm mức bạn đặt, kiểm tra mỗi 10 phút. 1 cảnh báo miễn phí.",
+  ...PAGE_SEO["/canh-bao"],
   path: "/canh-bao",
 });
 export const dynamic = "force-dynamic";

@@ -3,7 +3,7 @@
 //   h1 -> mo ta 80-120 chu -> CONG CU (GlassPanel) -> Huong dan 3-5 buoc -> giai thich -> FAQ 5-8 -> Cong cu lien quan
 // + JSON-LD WebApplication + FAQPage + BreadcrumbList. Moi chu deu render tu server (khong phu thuoc JS).
 import Link from "next/link";
-import { ArrowUpRight, Calculator, Coins, FileText, Image as ImageIcon, Landmark, Ruler } from "lucide-react";
+import { ArrowUpRight, BellRing, Calculator, CalendarDays, Coins, FileText, Image as ImageIcon, Landmark, Ruler } from "lucide-react";
 import { GlassPanel } from "../glass";
 import JsonLd from "../JsonLd";
 import ToolShell from "./ToolShell";
@@ -15,7 +15,7 @@ import { routeByPath } from "@/lib/app-routes";
 import Desktop from "../../_desktop/Desktop";
 import OpenAppLink from "../../_desktop/OpenAppLink";
 
-export const TOOL_ICONS = { coins: Coins, landmark: Landmark, ruler: Ruler, calculator: Calculator, image: ImageIcon, file: FileText };
+export const TOOL_ICONS = { coins: Coins, landmark: Landmark, ruler: Ruler, calculator: Calculator, image: ImageIcon, file: FileText, bell: BellRing, calendar: CalendarDays };
 
 /** The lien ket mat dac (danh sach -> khong backdrop-filter, §1.12). */
 export function LinkCard({ href, label, note, icon }) {
