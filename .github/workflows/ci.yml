@@ -78,7 +78,10 @@ jobs:
 
       - name: Server log (khi lỗi)
         if: failure()
-        run: tail -100 ../next-start.log || true
+        run: |
+          tail -100 ../next-start.log || true
+          # Loi nguon du lieu ngoai ("[data] fxbank:bidv lỗi – ...") -> annotation: doc duoc qua API check-runs khi log job khong tai duoc
+          grep -F '[data]' ../next-start.log | sort -u | head -15 | while IFS= read -r l; do echo "::warning title=nguon du lieu::${l}"; done || true
 
   # Node moi: unit test + build tren Node 24 (LTS) va 26 (Current, chi canh bao). Khong phai check bat buoc.
   compat:

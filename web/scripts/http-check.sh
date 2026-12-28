@@ -177,7 +177,8 @@ for r in gold fx interest fxbank; do
     if (!Array.isArray(d) || !d.length) throw new Error("data rong");
     if (/NaN|undefined/.test(JSON.stringify(d))) throw new Error("co NaN/undefined");
     if (!Number.isFinite(Date.parse(j.fetchedAt))) throw new Error("fetchedAt sai");
-    console.log(`${d.length} mục · fetchedAt ${j.fetchedAt} · stale=${j.stale}`);
+    const banks = [...new Set(d.map((x) => x && x.bank).filter(Boolean))];
+    console.log(`${d.length} mục · fetchedAt ${j.fetchedAt} · stale=${j.stale}${banks.length ? ` · ngân hàng: ${banks.join(", ")}` : ""}`);
   ' "$TMP/data" 2>&1 | tail -1)
   if [ "$code" = 200 ] && cdn_ok "$cc" && { [[ "$cc" == "public" ]] || [[ "$cc" == public,\ s-maxage=* ]]; } && [[ "$src" =~ ^(live|cache|last-good)$ ]] && [[ "$info" == *mục* ]]; then
     record 0 "GET /api/data/$r" "HTTP 200 · $src · $info · $cc"
@@ -209,8 +210,9 @@ if [ "$code" = 200 ] && grep -q '<sitemapindex' "$TMP/smi"; then
   done
 else record 1 "GET /sitemap.xml" "HTTP $code – không phải sitemap index"; fi
 # Trang programmatic: 200 + H1 + JSON-LD parse duoc (BreadcrumbList / WebPage / FAQPage / Dataset); khong co du lieu -> 404 that
-for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eur/vietcombank /ty-gia/usd/bidv /lai-suat/vietinbank /lai-suat/agribank/12-thang; do
-  page "$p" 200
+prog_ok() { # $1=path: phai 200 (CSP/nonce qua page) + H1 + du 4 loai JSON-LD
+  page "$1" 200
+  local ld
   ld=$(node -e '
     const html = require("fs").readFileSync(process.argv[1], "utf8");
     const h1 = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];
@@ -219,7 +221,28 @@ for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eu
     for (const t of ["BreadcrumbList", "WebPage", "FAQPage", "Dataset"]) if (!types.includes(t)) throw new Error("thieu " + t);
     console.log(types.join(","));
   ' "$TMP/body" 2>&1 | tail -1)
-  [[ "$ld" == *Dataset* ]] && record 0 "$p: H1 + JSON-LD" "$ld" || record 1 "$p: H1 + JSON-LD" "$ld"
+  [[ "$ld" == *Dataset* ]] && record 0 "$1: H1 + JSON-LD" "$ld" || record 1 "$1: H1 + JSON-LD" "$ld"
+}
+# Trang ngan hang phu thuoc 1 nguon NGOAI (BIDV, VietinBank...). Ban build CI lay du lieu live, khong co last-good:
+# nguon do loi luc chay -> trang 404 DUNG thiet ke (khong co du lieu that -> 404). Vi vay ky vong theo CHINH du lieu
+# cua server: trang co trong sitemap (= dang co du lieu) -> bat buoc 200 + JSON-LD; khong co -> bat buoc 404 that
+# (khong 5xx, khong trang rong). Them 1 trang ngan hang LAY TU sitemap -> nhanh 200 luon duoc kiem du nguon nao loi.
+: > "$TMP/smpaths"
+for f in gia-vang ty-gia lai-suat; do
+  fetch -o "$TMP/smf" -w '%{http_code}' -A "$UA" --max-time 60 "$BASE/sitemap-$f.xml" > /dev/null
+  grep -o '<loc>[^<]*</loc>' "$TMP/smf" | sed -E 's#<loc>https?://[^/]+##; s#</loc>##' >> "$TMP/smpaths"
+done
+for p in /gia-vang/vang-mieng-sjc /gia-vang/vang-the-gioi /ty-gia/usd /ty-gia/eur/vietcombank /ty-gia/usd/bidv /lai-suat/vietinbank /lai-suat/agribank/12-thang; do
+  if grep -qxF "$p" "$TMP/smpaths"; then prog_ok "$p"; continue; fi
+  code=$(fetch -o /dev/null -w '%{http_code}' -A "$UA" -H "x-real-ip: $(ip)" --max-time 30 "$BASE$p")
+  if [ "$code" = 404 ]; then
+    page "$p" 404
+    [ -n "${GITHUB_ACTIONS:-}" ] && echo "::notice title=nguon chua co du lieu::$p khong co trong sitemap (nguon ngoai chua tra du lieu luc chay) -> 404 that, dung thiet ke"
+  else prog_ok "$p"; fi
+done
+for re in '^/ty-gia/[a-z]{3}/[a-z-]+$' '^/lai-suat/[a-z-]+$'; do
+  p=$(grep -E "$re" "$TMP/smpaths" | head -1)
+  if [ -n "$p" ]; then prog_ok "$p"; else record 1 "sitemap: trang ngân hàng ($re)" "không có trang nào – mọi nguồn ngân hàng đều lỗi"; fi
 done
 for p in /gia-vang/vang-khong-co /ty-gia/xyz /ty-gia/usd/ngan-hang-gia /lai-suat/vcb /lai-suat/agribank/7-thang; do page "$p" 404; done
 
