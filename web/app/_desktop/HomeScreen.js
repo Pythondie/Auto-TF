@@ -13,6 +13,8 @@ import { useDesktop } from "./DesktopContext";
 import { useDealsHidden } from "../_lib/deals";
 import { useStoreMode } from "../_lib/channel";
 import { isStoreHiddenApp } from "@/lib/store-channel";
+import AppLink from "./AppLink";
+import HomeStory from "./HomeStory";
 import Clock from "./Clock";
 import DailyQuote from "./DailyQuote";
 
@@ -51,24 +53,6 @@ const FOOTER = [
   { href: "/chinh-sach-bao-mat", label: "Chính sách quyền riêng tư" },
   { href: "/ho-tro", label: "Hỗ trợ" },
 ];
-
-// Deep link giu dinh dang cu (/?app=<id>&tab=<tab>) -> HTML co lien ket that (khong JS / mo tab moi van dung);
-// bam thuong thi mo cua so ngay tren Sanh, khong tai lai trang.
-const deepLink = (q) => `/?app=${q.app}${q.tab ? `&tab=${q.tab}` : ""}`;
-
-function AppLink({ q, onOpen, onPrefetch, className, children, testId }) {
-  const click = (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    onOpen(q);
-  };
-  return (
-    <Link href={deepLink(q)} prefetch={false} scroll={false} onClick={click} onPointerEnter={() => onPrefetch(q.app)} onFocus={() => onPrefetch(q.app)}
-      data-testid={testId} className={className}>
-      {children}
-    </Link>
-  );
-}
 
 const CTAS = [
   { app: "huyenhoc", tab: "quesang", label: "Xem Quẻ sáng", icon: BookHeart, primary: true },
@@ -206,7 +190,7 @@ function WhyUse() {
   );
 }
 
-export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
+export default function HomeScreen({ initialQuote = null, dealsMeta = null, story = null }) {
   const { openApp, prefetchApp } = useDesktop();
   const router = useRouter();
   const dealsHidden = useDealsHidden(dealsMeta);
@@ -229,6 +213,7 @@ export default function HomeScreen({ initialQuote = null, dealsMeta = null }) {
         </section>
         <Hero onOpen={open} onPrefetch={prefetch} />
         <QuickCard onOpen={open} onPrefetch={prefetch} />
+        <HomeStory story={story} onOpen={open} onPrefetch={prefetch} />
         <WhyUse />
 
         {/* Lien ket phap ly / ho tro + ghi chu thu nghiem: luon thay duoc tu sanh (nam tren Dock nho padding-bottom = --dock-safe cua main) */}
