@@ -90,6 +90,7 @@ export const MENU_INFO = [
   { href: "/gioi-thieu", label: "Giới thiệu" },
   { href: "/ho-tro", label: "Hỗ trợ" },
   { href: "/quyen-gop", label: "Quyên góp", store: false },
+  { href: "/tai-khoan", label: "Tài khoản", store: false },
 ];
 
 export const FOOTER = [

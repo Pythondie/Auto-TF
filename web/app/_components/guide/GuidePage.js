@@ -24,7 +24,7 @@ const CARD = "rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3";
  */
 export default function GuidePage(props) {
   // Trang co duong dan dep cua ung dung (P0-3: /ngay-tot, /que-sang, /ai-viet, /ghi-chu): boc Desktop -> mo trang la
-  // mo luon cua so ung dung (Dock + Back + dong bo URL); noi dung huong dan van render tu may chu ben duoi cho SEO.
+  // mo luon cua so ung dung (Back + dong bo URL); noi dung huong dan van render tu may chu ben duoi cho SEO.
   const page = <GuideContent {...props} />;
   return routeByPath(props.guide.path) ? <Desktop>{page}</Desktop> : page;
 }

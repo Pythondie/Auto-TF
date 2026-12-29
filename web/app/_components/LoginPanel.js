@@ -85,7 +85,7 @@ export default function LoginPanel({ config, requestCode, verifyCode }) {
           </div>
           <div>
             <h3 className="font-display text-2xl font-semibold tracking-[-0.01em] text-stone-100">Đăng nhập để chạy automation</h3>
-            <p className="mt-0.5 text-sm text-stone-400">Mã OTP 6 số (hết hạn sau 5 phút) sẽ được gửi về Telegram của admin. Khách vẫn dùng tự do mọi ứng dụng trên Dock.</p>
+            <p className="mt-0.5 text-sm text-stone-400">Mã OTP 6 số (hết hạn sau 5 phút) sẽ được gửi về Telegram của admin. Khách vẫn dùng tự do mọi ứng dụng trên Sảnh.</p>
           </div>
         </motion.div>
 

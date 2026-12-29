@@ -404,7 +404,7 @@ export default function AffiliatePanel() {
             {/* ------------------------------------------------ danh sach */}
             {deals.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-white/10 px-3 py-6 text-center text-xs text-stone-500" data-testid="affiliate-empty">
-                Chưa có deal nào. Dán thông tin sản phẩm ở form trên – Góc Deal chỉ hiện trên Dock khi có ít nhất 1 deal đang bật.
+                Chưa có deal nào. Dán thông tin sản phẩm ở form trên – Góc Deal chỉ hiện trên Sảnh khi có ít nhất 1 deal đang bật.
               </p>
             ) : (
               <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.07]" data-testid="affiliate-list">

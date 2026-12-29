@@ -2,7 +2,7 @@
 
 // <AppWindow />: cua so ung dung kieu macOS cho WebOS.
 //  - Mo: phong to tu 90% + lo xo that (vuot nhe roi lang, kieu macOS Liquid Glass); thu gon: "Genie" - co hep
-//    ngang, ep doc, hut xuong Dock; dong: thu nho + mo dan nhanh.
+//    ngang, ep doc, hut xuong goc duoi; dong: thu nho + mo dan nhanh.
 //  - Keo tha bang thanh tieu de (Framer Motion drag, transform ghi qua CSSOM -> hop CSP nonce), tha ra co quan tinh +
 //    ma sat + bien dan hoi (nem cua so truot di roi dung, cham mep thi nay ve).
 //  - 3 nut "den giao thong" (dong / thu gon / phong to), double-click thanh tieu de = phong to,
@@ -18,17 +18,17 @@ import { liquidSpring, tween } from "../_components/motion";
 
 export const windowSpring = liquidSpring;
 
-/** Khoang danh cho Dock o day man hinh (px) - doc tu bien CSS --dock-safe (Dock.js do that), mac dinh 100. */
+/** Khoang trong day man hinh (px) - bien CSS --dock-safe (globals.css: lon hon khi nut Cua so dang hien). */
 export function dockSafe() {
   const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-safe"));
-  return Number.isFinite(v) && v > 0 ? v : 100;
+  return Number.isFinite(v) && v > 0 ? v : 16;
 }
 
 // Lop ngoai chi can nhan dung ten variant de truyen xuong lop trong (AnimatePresence cho exit cua lop trong)
 const shellVariants = { hidden: {}, shown: {}, minimized: {}, exit: {} };
 // Dung scaleX / scaleY rieng (khong "scale") de Genie co the ep 2 truc khac nhau va khoi phuc dung ve 1.
 const glassVariants = {
-  // Mo: phong tu 0.9 + lo xo (opacity tween nhanh 180ms) · thu gon: Genie ve Dock (380ms) · dong: thu nho 160ms
+  // Mo: phong tu 0.9 + lo xo (opacity tween nhanh 180ms) · thu gon: Genie ve goc duoi (380ms) · dong: thu nho 160ms
   hidden: { opacity: 0, y: 18, scaleX: 0.9, scaleY: 0.9 },
   shown: {
     opacity: 1, y: 0, scaleX: 1, scaleY: 1, visibility: "visible",
@@ -92,7 +92,7 @@ export default function AppWindow({
   }, [max, mini, x, y]);
 
   // Ban phim: mo cua so -> focus vao cua so (neu ung dung chua tu focus o nhap); dong -> tra focus ve noi da mo.
-  // Cua so mount o dang THU GON (khoi phuc vao Dock khi vao thang Sanh) -> KHONG tu focus: focus kich onFocusCapture ->
+  // Cua so mount o dang THU GON (khoi phuc thu gon khi vao thang Sanh) -> KHONG tu focus: focus kich onFocusCapture ->
   // focusApp -> cua so bung ra che kin Sanh (loi "trang chu khong cuon duoc" o khach quay lai).
   const mountedMinimized = useRef(win.minimized);
   useEffect(() => {
@@ -107,14 +107,12 @@ export default function AppWindow({
       const el = shell;
       const lost = !document.activeElement || document.activeElement === document.body || el?.contains(document.activeElement);
       if (!lost) return;
-      const target = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector(`[data-testid="dock-${app.id}"]`);
+      const target = opener && opener !== document.body && opener.isConnected ? opener : document.querySelector('[data-testid="win-switcher"]');
       requestAnimationFrame(() => target?.focus?.({ preventScroll: true }));
     };
-    // chi khi mount / unmount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, []); // chi khi mount / unmount
 
-  // Lan dau hien: neu cua so tran khoi man hinh (hoac de len Dock) -> dua vao vung nhin thay
+  // Lan dau hien: neu cua so tran khoi man hinh (hoac de len nut Cua so) -> dua vao vung nhin thay
   useLayoutEffect(() => {
     const el = shellRef.current;
     if (!el || max || mini) return;
@@ -131,8 +129,8 @@ export default function AppWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Doi kich thuoc man hinh (xoay may, thu nho trinh duyet, Dock doi chieu cao): keo cua so ve lai vung nhin thay,
-  // mep duoi khong lan xuong Dock
+  // Doi kich thuoc man hinh (xoay may, thu nho trinh duyet, nut Cua so hien / an): keo cua so ve lai vung nhin thay,
+  // mep duoi khong lan xuong nut Cua so
   useEffect(() => {
     if (max || mini) return undefined;
     let raf = 0;
@@ -232,7 +230,7 @@ export default function AppWindow({
               <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
             </Light>
             {!mini && (
-              <Light label="Thu gọn xuống Dock" onClick={onMinimize} color="bg-light-min" testId={`window-minimize-${app.id}`}>
+              <Light label="Thu gọn" onClick={onMinimize} color="bg-light-min" testId={`window-minimize-${app.id}`}>
                 <Minus className="size-2.5" strokeWidth={3} aria-hidden="true" />
               </Light>
             )}

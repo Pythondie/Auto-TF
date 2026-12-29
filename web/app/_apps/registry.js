@@ -136,7 +136,7 @@ export const APPS = [
     component: lazyApp(() => import("./Phone")),
   },
   {
-    // Goc Deal / Shopee Affiliate: an khoi Dock / man hinh chinh / bang lenh khi admin tat, chua co deal
+    // Goc Deal / Shopee Affiliate: an khoi man hinh chinh / bang lenh khi admin tat, chua co deal
     // hoac thanh vien da duyet + che do "an" (optional -> loc bang useDealsHidden). Mo bang ?app=deals van hien thong bao ro rang.
     id: "deals",
     title: "Góc Deal",

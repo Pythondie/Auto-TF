@@ -30,7 +30,7 @@ export function enforceLimit(list, limit, keepApp) {
 /**
  * Bo cuc luu lan truoc -> chi giu cua so dang dung (z cao nhat, khong thu gon). Khong co -> [] (man hinh chinh sach).
  * isKnown(appId): ung dung con ton tai khong (registry).
- * opts.minimized: khoi phuc o dang THU GON vao Dock (Dock van danh dau "dang mo", cham 1 lan la mo lai) - dung khi
+ * opts.minimized: khoi phuc o dang THU GON (nut Cua so van liet ke "da thu gon", cham 1 lan la mo lai) - dung khi
  * vao thang Sanh "/" (khong ?app=): truoc day cua so cu bung ra che kin Sanh (dien thoai: phu ca man hinh -> trang
  * chu "khong cuon duoc", mach truyen Scrolltide khong bao gio hien) va URL bi viet thanh /<ung-dung>.
  */

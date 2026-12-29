@@ -170,7 +170,7 @@ export function safeHref(raw) {
   }
 }
 
-/** Goc Deal co hien tren Dock / man hinh chinh / bang lenh khong. meta = { enabled, vipMode, count } | null (chua biet). */
+/** Goc Deal co hien tren man hinh chinh / bang lenh khong. meta = { enabled, vipMode, count } | null (chua biet). */
 export function dealsVisible(meta, vip) {
   if (!meta || !meta.enabled || !(Number(meta.count) > 0)) return false;
   return !(vip && meta.vipMode === "hidden");

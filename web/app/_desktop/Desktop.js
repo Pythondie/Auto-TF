@@ -6,7 +6,8 @@ import { readStore, writeStore } from "../_lib/storage";
 import { api } from "../_lib/api";
 import { useLazy } from "../_lib/lazy";
 import { DesktopContext } from "./DesktopContext";
-import { dockLayer, onboardingLayer, paletteLayer, prefetchApp, warmUp, windowLayer } from "./layers";
+import { onboardingLayer, paletteLayer, prefetchApp, warmUp, windowLayer } from "./layers";
+import WindowSwitcher from "./WindowSwitcher";
 import { isOnboarded } from "../_lib/onboarding";
 import { isStoreMode } from "../_lib/channel";
 import { initDealsMeta } from "../_lib/deals";
@@ -42,8 +43,8 @@ function appPayload(app, params, tabOverride) {
 
 /**
  * WebOS "Minimalist Gothic Cyberpunk": man hinh Desktop (children: mua + dong ho + quote + icon)
- * + lop cua so <AppWindow /> + Dock + Command Palette.
- * Lop cua so / Dock chi render sau khi mount (khong anh huong HTML tu server -> CSP nonce).
+ * + lop cua so <AppWindow /> + nut Cua so dang mo + Command Palette.
+ * Lop cua so / nut Cua so chi render sau khi mount (khong anh huong HTML tu server -> CSP nonce).
  */
 export default function Desktop({ children, dealsMeta = null }) {
   useE2ECrash("page"); // moc kiem thu app/error.js (chi ban E2E)
@@ -58,10 +59,9 @@ export default function Desktop({ children, dealsMeta = null }) {
   // Lop nang tai khi can: cua so (khi co cua so dau tien) · palette (lan dau mo Ctrl+K)
   const WindowLayer = useLazy(windowLayer, windows.length > 0);
   const CommandPalette = useLazy(paletteLayer, paletteWanted);
-  const Dock = useLazy(dockLayer, mounted);
   const [onboarding, setOnboarding] = useState(false);
   // Khach moi vao Sanh "/": trang chu da tu gioi thieu (menu, cac chuong) -> hoan huong dan toi luc mo cua so dau
-  // tien (huong dan noi ve cua so / Dock / Ctrl+K). Hien ngay se che CTA hero tren dien thoai + thanh LCP muon.
+  // tien (huong dan noi ve cua so / Ctrl+K). Hien ngay se che CTA hero tren dien thoai + thanh LCP muon.
   const [onboardingLater, setOnboardingLater] = useState(false);
   const Onboarding = useLazy(onboardingLayer, onboarding);
 
@@ -96,7 +96,7 @@ export default function Desktop({ children, dealsMeta = null }) {
   // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
   // Den bang nut Back/Forward (vd. tu /?app=... ve /) -> KHONG khoi phuc: neu khong cua so cu mo lai va URL bi viet
   // thanh /<ung-dung>, trong nhu Back khong chay (bay Back giua 2 trang).
-  // Vao thang Sanh "/" (khong ?app=): khoi phuc THU GON vao Dock - URL "/" nghia la trang chu, cua so cu khong duoc
+  // Vao thang Sanh "/" (khong ?app=): khoi phuc THU GON (mo lai tu nut Cua so) - URL "/" nghia la trang chu, cua so cu khong duoc
   // che kin no (dien thoai: cua so phu ca man hinh -> Sanh khong cuon duoc, mach truyen Scrolltide khong bao gio hien).
   useEffect(() => {
     const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
@@ -148,7 +148,7 @@ export default function Desktop({ children, dealsMeta = null }) {
     };
   }, []);
 
-  // Goc Deal: meta server vua render (hoac ban nho lan truoc) -> Dock / bang lenh biet co hien icon khong
+  // Goc Deal: meta server vua render (hoac ban nho lan truoc) -> bang lenh / luoi icon biet co hien icon khong
   useEffect(() => initDealsMeta(dealsMeta), [dealsMeta]);
 
   useEffect(() => {
@@ -319,8 +319,8 @@ export default function Desktop({ children, dealsMeta = null }) {
   const toggleMaximize = useCallback((app) => patch(app, (w) => ({ maximized: !w.maximized, mini: false })), [patch]);
   const toggleMini = useCallback((app) => patch(app, (w) => ({ mini: !w.mini, maximized: false })), [patch]);
 
-  /** Bam icon tren Dock: mo -> dua len tren -> thu gon (giong macOS). */
-  const dockApp = useCallback((app) => {
+  /** Chon 1 cua so (nut Cua so dang mo): chua mo -> mo; thu gon / nam duoi -> dua len tren; dang tren cung -> thu gon. */
+  const switchApp = useCallback((app) => {
     const w = windows.find((x) => x.app === app);
     if (!w) openApp(app);
     else if (w.minimized || w.z !== topZ) focusApp(app);
@@ -367,7 +367,7 @@ export default function Desktop({ children, dealsMeta = null }) {
 
       {mounted && (
         <>
-          {/* Vung gioi han keo tha cua so (chua Dock) */}
+          {/* Vung gioi han keo tha cua so (chua cho nut Cua so) */}
           <div ref={constraintsRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 bottom-[var(--dock-safe)]" />
           {WindowLayer && (
             <WindowLayer
@@ -384,7 +384,7 @@ export default function Desktop({ children, dealsMeta = null }) {
               setAppTab={setAppTab}
             />
           )}
-          {Dock && <Dock windows={windows} topId={top?.app} onApp={dockApp} onPalette={openPalette} onPrefetch={prefetchApp} onCloseAll={closeAll} />}
+          <WindowSwitcher windows={windows} topId={top?.app} onApp={switchApp} onPalette={openPalette} onCloseAll={closeAll} />
           {CommandPalette && <CommandPalette open={paletteOpen} onClose={closePalette} commands={commands} openApp={openApp} />}
           {Onboarding && onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
         </>

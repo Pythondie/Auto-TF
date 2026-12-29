@@ -1,6 +1,6 @@
 // Kiem thu Goc Deal / Shopee Affiliate: quy tac URL (XSS, user:pass@, IP, cong, ten mien gia mao, ky tu dieu khien),
 // chuan hoa du lieu, CRUD + cau hinh tren Turso gia (SQLite), ban cong khai (deal tat / widget tat khong lo ra ngoai),
-// migration an toan (chay lai khong mat du lieu) va dieu kien hien tren Dock.
+// migration an toan (chay lai khong mat du lieu) va dieu kien hien tren Sanh.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
@@ -124,7 +124,7 @@ test("cleanText / cleanSettings / safeHref", () => {
   assert.equal(safeHref(GOOD_LINK), GOOD_LINK);
 });
 
-test("dealsVisible: tat / 0 deal / thanh vien da duyet + hidden -> an khoi Dock", () => {
+test("dealsVisible: tat / 0 deal / thanh vien da duyet + hidden -> an khoi man hinh chinh", () => {
   assert.equal(dealsVisible(null, false), false);
   assert.equal(dealsVisible({ enabled: true, vipMode: "normal", count: 0 }, false), false);
   assert.equal(dealsVisible({ enabled: false, vipMode: "normal", count: 3 }, false), false);

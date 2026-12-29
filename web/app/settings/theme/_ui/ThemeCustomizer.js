@@ -12,7 +12,7 @@ import { applyTheme, setThemeConfig, usePlan } from "../../../_lib/plan";
 import { THEME_DEFAULTS, THEME_PRESETS, THEME_RANGES, sanitizeThemeConfig } from "@/lib/theme";
 
 const FIELDS = [
-  { key: "glassBg", alpha: "glassAlpha", label: "Nền kính", cssVar: "--glass-bg", hint: "Màu & độ đậm của mọi tấm kính, cửa sổ, Dock." },
+  { key: "glassBg", alpha: "glassAlpha", label: "Nền kính", cssVar: "--glass-bg", hint: "Màu & độ đậm của mọi tấm kính, cửa sổ." },
   { key: "glassBorder", alpha: "borderAlpha", label: "Viền kính", cssVar: "--glass-border", hint: "Đường viền sáng mảnh quanh tấm kính." },
   { key: "glow", alpha: "glowAlpha", label: "Ánh sáng", cssVar: "--glow-color", hint: "Quầng sáng khi rê chuột, huy hiệu và nền." },
 ];
