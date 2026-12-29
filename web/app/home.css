@@ -724,6 +724,8 @@ html[data-menu="open"] [data-dock-nav] { opacity: 0; visibility: hidden; transit
   .home .h-line > span { animation: h-rise 1.15s var(--e-out) backwards; animation-delay: var(--ld, 0.1s); }
   .home .h-line + .h-line > span { animation-delay: calc(var(--ld, 0.1s) + 0.1s); }
   .home .h-fade { animation: h-fade 1s var(--e-out) backwards; animation-delay: calc(var(--ld, 0.1s) + 0.35s); }
+  /* Mo ta hero: chi truot + bot mo, KHONG an opacity -> ve ngay tu dau (ung vien LCP khong phai doi het loader) */
+  .home .h-hero__desc.h-fade { animation-name: h-fade-soft; }
   .home[data-loader] { --ld: 1.2s; }
   .h-tick__list { animation: h-tick 12s var(--e-io) infinite; }
   .h-scroll__line > span { animation: h-drop 2.2s var(--e-io) infinite; }
@@ -751,6 +753,7 @@ html[data-menu="open"] [data-dock-nav] { opacity: 0; visibility: hidden; transit
   to { clip-path: inset(0 0 100% 0); visibility: hidden; }
 }
 @keyframes h-rise { from { transform: translate3d(0, 105%, 0) rotate(3deg); } to { transform: none; } }
+@keyframes h-fade-soft { from { filter: blur(8px); transform: translate3d(0, 14px, 0); } to { filter: none; transform: none; } }
 @keyframes h-fade { from { opacity: 0; filter: blur(10px); transform: translate3d(0, 14px, 0); } to { opacity: 1; filter: none; transform: none; } }
 @keyframes h-tick {
   0%, 20% { transform: translateY(0); }

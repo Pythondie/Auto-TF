@@ -200,7 +200,7 @@ function Groups({ onOpen, onPrefetch, icons }) {
           {GROUPS.map((g, i) => (
             <li key={g.title} data-rv="" className={`h-glass h-group h-d${i % 2}`} {...storeAttr(g)}>
               <div className="flex items-start justify-between gap-4">
-                <span className="h-mono text-white/50">{String(i + 1).padStart(2, "0")}</span>
+                <span className="h-mono text-white/60">{String(i + 1).padStart(2, "0")}</span>
                 <span aria-hidden="true" className="h-group__dot" />
               </div>
               <h3 className="h-group__title">{g.title}</h3>
@@ -283,7 +283,7 @@ function Stack({ onOpen, onPrefetch }) {
             <li key={q.label} data-card="" data-si={i} className="h-stack__item">
               <article className="h-card">
                 <div className="h-card__body">
-                  <p className="h-mono flex flex-wrap items-center gap-x-3 gap-y-1 text-white/55">
+                  <p className="h-mono flex flex-wrap items-center gap-x-3 gap-y-1 text-white/65">
                     <span className="whitespace-nowrap text-white">{String(i + 1).padStart(2, "0")} / {String(TOP.length).padStart(2, "0")}</span>
                     <span aria-hidden="true" className="hidden h-px w-8 bg-white/30 sm:block" />
                     {q.kicker}
@@ -332,8 +332,8 @@ function Final({ onOpen, onPrefetch }) {
               <Link key={l.href} href={l.href} prefetch={false} className="h-link">{l.label}</Link>
             ))}
           </nav>
-          <p className="mt-2 px-2 text-xs leading-relaxed text-white/50">{BETA_NOTE} {REFERENCE_NOTE}</p>
-          <div className="h-mono mt-6 flex flex-wrap items-center justify-between gap-3 px-2 text-white/45">
+          <p className="mt-2 px-2 text-xs leading-relaxed text-white/60">{BETA_NOTE} {REFERENCE_NOTE}</p>
+          <div className="h-mono mt-6 flex flex-wrap items-center justify-between gap-3 px-2 text-white/60">
             <span><span data-store-hide="">© Trọng Đại</span><span data-store-only="">© Diejj134</span> · <LiveTime /></span>
             <a href="#dau-trang" className="h-link">Lên đầu trang ↑</a>
           </div>

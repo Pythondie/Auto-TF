@@ -83,8 +83,8 @@ export default function HomeStory({ story, onOpen, onPrefetch }) {
                     className={`h-full w-full object-cover grayscale ${s.card.reversed ? "rotate-180" : ""}`} />
                 </span>
                 <span className="min-w-0 text-sm">
-                  <span className="block text-xs text-white/55">Quẻ chung hôm nay · {s.date}</span>
-                  <span className="block font-medium text-white">{s.card.name}{s.card.reversed ? " (ngược)" : ""} <span className="text-xs italic text-white/45">{s.card.en}</span></span>
+                  <span className="block text-xs text-white/70">Quẻ chung hôm nay · {s.date}</span>
+                  <span className="block font-medium text-white">{s.card.name}{s.card.reversed ? " (ngược)" : ""} <span className="text-xs italic text-white/65">{s.card.en}</span></span>
                   <span className="block text-xs text-white/70">{s.card.keywords.join(" · ")}</span>
                 </span>
               </div>
@@ -100,7 +100,7 @@ export default function HomeStory({ story, onOpen, onPrefetch }) {
               {[["Vàng miếng SJC", "mua · bán"], ["Bảng giá theo nơi bán", "đồng / lượng"], ["Vàng thế giới", "quy đổi / lượng"]].map(([k, v]) => (
                 <div key={k} className="flex items-baseline justify-between gap-3 py-2">
                   <dt className="text-white/85">{k}</dt>
-                  <dd className="font-mono text-xs text-white/55">{v}</dd>
+                  <dd className="font-mono text-xs text-white/70">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -115,7 +115,7 @@ export default function HomeStory({ story, onOpen, onPrefetch }) {
               Gõ yêu cầu bằng tiếng Việt, nhận 3 phương án caption, bản tóm tắt, bản dịch hoặc câu viết lại.{s?.writeFree ? ` Khách dùng miễn phí ${s.writeFree} lượt mỗi ngày.` : ""}
             </p>
             <figure className="h-art p-3">
-              <figcaption className="text-xs text-white/55">Ví dụ yêu cầu</figcaption>
+              <figcaption className="text-xs text-white/70">Ví dụ yêu cầu</figcaption>
               <blockquote className="mt-1 font-mono text-sm leading-relaxed text-white">“Viết caption bán bánh tráng trộn, giọng vui, có lời mời đặt hàng”</blockquote>
             </figure>
             {open({ app: "aiwrite" }, "aiwrite", "Mở AI Viết")}
@@ -128,13 +128,13 @@ export default function HomeStory({ story, onOpen, onPrefetch }) {
             {s && (
               <div className="h-art flex gap-3 p-3">
                 <span className="flex w-16 shrink-0 flex-col items-center justify-center rounded-md border border-white/25 py-1.5 text-center">
-                  <span className="text-[10px] uppercase tracking-wider text-white/55">Hôm nay</span>
+                  <span className="text-[10px] uppercase tracking-wider text-white/70">Hôm nay</span>
                   <span className="font-mono text-lg tabular-nums text-white">{s.date}</span>
                 </span>
                 <span className="min-w-0 text-sm leading-snug">
                   <span className="block text-white">{s.weekday} · ngày {s.day.canChi} (âm {s.day.lunar})</span>
                   <span className="block text-xs text-white/75">{s.day.good ? "Hoàng đạo" : "Hắc đạo"} {s.day.than} · {s.day.level}</span>
-                  <span className="block text-xs text-white/55">Giờ tốt: {s.day.hours.join(", ")}…</span>
+                  <span className="block text-xs text-white/70">Giờ tốt: {s.day.hours.join(", ")}…</span>
                 </span>
               </div>
             )}
@@ -175,7 +175,7 @@ export function StoryFinal() {
           Ủng hộ tuỳ tâm
         </Link>
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-white/55" data-store-hide="">Mọi tiện ích vẫn miễn phí; ủng hộ là tự nguyện, không mở khoá tính năng nào.</p>
+      <p className="mt-3 text-xs leading-relaxed text-white/70" data-store-hide="">Mọi tiện ích vẫn miễn phí; ủng hộ là tự nguyện, không mở khoá tính năng nào.</p>
     </div>
   );
 }
