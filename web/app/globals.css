@@ -356,12 +356,12 @@
     background: var(--color-ink-950);
     color: var(--color-stone-100);
     border: 1px solid var(--ring);
-    box-shadow: var(--frame-shadow-active);
     font-size: var(--text-sm);
     font-weight: 600;
     transform: translateY(calc(-100% - 24px)); /* hien ngay khi focus, khong transition (chac chan thay duoc) */
   }
-  .skip-link:focus, .skip-link:focus-visible { transform: none; }
+  /* Bong chi khi hien: luc an (day len tren mep) bong rong van loe xuong mep tren man hinh - thay ro tren nen sang */
+  .skip-link:focus, .skip-link:focus-visible { transform: none; box-shadow: var(--frame-shadow-active); }
 
   /* Phan khop tim kiem (Command Palette): nen mau nhan theme, giu mau chu de dat tuong phan */
   .ui-mark {
