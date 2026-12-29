@@ -1,6 +1,6 @@
 // Quan ly cua so Sanh (P0-2) - ham thuan, khong phu thuoc React / trinh duyet -> kiem thu duoc bang node --test.
 //  - restoreWindows: tai lai trang chi khoi phuc 1 cua so dang dung (tren cung, khong thu gon) -> khong bao gio quay
-//    lai mot man hinh roi bung chuc cua so.
+//    lai mot man hinh roi bung chuc cua so. Vao thang Sanh "/" -> khoi phuc THU GON (Sanh luon hien, cuon duoc).
 //  - windowLimit / enforceLimit: man hinh nho chi giu toi da N cua so; mo them thi dong cua so lau khong dung nhat.
 
 /** So cua so toi da duoc mo cung luc theo chieu rong man hinh (px). */
@@ -30,8 +30,11 @@ export function enforceLimit(list, limit, keepApp) {
 /**
  * Bo cuc luu lan truoc -> chi giu cua so dang dung (z cao nhat, khong thu gon). Khong co -> [] (man hinh chinh sach).
  * isKnown(appId): ung dung con ton tai khong (registry).
+ * opts.minimized: khoi phuc o dang THU GON vao Dock (Dock van danh dau "dang mo", cham 1 lan la mo lai) - dung khi
+ * vao thang Sanh "/" (khong ?app=): truoc day cua so cu bung ra che kin Sanh (dien thoai: phu ca man hinh -> trang
+ * chu "khong cuon duoc", mach truyen Scrolltide khong bao gio hien) va URL bi viet thanh /<ung-dung>.
  */
-export function restoreWindows(saved, isKnown = () => true) {
+export function restoreWindows(saved, isKnown = () => true, opts = {}) {
   if (!Array.isArray(saved)) return [];
   const top = saved
     .filter((w) => w && typeof w.app === "string" && isKnown(w.app) && !w.minimized)
@@ -39,6 +42,6 @@ export function restoreWindows(saved, isKnown = () => true) {
   if (!top) return [];
   return [{
     app: top.app, z: 1, x: Number(top.x) || 40, y: Number(top.y) || 56,
-    minimized: false, maximized: Boolean(top.maximized), mini: Boolean(top.mini), payload: null,
+    minimized: Boolean(opts.minimized), maximized: Boolean(top.maximized), mini: Boolean(top.mini), payload: null,
   }];
 }

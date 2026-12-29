@@ -729,7 +729,7 @@ jobs:
     needs: deploy
     if: ${{ !inputs.preview }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -740,3 +740,13 @@ jobs:
         run: bash web/scripts/http-check.sh "$SITE_URL"
       - name: Funnel smoke (do luong + waitlist)
         run: node web/scripts/funnel-smoke.mjs "$SITE_URL"
+      # Scrolltide: Chrome THAT cuon trang chu bang touch (360px) / banh xe (1366px) - khach moi, khach quay lai (cua so cu
+      # khong duoc che Sanh), reduced-motion, tat JS: cuon toi cuoi, 5 chuong hien, hieu ung nhin thay, khong tran ngang,
+      # CTA khong bi Dock che. puppeteer-core cai tam (khong vao package.json), dung google-chrome co san tren runner.
+      - name: Scroll smoke (Scrolltide trang chu)
+        env:
+          CHROME: /usr/bin/google-chrome
+          SMOKE_DEPS: /tmp/smoke
+        run: |
+          mkdir -p /tmp/smoke && (cd /tmp/smoke && npm i --no-audit --no-fund --no-package-lock puppeteer-core@26.2.0 > /dev/null)
+          node web/scripts/scroll-smoke.mjs "$SITE_URL" --assert

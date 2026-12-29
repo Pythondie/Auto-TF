@@ -5,9 +5,9 @@
 // (Ban tin sang / Ung ho). Moi chuong co "hien vat" rieng (la bai, phieu gia, cau lenh, to lich, bo bai) -> khong phai
 // day the giong het nhau; so lieu hom nay lay tu server (lib/home-story), khong ghi cung gia vang / ty gia.
 //
-// Chuyen dong (app/scrolltide.css): CSS scroll-driven (animation-timeline: view()) - khong JS, khong thu vien.
-// Trinh duyet chua ho tro -> IntersectionObserver (duoi). prefers-reduced-motion / may yeu (glass tier 3) / tat JS
-// -> noi dung hien ngay, day du, bam duoc. Chi doi opacity + translate -> khong CLS; nam duoi man hinh dau -> khong anh
+// Chuyen dong (app/scrolltide.css): CSS scroll-driven (animation-timeline: view()), khong thu vien; chi bat khi JS dat
+// html[data-tide] (useScrolltide). Trinh duyet chua ho tro -> IntersectionObserver. prefers-reduced-motion / may yeu
+// (glass tier 3) / tat JS / JS loi -> noi dung hien ngay, day du, bam duoc. Chi doi opacity + translate -> khong CLS; nam duoi man hinh dau -> khong anh
 // huong LCP (Loi sam hom nay).
 import { useEffect, useRef } from "react";
 import Link from "next/link";
@@ -15,30 +15,54 @@ import { BookHeart, CalendarDays, Coins, HeartHandshake, PenLine, Send, Sparkles
 import { buttonClass } from "../_ui/Button";
 import AppLink from "./AppLink";
 
-const BOX = "mt-3 rounded-2xl border border-white/10 bg-black/45";
+const BOX = "tide-art mt-3 rounded-2xl border border-white/10 bg-black/45";
 const HALO = "[text-shadow:0_1px_6px_var(--text-halo)]";
 
-/** Fallback cho trinh duyet chua co scroll-driven animation: hien dan bang IntersectionObserver (1 lan / phan tu). */
-function useRevealFallback(ref) {
+/**
+ * Bat hieu ung (dat html[data-tide]) - KHONG goi duoc (tat JS, JS loi) thi noi dung hien day du (scrolltide.css chi an
+ * khi co data-tide). Bo qua khi giam chuyen dong / may yeu (glass tier 3).
+ *  - Co scroll-driven: data-tide="sd" (CSS tu lo theo vi tri cuon) + LUOI AN TOAN: sau khi dung cuon, neu mot chuong
+ *    nam tron trong man hinh ma van gan nhu trong suot (timeline hong tren trinh duyet that) -> go data-tide -> hien ngay.
+ *  - Khong co: data-tide="io" + IntersectionObserver (root = viewport: trang cuon bang cua so, xem scroll-smoke.mjs).
+ */
+function useScrolltide(ref) {
   useEffect(() => {
     const root = ref.current;
+    const html = document.documentElement;
     if (!root || typeof window === "undefined") return undefined;
-    if (window.CSS?.supports?.("animation-timeline: view()")) return undefined; // CSS tu lo
-    if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    if (document.documentElement.dataset.glassTier === "3") return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || html.dataset.glassTier === "3") return undefined;
     const items = [...root.querySelectorAll(".tide-reveal")];
+    const off = () => { delete html.dataset.tide; };
+
+    if (window.CSS?.supports?.("animation-timeline: view()")) {
+      let t = 0;
+      const check = () => {
+        const vh = window.innerHeight;
+        const broken = items.some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.height > 0 && r.top >= 0 && r.bottom <= vh && Number(getComputedStyle(el).opacity) < 0.2;
+        });
+        if (broken) { off(); window.removeEventListener("scroll", onScroll); }
+      };
+      const onScroll = () => { clearTimeout(t); t = setTimeout(check, 400); };
+      html.dataset.tide = "sd";
+      window.addEventListener("scroll", onScroll, { passive: true });
+      return () => { clearTimeout(t); window.removeEventListener("scroll", onScroll); off(); };
+    }
+
+    if (!("IntersectionObserver" in window)) return undefined;
     // Phan tu dang trong man hinh: hien ngay (khong nhay mat roi hien lai)
     for (const el of items) if (el.getBoundingClientRect().top < window.innerHeight) el.setAttribute("data-tide-on", "");
-    root.classList.add("tide-io");
+    html.dataset.tide = "io";
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         e.target.setAttribute("data-tide-on", "");
         io.unobserve(e.target);
       }
-    }, { rootMargin: "0px 0px -8% 0px" });
+    }, { rootMargin: "0px 0px -12% 0px" });
     for (const el of items) if (!el.hasAttribute("data-tide-on")) io.observe(el);
-    return () => io.disconnect();
+    return () => { io.disconnect(); off(); };
   }, [ref]);
 }
 
@@ -46,10 +70,12 @@ function Chapter({ id, time, label, icon: Icon, title, children, store = true })
   return (
     <li className="tide-reveal relative pb-12 last:pb-2" data-testid={`story-ch-${id}`} {...(store ? {} : { "data-store-hide": "" })}>
       <span aria-hidden="true" className="absolute -left-8 top-0.5 grid size-6 place-items-center rounded-full border border-white/20 bg-[rgb(8_12_24)] text-accent-200">
-        <Icon className="size-3.5" strokeWidth={1.8} />
+        {/* Vang sang khi chuong di qua giua man hinh (chi co khi bat hieu ung; mac dinh an - thuan trang tri) */}
+        <span className="tide-glow pointer-events-none absolute -inset-1.5 rounded-full border border-accent-200/70 bg-accent-300/20 opacity-0 shadow-[0_0_18px_var(--glow-color)]" />
+        <Icon className="relative size-3.5" strokeWidth={1.8} />
       </span>
-      {/* Gio lon mo phia sau - parallax rat nhe (trang tri, an voi trinh doc man hinh) */}
-      <span aria-hidden="true" className="tide-drift pointer-events-none absolute -top-6 right-0 select-none font-mono text-7xl font-extralight tabular-nums text-white/[0.05]">{time.slice(0, 2)}</span>
+      {/* Gio lon phia sau - parallax (trang tri, an voi trinh doc man hinh) */}
+      <span aria-hidden="true" className="tide-drift pointer-events-none absolute -top-8 right-0 select-none font-mono text-8xl font-extralight tabular-nums text-white/[0.1]">{time.slice(0, 2)}</span>
       <p className={`font-mono text-xs uppercase tracking-[0.22em] text-stone-400 ${HALO}`}><time>{time}</time> · {label}</p>
       <h3 className={`mt-1 font-heading text-xl font-semibold text-stone-50 ${HALO}`}>{title}</h3>
       {children}
@@ -62,7 +88,7 @@ const ctaCls = buttonClass({ variant: "secondary", className: "mt-4" });
 /** @param {{ story: ReturnType<typeof import("@/lib/home-story").homeStory> | null, onOpen: Function, onPrefetch: Function }} props */
 export default function HomeStory({ story, onOpen, onPrefetch }) {
   const ref = useRef(null);
-  useRevealFallback(ref);
+  useScrolltide(ref);
   const s = story;
   const open = (q, id, text, Icon) => (
     <AppLink q={q} onOpen={onOpen} onPrefetch={onPrefetch} testId={`story-cta-${id}`} className={ctaCls}>

@@ -82,10 +82,13 @@ export default function Desktop({ children, dealsMeta = null }) {
   // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
   // Den bang nut Back/Forward (vd. tu /?app=... ve /) -> KHONG khoi phuc: neu khong cua so cu mo lai va URL bi viet
   // thanh /<ung-dung>, trong nhu Back khong chay (bay Back giua 2 trang).
+  // Vao thang Sanh "/" (khong ?app=): khoi phuc THU GON vao Dock - URL "/" nghia la trang chu, cua so cu khong duoc
+  // che kin no (dien thoai: cua so phu ca man hinh -> Sanh khong cuon duoc, mach truyen Scrolltide khong bao gio hien).
   useEffect(() => {
     const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
     if (nav?.type === "back_forward") return;
-    setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id))));
+    const home = window.location.pathname === "/" && !appFromLocation("/", new URLSearchParams(window.location.search));
+    setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id)), { minimized: home }));
   }, []);
 
   useEffect(() => {
