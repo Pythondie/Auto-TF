@@ -92,7 +92,10 @@ function useDockSafeArea(ref) {
     let raf = 0;
     const measure = () => {
       raf = 0;
-      const top = el.getBoundingClientRect().top;
+      // Vi tri BO CUC (bo qua transform): khung Dock truot len khi mount (animate-dock-in) + phong to icon -> neu do
+      // bang getBoundingClientRect luc do se ra Dock thap hon that, --dock-safe thieu va noi dung bi Dock che.
+      let top = 0;
+      for (let n = el; n; n = n.offsetParent) top += n.offsetTop;
       const h = window.innerHeight;
       if (!(top > 0 && top < h)) return;
       root.style.setProperty("--dock-safe", `${Math.ceil(h - top + DOCK_GAP)}px`);
@@ -244,6 +247,7 @@ export default function Dock({ windows, topId, onApp, onPalette, onPrefetch, onC
   return (
     <nav
       aria-label="Dock ứng dụng"
+      data-dock-nav=""
       className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[60] flex justify-center px-3 motion-safe:animate-dock-in"
     >
       {/* Signature "giot nuoc": vo kinh level 2 co khuc xa vien (T0) + specular bam con tro + phong to lo xo */}

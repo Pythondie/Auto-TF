@@ -21,6 +21,8 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 LO, HI = 300, 700
+# Font tieu de khong lo cua trang chu (Unbounded): chi dung 600..900 (dam -> rat dam)
+RANGES = {"unbounded": (600, 900)}
 FEATURES = ["calt", "ccmp", "locl", "tnum", "lnum", "kern", "mark", "mkmk", "liga", "rlig", "case"]
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "fonts")
 
@@ -28,7 +30,8 @@ DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "
 def optimize(path):
     font = TTFont(path)
     axis = next(a for a in font["fvar"].axes if a.axisTag == "wght")
-    lo, hi = max(axis.minValue, LO), min(axis.maxValue, HI)
+    want = next((r for k, r in RANGES.items() if os.path.basename(path).startswith(k)), (LO, HI))
+    lo, hi = max(axis.minValue, want[0]), min(axis.maxValue, want[1])
     if (lo, hi) != (axis.minValue, axis.maxValue):
         default = min(max(axis.defaultValue, lo), hi)
         font = instancer.instantiateVariableFont(font, {"wght": instancer.AxisTriple(lo, default, hi)})

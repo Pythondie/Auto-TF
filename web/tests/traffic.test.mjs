@@ -74,8 +74,13 @@ test("lien ket noi bo theo ngu canh: Tarot / Ngay tot / Gia vang / AI Viet noi v
 });
 
 test("Sanh: loi vao ro rang toi AI Viet, Tarot, Ngay tot, Gia vang (khong them nut thua)", () => {
-  const home = read("app/_desktop/HomeScreen.js");
-  const block = (name) => home.slice(home.indexOf(`const ${name} = [`), home.indexOf("];", home.indexOf(`const ${name} = [`)));
+  // Task 55: du lieu Sanh tach sang app/_desktop/home/content.js (HomeScreen chi con bo cuc)
+  const home = read("app/_desktop/home/content.js");
+  const block = (name) => {
+    const i = home.indexOf(`export const ${name} = [`);
+    assert.ok(i >= 0, name);
+    return home.slice(i, home.indexOf("];", i));
+  };
   const ctas = block("CTAS");
   const top = block("TOP");
   assert.match(ctas, /app: "aiwrite"/);
@@ -84,7 +89,8 @@ test("Sanh: loi vao ro rang toi AI Viet, Tarot, Ngay tot, Gia vang (khong them n
   assert.match(top, /tab: "tarot"/);
   assert.equal((ctas.match(/label:/g) || []).length, 3, "hero van 3 nut");
   assert.ok((top.match(/label:/g) || []).length <= 4, "toi da 4 the chinh");
-  assert.doesNotMatch(block("OTHER"), /Tử vi · Tarot/, "Tarot khong con bi gop vao Tu vi");
+  assert.doesNotMatch(home, /Tử vi · Tarot/, "Tarot khong con bi gop vao Tu vi");
+  assert.match(read("app/_desktop/HomeScreen.js"), /testId=\{`home-quick-\$\{q\.tab \|\| q\.app\}`\}/);
   assert.match(block("GUIDE_LINKS"), /href: "\/tarot"/);
 });
 

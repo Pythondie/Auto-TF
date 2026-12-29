@@ -1,12 +1,18 @@
 "use client";
 
-// Man hinh Desktop: mua roi (nen) + dong ho + Daily Quote + hero (web dung de lam gi + 3 nut chinh) + 3 tien ich
-// dung nhieu + "Tiện ích khác" + "Vì sao nên dùng?" + icon ung dung. Moi chuc nang nam trong cua so ung dung
-// (mo tu the / icon / Dock / Ctrl K); the dung lien ket deep link that /?app=... (giu dinh dang cu).
+// Trang chu (Sanh) - nhip "trang ca nhan dien anh" den / trang: loader mo dau -> hero chu khong lo -> dai marquee ->
+// 01 Loi sam (chu sang dan theo cuon + so lieu that) -> 02 Bo tien ich (luoi 2x2 + moi ung dung) -> 03 Mot ngay
+// (chuong ghim, hinh bien dang) -> 04 Dung ngay (the xep chong) -> 05 Bat dau (CTA cuoi + chan trang).
+// Vat the trung tam: Nguyet thuc (ban sac mat trang cua Sanh, don sac) co dinh sau noi dung, doi vi tri / co / do sang
+// theo tung chuong. Dieu huong chinh: Menu toan man hinh (HomeHeader); Dock van giu (doi sang den / trang tren trang chu).
+// Moi chu, hinh, ma deu tu viet; moi lien ket la tien ich that (deep link /?app=... giu dinh dang cu).
+//
+// An toan: noi dung render tu server, hien day du khi tat JS / JS loi / giam chuyen dong (home.css chi an khi
+// html[data-fx="on"] do useHomeFx dat). Loader tu ket thuc bang CSS, khong nhan chuot. Khong inline style (CSP).
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, AtSign, BookHeart, CalendarDays, Check, Clapperboard, Coins, Gamepad2, MoonStar, NotebookPen, PenLine, Sparkles } from "lucide-react";
-import { buttonClass } from "../_ui/Button";
+import { ArrowDownRight, ArrowUpRight, Check, Gamepad2 } from "lucide-react";
 import { BETA_NOTE, REFERENCE_NOTE } from "../_ui/site-notes";
 import { APPS } from "../_apps/registry";
 import { useDesktop } from "./DesktopContext";
@@ -14,68 +20,80 @@ import { useDealsHidden } from "../_lib/deals";
 import { useStoreMode } from "../_lib/channel";
 import { isStoreHiddenApp } from "@/lib/store-channel";
 import AppLink from "./AppLink";
-import HomeStory from "./HomeStory";
-import Clock from "./Clock";
-import DailyQuote from "./DailyQuote";
+import HomeStory, { StoryFinal } from "./HomeStory";
+import { useDailyQuote } from "./DailyQuote";
+import HomeHeader from "./home/HomeHeader";
+import useHomeFx from "./home/useHomeFx";
+import { Backdrop, Eclipse, Loader, Words } from "./home/Stage";
+import { CountUp, Cursor, LiveTime } from "./home/Extras";
+import { CTAS, FOOTER, GROUPS, GUIDE_LINKS, MARQUEE, TICKER, TOP } from "./home/content";
 
-// Xuat hien lan luot (CSS thuan, chay ngay tu HTML server - khong cho JS). Lop literal de Tailwind sinh ra.
-// 8 icon dau so le 40ms (--stagger-step); tu icon thu 9 hien ngay, khong bat nguoi dung cho.
-const DELAYS = ["[animation-delay:60ms]", "[animation-delay:100ms]", "[animation-delay:140ms]", "[animation-delay:180ms]",
-  "[animation-delay:220ms]", "[animation-delay:260ms]", "[animation-delay:300ms]", "[animation-delay:340ms]"];
+const SEEN_COOKIE = "sanh_seen";
+const storeAttr = (it) => (it.store === false ? { "data-store-hide": "" } : {});
 
-function DesktopIcon({ label, icon: Icon, tint, onClick, onPrefetch, testId, index }) {
+function Kicker({ n, children }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      onPointerEnter={onPrefetch}
-      onFocus={onPrefetch}
-      data-testid={testId}
-      className={`group/icon flex min-h-11 w-full max-w-[6rem] flex-col items-center rounded-2xl p-1.5 sm:w-24 ${index < DELAYS.length ? `motion-safe:animate-icon-in ${DELAYS[index]}` : ""}`}
-    >
-      <span className="lg lg-flat grid size-14 place-items-center overflow-hidden rounded-tile transition-transform duration-[var(--dur-base)] ease-[var(--ease-spring)] group-hover/icon:scale-105 group-focus-visible/icon:scale-105 group-active/icon:scale-[0.96] group-active/icon:duration-[var(--dur-press)] motion-reduce:!scale-100 sm:size-16">
-        <span aria-hidden="true" className="absolute inset-x-1.5 top-px h-1/2 rounded-[calc(var(--radius-tile)-3px)] rounded-b-[50%] bg-gradient-to-b from-[rgb(var(--lg-spec)/0.22)] to-transparent" />
-        <Icon className={`relative size-7 ${tint} drop-shadow-[0_0_10px_currentColor] sm:size-8`} strokeWidth={1.4} aria-hidden="true" />
-      </span>
-      <span className="mt-2 line-clamp-2 max-w-[6.5rem] text-center text-xs font-medium leading-tight text-stone-300 [text-shadow:0_1px_6px_var(--text-halo)] group-hover/icon:text-white">
-        {label}
-      </span>
-    </button>
+    <p className="h-kicker"><span>{n}</span><span aria-hidden="true" className="h-kicker__rule" />{children}</p>
   );
 }
 
-const FOOTER = [
-  { href: "/gioi-thieu", label: "Giới thiệu" },
-  { href: "/gia-vang", label: "Giá vàng" },
-  { href: "/ty-gia", label: "Tỷ giá" },
-  { href: "/quyen-gop", label: "Quyên góp" },
-  { href: "/dieu-khoan", label: "Điều khoản" },
-  { href: "/chinh-sach-bao-mat", label: "Chính sách quyền riêng tư" },
-  { href: "/ho-tro", label: "Hỗ trợ" },
-];
+/** Hero toan man hinh: nhan mono 4 goc, ten khong lo (hien tung dong), dong chu chay, 3 nut. Render tu server. */
+function Hero({ onOpen, onPrefetch }) {
+  return (
+    <section id="dau-trang" data-ec="hero" data-hero="" aria-labelledby="hero-h" data-testid="home-hero" className="h-hero">
+      <div className="h-hero__top h-mono">
+        <span className="h-fade"><span data-store-hide="">Sảnh tiện ích · Trọng Đại</span><span data-store-only="">Diejj134 · Tiện ích</span></span>
+        <span className="h-fade text-right">Nghệ An · GMT+7<span className="hidden sm:inline"> · <LiveTime /></span></span>
+      </div>
 
-const CTAS = [
-  { app: "huyenhoc", tab: "quesang", label: "Xem Quẻ sáng", icon: BookHeart, primary: true },
-  { app: "tienich", tab: "vang", label: "Xem giá vàng", icon: Coins },
-  { app: "aiwrite", label: "Dùng AI Viết", icon: PenLine },
-];
+      <div className="h-hero__body">
+        <p className="h-tick h-mono h-fade" aria-hidden="true">
+          <span className="h-tick__dot" />
+          <span className="h-tick__win"><span className="h-tick__list">{[...TICKER, TICKER[0]].map((t, i) => <span key={i}>{t}</span>)}</span></span>
+        </p>
+        <h1 id="hero-h" className="h-title">
+          {/* Ban cua hang (app Diejj134): ten rieng (lib/store-channel.js) */}
+          <span data-store-hide=""><span className="h-line"><span>Trọng</span></span><span className="h-line"><span>Đại</span></span></span>
+          <span data-store-only=""><span className="h-line"><span>Diejj</span></span><span className="h-line"><span>134</span></span></span>
+          <span className="sr-only"> · Website mọi tiện ích trong một trang</span>
+        </h1>
+        <div className="h-hero__row">
+          <p className="h-hero__desc h-fade">
+            <span data-store-hide="">Mọi tiện ích cần dùng mỗi ngày trong một trang: xem ngày, giá vàng, AI viết, ghi chú, rạp phim và quẻ sáng.</span>
+            <span data-store-only="">Tiện ích hằng ngày trong một ứng dụng: giá vàng, tỷ giá, lãi suất, ngày tốt, Tarot, ghi chú và quẻ sáng.</span>
+          </p>
+          <div className="h-hero__ctas h-fade">
+            {CTAS.map((c) => (
+              <AppLink key={c.label} q={c} onOpen={onOpen} onPrefetch={onPrefetch} testId={`home-cta-${c.tab || c.app}`}
+                className={c.primary ? "h-btn h-btn--solid" : "h-btn h-btn--ghost"}>
+                {c.label} {c.primary ? <ArrowDownRight className="size-4" aria-hidden="true" /> : null}
+              </AppLink>
+            ))}
+          </div>
+        </div>
+      </div>
 
-// 4 tien ich chinh (the lon) + phan con lai o "Tiện ích khác". Task 52: them Tarot (truoc day chi nam chung
-// "Tử vi · Tarot" va mo tab Tu vi -> khong co loi vao Tarot nao tren Sanh); AI Viết + Giá vàng da co nut o hero.
-const TOP = [
-  { app: "huyenhoc", tab: "quesang", label: "Quẻ sáng", note: "Lá Tarot và tóm tắt ngày tốt – xấu mỗi sáng", icon: BookHeart },
-  { app: "tienich", tab: "vang", label: "Giá vàng", note: "SJC, nhẫn trơn, vàng thế giới – ghi rõ nguồn và giờ", icon: Coins },
-  { app: "huyenhoc", tab: "ngaytot", label: "Ngày tốt", note: "Lịch vạn sự, giờ hoàng đạo, chọn ngày theo việc", icon: CalendarDays },
-  { app: "huyenhoc", tab: "tarot", label: "Bói bài Tarot", note: "Rút bài 78 lá, giải nghĩa từng lá, lá bài hôm nay", icon: Sparkles },
-];
-const OTHER = [
-  { app: "aiwrite", label: "AI Viết", icon: PenLine },
-  { app: "notes", label: "Ghi chú", icon: NotebookPen },
-  { app: "social", label: "TikTok · IG", icon: AtSign },
-  { app: "cinema", label: "Rạp phim", icon: Clapperboard },
-  { app: "tienich", tab: "tygia", label: "Tỷ giá", icon: Coins },
-  { app: "huyenhoc", tab: "tuvi", label: "Tử vi", icon: MoonStar },
-];
+      <a href="#loi-sam" className="h-scroll h-mono h-fade" aria-label="Cuộn xuống chương đầu">
+        <span>Cuộn</span><span aria-hidden="true" className="h-scroll__line"><span /></span>
+      </a>
+    </section>
+  );
+}
+
+/** Dai chu chay lon 2 hang nguoc chieu (nghieng nhe). Trang tri: noi dung da co o menu / the. */
+function Marquee() {
+  const row = (items, k) => [0, 1, 2, 3].flatMap((r) => items.map((t, i) => (
+    <span key={`${k}-${r}-${i}`} className="h-mq__item">{t}<span className="h-mq__sep">✦</span></span>
+  )));
+  return (
+    <section aria-hidden="true" data-marquee="" className="h-mq">
+      <div className="h-mq__band">
+        <div className="h-mq__row h-mq__row--a"><div className="h-mq__track">{row(MARQUEE[0], "a")}</div></div>
+        <div className="h-mq__row h-mq__row--b"><div className="h-mq__track">{row(MARQUEE[1], "b")}</div></div>
+      </div>
+    </section>
+  );
+}
 
 const WHY = [
   { title: "Miễn phí, không cần cài đặt", text: "Mở trình duyệt là dùng được trên điện thoại lẫn máy tính. Mọi tiện ích đều miễn phí." },
@@ -83,157 +101,287 @@ const WHY = [
   { title: "Số liệu ghi rõ nguồn", text: "Giá vàng, tỷ giá luôn kèm nguồn và giờ cập nhật; khi nguồn lỗi, trang báo rõ thay vì tự đưa ra con số." },
 ];
 
-const GUIDE_LINKS = [
-  { href: "/que-sang", label: "Quẻ sáng" },
-  { href: "/ngay-tot", label: "Ngày tốt" },
-  { href: "/tarot", label: "Tarot" },
-  { href: "/ai-viet", label: "AI Viết" },
-  { href: "/ghi-chu", label: "Ghi chú" },
-  { href: "/gia-vang", label: "Giá vàng" },
-  { href: "/cinema", label: "Rạp phim" },
-];
-
-const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
-
-/** Hero: web dung de lam gi + 3 nut chinh. Render tu server (khong CLS, khong cho JS). */
-function Hero({ onOpen, onPrefetch }) {
+/** Loi sam hom nay: chu lon sang dan tung tu theo cuon (scrub) - testid giu cho kiem tra deploy (daily-quote-text). */
+function Quote({ initialQuote }) {
+  const data = useDailyQuote(initialQuote);
+  const ref = useRef(null);
+  // Chi so tu cho hieu ung scrub (quote tai tu client -> dat lai khi doi) - qua CSSOM
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const words = el.querySelectorAll(".rv-w");
+    el.style.setProperty("--n", String(words.length || 1));
+    words.forEach((w, i) => w.style.setProperty("--i", String(i)));
+  }, [data]);
   return (
-    <section aria-labelledby="hero-h" data-testid="home-hero" className="flex w-full max-w-md flex-col items-center gap-4 motion-safe:animate-icon-in [animation-delay:80ms] xl:items-start">
-      <h1 id="hero-h" className="font-heading text-4xl font-semibold leading-tight text-stone-50 [text-shadow:0_1px_10px_var(--text-halo)] sm:text-5xl">
-        {/* Ban cua hang (app Diejj134): ten + mo ta chi gom tien ich co trong app (xem lib/store-channel.js) */}
-        <span data-store-hide="">Website của Trọng Đại<span className="sr-only"> · Mọi tiện ích trong một trang</span></span>
-        <span data-store-only="">Diejj134</span>
-      </h1>
-      <p className="text-base leading-relaxed text-stone-200 [text-shadow:0_1px_6px_var(--text-halo)]">
-        <span data-store-hide="">Mọi tiện ích cần dùng mỗi ngày trong một trang: xem ngày, giá vàng, AI viết, ghi chú, rạp phim và quẻ sáng.</span>
-        <span data-store-only="">Tiện ích hằng ngày trong một ứng dụng: giá vàng, tỷ giá, lãi suất, ngày tốt, Tarot, ghi chú và quẻ sáng.</span>
-      </p>
-      <div className="flex w-full flex-col gap-2 min-[400px]:flex-row min-[400px]:flex-wrap min-[400px]:justify-center xl:justify-start">
-        {CTAS.map((c) => (
-          <AppLink key={c.label} q={c} onOpen={onOpen} onPrefetch={onPrefetch} testId={`home-cta-${c.tab || c.app}`}
-            className={buttonClass({ variant: c.primary ? "primary" : "secondary", className: "justify-center" })}>
-            <c.icon className="size-4" aria-hidden="true" /> {c.label}
-          </AppLink>
-        ))}
-      </div>
-    </section>
+    <figure data-testid="daily-quote" data-store-hide="" className="h-quote">
+      {data ? (
+        <>
+          <blockquote ref={ref} data-scrub="" data-testid="daily-quote-text" className="h-quote__text">
+            <span aria-hidden="true" className="h-quote__mark">“</span><Words text={data.quote} />
+          </blockquote>
+          <figcaption className="h-mono mt-6 flex items-center gap-3 text-white/60">
+            <span aria-hidden="true" className="h-px w-10 bg-white/40" />
+            <span data-testid="daily-quote-author">{data.author}</span>
+          </figcaption>
+        </>
+      ) : (
+        <span role="status" className="block space-y-3">
+          <span className="sr-only">Đang tải lời sấm hôm nay…</span>
+          <span className="block h-10 w-11/12 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+          <span className="block h-10 w-8/12 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+        </span>
+      )}
+    </figure>
   );
 }
 
-/** 4 the tien ich chinh + "Tiện ích khác" + lien ket trang huong dan. */
-function QuickCard({ onOpen, onPrefetch }) {
+function Intro({ initialQuote, story, appCount }) {
+  const stats = [
+    { v: appCount, label: "ứng dụng mở ngay trên Sảnh" },
+    { v: 78, label: "lá Tarot Rider–Waite có giải nghĩa" },
+    ...(story?.spreads ? [{ v: story.spreads, label: "kiểu trải bài, từ 1 lá tới Celtic Cross" }] : []),
+    { v: 0, unit: "đ", label: "phí sử dụng – mọi tiện ích miễn phí" },
+  ];
   return (
-    <section aria-labelledby="quick-h" data-testid="home-quick"
-      className="lg lg-2 w-full max-w-md rounded-[var(--glass-radius-lg)] p-4 text-left motion-safe:animate-icon-in [animation-delay:120ms]">
-      <h2 id="quick-h" className="font-medium text-stone-100">Tiện ích chính</h2>
-      <ul className="mt-3 grid grid-cols-1 gap-2">
-        {TOP.map((q) => (
-          <li key={q.label}>
-            <AppLink q={q} onOpen={onOpen} onPrefetch={onPrefetch} testId={`home-quick-${q.tab || q.app}`}
-              className={`flex min-h-14 w-full items-center gap-3 rounded-control border border-white/10 bg-white/[0.04] px-3 py-2.5 text-stone-200 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white ${FOCUS}`}>
-              <q.icon className="size-6 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-stone-100">{q.label}</span>
-                <span className="block text-xs leading-snug text-stone-400">{q.note}</span>
+    <section id="loi-sam" data-ec="intro" aria-labelledby="intro-h" className="h-sec">
+      <div className="h-wrap">
+        <Kicker n="01">Lời sấm hôm nay</Kicker>
+        <h2 id="intro-h" data-rv="words" className="h-h2 mt-6 max-w-5xl"><Words text="Một trang, đủ việc của một ngày" /></h2>
+        <div className="mt-10 md:mt-14">
+          <Quote initialQuote={initialQuote} />
+          <p data-store-only="" className="h-lead">Mở cửa sổ, xem xong, đóng lại. Không cài, không bắt buộc tài khoản.</p>
+        </div>
+
+        <ul className="mt-14 grid grid-cols-2 gap-3 md:mt-20 md:grid-cols-4 md:gap-4">
+          {stats.map((s, i) => (
+            <li key={s.label} data-rv="" className={`h-glass h-stat h-d${i}`}>
+              <span className="h-stat__v"><CountUp value={s.v} />{s.unit || ""}</span>
+              <span className="h-stat__l">{s.label}</span>
+            </li>
+          ))}
+        </ul>
+
+        <ul data-testid="home-why" aria-label="Vì sao nên dùng?" className="mt-12 grid gap-6 border-t border-white/15 pt-8 md:grid-cols-3 md:gap-10">
+          {WHY.map((w, i) => (
+            <li key={w.title} data-rv="" className={`flex gap-3 h-d${i}`}>
+              <Check className="mt-1 size-4 shrink-0 text-white" aria-hidden="true" />
+              <span>
+                <span className="block font-semibold text-white">{w.title}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-white/65">{w.text}</span>
               </span>
-            </AppLink>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium text-stone-200">Tiện ích khác</h3>
-        <Link href="/gioi-thieu" prefetch={false} aria-label="Xem tất cả tiện ích"
-          className={`inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-stone-300 transition hover:text-white ${FOCUS}`}>
-          Tất cả <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="mt-1 grid grid-cols-3 gap-2 min-[400px]:grid-cols-5">
-        {OTHER.map((q) => (
-          <li key={q.label}>
-            <AppLink q={q} onOpen={onOpen} onPrefetch={onPrefetch} testId={`home-other-${q.tab || q.app}`}
-              className={`flex min-h-16 w-full flex-col items-center justify-center gap-1.5 rounded-control border border-white/10 bg-white/[0.04] px-1.5 py-2 text-center text-xs leading-tight text-stone-200 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white ${FOCUS}`}>
-              <q.icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
-              {q.label}
-            </AppLink>
-          </li>
-        ))}
-      </ul>
-
-      <nav aria-label="Hướng dẫn tiện ích" className="mt-3 flex flex-wrap items-center gap-x-1 text-xs text-stone-400">
-        <span className="pr-1">Hướng dẫn:</span>
-        {GUIDE_LINKS.map((l) => (
-          <Link key={l.href} href={l.href} prefetch={false} className={`inline-flex min-h-9 items-center rounded px-1.5 underline-offset-4 hover:text-white hover:underline ${FOCUS}`}>{l.label}</Link>
-        ))}
-      </nav>
     </section>
   );
 }
 
-/** "Vì sao nên dùng?" - 3 diem dung su that (khong so lieu nguoi dung / danh gia). */
-function WhyUse() {
+function DesktopIcon({ label, icon: Icon, onClick, onPrefetch, testId }) {
   return (
-    <section aria-labelledby="why-h" data-testid="home-why" className="w-full max-w-md text-left motion-safe:animate-icon-in [animation-delay:160ms]">
-      <h2 id="why-h" className="font-heading text-2xl font-semibold text-stone-100 [text-shadow:0_1px_6px_var(--text-halo)]">Vì sao nên dùng?</h2>
-      <ul className="mt-3 space-y-2">
-        {WHY.map((w) => (
-          <li key={w.title} className="flex gap-3 rounded-control border border-white/10 bg-black/40 px-3 py-2.5">
-            <Check className="mt-0.5 size-4 shrink-0 text-accent-300" aria-hidden="true" />
-            <span>
-              <span className="block text-sm font-medium text-stone-100">{w.title}</span>
-              <span className="block text-sm leading-relaxed text-stone-300">{w.text}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+    <button type="button" onClick={onClick} onPointerEnter={onPrefetch} onFocus={onPrefetch} data-testid={testId}
+      className="h-app group">
+      <span className="h-app__tile"><Icon className="size-6" strokeWidth={1.4} aria-hidden="true" /></span>
+      <span className="h-app__label">{label}</span>
+    </button>
+  );
+}
+
+/** 02 Bo tien ich: 4 nhom (the kinh 2x2, so mono + nhan vien) + moi ung dung (icon) + trang huong dan. */
+function Groups({ onOpen, onPrefetch, icons }) {
+  const pill = "h-tag";
+  return (
+    <section id="bo-tien-ich" data-ec="groups" aria-labelledby="groups-h" className="h-sec">
+      <div className="h-wrap">
+        <Kicker n="02">Bộ tiện ích</Kicker>
+        <h2 id="groups-h" data-rv="words" className="h-h2 mt-6 max-w-4xl"><Words text="Bốn ngăn kéo, mở là dùng" /></h2>
+        <ul className="mt-10 grid gap-4 md:mt-14 md:grid-cols-2">
+          {GROUPS.map((g, i) => (
+            <li key={g.title} data-rv="" className={`h-glass h-group h-d${i % 2}`} {...storeAttr(g)}>
+              <div className="flex items-start justify-between gap-4">
+                <span className="h-mono text-white/50">{String(i + 1).padStart(2, "0")}</span>
+                <span aria-hidden="true" className="h-group__dot" />
+              </div>
+              <h3 className="h-group__title">{g.title}</h3>
+              <p className="mt-2 text-sm text-white/65">{g.text}</p>
+              <ul className="mt-5 flex flex-wrap gap-2">
+                {g.items.map((it) => (
+                  <li key={it.label} {...storeAttr(it)}>
+                    {it.href ? (
+                      <Link href={it.href} prefetch={false} className={pill}>{it.label}</Link>
+                    ) : (
+                      <AppLink q={it} onOpen={onOpen} onPrefetch={onPrefetch} className={pill}>{it.label}</AppLink>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-14 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
+          <div data-rv="">
+            <h3 className="h-mono text-white/60">Mọi ứng dụng</h3>
+            <p className="mt-2 text-sm leading-relaxed text-white/65">Mỗi ứng dụng mở thành một cửa sổ ngay trên Sảnh – thu nhỏ xuống Dock, mở lại khi cần. Bấm <kbd className="rounded border border-white/25 px-1 font-mono text-xs">Ctrl K</kbd> để tìm nhanh.</p>
+            <nav aria-label="Hướng dẫn tiện ích" className="mt-4 flex flex-wrap items-center gap-x-1 text-sm text-white/60">
+              <span className="pr-1">Hướng dẫn:</span>
+              {GUIDE_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} prefetch={false} className="h-link">{l.label}</Link>
+              ))}
+            </nav>
+          </div>
+          <nav aria-label="Ứng dụng" data-testid="desktop-icons" data-rv="" className="grid grid-cols-3 gap-2 min-[420px]:grid-cols-4 sm:grid-cols-5 lg:grid-cols-6">
+            {icons.map((it) => (
+              <DesktopIcon key={it.id} label={it.label} icon={it.icon} onClick={it.onClick} onPrefetch={it.onPrefetch} testId={`desktop-icon-${it.id}`} />
+            ))}
+          </nav>
+        </div>
+      </div>
     </section>
   );
 }
 
-export default function HomeScreen({ initialQuote = null, dealsMeta = null, story = null }) {
-  const { openApp, prefetchApp } = useDesktop();
+function Art({ kind }) {
+  if (kind === "gold") {
+    return (
+      <span aria-hidden="true" className="h-art-gold">
+        {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} />)}
+      </span>
+    );
+  }
+  if (kind === "day") {
+    return (
+      <span aria-hidden="true" className="h-art-day">
+        {Array.from({ length: 28 }, (_, i) => <span key={i} className={i === 17 ? "is-on" : ""} />)}
+      </span>
+    );
+  }
+  if (kind === "deck") {
+    return (
+      <span aria-hidden="true" className="h-art-deck">
+        {[0, 1, 2, 3, 4].map((i) => <span key={i} />)}
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden="true" className="h-art-card">
+      <span><span className="h-art-card__sun" /></span>
+    </span>
+  );
+}
+
+/** 04 Dung ngay: 4 tien ich chinh = the lon xep chong (sticky), the truoc lun + toi khi the sau phu len. */
+function Stack({ onOpen, onPrefetch }) {
+  return (
+    <section id="tien-ich" data-ec="stack" aria-labelledby="quick-h" data-testid="home-quick" className="h-sec">
+      <div className="h-wrap">
+        <Kicker n="04">Dùng ngay</Kicker>
+        <h2 id="quick-h" data-rv="words" className="h-h2 mt-6 max-w-4xl"><Words text="Tiện ích chính" /></h2>
+        <ol className="h-stack mt-10 md:mt-14">
+          {TOP.map((q, i) => (
+            <li key={q.label} data-card="" data-si={i} className="h-stack__item">
+              <article className="h-card">
+                <div className="h-card__body">
+                  <p className="h-mono flex flex-wrap items-center gap-x-3 gap-y-1 text-white/55">
+                    <span className="whitespace-nowrap text-white">{String(i + 1).padStart(2, "0")} / {String(TOP.length).padStart(2, "0")}</span>
+                    <span aria-hidden="true" className="hidden h-px w-8 bg-white/30 sm:block" />
+                    {q.kicker}
+                  </p>
+                  <h3 className="h-card__title">{q.label}</h3>
+                  <p className="mt-3 max-w-md text-sm leading-relaxed text-white/70 md:text-base">{q.note}</p>
+                  <ul className="mt-4 flex flex-wrap gap-2" aria-label="Có gì">
+                    {q.tags.map((t) => <li key={t} className="h-tag h-tag--static">{t}</li>)}
+                  </ul>
+                  <AppLink q={q} onOpen={onOpen} onPrefetch={onPrefetch} testId={`home-quick-${q.tab || q.app}`} className="h-btn h-btn--solid mt-6 self-start">
+                    {q.cta} <ArrowUpRight className="size-4" aria-hidden="true" />
+                  </AppLink>
+                </div>
+                <div className="h-card__art"><Art kind={q.art} /></div>
+              </article>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+/** 05 Bat dau: tieu de khong lo + lien ket lon dac / vien + ban tin sang + chan trang. */
+function Final({ onOpen, onPrefetch }) {
+  return (
+    <section id="bat-dau" data-ec="final" aria-labelledby="final-h" className="h-sec h-final">
+      <div className="h-wrap">
+        <Kicker n="05">Bắt đầu</Kicker>
+        <h2 id="final-h" data-rv="words" className="h-final__h"><Words text="Mở Sảnh," /><br /><Words text="bắt đầu ngày." /></h2>
+        <div className="mt-8 flex flex-col gap-1 md:mt-12">
+          <AppLink q={{ app: "huyenhoc", tab: "quesang" }} onOpen={onOpen} onPrefetch={onPrefetch} testId="home-final-quesang" className="h-big group">
+            <span>Quẻ sáng</span><ArrowUpRight className="h-big__arrow" aria-hidden="true" />
+          </AppLink>
+          <AppLink q={{ app: "tienich", tab: "vang" }} onOpen={onOpen} onPrefetch={onPrefetch} testId="home-final-vang" className="h-big h-big--outline group">
+            <span>Giá vàng</span><ArrowUpRight className="h-big__arrow" aria-hidden="true" />
+          </AppLink>
+        </div>
+        <div className="mt-14 md:mt-20">
+          <StoryFinal />
+        </div>
+
+        <footer className="h-foot">
+          <nav aria-label="Thông tin" className="flex flex-wrap gap-x-1">
+            {FOOTER.map((l) => (
+              <Link key={l.href} href={l.href} prefetch={false} className="h-link">{l.label}</Link>
+            ))}
+          </nav>
+          <p className="mt-2 px-2 text-xs leading-relaxed text-white/50">{BETA_NOTE} {REFERENCE_NOTE}</p>
+          <div className="h-mono mt-6 flex flex-wrap items-center justify-between gap-3 px-2 text-white/45">
+            <span><span data-store-hide="">© Trọng Đại</span><span data-store-only="">© Diejj134</span> · <LiveTime /></span>
+            <a href="#dau-trang" className="h-link">Lên đầu trang ↑</a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  );
+}
+
+export default function HomeScreen({ initialQuote = null, dealsMeta = null, story = null, loader = false }) {
+  const { openApp, prefetchApp, openPalette } = useDesktop();
   const router = useRouter();
   const dealsHidden = useDealsHidden(dealsMeta);
   const store = useStoreMode();
+  const ref = useRef(null);
+  useHomeFx(ref);
 
+  // Loader chi o lan dau trong 30 phut (server doc cookie nay)
+  useEffect(() => {
+    document.cookie = `${SEEN_COOKIE}=1; Max-Age=1800; Path=/; SameSite=Lax`;
+  }, []);
+
+  const apps = APPS.filter((a) => !(a.id === "deals" && dealsHidden) && !(store && isStoreHiddenApp(a.id)));
   const icons = [
-    ...APPS.filter((a) => !(a.id === "deals" && dealsHidden) && !(store && isStoreHiddenApp(a.id))).map((a) => ({ id: a.id, label: a.title, icon: a.icon, tint: a.tint, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
-    ...(store ? [] : [{ id: "arcade", label: "Trạm Game", icon: Gamepad2, tint: "text-accent-300", onClick: () => router.push("/arcade"), onPrefetch: () => router.prefetch("/arcade") }]),
+    ...apps.map((a) => ({ id: a.id, label: a.title, icon: a.icon, onClick: () => openApp(a.id), onPrefetch: () => prefetchApp?.(a.id) })),
+    ...(store ? [] : [{ id: "arcade", label: "Trạm Game", icon: Gamepad2, onClick: () => router.push("/arcade"), onPrefetch: () => router.prefetch("/arcade") }]),
   ];
 
   const open = (q) => openApp(q.app, q.tab ? { tab: q.tab } : undefined);
   const prefetch = (id) => prefetchApp?.(id);
 
   return (
-    <main id="noi-dung" tabIndex={-1} className="outline-none relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-10 px-4 pb-[calc(var(--dock-safe)+2.5rem)] pt-14 min-[360px]:px-5 sm:px-10 sm:pt-20 xl:flex-row xl:items-start xl:justify-between xl:gap-16">
-      <div className="flex flex-col items-center gap-8 text-center xl:items-start xl:text-left">
-        <section aria-label="Đồng hồ và lời sấm hôm nay" className="flex flex-col items-center gap-8 xl:items-start">
-          <Clock />
-          <DailyQuote initialQuote={initialQuote} />
-        </section>
-        <Hero onOpen={open} onPrefetch={prefetch} />
-        <QuickCard onOpen={open} onPrefetch={prefetch} />
-        <HomeStory story={story} onOpen={open} onPrefetch={prefetch} />
-        <WhyUse />
+    <main ref={ref} id="noi-dung" tabIndex={-1} data-home-root="" {...(loader ? { "data-loader": "" } : {})}
+      className="home outline-none pb-[calc(var(--dock-safe)+1rem)]">
+      <Backdrop />
+      <Eclipse />
+      {loader && <Loader />}
+      <HomeHeader onOpen={open} onPrefetch={prefetch} onPalette={openPalette} />
+      <Cursor />
+      <span aria-hidden="true" className="h-prog"><span /></span>
 
-        {/* Lien ket phap ly / ho tro + ghi chu thu nghiem: luon thay duoc tu sanh (nam tren Dock nho padding-bottom = --dock-safe cua main) */}
-        <footer className="w-full max-w-md text-xs text-stone-400">
-          <nav aria-label="Thông tin" className="flex flex-wrap justify-center gap-x-1 xl:justify-start">
-            {FOOTER.map((l) => (
-              <Link key={l.href} href={l.href} prefetch={false} className="inline-flex min-h-11 items-center px-2 text-stone-400 [text-shadow:0_1px_6px_var(--text-halo)] hover:text-accent-100 hover:underline">{l.label}</Link>
-            ))}
-          </nav>
-          <p className="mt-1 px-2 leading-relaxed text-stone-400 [text-shadow:0_1px_6px_var(--text-halo)]">{BETA_NOTE} {REFERENCE_NOTE}</p>
-        </footer>
-      </div>
-
-      <nav aria-label="Ứng dụng" data-testid="desktop-icons"
-        className="grid w-full max-w-[20rem] grid-cols-2 justify-items-center gap-x-1 gap-y-4 self-center min-[280px]:grid-cols-3 sm:max-w-[26rem] sm:grid-cols-4 sm:gap-x-3 md:max-w-[33rem] md:grid-cols-5 lg:max-w-[40rem] lg:grid-cols-6 xl:self-start"
-      >
-        {icons.map((it, i) => (
-          <DesktopIcon key={it.id} index={i} label={it.label} icon={it.icon} tint={it.tint} onClick={it.onClick} onPrefetch={it.onPrefetch} testId={`desktop-icon-${it.id}`} />
-        ))}
-      </nav>
+      <Hero onOpen={open} onPrefetch={prefetch} />
+      <Marquee />
+      <Intro initialQuote={initialQuote} story={story} appCount={icons.length} />
+      <Groups onOpen={open} onPrefetch={prefetch} icons={icons} />
+      <HomeStory story={story} onOpen={open} onPrefetch={prefetch} />
+      <Stack onOpen={open} onPrefetch={prefetch} />
+      <Final onOpen={open} onPrefetch={prefetch} />
     </main>
   );
 }
