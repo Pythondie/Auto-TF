@@ -29,7 +29,7 @@ const PAGES = [
   { path: "/ty-gia", cta: '[data-testid="tool-open"]', win: "tienich", sync: true },
   { path: "/ngay-tot", cta: '[data-testid="guide-open"]', win: "huyenhoc" },
   { path: "/que-sang", cta: '[data-testid="guide-open"]', win: "huyenhoc" },
-  { path: "/tarot", cta: '[data-testid="tarot-open"], a[href="#rut-bai"]', win: null },
+  { path: "/tarot", cta: '[data-testid="tarot-open"]', win: "huyenhoc" },
   { path: "/ai-viet", cta: '[data-testid="guide-open"]', win: "aiwrite" },
   { path: "/ghi-chu", cta: '[data-testid="guide-open"]', win: "notes" },
 ];

@@ -2,7 +2,7 @@
 
 // Khoi giao dien dung chung cho cac muc Huyen hoc (Tu vi, Ngay tot, Hop tuoi, Giai mong, Nhat ky...)
 // + hook goi AI theo loai (luot rieng tung loai qua /api/tarot { kind }).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserCheck, Loader2, RotateCcw, WandSparkles } from "lucide-react";
 import { profile as buildProfile } from "@/lib/tuvi";
 import { useStoredState } from "../_lib/storage";
@@ -14,8 +14,25 @@ export const INPUT = "h-9 rounded-xl border border-white/[0.08] bg-black/30 px-3
 export const TEXTAREA = "min-h-[96px] w-full resize-y rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm leading-relaxed text-stone-100 placeholder:text-stone-600 focus:border-accent-400/50 focus:outline-none";
 
 export function Segmented({ value, onChange, options, label, className = "" }) {
+  // Thanh muc cuon ngang (Huyen hoc 9 muc, 360px chi thay ~4): muc dang chon luon nam trong khung nhin (Task 57 - mo
+  // /?app=huyenhoc&tab=quesang truoc day muc "Quẻ sáng" o ngoai mep phai, nguoi dung khong biet dang o muc nao).
+  // Chi cuon CHINH thanh nay (scrollLeft), khong cuon trang; lan dau: ngay lap tuc, sau do: muot (tru giam chuyen dong).
+  const boxRef = useRef(null);
+  const firstRef = useRef(true);
+  useEffect(() => {
+    const box = boxRef.current;
+    const el = box?.querySelector('[aria-checked="true"]');
+    const first = firstRef.current;
+    firstRef.current = false;
+    if (!box || !el || box.scrollWidth <= box.clientWidth + 1) return;
+    const left = el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft; // khong phu thuoc offsetParent
+    const right = left + el.offsetWidth;
+    if (left >= box.scrollLeft && right <= box.scrollLeft + box.clientWidth) return;
+    const smooth = !first && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ left: Math.max(0, left - (box.clientWidth - el.offsetWidth) / 2), behavior: smooth ? "smooth" : "auto" });
+  }, [value]);
   return (
-    <div role="radiogroup" aria-label={label} className={`lg-seg inline-flex max-w-full overflow-x-auto rounded-full border border-white/[0.07] bg-black/30 p-0.5 [scrollbar-width:none] ${className}`}>
+    <div ref={boxRef} role="radiogroup" aria-label={label} className={`lg-seg inline-flex max-w-full overflow-x-auto rounded-full border border-white/[0.07] bg-black/30 p-0.5 [scrollbar-width:none] ${className}`}>
       <GlassThumb />
       {options.map((o) => (
         <button

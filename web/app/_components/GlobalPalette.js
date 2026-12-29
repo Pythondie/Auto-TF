@@ -30,6 +30,7 @@ export default function GlobalPalette() {
   useEffect(() => {
     if (onDesktop) return undefined;
     function onKey(e) {
+      if (e.defaultPrevented) return; // trang boc <Desktop> da mo bang lenh cua no (Desktop nghe tren document, chay truoc)
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
         setWanted(true);

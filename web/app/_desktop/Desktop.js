@@ -9,7 +9,7 @@ import { DesktopContext } from "./DesktopContext";
 import { onboardingLayer, paletteLayer, prefetchApp, warmUp, windowLayer } from "./layers";
 import WindowSwitcher from "./WindowSwitcher";
 import { isOnboarded } from "../_lib/onboarding";
-import { isStoreMode } from "../_lib/channel";
+import { isStoreMode, isTarotMode } from "../_lib/channel";
 import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
 import { enforceLimit, restoreWindows, windowLimit } from "@/lib/desktop-windows";
@@ -101,6 +101,8 @@ export default function Desktop({ children, dealsMeta = null }) {
   useEffect(() => {
     const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
     if (nav?.type === "back_forward") return;
+    // App "Tarot Ơi" (danh sach cho phep: chi /tarot) dung chung localStorage voi Chrome -> KHONG khoi phuc cua so cua web
+    if (isTarotMode()) return;
     const landing = !landingApp(window.location.pathname, new URLSearchParams(window.location.search));
     setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id)), { minimized: landing }));
   }, []);
@@ -265,7 +267,7 @@ export default function Desktop({ children, dealsMeta = null }) {
   useEffect(() => {
     const obs = new MutationObserver(() => {
       const w = wantMeta.current;
-      if (!w) return;
+      if (!w || isTarotMode()) return;
       if (document.title !== w.title) document.title = w.title;
       const d = document.querySelector('meta[name="description"]');
       if (d && d.getAttribute("content") !== w.desc) d.setAttribute("content", w.desc);
@@ -276,7 +278,9 @@ export default function Desktop({ children, dealsMeta = null }) {
   const fromPop = useRef(false);
   useEffect(() => {
     const b = base.current;
-    if (!mounted || !b) return;
+    // App "Tarot Ơi": StoreGuard giu tieu de = ten app (thanh tieu de PWA) -> Desktop KHONG dong bo tieu de / URL, neu khong
+    // 2 MutationObserver ghi de nhau vo han (treo trang); giu nguyen ?ch=tarot tren URL
+    if (!mounted || !b || isTarotMode()) return;
     const prev = prevTop.current;
     prevTop.current = { app: top?.app || null, visible, first: false };
     const want = topKey || b.path;
@@ -348,17 +352,19 @@ export default function Desktop({ children, dealsMeta = null }) {
   const openPalette = useCallback(() => { setPaletteWanted(true); setPaletteOpen(true); }, []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
-  // Phim tat toan cuc: Ctrl/⌘ + K
+  // Phim tat toan cuc: Ctrl/⌘ + K. Nghe tren document (chay TRUOC window) + preventDefault -> GlobalPalette (layout, nghe
+  // tren window) bo qua: trang con boc Desktop (/gia-vang, /tarot...) truoc day mo 2 bang lenh chong nhau (Task 57).
+  // App Tarot: khong mo bang lenh cua Sanh (mo duoc moi cua so) -> de GlobalPalette xu ly nhu truoc khi /tarot boc Desktop.
   useEffect(() => {
     function onKey(e) {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K") && !isTarotMode()) {
         e.preventDefault();
         setPaletteWanted(true);
         setPaletteOpen((o) => !o);
       }
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   const ctx = useMemo(() => ({

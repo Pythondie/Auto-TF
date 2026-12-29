@@ -18,7 +18,7 @@ export const OG_IMAGE = { url: "/icons/og-1200x630.jpg", width: 1200, height: 63
 
 /** Metadata chuan cho 1 trang con: tieu de ngan (template them " · Website của Trọng Đại"), canonical, OG/Twitter. */
 // Tien ich co anh chia se rieng 1200x630 (route /og/<tien-ich>, lib/seo/utility-og.tsx)
-export const UTILITY_OG_PATHS = Object.freeze(["/gia-vang", "/ngay-tot", "/que-sang", "/tarot", "/ai-viet"]);
+export const UTILITY_OG_PATHS = Object.freeze(["/gia-vang", "/ngay-tot", "/que-sang", "/tarot", "/ai-viet", "/ty-gia", "/tu-vi", "/ghi-chu"]);
 
 export function pageMeta({ title, description, path, index = true, dash = false }) {
   // dash: tieu de day du "<Tên> - Website của Trọng Đại" (trang huong dan tien ich) thay cho template " · "
