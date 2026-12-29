@@ -133,7 +133,7 @@ function Menu({ open, onClose, onOpen, onPrefetch, onPalette, origin }) {
                 ))}
                 <li>
                   <button type="button" onClick={() => { onClose(); onPalette?.(); }} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-black px-4 font-medium text-white transition hover:bg-black/80 ${FOCUS_DARK}`}>
-                    <Command className="size-4" aria-hidden="true" /> Tìm nhanh · Ctrl K
+                    <Command className="size-4" aria-hidden="true" /> Tìm nhanh<span className="pointer-coarse:hidden"> · Ctrl K</span>
                   </button>
                 </li>
               </ul>

@@ -34,14 +34,17 @@ const SCENARIOS = [
   { id: "nojs-1366", vp: DESKTOP, nojs: true },
 ].filter((s) => !ONLY || s.id.includes(ONLY));
 
-async function launch() {
+// Chrome headless bao (pointer: none) -> kich ban desktop dung trinh duyet rieng gia lap chuot that de kiem con tro
+const FINE_POINTER = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
+async function launch(fine = false) {
   // CI: puppeteer-core cai tam canh script (khong vao package.json); sandbox local: thu muc DEPS (mac dinh /tmp/h)
   const extra = { paths: [process.cwd(), process.env.SMOKE_DEPS || "/tmp/h"] };
   const load = (name) => require(require.resolve(name, extra));
   const puppeteer = load("puppeteer-core");
-  if (process.env.CHROME) return puppeteer.launch({ executablePath: process.env.CHROME, headless: true, args: ["--no-sandbox", "--hide-scrollbars"] });
+  const more = fine ? [FINE_POINTER] : [];
+  if (process.env.CHROME) return puppeteer.launch({ executablePath: process.env.CHROME, headless: true, args: ["--no-sandbox", "--hide-scrollbars", ...more] });
   const chromium = load("@sparticuz/chromium").default;
-  return puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+  return puppeteer.launch({ args: [...chromium.args, ...more], executablePath: await chromium.executablePath(), headless: true });
 }
 
 /** Vuot that bang su kien touch (CDP) - di cham de it quan tinh -> buoc cuon on dinh. */
@@ -260,10 +263,28 @@ async function runScenario(browser, S) {
       cursor = await page.evaluate(() => {
         const c = document.querySelector(".h-cursor");
         const ring = document.querySelector(".h-cursor__ring");
-        // Chrome headless bao (pointer: none) -> con tro tuy bien dung la khong bat; chi kiem khi co chuot that
+        // Khong gia lap duoc chuot that (pointer: none) -> con tro tuy bien dung la khong bat
         if (!matchMedia("(pointer: fine)").matches) return { skip: "pointer: none", pe: ring ? getComputedStyle(ring).pointerEvents : null };
-        return { shown: c ? getComputedStyle(c).display !== "none" : false, pe: ring ? getComputedStyle(ring).pointerEvents : null };
+        const r = ring?.getBoundingClientRect();
+        return { shown: c ? getComputedStyle(c).display !== "none" : false, pe: ring ? getComputedStyle(ring).pointerEvents : null,
+          near: r ? Math.round(Math.hypot(r.x + r.width / 2 - 420, r.y + r.height / 2 - 360)) : null };
       });
+      // Tro vao 1 CTA: vong phong to, CTA van nhan click (con tro khong chan bam)
+      if (cursor.shown) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await sleep(500);
+        const box = await (await page.$('[data-testid="home-cta-quesang"]'))?.boundingBox();
+        if (box) {
+          const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+          await page.mouse.move(cx, cy, { steps: 8 });
+          await sleep(700);
+          Object.assign(cursor, await page.evaluate((x, y) => {
+            const ring = document.querySelector(".h-cursor__ring");
+            const cta = document.querySelector('[data-testid="home-cta-quesang"]');
+            return { hotScale: Math.round((ring.getBoundingClientRect().width / ring.offsetWidth) * 100) / 100, ctaHit: cta.contains(document.elementFromPoint(x, y)) };
+          }, cx, cy));
+        }
+      }
     }
     // Chon 1 muc trong menu -> mo dung cua so tien ich
     if (S.touch) await page.tap('[data-testid="home-menu-open"]'); else await page.click('[data-testid="home-menu-open"]');
@@ -325,18 +346,19 @@ async function runScenario(browser, S) {
     if (!menu.closedOk) issues.push("Esc khong dong menu / khong tra focus / con khoa cuon");
   }
   if (pause && (pause.fx || pause.motion !== "paused" || pause.hidden || pause.back !== "on")) issues.push(`nut Dung hieu ung sai ${JSON.stringify(pause)}`);
-  if (cursor && ((!cursor.skip && !cursor.shown) || cursor.pe !== "none")) issues.push(`con tro tuy bien sai ${JSON.stringify(cursor)}`);
+  if (cursor && ((!cursor.skip && (!cursor.shown || cursor.near > 24 || !(cursor.hotScale > 1.3) || !cursor.ctaHit)) || cursor.pe !== "none")) issues.push(`con tro tuy bien sai ${JSON.stringify(cursor)}`);
   if (menuGo && (!menuGo.win || !menuGo.menuClosed || menuGo.lock)) issues.push(`chon muc menu khong mo cua so ${JSON.stringify(menuGo)}`);
   result.issues = issues;
   return result;
 }
 
 const browser = await launch();
+const browserFine = SCENARIOS.some((S) => !S.touch) ? await launch(true) : null;
 let failed = 0;
 try {
   for (const S of SCENARIOS) {
     let r;
-    try { r = await runScenario(browser, S); } catch (e) { r = { id: S.id, issues: [`loi chay: ${String(e).slice(0, 200)}`] }; }
+    try { r = await runScenario(S.touch ? browser : browserFine, S); } catch (e) { r = { id: S.id, issues: [`loi chay: ${String(e).slice(0, 200)}`] }; }
     const line = JSON.stringify(r);
     console.log(line);
     if (r.issues.length) failed += 1;
@@ -347,6 +369,7 @@ try {
   }
 } finally {
   await browser.close();
+  await browserFine?.close();
 }
 console.log(failed ? `${failed}/${SCENARIOS.length} kich ban co van de` : `OK ${SCENARIOS.length}/${SCENARIOS.length} kich ban`);
 if (ASSERT && failed) process.exit(1);
