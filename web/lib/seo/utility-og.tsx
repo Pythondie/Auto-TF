@@ -1,4 +1,4 @@
-// Anh Open Graph 1200x630 rieng cho tung tien ich (Monetization buoc 5): nen xanh dem + trang, ten tien ich, 1 dong mo ta.
+// Anh Open Graph 1200x630 rieng cho tung tien ich (Monetization buoc 5; Task 57 them /ty-gia, /tu-vi, /ghi-chu): nen xanh dem + trang, ten tien ich, 1 dong mo ta.
 // Khong ve so lieu (gia vang / ty gia KHONG hard-code) - chi chu. Font mac dinh cua next/og (Geist) du dau tieng Viet.
 import { ImageResponse } from "next/og";
 import { SITE_NAME } from "@/lib/seo";
@@ -19,6 +19,10 @@ export const UTILITY_OG: Record<string, UtilityOg> = {
   "/que-sang": { kicker: "Mỗi sáng một quẻ", title: "Quẻ sáng hôm nay", line: "1 lá Tarot + can chi trong ngày + giờ tốt, nhận lúc 7:00", chips: ["Tarot", "Can chi", "Giờ tốt"] },
   "/tarot": { kicker: "78 lá · miễn phí", title: "Bói bài Tarot online", line: "Xào & rút bài, nhiều kiểu trải, ý nghĩa đầy đủ – chỉ để tham khảo", chips: ["1–10 lá", "Ý nghĩa xuôi / ngược", "Lịch sử rút"] },
   "/ai-viet": { kicker: "Trợ lý viết bằng AI", title: "AI Viết", line: "Caption, tóm tắt, dịch, viết lại – miễn phí 10 lượt mỗi ngày", chips: ["Caption", "Tóm tắt", "Dịch"] },
+  // Task 57: 3 trang con thieu anh rieng (truoc dung anh chung cua site). Chi chu - khong so lieu ty gia.
+  "/ty-gia": { kicker: "Tài chính hôm nay", title: "Tỷ giá ngoại tệ hôm nay", line: "USD, EUR, JPY, CNY, KRW… so với VND, kèm máy đổi tiền hai chiều", chips: ["Miễn phí", "Có nguồn + giờ", "Đổi tiền hai chiều"] },
+  "/tu-vi": { kicker: "Lịch âm · tử vi", title: "Tử vi theo ngày sinh", line: "Mệnh nạp âm, con giáp, tam hợp – tứ hành xung, kèm lịch âm hôm nay", chips: ["Mệnh nạp âm", "Cung phi", "Giờ hoàng đạo"] },
+  "/ghi-chu": { kicker: "Lưu trên máy bạn", title: "Ghi chú & Việc cần làm", line: "Đặt hạn, ưu tiên, ghim, tìm kiếm – không cần tài khoản", chips: ["Miễn phí", "Không cần đăng ký", "Dùng với Pomodoro"] },
 };
 
 export function utilityOgImage(path: string): ImageResponse {

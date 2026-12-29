@@ -67,7 +67,7 @@ const qg = await (await fetch(`${site}/quyen-gop`, { headers: { "user-agent": UA
 check(qg.includes("img.vietqr.io/image/") && (!dnj.accountNo || qg.includes(dnj.accountNo)), "/quyen-gop hien cung QR voi nut Ung ho");
 
 // 6) SEO buoc 5: anh chia se rieng tung tien ich + og:image tro dung
-for (const slug of ["gia-vang", "ngay-tot", "que-sang", "tarot", "ai-viet"]) {
+for (const slug of ["gia-vang", "ngay-tot", "que-sang", "tarot", "ai-viet", "ty-gia", "tu-vi", "ghi-chu"]) {
   const img = await fetch(`${site}/og/${slug}`, { headers: { "user-agent": UA } });
   check(img.ok && (img.headers.get("content-type") || "").startsWith("image/png"), `/og/${slug} la PNG (${img.status})`);
   const html = await (await fetch(`${site}/${slug}`, { headers: { "user-agent": UA } })).text();

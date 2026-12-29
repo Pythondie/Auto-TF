@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const PAGES = ["gia-vang", "ngay-tot", "que-sang", "tarot", "ai-viet"];
+const PAGES = ["gia-vang", "ngay-tot", "que-sang", "tarot", "ai-viet", "ty-gia", "tu-vi", "ghi-chu"];
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("moi tien ich co anh chia se rieng /og/<tien-ich> 1200x630, pageMeta tro toi anh do", async () => {
@@ -46,6 +46,6 @@ test("JSON-LD trang tien ich khai bao anh chia se rieng", async () => {
   const ld = toolPageLd({ siteUrl: "https://x.vn", siteName: "S", path: "/tarot", name: "Tarot", description: "d", appPath: "/tarot" });
   assert.equal(ld[0].image, "https://x.vn/og/tarot");
   assert.equal(ld[1].image, "https://x.vn/og/tarot");
-  const other = toolPageLd({ siteUrl: "https://x.vn", siteName: "S", path: "/tu-vi", name: "Tử vi", description: "d", appPath: "/tu-vi" });
+  const other = toolPageLd({ siteUrl: "https://x.vn", siteName: "S", path: "/an-danh", name: "Ẩn danh", description: "d", appPath: "/an-danh" });
   assert.equal(other[0].image, undefined);
 });

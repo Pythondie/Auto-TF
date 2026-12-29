@@ -2,7 +2,7 @@
 // app mo /tarot?ch=tarot (lib/store-channel.js) -> chi trang nay + chinh sach / dieu khoan, moi lien ket khac bi an.
 // <link rel="manifest"> tro /tarot.webmanifest -> cai PWA tu trang nay / PWABuilder (Microsoft Store) ra dung app Tarot.
 // Cong cu rut bai (TarotTool -> TarotReader, chi render tren trinh duyet); 78 la + giai nghia render tu server cho SEO.
-import { Layers, Sparkles } from "lucide-react";
+import { ArrowUpRight, Layers, Sparkles } from "lucide-react";
 import { CinemaShell } from "../cinema/_ui/ui";
 import JsonLd from "../_components/JsonLd";
 import TarotTool from "./TarotTool";
@@ -12,8 +12,15 @@ import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { PAGE_SEO } from "@/lib/page-seo";
 import { toolPageLd } from "@/lib/tool-pages";
 import { TAROT_HOME } from "@/lib/store-channel";
+import { routeByPath } from "@/lib/app-routes";
+import Desktop from "../_desktop/Desktop";
+import OpenAppLink from "../_desktop/OpenAppLink";
 
 const PATH = TAROT_HOME;
+// /tarot la duong dan dep cua cua so Huyen hoc · Tarot (lib/app-routes) - boc Desktop nhu /gia-vang, /que-sang... (Task 57):
+// mo cua so Tarot tren Sanh -> URL /tarot; tai lai / Back / chia se lien ket van ra DUNG trang nay (co Desktop), nut
+// "Mở dạng cửa sổ" mo cua so tai cho. Vao thang trang KHONG tu mo cua so (noi dung SEO + cong cu rut bai hien truoc).
+const ROUTE = routeByPath(PATH);
 const SPREAD_COUNT = Object.keys(SPREADS).length;
 const DESCRIPTION = `Bói bài Tarot online miễn phí: rút bài từ bộ 78 lá Rider–Waite, ${SPREAD_COUNT} kiểu trải (1 lá, Có / Không, tình yêu, sự nghiệp, Celtic Cross…), giải nghĩa từng lá, AI luận giải theo câu hỏi của bạn và lá bài mỗi ngày.`;
 
@@ -49,6 +56,10 @@ const GROUPS = [
 ];
 
 export default function TarotPage() {
+  return <Desktop><TarotContent /></Desktop>;
+}
+
+function TarotContent() {
   return (
     <CinemaShell
       kicker={<><span data-ch-hide="tarot">{SITE_NAME} · Tarot</span><span data-ch-only="tarot">Bói bài Tarot · Tình yêu · Công việc</span></>}
@@ -70,6 +81,14 @@ export default function TarotPage() {
       <p className="max-w-3xl text-base leading-relaxed text-stone-300" data-ch-hide="tarot">{DESCRIPTION}</p>
       <p className="max-w-3xl text-base leading-relaxed text-stone-300" data-ch-only="tarot">
         Nghĩ về điều bạn đang băn khoăn, chọn kiểu trải rồi rút bài. Mỗi ngày còn có một lá bài dành riêng cho bạn.
+      </p>
+      {/* App "Tarot Ơi" (?ch=tarot): lien ket "/?app=..." tu bi an (lib/store-channel) - chi web co cua so Sanh */}
+      <p className="mt-3" data-ch-hide="tarot">
+        <OpenAppLink app={ROUTE.app} tab={ROUTE.tab} href={`/?app=${ROUTE.app}&tab=${ROUTE.tab}`} data-testid="tarot-open"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent-200 underline-offset-4 hover:text-accent-100 hover:underline"
+        >
+          Mở dạng cửa sổ trên Sảnh <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </OpenAppLink>
       </p>
 
       <section id="rut-bai" aria-label="Rút bài Tarot" className="mt-6 max-w-4xl scroll-mt-24" data-testid="tarot-tool">
