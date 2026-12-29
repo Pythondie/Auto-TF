@@ -729,7 +729,7 @@ jobs:
     needs: deploy
     if: ${{ !inputs.preview }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # scroll smoke 8 kich ban (loader, menu, ghim, the xep) mat ~10 phut
+    timeout-minutes: 40 # scroll smoke 8 kich ban (~10-16 phut) + landing smoke 4 kich ban (~4 phut)
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -750,3 +750,14 @@ jobs:
         run: |
           mkdir -p /tmp/smoke && (cd /tmp/smoke && npm i --no-audit --no-fund --no-package-lock puppeteer-core@26.2.0 > /dev/null)
           node web/scripts/scroll-smoke.mjs "$SITE_URL" --assert
+      # Trang SEO (Task 57): vao thang /gia-vang, /ty-gia, /ngay-tot, /que-sang, /tarot, /ai-viet, /ghi-chu (360 + 1366,
+      # khach moi + khach quay lai co cua so cu): H1 + CTA hien, khong cua so nao tu mo che trang, tieu de / canonical giu
+      # nguyen, bam "Mở dạng cửa sổ" moi mo cua so, trang + cua so cung 1 moc cap nhat, deep link ?app= + Back van dung.
+      - name: Landing smoke (trang SEO khong bi cua so che)
+        if: ${{ success() || failure() }}
+        env:
+          CHROME: /usr/bin/google-chrome
+          SMOKE_DEPS: /tmp/smoke
+        run: |
+          [ -d /tmp/smoke/node_modules/puppeteer-core ] || (mkdir -p /tmp/smoke && cd /tmp/smoke && npm i --no-audit --no-fund --no-package-lock puppeteer-core@26.2.0 > /dev/null)
+          node web/scripts/landing-smoke.mjs "$SITE_URL" --assert

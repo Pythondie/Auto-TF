@@ -53,3 +53,13 @@ export function appFromLocation(pathname, search = "") {
   const t = r.tab || tab;
   return t ? { app: r.app, tab: t } : { app: r.app };
 }
+
+/**
+ * Ung dung can MO CUA SO ngay luc tai trang (Task 57): CHI khi URL co ?app= (loi tat manifest, lien ket cu, nut
+ * "Mở tiện ích" khi khong co Desktop). Vao thang trang tuyen /gia-vang, /que-sang... (tu Google / lien ket ngoai)
+ * -> null: noi dung SEO + CTA cua trang phai hien truoc, cua so chi mo khi nguoi dung bam "Mở dạng cửa sổ" / tu Sanh.
+ */
+export function landingApp(pathname, search = "") {
+  const q = search instanceof URLSearchParams ? search : new URLSearchParams(search);
+  return q.get("app") ? appFromLocation(pathname, q) : null;
+}

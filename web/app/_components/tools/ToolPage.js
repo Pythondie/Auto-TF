@@ -58,8 +58,8 @@ export function Faq({ items }) {
 const H2 = "font-display text-2xl text-stone-100";
 
 export default function ToolPage(props) {
-  // /gia-vang, /ty-gia (P0-3): boc Desktop -> lien ket chia se mo luon cua so Giá vàng / Tỷ giá tren cung (ke ca khi
-  // dang co cua so khac); bang gia render tu may chu ben duoi van giu nguyen cho SEO / khong JS.
+  // /gia-vang, /ty-gia (P0-3): boc Desktop -> nut "Mở dạng cửa sổ" mo cua so Giá vàng / Tỷ giá tai cho.
+  // Vao thang trang KHONG tu mo cua so (Task 57): H1 + bang gia render tu may chu + CTA hien truoc (SEO / khong JS).
   const r = routeByPath(`/${props.slug}`);
   const page = <ToolContent {...props} route={r} />;
   return r ? <Desktop>{page}</Desktop> : page;
@@ -80,7 +80,7 @@ function ToolContent({ slug, children, aside = null, route = null }) {
       <div className="max-w-3xl">
         <p className="text-lg leading-relaxed text-stone-300" data-testid="tool-intro">{tool.intro}</p>
         <p className="mt-4">
-          <OpenAppLink app={route?.app} tab={route?.tab} href={tool.appHref} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent-200 underline-offset-4 hover:text-accent-100 hover:underline">
+          <OpenAppLink app={route?.app} tab={route?.tab} href={tool.appHref} data-testid="tool-open" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent-200 underline-offset-4 hover:text-accent-100 hover:underline">
             Mở dạng cửa sổ trên Sảnh <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </OpenAppLink>
         </p>
