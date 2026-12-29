@@ -35,7 +35,8 @@ export function Backdrop() {
 /**
  * Loader mo dau: cham sang -> o vuong bo tron -> vanh tron mo ra thanh Nguyet thuc, dem 0 -> 100% + thanh tien
  * trinh. CHI hien khi trinh duyet chay script (@media (scripting: enabled)) + khong giam chuyen dong; TU KET THUC bang
- * CSS sau ~1,5 giay (khong cho JS -> JS loi / cham van khong bi khoa), luon pointer-events: none.
+ * CSS sau ~0,85 giay (Task 57: truoc ~1,85 giay -> che hero + keo Speed Index; khong cho JS -> JS loi / cham van khong
+ * bi khoa), luon pointer-events: none. Ten hero troi len ngay khi loader bat dau keo len (--ld 0.45s).
  * Da xem trong 30 phut (cookie) -> server khong render loader nua.
  */
 export function Loader() {

@@ -297,12 +297,19 @@ async function runScenario(browser, S) {
         if (box) {
           const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
           await page.mouse.move(cx, cy, { steps: 8 });
-          await sleep(700);
-          Object.assign(cursor, await page.evaluate((x, y) => {
-            const ring = document.querySelector(".h-cursor__ring");
-            const cta = document.querySelector('[data-testid="home-cta-quesang"]');
-            return { hotScale: Math.round((ring.getBoundingClientRect().width / ring.offsetWidth) * 100) / 100, ctaHit: cta.contains(document.elementFromPoint(x, y)) };
-          }, cx, cy));
+          // Vong phong to bang chuyen tiep (lerp theo khung hinh): doi toi khi on dinh (toi da ~1,5 giay) thay vi do
+          // 1 lan luc 700 ms (runner cham -> do giua chung, 1.18 / 1.44 / 1.61 giua cac lan chay). Nguong giu nguyen.
+          let hot = null;
+          for (let k = 0; k < 8; k++) {
+            await sleep(k ? 120 : 700);
+            hot = await page.evaluate((x, y) => {
+              const ring = document.querySelector(".h-cursor__ring");
+              const cta = document.querySelector('[data-testid="home-cta-quesang"]');
+              return { hotScale: Math.round((ring.getBoundingClientRect().width / ring.offsetWidth) * 100) / 100, ctaHit: cta.contains(document.elementFromPoint(x, y)) };
+            }, cx, cy);
+            if (hot.hotScale > 1.3) break;
+          }
+          Object.assign(cursor, hot);
         }
       }
     }
