@@ -1,0 +1,26 @@
+# TAM THOI (Task 53 fix): tai hien loi cuon Scrolltide tren production bang Chrome that tren runner. Xoa truoc khi merge.
+name: scroll-probe
+on:
+  push:
+    branches: [arena/ea185763-auto-tf]
+    paths: [".github/workflows/scroll-probe.yml", "web/scripts/scroll-smoke.mjs"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: web/scripts
+      - name: puppeteer-core
+        run: |
+          mkdir -p /tmp/smoke && cd /tmp/smoke && npm i --no-audit --no-fund --no-package-lock puppeteer-core@26.2.0 > /dev/null
+          google-chrome --version
+      - name: Probe production
+        env:
+          CHROME: /usr/bin/google-chrome
+          SMOKE_DEPS: /tmp/smoke
+        run: node web/scripts/scroll-smoke.mjs https://diejj.vercel.app
