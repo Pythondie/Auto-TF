@@ -1,0 +1,28 @@
+name: keepalive
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 1,15 * *"     # ngày 1 và 15 mỗi tháng (UTC)
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Append timestamp
+        run: |
+          mkdir -p .keepalive
+          echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .keepalive/last.txt
+
+      - name: Commit & push
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .keepalive/last.txt
+          git diff --staged --quiet || git commit -m "chore: keepalive $(date -u +%F)"
+          git push
