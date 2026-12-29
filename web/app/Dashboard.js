@@ -199,7 +199,7 @@ export default function Dashboard() {
   async function verifyCode(challenge, code) {
     await api("/api/auth/verify", { method: "POST", body: JSON.stringify({ challenge, code }) });
     await loadSession();
-    refreshPlan().catch(() => {}); // quyen admin -> mo khoa trinh phat / Dock ngay
+    refreshPlan().catch(() => {}); // quyen admin -> mo khoa trinh phat ngay
   }
 
   async function logout(all = false) {

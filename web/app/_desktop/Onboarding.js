@@ -40,7 +40,7 @@ const STEPS = [
   {
     icon: Command,
     title: "Mở ứng dụng, gọi lệnh",
-    description: "Chạm biểu tượng ở sảnh hoặc trên Dock để mở cửa sổ.",
+    description: "Chạm biểu tượng ở sảnh hoặc mở Mục lục để mở cửa sổ.",
     body: (
       <ul className="space-y-3">
         <li className="flex flex-wrap items-center gap-2">

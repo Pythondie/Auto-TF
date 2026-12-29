@@ -69,7 +69,7 @@ export default async function RootLayout({ children }) {
       </head>
       {/* Nen chi dat o <html> (lan ra canvas): neu dat o <body>, lop nen -z-10 bi ve DUOI nen body */}
       <body className="min-h-dvh font-sans text-stone-200 antialiased">
-        {/* Ban phim / trinh doc man hinh: bo qua nen + Dock, nhay thang toi noi dung chinh */}
+        {/* Ban phim / trinh doc man hinh: bo qua nen, nhay thang toi noi dung chinh */}
         <a href="#noi-dung" className="skip-link">Bỏ qua, tới nội dung chính</a>
         <GothicBackground />
         <GlassDefs />

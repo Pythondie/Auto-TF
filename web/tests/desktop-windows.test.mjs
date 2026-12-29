@@ -22,13 +22,13 @@ test("restoreWindows: du lieu hong / chi co cua so thu gon / app da go -> man hi
   assert.deepEqual(restoreWindows([null, { z: 2 }]), []);
 });
 
-test("restoreWindows minimized: vao thang Sanh -> cua so cu nam thu gon trong Dock, khong che trang chu", () => {
+test("restoreWindows minimized: vao thang Sanh -> cua so cu nam thu gon (nut Cua so), khong che trang chu", () => {
   const saved = [w("notes", 3), w("tienich", 5, { maximized: true })];
   const out = restoreWindows(saved, () => true, { minimized: true });
   assert.equal(out.length, 1);
   assert.equal(out[0].app, "tienich");
   assert.equal(out[0].minimized, true);
-  assert.equal(out[0].maximized, true); // mo lai tu Dock -> dung kich thuoc cu
+  assert.equal(out[0].maximized, true); // mo lai tu nut Cua so -> dung kich thuoc cu
   assert.equal(restoreWindows(saved)[0].minimized, false); // trang khac (/gia-vang...) giu hanh vi cu
   assert.deepEqual(restoreWindows([w("notes", 1, { minimized: true })], () => true, { minimized: true }), []);
 });

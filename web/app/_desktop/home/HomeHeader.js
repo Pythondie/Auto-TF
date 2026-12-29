@@ -5,7 +5,7 @@
 //  - "Dừng hiệu ứng": tat moi chuyen dong cua trang chu (luu localStorage; html[data-motion="paused"]).
 //  - "Mục lục": menu phu kin man hinh, mo bang vong tron loang tu nut (clip-path), chu khong lo hien dan tung dong.
 //    Dong bang nut / Esc / chon muc; khoa cuon nen; giu focus trong menu (Tab vong), tra focus ve nut khi dong;
-//    Dock an di trong luc menu mo (khong chong len menu). Giam chuyen dong -> mo / dong bang mo dan, khong loang.
+//    Nut Cua so an di trong luc menu mo (khong chong len menu). Giam chuyen dong -> mo / dong bang mo dan, khong loang.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Command, Pause, Play, X } from "lucide-react";
@@ -172,7 +172,7 @@ export default function HomeHeader({ onOpen, onPrefetch, onPalette }) {
     setOpen((o) => !o);
   };
 
-  // Khoa cuon nen + an Dock khi menu mo; dong -> tra focus ve nut Mục lục
+  // Khoa cuon nen + an nut Cua so khi menu mo; dong -> tra focus ve nut Mục lục
   useEffect(() => {
     const html = document.documentElement;
     if (open) {

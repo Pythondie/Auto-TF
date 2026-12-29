@@ -4,7 +4,7 @@
 // 01 Loi sam (chu sang dan theo cuon + so lieu that) -> 02 Bo tien ich (luoi 2x2 + moi ung dung) -> 03 Mot ngay
 // (chuong ghim, hinh bien dang) -> 04 Dung ngay (the xep chong) -> 05 Bat dau (CTA cuoi + chan trang).
 // Vat the trung tam: Nguyet thuc (ban sac mat trang cua Sanh, don sac) co dinh sau noi dung, doi vi tri / co / do sang
-// theo tung chuong. Dieu huong chinh: Menu toan man hinh (HomeHeader); Dock van giu (doi sang den / trang tren trang chu).
+// theo tung chuong. Dieu huong chinh: Menu toan man hinh (HomeHeader); khong co Dock - cua so dang mo nam o nut Cua so goc phai duoi.
 // Moi chu, hinh, ma deu tu viet; moi lien ket la tien ich that (deep link /?app=... giu dinh dang cu).
 //
 // An toan: noi dung render tu server, hien day du khi tat JS / JS loi / giam chuyen dong (home.css chi an khi
@@ -223,7 +223,7 @@ function Groups({ onOpen, onPrefetch, icons }) {
         <div className="mt-14 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-12">
           <div data-rv="">
             <h3 className="h-mono text-white/60">Mọi ứng dụng</h3>
-            <p className="mt-2 text-sm leading-relaxed text-white/65">Mỗi ứng dụng mở thành một cửa sổ ngay trên Sảnh – thu nhỏ xuống Dock, mở lại khi cần. Bấm <kbd className="rounded border border-white/25 px-1 font-mono text-xs">Ctrl K</kbd> để tìm nhanh.</p>
+            <p className="mt-2 text-sm leading-relaxed text-white/65">Mỗi ứng dụng mở thành một cửa sổ ngay trên Sảnh – thu gọn khi chưa cần, mở lại từ nút Cửa sổ ở góc dưới. Bấm <kbd className="rounded border border-white/25 px-1 font-mono text-xs">Ctrl K</kbd> để tìm nhanh.</p>
             <nav aria-label="Hướng dẫn tiện ích" className="mt-4 flex flex-wrap items-center gap-x-1 text-sm text-white/60">
               <span className="pr-1">Hướng dẫn:</span>
               {GUIDE_LINKS.map((l) => (

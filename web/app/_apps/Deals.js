@@ -1,7 +1,7 @@
 "use client";
 
 // Goc Deal / Goi y: the san pham chon loc do admin dan (Turso) - Dark Gothic + Liquid Glass.
-//  - Ung dung cua so binh thuong (Dock / man hinh chinh), KHONG popup, khong tu mo.
+//  - Ung dung cua so binh thuong (man hinh chinh / Muc luc), KHONG popup, khong tu mo.
 //  - Zero-Bandwidth: ban sao trong localStorage (10 phut) + ETag/304; anh tai luoi, khong Referer.
 //  - Minh bach: nhan "Liên kết tiếp thị" tren moi the + dong giai thich; link mo tab moi rel="noopener noreferrer sponsored".
 //  - Thanh vien da duyet: admin bat "uu tien thanh vien" -> danh sach gon (compact) hoac an han (hidden, van co nut "Vẫn xem").

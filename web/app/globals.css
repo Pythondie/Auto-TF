@@ -68,7 +68,6 @@
   --animate-pulse-amethyst: pulse-amethyst 2.2s ease-in-out infinite;
   --animate-shine: shine 0.9s var(--ease-standard) 1;
   --animate-shimmer: shimmer 1.8s linear infinite;
-  --animate-dock-in: dock-in 620ms var(--ease-spring) 120ms both;
   --animate-icon-in: icon-in 520ms var(--ease-spring-soft) both;
 
   @keyframes drift-a {
@@ -82,9 +81,6 @@
   @keyframes drift-c {
     from { transform: translate3d(0, 0, 0) scale(0.96); }
     to   { transform: translate3d(5vw, -6vh, 0) scale(1.08); }
-  }
-  @keyframes dock-in {
-    from { opacity: 0; transform: translateY(32px); }
   }
   @keyframes icon-in {
     from { opacity: 0; transform: translateY(12px) scale(0.97); }
@@ -131,14 +127,17 @@
    Base
    ========================================================================== */
 @layer base {
-  /* Vung an toan cua Dock (P0-1): chieu cao Dock + khoang tho. Dock do that bang ResizeObserver va ghi de bien nay
-     (Dock.js); gia tri mac dinh dung truoc khi Dock mount / trang khong co Dock. */
+  /* Khoang trong day man hinh (P0-1): khong co Dock -> chi khoang tho; khi co cua so, nut "Cua so dang mo"
+     (WindowSwitcher, cao 44px, cach day 12px) dat html[data-dock] -> chua them cho nut. */
   :root {
-    --dock-safe: calc(100px + env(safe-area-inset-bottom));
+    --dock-safe: calc(16px + env(safe-area-inset-bottom));
+  }
+  html[data-dock] {
+    --dock-safe: calc(72px + env(safe-area-inset-bottom));
   }
   html {
     background-color: var(--bg);
-    /* Tab / cuon toi anchor: phan tu duoc focus khong nam duoi Dock */
+    /* Tab / cuon toi anchor: phan tu duoc focus khong nam duoi nut Cua so */
     scroll-padding-bottom: var(--dock-safe);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     scrollbar-width: thin;
@@ -554,8 +553,8 @@
   }
 }
 
-/* Trang noi dung co Dock (trang huong dan / cong cu boc Desktop - P0-3):
-   - chua cho Dock o cuoi trang (padding tren body -> ca chan trang sau <main> cung khong nam duoi Dock);
+/* Trang noi dung boc Desktop (huong dan / cong cu - P0-3) khi dang co cua so (html[data-dock]):
+   - chua cho nut Cua so o cuoi trang (padding tren body -> chan trang sau <main> cung khong nam duoi nut);
    - thanh dieu huong dinh (sticky z-40) xuong duoi lop cua so ung dung (z 31+) nhung van tren noi dung trang. */
 html[data-dock] body:has(main[data-dock-pad]) {
   padding-bottom: var(--dock-safe);

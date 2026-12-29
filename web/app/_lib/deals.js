@@ -1,7 +1,7 @@
 "use client";
 
 // Goc Deal phia trinh duyet.
-//  - meta { enabled, vipMode, count }: Goc Deal co hien tren Dock / man hinh chinh / bang lenh khong.
+//  - meta { enabled, vipMode, count }: Goc Deal co hien tren man hinh chinh / bang lenh khong.
 //    Trang chu server render san meta (doc Turso, toi da 150ms); khong co -> dung ban nho lan truoc (localStorage).
 //  - Danh sach deal: luu ban sao + ETag trong localStorage. Mo lai trong 10 phut -> khong goi mang;
 //    qua 10 phut -> GET co If-None-Match, du lieu khong doi -> 304 rong (gan nhu khong ton bang thong).
@@ -65,7 +65,7 @@ export function useDealsMeta(serverMeta = null) {
   return useSyncExternalStore(subscribe, () => snapshot() ?? serverMeta ?? null, () => serverMeta ?? null);
 }
 
-/** true = an Goc Deal khoi Dock / man hinh chinh / bang lenh (tat, chua co deal, hoac thanh vien da duyet + che do "an"). */
+/** true = an Goc Deal khoi man hinh chinh / bang lenh (tat, chua co deal, hoac thanh vien da duyet + che do "an"). */
 export function useDealsHidden(serverMeta = null) {
   const m = useDealsMeta(serverMeta);
   const plan = usePlan();

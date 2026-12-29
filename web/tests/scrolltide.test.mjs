@@ -3,7 +3,7 @@
 // ton trong giam chuyen dong / tat JS / may yeu, CTA khong spam.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const { homeStory } = await import("../lib/home-story.js");
@@ -97,7 +97,7 @@ test("home.css: KHONG AN GI khi thieu data-fx (tat JS / JS loi); loader + menu +
     .map((m) => ({ sel: m[1].trim(), body: m[2] }));
   assert.ok(rules.length > 100, String(rules.length));
   const hides = rules.filter((r) => /opacity:\s*0;|visibility:\s*hidden|display:\s*none|transform: translate3d\(0, 1[01]5%/.test(r.body));
-  // Ngoai cong data-fx chi duoc an: lop trang tri / menu dong / loader / con tro / Dock luc menu mo / thanh tien trinh
+  // Ngoai cong data-fx chi duoc an: lop trang tri / menu dong / loader / con tro / nut Cua so luc menu mo / thanh tien trinh
   const OK = /^html\[data-fx="on"\]|\.h-menu|\.h-loader|\.h-cursor|\.h-prog|\.h-day__(morph|foot|clock)|\.h-card::after|\.h-card__art|\.h-scroll|\[data-dock-nav\]|^\.h-day\[data-step/;
   for (const r of hides) for (const sel of r.sel.split(",")) assert.match(sel.trim(), OK, sel);
   // Loader: mac dinh an; chi hien khi bat script + khong giam chuyen dong; tu ket thuc (forwards), khong nhan chuot
@@ -113,10 +113,10 @@ test("home.css: KHONG AN GI khi thieu data-fx (tat JS / JS loi); loader + menu +
   // Con tro + lop hat: khong nhan chuot
   assert.match(CSS_RULES, /\.h-cursor__dot, \.h-cursor__ring \{[^}]*pointer-events: none;/);
   assert.match(CSS_RULES, /\.home-grain \{[^}]*pointer-events: none;/);
-  // Chuong ghim + the xep chong: chieu cao ghim chi khi data-fx; the chua cho Dock
+  // Chuong ghim + the xep chong: chieu cao ghim chi khi data-fx; the chua cho nut Cua so
   assert.match(CSS_RULES, /html\[data-fx="on"\] \.h-day \{ height: 500svh;/);
   assert.match(CSS_RULES, /\.h-stack__item \{ position: sticky;/);
-  assert.match(CSS_RULES, /calc\(100svh - var\(--hh\) - var\(--dock-safe, 100px\)/);
+  assert.match(CSS_RULES, /calc\(100svh - var\(--hh\) - var\(--home-safe\)/);
   // Marquee ton trong giam chuyen dong + nut Dung; tam dung khi re chuot
   assert.match(CSS_RULES, /\.h-mq:hover \.h-mq__track \{ animation-play-state: paused; \}/);
   assert.match(CSS_RULES, /:root\[data-motion="paused"\] :is\(\.h-tick__list, \.h-scroll__line > span, \.h-mq__track\) \{ animation: none; \}/);
@@ -126,7 +126,7 @@ test("home.css: KHONG AN GI khi thieu data-fx (tat JS / JS loi); loader + menu +
   assert.match(read("app/fonts.css"), /font-family: 'Unbounded Variable';[^}]*font-display: swap;/);
 });
 
-test("Menu toan man hinh: Esc / nut dong, khoa cuon nen, giu + tra focus, an Dock khi mo", () => {
+test("Menu toan man hinh: Esc / nut dong, khoa cuon nen, giu + tra focus, an nut Cua so khi mo", () => {
   assert.match(MENU, /role="dialog" aria-modal="true"/);
   assert.match(MENU, /inert=\{!open\}/);
   assert.match(MENU, /e\.key === "Escape"/);
@@ -137,12 +137,12 @@ test("Menu toan man hinh: Esc / nut dong, khoa cuon nen, giu + tra focus, an Doc
   assert.match(MENU, /html\.dataset\.menu = "open"/);
   assert.match(MENU, /aria-expanded=\{open\}/);
   assert.match(CSS_RULES, /html\[data-menu="open"\] \[data-dock-nav\] \{ opacity: 0; visibility: hidden;/);
-  assert.match(read("app/_desktop/Dock.js"), /data-dock-nav=""/);
+  assert.match(read("app/_desktop/WindowSwitcher.js"), /data-dock-nav=""/);
   // Menu liet ke tien ich chinh that + chuong
   for (const q of ['tab: "quesang"', 'tab: "vang"', 'tab: "ngaytot"', 'tab: "tarot"', 'app: "aiwrite"']) assert.ok(CONTENT.slice(CONTENT.indexOf("MENU_MAIN")).includes(q), q);
 });
 
-test("HomeScreen: thu tu chuong hero -> marquee -> loi sam -> bo tien ich -> mot ngay -> dung ngay -> bat dau; Dock padding", () => {
+test("HomeScreen: thu tu chuong hero -> marquee -> loi sam -> bo tien ich -> mot ngay -> dung ngay -> bat dau; padding day", () => {
   const order = ["<Hero onOpen", "<Marquee />", "<Intro initialQuote", "<Groups onOpen", "<HomeStory story={story}", "<Stack onOpen", "<Final onOpen"].map((x) => HOME.indexOf(x));
   assert.ok(order.every((i) => i > 0), JSON.stringify(order));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -170,4 +170,24 @@ test("home-shapes: N diem, chuan hoa [-1,1], bat dau dinh tren, cung chieu, noi 
   assert.deepEqual(lerpPoints(c, h, 1), h);
   assert.deepEqual(lerpPoints(c, h, 2), h); // chan [0,1]
   assert.match(pathOf(c), /^M-?\d+\.\d -?\d+\.\d(L-?\d+\.\d -?\d+\.\d){7}Z$/);
+});
+
+test("Khong con Dock: nut Cua so chi hien khi co cua so, liet ke / mo lai / dong tat ca, Esc; --dock-safe nho khi khong co", () => {
+  assert.equal(existsSync(new URL("../app/_desktop/Dock.js", import.meta.url)), false);
+  const desk = read("app/_desktop/Desktop.js");
+  assert.doesNotMatch(desk, /dockLayer|<Dock\b/);
+  assert.match(desk, /<WindowSwitcher windows=\{windows\}/);
+  assert.doesNotMatch(read("app/_desktop/layers.js"), /import\("\.\/Dock"\)/);
+  const sw = read("app/_desktop/WindowSwitcher.js");
+  assert.match(sw, /if \(!has\) return null;/);
+  assert.match(sw, /data-testid=\{`win-switcher-\$\{w\.app\}`\}/);
+  assert.match(sw, /data-testid="win-close-all"/);
+  assert.match(sw, /e\.key !== "Escape"/);
+  assert.match(sw, /aria-expanded=\{open\}/);
+  assert.match(sw, /root\.dataset\.dock = ""/);
+  const g = read("app/globals.css");
+  assert.match(g, /--dock-safe: calc\(16px \+ env\(safe-area-inset-bottom\)\);/);
+  assert.match(g, /html\[data-dock\] \{\s*--dock-safe: calc\(72px \+ env\(safe-area-inset-bottom\)\);/);
+  // Tai khoan (truoc o cuoi Dock) chuyen vao Muc luc
+  assert.match(read("app/_desktop/home/content.js"), /\{ href: "\/tai-khoan", label: "Tài khoản", store: false \}/);
 });

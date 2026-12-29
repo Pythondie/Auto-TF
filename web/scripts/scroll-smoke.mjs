@@ -5,8 +5,8 @@
 //   - loader khong chan (pointer-events none, tu tat), hien dan (reveal) co nhin thay, vat the trung tam doi theo cuon,
 //     hero parallax, chuong "Một ngày" GHIM that (san khau dung yen >= 3 man hinh, du 5 buoc, hinh bien dang),
 //     the xep chong dinh + lun, marquee chay
-//   - moi CTA bam duoc o mot vi tri cuon nao do (khong bi Dock / header / the khac che)
-//   - menu toan man hinh: mo, khoa cuon nen, focus vao menu, Dock an, Esc dong + tra focus; nut Dung hieu ung
+//   - moi CTA bam duoc o mot vi tri cuon nao do (khong bi nut Cua so / header / the khac che)
+//   - menu toan man hinh: mo, khoa cuon nen, focus vao menu, nut Cua so an, Esc dong + tra focus; nut Dung hieu ung
 // Kich ban: fresh / returning (lan truoc da mo 1 tien ich) / reduced (prefers-reduced-motion) / nojs (chan moi file JS).
 // Dung: node web/scripts/scroll-smoke.mjs <BASE_URL> [--assert] [--only=<id>]
 //   CHROME=<duong dan chrome> (CI: google-chrome) - khong co -> thu @sparticuz/chromium (sandbox local).
@@ -94,14 +94,15 @@ function snapshot() {
   };
 }
 
-// Chay trong trang: moi CTA co bam duoc o mot vi tri cuon nao do (giua header va Dock, diem giua trung chinh no)
+// Chay trong trang: moi CTA co bam duoc o mot vi tri cuon nao do (giua header va nut Cua so, diem giua trung chinh no)
 async function ctaCheck() {
   const sel = '[data-testid^="home-cta-"],[data-testid^="home-quick-"],[data-testid^="story-cta-"],[data-testid^="home-final-"]';
   const els = [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length);
   const ok = new Set();
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const max = document.scrollingElement.scrollHeight - innerHeight;
-  const dockTop = (() => { const d = document.querySelector('[data-testid="dock"]'); return d ? d.getBoundingClientRect().top : innerHeight; })();
+  // Nut "Cua so dang mo" (thay Dock, chi khi co cua so) o goc phai duoi: CTA phai nam tren no
+  const dockTop = (() => { const d = document.querySelector('[data-testid="win-switcher"]'); return d ? d.getBoundingClientRect().top : innerHeight; })();
   for (let y = 0; y <= max + 1; y += Math.round(innerHeight / 5)) {
     window.scrollTo(0, Math.min(y, max));
     await frame();
@@ -206,6 +207,25 @@ async function runScenario(browser, S) {
   const end = await page.evaluate(snapshot);
   const metrics = await page.evaluate(() => ({ cls: Math.round((window.__cls || 0) * 1000) / 1000, lcp: window.__lcp || 0 }));
   const cta = await page.evaluate(ctaCheck);
+
+  // Khong con Dock; khach quay lai: cua so cu thu gon -> nut Cua so liet ke, cham 1 lan la mo lai
+  const noDock = await page.evaluate(() => !document.querySelector('[data-testid="dock"]'));
+  let switcher = null;
+  if (S.returning) {
+    switcher = { present: Boolean(await page.$('[data-testid="win-switcher"]')) };
+    if (switcher.present) {
+      if (S.touch) await page.tap('[data-testid="win-switcher"]'); else await page.click('[data-testid="win-switcher"]');
+      await sleep(400);
+      const item = await page.$('[data-testid^="win-switcher-"]:not([data-testid="win-switcher-list"])');
+      switcher.listed = Boolean(item);
+      if (item) {
+        await item.click();
+        await sleep(1200);
+        switcher.restored = await page.evaluate(() => [...document.querySelectorAll("[role=dialog][data-testid^='window-']")]
+          .some((w) => getComputedStyle(w).visibility !== "hidden" && w.getBoundingClientRect().width > 0));
+      }
+    }
+  }
 
   // Menu + nut Dung hieu ung + con tro (chi kich ban fresh co JS)
   let menu = null, pause = null, cursor = null, menuGo = null;
@@ -314,10 +334,13 @@ async function runScenario(browser, S) {
     pinScrolled: pinStuck, stepsSeen: [...stepsSeen].sort().join(""), shapes: shapes.size, cardStuck, kMax: Math.round(kMax * 100) / 100,
     stepsVisibleEnd: end.steps.filter((o) => o >= 0.99).length,
     overflowX: ovx, cta: `${cta.total - cta.blocked.length}/${cta.total}`, ctaBlocked: cta.blocked, ...metrics,
+    noDock, ...(switcher ? { switcher } : {}),
     ...(menu ? { menu } : {}), ...(pause ? { pause } : {}), ...(cursor ? { cursor } : {}), ...(menuGo ? { menuGo } : {}),
   };
 
   // Danh gia
+  if (!noDock) issues.push("van con Dock");
+  if (switcher && !(switcher.present && switcher.listed && switcher.restored)) issues.push(`nut Cua so sai ${JSON.stringify(switcher)}`);
   if (start.centerWindow) issues.push(`cua so ${start.centerWindow} che Sanh khi vao "/"`);
   if (!reachedEnd) issues.push(`khong cuon toi cuoi (${end.y}/${maxScroll})`);
   if (hiddenEnd) issues.push(`${hiddenEnd} khoi chua hien sau khi cuon`);

@@ -264,13 +264,17 @@
   }
   .ec__satx { transform: translateX(-50%); }
 
+  /* Khoang day CO DINH cho hero / the / chuong cuoi = cho nut Cua so (44px + 12px + 16px): khong doi theo
+     --dock-safe -> nut hien ra sau khi khoi phuc cua so (khach quay lai) khong day bo cuc (CLS) */
+  .home { --home-safe: calc(72px + env(safe-area-inset-bottom)); }
+
   /* ---------- Hero ---------- */
   .h-hero {
     position: relative;
     display: flex;
     flex-direction: column;
     min-height: 100svh;
-    padding: calc(var(--hh) + 0.5rem) 1.25rem calc(var(--dock-safe, 100px) + 0.25rem);
+    padding: calc(var(--hh) + 0.5rem) 1.25rem calc(var(--home-safe) + 0.25rem);
   }
   @media (min-width: 768px) {
     .h-hero { padding-inline: 2.5rem; }
@@ -491,7 +495,7 @@
     position: relative;
     display: grid;
     gap: 1.25rem;
-    min-height: min(36rem, calc(100svh - var(--hh) - var(--dock-safe, 100px) - 4.5rem));
+    min-height: min(36rem, calc(100svh - var(--hh) - var(--home-safe) - 4.5rem));
     padding: 1.5rem;
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.14);
@@ -682,9 +686,7 @@
   .h-loader { display: none; }
 }
 
-/* ================= Dock + menu tren trang chu ================= */
-html[data-home] [data-dock-nav] { filter: grayscale(1); }
-html[data-home] [data-dock-nav] [data-testid="dock"] { border-color: rgb(255 255 255 / 0.16); background: rgb(14 14 14 / 0.8); }
+/* ================= Nut Cua so + menu tren trang chu ================= */
 html[data-menu="open"] [data-dock-nav] { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s linear 0.25s; }
 :root[data-glass-tier="3"] .home :is(.h-glass, .h-btn--ghost, .h-pill, .h-news) { backdrop-filter: none; }
 
@@ -802,7 +804,7 @@ html[data-fx="on"] .h-day__stage {
   gap: 0.75rem;
   height: 100svh;
   max-width: 90rem;
-  padding: calc(var(--hh) + 0.25rem) 1.25rem calc(var(--dock-safe, 100px) + 0.25rem);
+  padding: calc(var(--hh) + 0.25rem) 1.25rem calc(var(--home-safe) + 0.25rem);
   overflow: hidden;
 }
 html[data-fx="on"] .h-day__head { grid-area: head; }
