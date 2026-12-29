@@ -14,7 +14,7 @@ import { initDealsMeta } from "../_lib/deals";
 import { useE2ECrash } from "../_lib/e2e";
 import { enforceLimit, restoreWindows, windowLimit } from "@/lib/desktop-windows";
 import { SquareX } from "lucide-react";
-import { appFromLocation, routeByPath, routeFor } from "@/lib/app-routes";
+import { appFromLocation, landingApp, routeByPath, routeFor } from "@/lib/app-routes";
 import { appMeta } from "@/lib/app-meta";
 import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
 import { pageSeoFor } from "@/lib/page-seo";
@@ -96,13 +96,13 @@ export default function Desktop({ children, dealsMeta = null }) {
   // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
   // Den bang nut Back/Forward (vd. tu /?app=... ve /) -> KHONG khoi phuc: neu khong cua so cu mo lai va URL bi viet
   // thanh /<ung-dung>, trong nhu Back khong chay (bay Back giua 2 trang).
-  // Vao thang Sanh "/" (khong ?app=): khoi phuc THU GON (mo lai tu nut Cua so) - URL "/" nghia la trang chu, cua so cu khong duoc
-  // che kin no (dien thoai: cua so phu ca man hinh -> Sanh khong cuon duoc, mach truyen Scrolltide khong bao gio hien).
+  // Vao thang trang (khong ?app=): khoi phuc THU GON (mo lai tu nut Cua so). "/" la trang chu; /gia-vang, /que-sang...
+  // la trang SEO (Task 57) - cua so cu KHONG duoc che noi dung / CTA cua trang (dien thoai: cua so phu ca man hinh).
   useEffect(() => {
     const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
     if (nav?.type === "back_forward") return;
-    const home = window.location.pathname === "/" && !appFromLocation("/", new URLSearchParams(window.location.search));
-    setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id)), { minimized: home }));
+    const landing = !landingApp(window.location.pathname, new URLSearchParams(window.location.search));
+    setWindows(restoreWindows(readStore("desktop.windows", []), (id) => Boolean(findApp(id)), { minimized: landing }));
   }, []);
 
   useEffect(() => {
@@ -204,9 +204,10 @@ export default function Desktop({ children, dealsMeta = null }) {
     });
   }, []);
 
-  // Deep link (P0-3): duong dan dep /gia-vang, /ngay-tot... (trang do boc Desktop) hoac /?app=<id>&tab= (loi tat
-  // manifest, lien ket cu) -> mo dung ung dung, dua len TREN CUNG ke ca khi dang co cua so khac.
-  // URL sau do do hieu ung dong bo ben duoi viet lai ve dang chuan (replaceState).
+  // Deep link (P0-3): /?app=<id>&tab= (loi tat manifest, lien ket cu) -> mo dung ung dung, dua len TREN CUNG ke ca khi
+  // dang co cua so khac. URL sau do do hieu ung dong bo ben duoi viet lai ve dang chuan (replaceState).
+  // Duong dan dep /gia-vang, /ngay-tot... (Task 57): KHONG tu mo cua so luc tai - trang SEO (H1, bang gia, CTA) hien
+  // truoc; cua so mo khi bam "Mở dạng cửa sổ" (OpenAppLink) / tu Sanh / bang lenh.
   const base = useRef(null); // { path, title, desc } cua trang luc tai: dich den khi khong con cua so nao
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -224,7 +225,7 @@ export default function Desktop({ children, dealsMeta = null }) {
         : ownMeta
         ? { path: url.pathname, title: `${ownMeta.name} · ${SITE_NAME}`, desc: ownMeta.desc }
         : { path: url.pathname, title: document.title, desc: meta?.getAttribute("content") || "" };
-    const target = appFromLocation(url.pathname, url.searchParams);
+    const target = landingApp(url.pathname, url.searchParams);
     if (target && findApp(target.app)) openApp(target.app, appPayload(target.app, url.searchParams, target.tab));
   }, [openApp]);
 
@@ -298,14 +299,17 @@ export default function Desktop({ children, dealsMeta = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, topKey, visible]);
 
-  // Back / Forward: URL -> mo dung ung dung; ve duong dan khong gan ung dung -> thu gon het (khong mat trang thai)
+  // Back / Forward: URL -> mo dung ung dung; ve duong dan khong gan ung dung -> thu gon het (khong mat trang thai).
+  // Ve dung trang luc tai (vd. /gia-vang, khong ?app=) -> cung thu gon het: Back phai tra lai trang SEO luc vao.
   useEffect(() => {
     let t = 0;
     const onPop = () => {
       fromPop.current = true;
       clearTimeout(t);
       t = setTimeout(() => { fromPop.current = false; }, 300); // khong co thay doi nao -> khong de co lai cho lan sau
-      const target = appFromLocation(window.location.pathname, window.location.search);
+      const loc = window.location;
+      const atBase = loc.pathname === base.current?.path && !landingApp(loc.pathname, loc.search);
+      const target = atBase ? null : appFromLocation(loc.pathname, loc.search);
       if (target && findApp(target.app)) openApp(target.app, target.tab ? { tab: target.tab } : undefined);
       else setWindows((list) => (list.some((w) => !w.minimized) ? list.map((w) => ({ ...w, minimized: true })) : list));
     };

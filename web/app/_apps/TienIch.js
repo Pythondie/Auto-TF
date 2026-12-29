@@ -58,15 +58,23 @@ function DataFoot({ m, kind }) {
   );
 }
 
-/** initial: du lieu may chu da render san (trang /gia-vang, /ty-gia) -> HTML co bang gia ngay ca khi chua chay JS. */
+/**
+ * initial: du lieu may chu da render san (trang /gia-vang, /ty-gia) -> HTML co bang gia ngay ca khi chua chay JS.
+ * MOT nguon duy nhat (Task 57): moi noi dung (trang + cua so Tien ich) doc chung khoa "tienich.market" va chi nhan
+ * ban MOI HON (newer theo `at`) -> ban server render / ban vua tai duoc ghi vao kho; /api/market tra ban cu (cache
+ * CDN / trinh duyet) khong de len ban moi -> khong bao gio 2 moc "cap nhat" khac nhau tren cung man hinh.
+ */
 function useMarket(initial = null) {
   const [saved, setSaved] = useStoredState("tienich.market", null);
   const [state, setState] = useState({ loading: false, error: "" });
+  useEffect(() => {
+    if (initial) setSaved((prev) => newer(prev, initial));
+  }, [initial, setSaved]);
   const load = useCallback(async () => {
     setState({ loading: true, error: "" });
     try {
       const data = await api("/api/market");
-      setSaved(data);
+      setSaved((prev) => newer(prev, data));
       setState({ loading: false, error: "" });
     } catch (err) {
       setState({ loading: false, error: err.message || "Chưa lấy được giá" });

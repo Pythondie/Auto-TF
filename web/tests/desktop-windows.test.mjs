@@ -33,11 +33,16 @@ test("restoreWindows minimized: vao thang Sanh -> cua so cu nam thu gon (nut Cua
   assert.deepEqual(restoreWindows([w("notes", 1, { minimized: true })], () => true, { minimized: true }), []);
 });
 
-test("Desktop: chi thu gon khi vao dung \"/\" khong ?app=", async () => {
+test("Desktop: vao thang trang (\"/\" hoac trang tuyen /gia-vang...) khong ?app= -> thu gon, khong tu mo cua so", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../app/_desktop/Desktop.js", import.meta.url), "utf8");
-  assert.match(src, /const home = window\.location\.pathname === "\/" && !appFromLocation\("\/", new URLSearchParams\(window\.location\.search\)\);/);
-  assert.match(src, /restoreWindows\(readStore\("desktop\.windows", \[\]\), \(id\) => Boolean\(findApp\(id\)\), \{ minimized: home \}\)/);
+  assert.match(src, /const landing = !landingApp\(window\.location\.pathname, new URLSearchParams\(window\.location\.search\)\);/);
+  assert.match(src, /restoreWindows\(readStore\("desktop\.windows", \[\]\), \(id\) => Boolean\(findApp\(id\)\), \{ minimized: landing \}\)/);
+  // Deep link luc tai: chi ?app= (Task 57) - duong dan dep khong tu mo cua so che noi dung SEO
+  assert.match(src, /const target = landingApp\(url\.pathname, url\.searchParams\);/);
+  assert.doesNotMatch(src, /const target = appFromLocation\(url\.pathname/);
+  // Back ve dung trang luc tai -> thu gon het (tra lai trang SEO)
+  assert.match(src, /const atBase = loc\.pathname === base\.current\?\.path && !landingApp\(loc\.pathname, loc\.search\);/);
 });
 
 test("windowLimit theo chieu rong", () => {

@@ -1,7 +1,7 @@
 // P0-3: duong dan dep <-> ung dung / tab tren Sanh.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APP_ROUTES, appFromLocation, routeByPath, routeFor } from "../lib/app-routes.js";
+import { APP_ROUTES, appFromLocation, landingApp, routeByPath, routeFor } from "../lib/app-routes.js";
 import { appMeta } from "../lib/app-meta.js";
 
 test("routeFor: duong dan dep cho 8 tuyen trong checklist", () => {
@@ -47,4 +47,13 @@ test("moi tuyen: khu hoi (routeFor . appFromLocation) va co tieu de / mo ta rien
     const m = appMeta({ app: r.app, tab: r.tab });
     assert.ok(m?.name && m?.desc, `meta ${r.path}`);
   }
+});
+
+test("landingApp: chi ?app= mo cua so luc tai; trang tuyen SEO tu hien noi dung (Task 57)", () => {
+  for (const r of APP_ROUTES) assert.equal(landingApp(r.path, ""), null, r.path);
+  assert.equal(landingApp("/ai-viet", "?tab=dich"), null);
+  assert.equal(landingApp("/", ""), null);
+  assert.deepEqual(landingApp("/", "?app=huyenhoc&tab=ngaytot"), { app: "huyenhoc", tab: "ngaytot" });
+  assert.deepEqual(landingApp("/gia-vang", new URLSearchParams("app=tienich")), { app: "tienich" });
+  assert.equal(landingApp("/", "?app=%3Cx%3E"), null);
 });

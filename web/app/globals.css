@@ -397,7 +397,9 @@
    tim kiem Ctrl+F; "auto" trong contain-intrinsic-size = nho kich thuoc that sau lan ve dau (khong nhay thanh cuon). */
 @utility cv-auto {
   content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
+  /* CHI chieu cao (Task 57): "contain-intrinsic-size: auto 640px" dat ca chieu RONG 640px -> khoi bi bo qua ve trong
+     grid (ToolPage /gia-vang, /ty-gia) keo cot rong 640px -> 360px tran ngang, dien thoai thu nho ca trang. */
+  contain-intrinsic-block-size: auto 640px;
 }
 
 @utility neon-frame {

@@ -23,8 +23,9 @@ const CARD = "rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3";
  * faq: [{ q, a }]. related: duong dan cac trang lien quan. icon: lucide icon cho nut mo. disclaimer: dong cuoi trang.
  */
 export default function GuidePage(props) {
-  // Trang co duong dan dep cua ung dung (P0-3: /ngay-tot, /que-sang, /ai-viet, /ghi-chu): boc Desktop -> mo trang la
-  // mo luon cua so ung dung (Back + dong bo URL); noi dung huong dan van render tu may chu ben duoi cho SEO.
+  // Trang co duong dan dep cua ung dung (P0-3: /ngay-tot, /que-sang, /ai-viet, /ghi-chu): boc Desktop -> nut
+  // "Mở tiện ích" mo cua so ngay tai cho (Back + dong bo URL). Vao thang trang KHONG tu mo cua so (Task 57): noi dung
+  // huong dan + CTA render tu may chu hien truoc.
   const page = <GuideContent {...props} />;
   return routeByPath(props.guide.path) ? <Desktop>{page}</Desktop> : page;
 }
