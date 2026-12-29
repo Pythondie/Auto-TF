@@ -1,0 +1,26 @@
+name: tm-runner
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+jobs:
+  farm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+    steps:
+      - name: Start TM container
+        run: |
+          docker run -d --name tm${{ matrix.i }} \
+            traffmonetizer/cli_v2 start accept \
+            --token "${{ secrets.TM_TOKEN }}"
+          sleep 21000
+      - name: Cleanup
+        if: always()
+        run: docker rm -f tm${{ matrix.i }} || true
