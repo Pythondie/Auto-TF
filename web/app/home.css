@@ -785,7 +785,8 @@ html[data-fx="on"] [data-rv="words"] .rv-w > span { display: inline-block; trans
 html[data-fx="on"] [data-rv="words"].is-in .rv-w > span { transform: none; }
 
 /* Loi sam: tung tu sang dan theo vi tri cuon (scrub) */
-html[data-fx="on"] [data-scrub] .rv-w { opacity: clamp(0.16, calc((var(--p, 0) * (var(--n, 1) + 4) - var(--i, 0)) / 4), 1); }
+/* Chu chua "to" toi thieu 0.38: chu lon dam (>= 24px / 700) can tuong phan >= 3:1 tren nen den (WCAG AA) */
+html[data-fx="on"] [data-scrub] .rv-w { opacity: clamp(0.38, calc((var(--p, 0) * (var(--n, 1) + 4) - var(--i, 0)) / 4), 1); }
 
 /* Chuong ghim "Một ngày": 5 man hinh, san khau sticky, hinh lon bien dang */
 html[data-fx="on"] .h-day { height: 500svh; padding-block: 0; }
