@@ -62,28 +62,39 @@ test("HomeStory: khong hua sai, khong giao dien AI chung chung, khong inline sty
   assert.doesNotMatch(STORY, /\d{2,3}[.,]\d{3}([.,]\d{3})?\s*(đ|₫|VND|triệu)/i);
 });
 
-test("HomeStory: fallback IO chi chay khi khong co scroll-driven, ton trong reduced-motion + tier 3", () => {
+test("HomeStory: hieu ung chi bat qua html[data-tide] (JS), co luoi an toan, ton trong reduced-motion + tier 3", () => {
   assert.match(STORY, /CSS\?\.supports\?\.\("animation-timeline: view\(\)"\)/);
   assert.match(STORY, /prefers-reduced-motion: reduce/);
   assert.match(STORY, /glassTier === "3"/);
+  assert.match(STORY, /html\.dataset\.tide = "sd"/);
+  assert.match(STORY, /html\.dataset\.tide = "io"/);
+  assert.match(STORY, /delete html\.dataset\.tide/); // go khi unmount / timeline hong
+  assert.match(STORY, /Number\(getComputedStyle\(el\)\.opacity\) < 0\.2/); // luoi an toan
   assert.match(STORY, /io\.disconnect\(\)/);
   assert.match(STORY, /loading="lazy"/);
   assert.match(STORY, /width=\{44\} height=\{75\}/);
+  for (const cls of ["tide-reveal", "tide-art", "tide-drift", "tide-progress", "tide-glow"]) assert.ok(STORY.includes(cls), cls);
 });
 
-test("scrolltide.css: moi hieu ung nam trong no-preference, chi opacity / translate / transform", () => {
-  // Bo khoi @media print + @keyframes -> phan con lai phai nam tron trong 1 khoi no-preference
+test("scrolltide.css: KHONG AN GI khi thieu data-tide (tat JS / JS loi), chi trong no-preference, chi opacity/translate/scale/transform", () => {
   const noPref = CSS.indexOf("@media (prefers-reduced-motion: no-preference)");
   assert.ok(noPref >= 0);
   const before = CSS.slice(0, noPref).replace(/\/\*[\s\S]*?\*\//g, "").trim();
   assert.equal(before, "", "khong co quy tac an noi dung ngoai no-preference");
   assert.match(CSS, /@supports \(animation-timeline: view\(\)\)/);
-  assert.equal((CSS_RULES.match(/animation-timeline: view\([^)]*\);/g) || []).length, 3);
-  assert.equal((CSS_RULES.match(/:root:not\(\[data-glass-tier="3"\]\)/g) || []).length, 5);
+  assert.equal((CSS_RULES.match(/animation-timeline: view\([^)]*\);/g) || []).length, 5);
+  // Moi selector co hieu ung / an deu yeu cau html[data-tide] + khong phai tier 3 (tru khoi @media print: chi bo hieu ung)
+  const body = CSS_RULES.slice(0, CSS_RULES.indexOf("@media print"));
+  const selectors = [...body.matchAll(/^\s*([^@{}\n][^{}\n]*)\{/gm)].map((m) => m[1].trim()).filter((x) => x.includes(".tide-"));
+  assert.ok(selectors.length >= 9, String(selectors.length));
+  for (const sel of selectors) assert.match(sel, /^:root\[data-tide="(sd|io)"\]:not\(\[data-glass-tier="3"\]\) /, sel);
   for (const kf of CSS.match(/@keyframes [^{]+\{[^\n]+/g) || []) {
     const props = [...kf.matchAll(/([a-z-]+):/g)].map((m) => m[1]);
-    assert.ok(props.every((p) => ["opacity", "translate", "transform"].includes(p)), kf);
+    assert.ok(props.every((p) => ["opacity", "translate", "transform", "scale"].includes(p)), kf);
   }
+  // Bien do nhin thay duoc: truot >= 48px, parallax >= +-48px
+  assert.match(CSS, /@keyframes tide-in \{ from \{ opacity: 0; translate: 0 (4[89]|[56]\d)px; \}/);
+  assert.match(CSS, /@keyframes tide-drift \{ from \{ translate: 0 (4[89]|[56]\d)px; \} to \{ translate: 0 -(4[89]|[56]\d)px; \}/);
   assert.doesNotMatch(CSS_RULES, /filter|blur|width:|height:|top:|margin/);
   assert.match(read("app/globals.css"), /@import "\.\/scrolltide\.css";/);
 });

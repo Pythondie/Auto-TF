@@ -22,6 +22,24 @@ test("restoreWindows: du lieu hong / chi co cua so thu gon / app da go -> man hi
   assert.deepEqual(restoreWindows([null, { z: 2 }]), []);
 });
 
+test("restoreWindows minimized: vao thang Sanh -> cua so cu nam thu gon trong Dock, khong che trang chu", () => {
+  const saved = [w("notes", 3), w("tienich", 5, { maximized: true })];
+  const out = restoreWindows(saved, () => true, { minimized: true });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].app, "tienich");
+  assert.equal(out[0].minimized, true);
+  assert.equal(out[0].maximized, true); // mo lai tu Dock -> dung kich thuoc cu
+  assert.equal(restoreWindows(saved)[0].minimized, false); // trang khac (/gia-vang...) giu hanh vi cu
+  assert.deepEqual(restoreWindows([w("notes", 1, { minimized: true })], () => true, { minimized: true }), []);
+});
+
+test("Desktop: chi thu gon khi vao dung \"/\" khong ?app=", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/_desktop/Desktop.js", import.meta.url), "utf8");
+  assert.match(src, /const home = window\.location\.pathname === "\/" && !appFromLocation\("\/", new URLSearchParams\(window\.location\.search\)\);/);
+  assert.match(src, /restoreWindows\(readStore\("desktop\.windows", \[\]\), \(id\) => Boolean\(findApp\(id\)\), \{ minimized: home \}\)/);
+});
+
 test("windowLimit theo chieu rong", () => {
   assert.equal(windowLimit(360), 2);
   assert.equal(windowLimit(768), 3);
@@ -37,4 +55,11 @@ test("enforceLimit: bo cua so lau khong dung nhat, giu cua so vua mo", () => {
   // duoi gioi han: tra nguyen mang
   const small = [w("a", 1)];
   assert.equal(enforceLimit(small, 2, "a"), small);
+});
+
+test("AppWindow: cua so mount o dang thu gon khong tu focus (focus -> focusApp -> bung ra che Sanh)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/_desktop/AppWindow.js", import.meta.url), "utf8");
+  assert.match(src, /const mountedMinimized = useRef\(win\.minimized\);/);
+  assert.match(src, /const t = mountedMinimized\.current \? 0 : setTimeout\(/);
 });

@@ -72,11 +72,11 @@ function snapshot() {
   const prog = document.querySelector(".tide-progress");
   const m = prog ? getComputedStyle(prog).transform.match(/matrix\(([^)]+)\)/) : null;
   const center = document.elementFromPoint(innerWidth / 2, vh / 2);
-  const win = center?.closest("[data-testid^='window-']");
+  const win = center?.closest("[role=dialog][data-testid^='window-']");
   return {
     y: Math.round(scrollY), sh: se.scrollHeight, ch: se.clientHeight, se: se.tagName,
     ovx: se.scrollWidth - se.clientWidth, url: location.pathname + location.search,
-    windows: document.querySelectorAll("[data-testid^='window-']").length, centerWindow: win ? win.dataset.testid : null,
+    windows: document.querySelectorAll("[role=dialog][data-testid^='window-']").length, centerWindow: win ? win.dataset.testid : null,
     chapters, drift, progress: m ? Number(m[1].split(",")[3]) : null,
   };
 }
@@ -157,7 +157,7 @@ async function runScenario(browser, S) {
     const ent = Object.values(enter);
     const visible = ent.filter((e) => e.op <= 0.85 || Math.abs(e.ty) >= 8).length;
     if (ent.length < 5 || visible < Math.ceil(ent.length * 0.6)) issues.push(`hieu ung reveal kho thay (${visible}/${ent.length} chuong con mo/lech khi vao man hinh)`);
-    if (!(driftMax - driftMin >= 30)) issues.push(`parallax qua nhe (${result.drift})`);
+    if (!(driftMax - driftMin >= 60)) issues.push(`parallax qua nhe (${result.drift})`);
   }
   result.issues = issues;
   return result;

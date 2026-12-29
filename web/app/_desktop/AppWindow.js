@@ -91,11 +91,14 @@ export default function AppWindow({
     }
   }, [max, mini, x, y]);
 
-  // Ban phim: mo cua so -> focus vao cua so (neu ung dung chua tu focus o nhap); dong -> tra focus ve noi da mo
+  // Ban phim: mo cua so -> focus vao cua so (neu ung dung chua tu focus o nhap); dong -> tra focus ve noi da mo.
+  // Cua so mount o dang THU GON (khoi phuc vao Dock khi vao thang Sanh) -> KHONG tu focus: focus kich onFocusCapture ->
+  // focusApp -> cua so bung ra che kin Sanh (loi "trang chu khong cuon duoc" o khach quay lai).
+  const mountedMinimized = useRef(win.minimized);
   useEffect(() => {
     const opener = document.activeElement;
     const shell = shellRef.current; // cung 1 node trong suot vong doi cua so
-    const t = setTimeout(() => {
+    const t = mountedMinimized.current ? 0 : setTimeout(() => {
       const el = shell;
       if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }, 60);
