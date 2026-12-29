@@ -3,7 +3,7 @@
 @import "./theme-tokens.css";
 @import "./themes.css";
 @import "./glass.css";
-@import "./scrolltide.css";
+@import "./home.css";
 
 /* ==========================================================================
    DESIGN SYSTEM — moi gia tri lay tu bien CSS (theme ghi de tren <html data-theme>)
@@ -17,6 +17,7 @@
    ========================================================================== */
 @theme {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-wide: "Unbounded Variable", "Arial Black", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Hang so co nghia rieng (khong doi theo theme): den giao thong cua so, mau Telegram */

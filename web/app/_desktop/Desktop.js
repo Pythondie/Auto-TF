@@ -60,6 +60,9 @@ export default function Desktop({ children, dealsMeta = null }) {
   const CommandPalette = useLazy(paletteLayer, paletteWanted);
   const Dock = useLazy(dockLayer, mounted);
   const [onboarding, setOnboarding] = useState(false);
+  // Khach moi vao Sanh "/": trang chu da tu gioi thieu (menu, cac chuong) -> hoan huong dan toi luc mo cua so dau
+  // tien (huong dan noi ve cua so / Dock / Ctrl+K). Hien ngay se che CTA hero tren dien thoai + thanh LCP muon.
+  const [onboardingLater, setOnboardingLater] = useState(false);
   const Onboarding = useLazy(onboardingLayer, onboarding);
 
   // Huong dan nhap mon: lan ghe dau (hoac /?onboarding=1 tu trang Gioi thieu). Bo qua khi mo thang ung dung
@@ -72,11 +75,22 @@ export default function Desktop({ children, dealsMeta = null }) {
       const qs = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
     } else if (appFromLocation(window.location.pathname, params) || isOnboarded() || isStoreMode()) return undefined; // ban cua hang: huong dan noi toi tinh nang chi co tren web
-    // Chua co trang thai trong localStorage -> tai chunk huong dan ngay + hien o khung hinh ke tiep sau hydrate (khong cho load + 2.5s)
+    // Chua co trang thai trong localStorage -> trang chu "/": cho cua so dau tien; trang khac / ?onboarding=1: tai chunk
+    // huong dan ngay + hien o khung hinh ke tiep sau hydrate
+    if (!forced && window.location.pathname === "/") {
+      setOnboardingLater(true);
+      return undefined;
+    }
     onboardingLayer.get().catch(() => {});
     const raf = window.requestAnimationFrame(() => setOnboarding(true));
     return () => window.cancelAnimationFrame(raf);
   }, []);
+
+  useEffect(() => {
+    if (!onboardingLater || !windows.some((w) => !w.minimized)) return;
+    setOnboardingLater(false);
+    if (!isOnboarded()) setOnboarding(true);
+  }, [onboardingLater, windows]);
 
   // Tai lai trang: CHI khoi phuc cua so dang dung lan truoc (khong luu payload) - khong bao gio quay lai man hinh
   // bung chuc cua so (P0-2). Khong co cua so dang dung -> man hinh chinh sach.
