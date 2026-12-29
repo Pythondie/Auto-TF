@@ -54,7 +54,9 @@ async function serverHead(path) {
   const html = await (await fetch(`${BASE}${path}`, { headers: { "user-agent": MOBILE_UA } })).text();
   const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   const canonical = (html.match(/rel="canonical" href="([^"]+)"/) || [])[1] || "";
-  const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  // Giai ma 1 luot (khong giai ma kep "&amp;lt;" -> "<")
+  const ENT = { "&amp;": "&", "&#x27;": "'", "&#39;": "'", "&quot;": '"', "&lt;": "<", "&gt;": ">" };
+  const decode = (s) => s.replace(/&(?:amp|#x27|#39|quot|lt|gt);/g, (m) => ENT[m]);
   return { title: decode(title), canonical };
 }
 
